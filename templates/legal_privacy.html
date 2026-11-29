@@ -1,63 +1,109 @@
 {% extends "_plain.html" %}
 {% block title %}Política de privacidad · {{ APP_NAME }}{% endblock %}
 {% block content %}
+{% set li = legal_info() %}
 <article class="legal-doc">
   <h1>Política de privacidad</h1>
-  <p class="muted">Última actualización: {{ YEAR }}</p>
+  <p class="muted">Última actualización: {{ LEGAL_UPDATED }}</p>
+  <p>Aquí te explicamos qué datos personales trata {{ APP_NAME }}, para qué, con qué base legal, a quién se los damos, cuánto tiempo los guardamos y cómo ejercer tus derechos, conforme al Reglamento (UE) 2016/679 (RGPD) y a la Ley Orgánica 3/2018 de Protección de Datos y garantía de los derechos digitales (LOPDGDD).</p>
 
-  <h2>Qué datos guardamos</h2>
+  <h2>1. Responsable del tratamiento</h2>
   <ul>
-    <li><b>Tu cuenta:</b> nombre, correo y foto de perfil. Si entras con Google, no recibimos tu contraseña de Google; si te registras con correo, guardamos tu contraseña cifrada, nunca en texto.</li>
-    <li><b>Cuentas vinculadas:</b> los nombres de usuario de TikTok, Instagram, YouTube y Facebook que añadas y el resultado de la comprobación de su bio.</li>
-    <li><b>Cuentas conectadas (opcional):</b> si conectas tu TikTok, Instagram, YouTube o página de Facebook con su API oficial, guardamos el permiso de acceso cifrado, las cifras de tus vídeos y, si la red lo permite, datos agregados de tu audiencia (países, edades y sexo en porcentajes). Puedes desconectarla cuando quieras y se borran. <a class="link" href="{{ url_for('data_deletion_page') }}">Cómo borrar tus datos</a>.</li>
-    <li><b>Solicitudes a campañas:</b> las respuestas que das a las preguntas de cada campaña.</li>
-    <li><b>Clips:</b> los enlaces que envías y sus estadísticas públicas (vistas, me gusta, comentarios, compartidos y autor). Mientras revisamos un clip guardamos una copia del vídeo para verlo y como prueba en caso de fraude; la borramos unos días después de revisarlo.</li>
-    <li><b>Cobros:</b> tu usuario de Whop y el historial de tus retiros.</li>
-    <li><b>Perfil:</b> tu país y tu foto.</li>
-    <li><b>Formación:</b> qué lecciones has visto y por dónde vas.</li>
-    <li><b>Mensajes:</b> lo que escribes y las fotos que envías por el chat de soporte.</li>
-    <li><b>Datos técnicos:</b> la dirección IP y registros del servidor, para la seguridad y para evitar abusos.</li>
+    <li><b>Responsable:</b> {{ li.owner }}{% if li.trade_name %} ({{ li.trade_name }}){% endif %}</li>
+    <li><b>NIF:</b> {{ li.nif }}</li>
+    <li><b>Domicilio:</b> {{ li.address }}</li>
+    <li><b>Correo para temas de privacidad:</b> <span class="selectable">{{ li.email }}</span></li>
+  </ul>
+  <p>No tenemos delegado de protección de datos, porque no estamos obligados a tenerlo. Para cualquier cuestión sobre tus datos, escribe al correo de arriba.</p>
+
+  <h2>2. Qué datos tratamos</h2>
+  <h3>Si eres clipper</h3>
+  <ul>
+    <li><b>Tu cuenta:</b> nombre, correo, foto de perfil, @usuario en la web, país y, si entras con Google, el identificador que nos da Google (nunca tu contraseña de Google). Si te registras con correo, guardamos tu contraseña cifrada, nunca en texto. También guardamos cuándo te diste de alta, cuándo entraste por última vez y cuándo aceptaste los Términos.</li>
+    <li><b>Tus cuentas de redes sociales:</b> los nombres de usuario de TikTok, Instagram, YouTube y Facebook que añadas, su foto pública, el código que pones en tu bio para demostrar que son tuyas y el resultado de esa comprobación.</li>
+    <li><b>Tus clips:</b> los enlaces, sus datos públicos (vistas, me gusta, comentarios, compartidos, autor, texto y portada) y cómo evolucionan día a día. Para revisar un clip guardamos una copia temporal del vídeo. Cuando un clip llega al pago mínimo, te pedimos una grabación de las estadísticas de tu cuenta: en ella saldrá lo que se vea en tu pantalla, así que te recomendamos no enseñar datos que no hagan falta.</li>
+    <li><b>Tu actividad en la plataforma:</b> las campañas a las que pides unirte y tus respuestas, los mensajes y fotos que envías al equipo, tus comentarios y «me gusta» en la comunidad de cada campaña, las lecciones de formación que has visto y los avisos que te mandamos.</li>
+    <li><b>Tus cobros:</b> tu usuario e identificador de Whop y el historial de pagos (importe, fecha, campaña y estado). No guardamos datos bancarios ni de tarjetas: eso lo gestiona Whop.</li>
+    <li><b>Controles contra el fraude:</b> señales que calcula la web a partir de los datos anteriores, por ejemplo vistas que suben de forma anormal, pocas interacciones para las vistas que tiene un vídeo, vídeos de cuentas que no son tuyas o cuentas creadas justo antes de enviar clips.</li>
+    <li><b>Datos técnicos:</b> registros de errores (qué falló, en qué página y con qué cuenta), registro de los correos que te enviamos (fecha, asunto y si llegó) y las cookies necesarias para mantener tu sesión. Tu dirección IP se usa al momento para limitar intentos de acceso y frenar abusos, sin guardarla con tu cuenta; nuestro proveedor de alojamiento guarda unos días los registros de acceso al servidor (con la IP), como cualquier servidor web.</li>
+  </ul>
+  <p><b>De dónde salen.</b> La mayoría nos los das tú. Los datos públicos de tus clips y de tus cuentas (vistas, bio, foto, vídeos publicados) los leemos de las propias redes sociales, con nuestros servidores o a través de nuestro proveedor Apify. Si entras con Google o conectas Whop, recibimos de ellos los datos indicados arriba.</p>
+
+  <h3>Si eres creador o reservas una llamada con nosotros</h3>
+  <ul>
+    <li><b>Al reservar una llamada:</b> nombre, correo, WhatsApp, marca o empresa, web o canal, presupuesto, las respuestas del formulario (empresa, tamaño, cargo, sector e inversión en marketing), el día y la hora de la llamada, la zona horaria de tu dispositivo (para saber tu hora), desde qué plan o botón de la web llegaste y la dirección IP desde la que se hizo la reserva (para frenar envíos abusivos).</li>
+    <li><b>Si lanzas una campaña:</b> tu nombre o el de tu empresa, la persona de contacto, el identificador de tu empresa en Whop y las notas internas de la relación.</li>
   </ul>
 
-  <h2 id="redes">Datos de TikTok, Instagram, YouTube y Facebook</h2>
-  <p>Conectar tu cuenta de una red es opcional. Si la conectas, {{ APP_NAME }} solo puede <b>leer</b>: nunca publica, edita ni borra nada en tu cuenta, y nunca recibe tu contraseña.</p>
+  <h3 id="redes">Datos de TikTok, Instagram, YouTube y Facebook (cuentas conectadas)</h3>
+  <p>Conectar tu cuenta de una red con su API oficial es opcional. Si la conectas, {{ APP_NAME }} solo puede <b>leer</b>: nunca publica, edita ni borra nada en tu cuenta, y nunca recibe tu contraseña.</p>
   <ul>
     <li><b>Qué leemos:</b> el identificador, el nombre de usuario, la foto y el número de seguidores de tu cuenta; la lista de tus propios vídeos con sus cifras (vistas, me gusta, comentarios y compartidos); y, si la red lo ofrece, datos agregados de tu audiencia (países, edades y sexo, siempre en porcentajes y nunca de personas concretas).</li>
     <li><b>Para qué:</b> para comprobar que la cuenta es tuya, detectar los clips que publicas para una campaña, calcular lo que cobras por sus vistas y enseñar al creador de la campaña a qué público han llegado los clips.</li>
     <li><b>Cómo se guardan:</b> el permiso de acceso se guarda cifrado en nuestra base de datos. Las cifras se actualizan a diario mientras la cuenta está conectada.</li>
-    <li><b>Con quién se comparten:</b> con nadie fuera de {{ APP_NAME }}. El creador de la campaña ve las cifras de los clips y los porcentajes de audiencia en su informe. No vendemos estos datos, no los usamos para publicidad ni para entrenar modelos de inteligencia artificial, y ninguna persona los lee salvo para darte soporte, por seguridad o por obligación legal.</li>
+    <li><b>Con quién se comparten:</b> el creador de la campaña ve las cifras de los clips y los porcentajes de audiencia en su informe. No vendemos estos datos, no los usamos para publicidad ni para entrenar modelos de inteligencia artificial, y nadie del equipo los mira salvo para darte soporte, por seguridad o por obligación legal.</li>
     <li><b>Cómo retirar el permiso:</b> en <b>Ajustes → Redes conectadas → Desconectar</b>; el permiso y los datos de audiencia se borran al momento. También puedes retirarlo desde la propia red: en Google, en <a class="link" href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>; en TikTok, en Ajustes → Seguridad y permisos → Gestionar permisos de apps; en Instagram, en Configuración → Apps y sitios web. <a class="link" href="{{ url_for('data_deletion_page') }}">Cómo borrar tus datos</a>.</li>
   </ul>
   <p><b>YouTube.</b> {{ APP_NAME }} usa los Servicios de la API de YouTube. Al conectar tu canal aceptas también las <a class="link" href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">Condiciones del Servicio de YouTube</a>, y tus datos se tratan además según la <a class="link" href="https://policies.google.com/privacy" target="_blank" rel="noopener">Política de Privacidad de Google</a>. El uso que hacemos de la información recibida de las API de Google cumple la <a class="link" href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Política de Datos de Usuario de los Servicios de API de Google</a>, incluidos los requisitos de uso limitado.</p>
-  <p><b>TikTok, Instagram y Facebook.</b> Los datos leídos de TikTok, de Instagram y de tu página de Facebook se usan solo para lo descrito aquí y conforme a las condiciones para desarrolladores de TikTok y de Meta. De Facebook solo leemos la página que eliges al conectar (nombre, foto y sus vídeos y reels con sus reproducciones, me gusta y comentarios), nunca tu perfil personal ni publicamos nada.</p>
+  <p><b>TikTok, Instagram y Facebook.</b> Los datos leídos de TikTok, de Instagram y de tu página de Facebook se usan solo para lo descrito aquí y conforme a las condiciones para desarrolladores de TikTok y de Meta. De Facebook solo leemos la página que eliges al conectar (nombre, foto y sus vídeos y reels con sus reproducciones, me gusta y comentarios), nunca tu perfil personal, y no publicamos nada.</p>
 
-  <h2>Para qué los usamos</h2>
-  <p>Para gestionar tu cuenta, contar las vistas de tus clips, calcular y pagar tus ganancias, prevenir el fraude, atenderte por el chat y enviar a los creadores informes de sus campañas. En esos informes aparecen los nombres de usuario públicos de los vídeos, nunca tu correo ni tus datos de cobro.</p>
-
-  <h2>Con quién se comparten</h2>
-  <p>Solo con los servicios necesarios para que la plataforma funcione. No vendemos tus datos.</p>
+  <h2>3. Para qué usamos tus datos y con qué base legal</h2>
   <ul>
-    <li><b>Google:</b> inicio de sesión, si eliges entrar con Google, y lectura de tu canal de YouTube si lo conectas.</li>
-    <li><b>TikTok y Meta (Instagram y Facebook):</b> lectura de tu cuenta o página y de tus vídeos, solo si la conectas.</li>
-    <li><b>Railway:</b> servidores y base de datos, alojados en la Unión Europea (Países Bajos).</li>
-    <li><b>Apify:</b> lee las estadísticas públicas de los vídeos y la bio pública de tus cuentas vinculadas.</li>
-    <li><b>Whop:</b> envía tus pagos; recibe tu usuario de Whop y el importe de cada retiro.</li>
-    <li><b>Bunny.net:</b> aloja y reproduce los vídeos de la formación y la copia temporal de los clips en revisión.</li>
+    <li><b>Crear y gestionar tu cuenta, dejarte participar en campañas, contar las vistas de tus clips, calcular lo que ganas, revisarlo y pagarte, atenderte y mandarte los avisos del servicio</b> (en la web y por correo). Base legal: la ejecución del contrato que aceptas con los Términos (art. 6.1.b RGPD). Sin estos datos no podemos darte el servicio.</li>
+    <li><b>Comprobar que las cuentas son tuyas, revisar los clips, prevenir y detectar fraude y mantener la plataforma segura</b> (registros de errores, límites de intentos, copias de seguridad). Base legal: nuestro interés legítimo, y el de los creadores y los demás clippers, en que solo se pague por vistas reales y en que la web funcione de forma segura (art. 6.1.f RGPD).</li>
+    <li><b>Enseñar a cada creador los resultados de su campaña</b> (los @ de los clips, sus cifras y los porcentajes de audiencia). Base legal: la ejecución del contrato, porque informar al creador es parte del servicio en el que participas.</li>
+    <li><b>Conservar el historial de pagos y atender a la Agencia Tributaria, a los juzgados u otras autoridades cuando nos lo pidan.</b> Base legal: el cumplimiento de obligaciones legales (art. 6.1.c RGPD).</li>
+    <li><b>Leer tus cifras con la API oficial de una red que conectas.</b> Base legal: tu consentimiento (art. 6.1.a RGPD), que puedes retirar en cualquier momento desconectándola, sin que afecte a lo ya hecho.</li>
+    <li><b>Atender tu reserva de llamada y contactarte por WhatsApp o correo para hablar de una campaña.</b> Base legal: aplicar, a petición tuya, medidas previas a un contrato (art. 6.1.b RGPD).</li>
+  </ul>
+  <p>No usamos tus datos para publicidad, no los vendemos y no te enviamos comunicaciones comerciales. Los avisos opcionales por correo se pueden apagar en Ajustes o con el enlace de cada correo.</p>
+  <p><b>Decisiones automáticas.</b> Las señales contra el fraude las calcula la web de forma automática, pero no deciden solas: antes de rechazar un clip por posible fraude o de dejar de pagarlo, una persona del equipo lo revisa. Algunas reglas objetivas de cada campaña sí se aplican solas, porque forman parte de sus condiciones (por ejemplo, rechazar un clip que no llega al pago mínimo en el plazo marcado o que se publicó antes de unirte a la campaña). En todos los casos puedes apelar desde Mis clips o escribirnos, y una persona volverá a revisar la decisión.</p>
+
+  <h2>4. A quién damos tus datos</h2>
+  <ul>
+    <li><b>Al creador de cada campaña en la que participas:</b> tu @ en las redes, tus clips, sus cifras y, si conectas una red, los porcentajes de audiencia. Nunca tu correo ni tus datos de cobro.</li>
+    <li><b>A los demás usuarios:</b> tu nombre, tu @usuario y tu foto se ven en la clasificación y en la comunidad de las campañas en las que participas, junto a tus comentarios.</li>
+    <li><b>A Whop:</b> para enviarte los pagos le indicamos tu cuenta de Whop y el importe. Whop trata tus datos como responsable propio, según su política de privacidad, y puede pedirte que verifiques tu identidad para poder cobrar.</li>
+    <li><b>A Google:</b> si eliges «Continuar con Google», el inicio de sesión lo gestiona Google según su política de privacidad.</li>
+    <li><b>A las autoridades</b> (Agencia Tributaria, juzgados, fuerzas de seguridad) cuando la ley nos obligue.</li>
+  </ul>
+  <p><b>Proveedores que tratan datos por encargo nuestro</b> (solo para darnos su servicio, con contrato y sin poder usarlos para otra cosa):</p>
+  <ul>
+    <li><b>Railway</b> (EE. UU.): alojamiento de la web y de la base de datos.</li>
+    <li><b>Bunny.net</b> (Unión Europea): almacenamiento y reproducción de vídeos (copias de clips en revisión, grabaciones de estadísticas y vídeos de formación) y copias de seguridad.</li>
+    <li><b>Resend</b> (EE. UU.): envío de los correos de la plataforma.</li>
+    <li><b>Apify</b> (Unión Europea): lectura de los datos públicos de los clips y de las cuentas de redes sociales.</li>
+    {% if SENTRY_ON %}<li><b>Sentry</b> (EE. UU.): avisos de errores técnicos de la web.</li>{% endif %}
+  </ul>
+  <p><b>Transferencias fuera de la Unión Europea.</b> Railway, Resend y Whop son empresas de Estados Unidos, así que tus datos pueden tratarse allí. Esas transferencias se hacen con las garantías del RGPD: el Marco de Privacidad de Datos UE-EE. UU. (decisión de adecuación de la Comisión Europea de 10 de julio de 2023) para las empresas adheridas o, si no lo están, las cláusulas contractuales tipo aprobadas por la Comisión Europea. Puedes pedirnos más información en el correo de arriba.</p>
+
+  <h2>5. Cuánto tiempo los guardamos</h2>
+  <ul>
+    <li><b>Tu cuenta y tu actividad:</b> mientras tengas la cuenta. Si nos pides borrarla, la borramos con todos sus datos en un máximo de un mes.</li>
+    <li><b>Historial de pagos:</b> aunque borres la cuenta, lo guardamos bloqueado (solo para atender obligaciones legales o reclamaciones) durante 6 años desde el pago, el plazo del artículo 30 del Código de Comercio, y después se borra.</li>
+    <li><b>Copia del vídeo de un clip:</b> 7 días desde que se revisa.</li>
+    <li><b>Grabación de estadísticas:</b> 90 días desde que termina la campaña.</li>
+    <li><b>Redes conectadas por API:</b> hasta que las desconectas o retiras el permiso desde la red.</li>
+    <li><b>Registros de errores:</b> 30 días. <b>Registro de correos enviados:</b> 60 días. <b>Registro de actividad del equipo</b> (quién aprobó, rechazó, pagó o borró algo, que puede incluir tu correo): 2 años.</li>
+    <li><b>Reservas de llamada de creadores:</b> 12 meses desde la reserva. Si se llega a lanzar una campaña, los datos de la relación se guardan mientras dure y, después, el tiempo que exija la ley.</li>
+    <li><b>Copias de seguridad:</b> las diarias se guardan 14 días y una al mes, 6 meses. Solo sirven para recuperar la web si algo falla, así que un dato borrado puede seguir en ellas hasta que caducan.</li>
   </ul>
 
-  <h2>Cuánto tiempo</h2>
-  <p>Mientras tengas cuenta y, después, el tiempo que exijan las obligaciones legales y fiscales relacionadas con los pagos. Los datos leídos de una red conectada se borran cuando la desconectas o cuando retiras el permiso desde la red; si borras tu cuenta, se borra todo en un máximo de 30 días.</p>
+  <h2>6. Tus derechos</h2>
+  <p>Puedes ejercer en cualquier momento tus derechos de <b>acceso</b>, <b>rectificación</b>, <b>supresión</b>, <b>oposición</b>, <b>limitación del tratamiento</b> y <b>portabilidad</b>, a no ser objeto de <b>decisiones automatizadas</b> y a <b>retirar tu consentimiento</b> cuando el tratamiento se base en él.</p>
+  <p>Escribe a <span class="selectable">{{ li.email }}</span> con el asunto «Protección de datos», desde el correo de tu cuenta, diciendo qué derecho quieres ejercer. Si no podemos saber que eres tú, te pediremos que lo acredites. Te contestaremos en un mes como máximo (ampliable dos meses más en casos complejos, avisándote). Muchos datos los puedes cambiar tú mismo en Ajustes.</p>
+  <p>Si crees que no hemos tratado bien tus datos, puedes presentar una reclamación ante la <b>Agencia Española de Protección de Datos</b> (<a class="link" href="https://www.aepd.es" target="_blank" rel="noopener">www.aepd.es</a>, C/ Jorge Juan 6, 28001 Madrid). Te agradeceremos que antes nos escribas, para intentar solucionarlo.</p>
 
-  <h2>Tus derechos</h2>
-  <p>Puedes pedir acceder a tus datos, corregirlos, llevártelos o borrar tu cuenta.{% if SUPPORT_EMAIL %} Escríbenos a <span class="selectable">{{ SUPPORT_EMAIL }}</span>.{% endif %} Si estás en la Unión Europea, también puedes reclamar ante la autoridad de protección de datos de tu país.</p>
+  <h2>7. Menores</h2>
+  <p>{{ APP_NAME }} es solo para mayores de 18 años. Si descubrimos que una cuenta es de un menor, la cerramos y borramos sus datos.</p>
 
-  <h2>Responsable</h2>
-  <p>{% set li = legal_info() %}{% if li.owner %}{{ li.owner }}{% if li.nif %} (NIF {{ li.nif }}){% endif %}{% if li.address %}, {{ li.address }}{% endif %}.{% else %}El titular de {{ APP_NAME }}, con los datos que figuran en el <a class="link" href="{{ url_for('legal_notice') }}">aviso legal</a>.{% endif %}{% if li.email %} Contacto: <span class="selectable">{{ li.email }}</span>.{% endif %}</p>
+  <h2>8. Seguridad</h2>
+  <p>La web funciona solo con conexión cifrada (HTTPS). Las contraseñas se guardan cifradas de forma que nadie puede leerlas, los permisos de las redes conectadas se guardan cifrados, el acceso del equipo a los datos está limitado según su función y hacemos copias de seguridad cada noche.</p>
 
-  <h2>Base legal</h2>
-  <p>Tratamos tus datos para cumplir el contrato que aceptas al registrarte (gestionar tu cuenta, contar tus vistas y pagarte), por interés legítimo para prevenir el fraude y mantener la seguridad, por obligación legal en lo relativo a pagos e impuestos y, en lo que es opcional (como conectar una red con su API), con tu consentimiento, que puedes retirar cuando quieras.</p>
+  <h2>9. Cookies</h2>
+  <p>Solo usamos las cookies necesarias para que funcione la web. Los detalles están en la <a class="link" href="{{ url_for('cookies_page') }}">Política de cookies</a>.</p>
 
-  <h2>Cookies</h2>
-  <p>Todo lo relativo a cookies está en la <a class="link" href="{{ url_for('cookies_page') }}">política de cookies</a>. En resumen: usamos solo las cookies necesarias para mantener tu sesión iniciada y proteger los formularios, y el almacenamiento del navegador para recordar detalles de la pantalla. No usamos cookies de publicidad ni de seguimiento.</p>
+  <h2>10. Cambios en esta política</h2>
+  <p>Si cambiamos algo importante, te lo avisaremos dentro de la plataforma antes de que se aplique. La versión vigente es siempre la de esta página.</p>
 </article>
 {% endblock %}

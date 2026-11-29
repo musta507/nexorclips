@@ -41,6 +41,8 @@ def client_for(email, verify=True, onboarded=True, **handles):
             u = A.User.query.filter_by(email=email).first()
             if u and not u.onboarded_at:
                 u.onboarded_at = A.datetime.utcnow(); A.db.session.commit()
+            if u and u.terms_version != A.TERMS_VERSION:     # y los Términos ya aceptados con la casilla
+                u.terms_version, u.accepted_terms_at = A.TERMS_VERSION, A.datetime.utcnow(); A.db.session.commit()
     with c.session_transaction() as s:      # el login renueva el código; fijamos uno conocido para las pruebas
         s["_csrf"] = "t"
     if handles:
@@ -880,11 +882,11 @@ def test_email_register_and_login():
     c = A.app.test_client()
     with c.session_transaction() as s:
         s["_csrf"] = "t"
-    r = c.post("/registro", data={"_csrf": "t", "name": "Lu", "email": "lu@test.com", "password": "corta"}, follow_redirects=True)
+    r = c.post("/registro", data={"_csrf": "t", "acepto": "1", "name": "Lu", "email": "lu@test.com", "password": "corta"}, follow_redirects=True)
     assert "8 caracteres" in r.get_data(as_text=True)
-    r = c.post("/registro", data={"_csrf": "t", "name": "Lu", "email": "admin@test.com", "password": "12345678"}, follow_redirects=True)
+    r = c.post("/registro", data={"_csrf": "t", "acepto": "1", "name": "Lu", "email": "admin@test.com", "password": "12345678"}, follow_redirects=True)
     assert "se entra con Google" in r.get_data(as_text=True)
-    r = c.post("/registro", data={"_csrf": "t", "name": "Lu", "email": "Lu@Test.com", "password": "12345678"}, follow_redirects=True)
+    r = c.post("/registro", data={"_csrf": "t", "acepto": "1", "name": "Lu", "email": "Lu@Test.com", "password": "12345678"}, follow_redirects=True)
     assert "¡Bienvenido! Completa tu perfil" in r.get_data(as_text=True)
     c.get("/salir")
     c2 = A.app.test_client()
@@ -1563,11 +1565,11 @@ def test_onboarding_one_step_required_fields():
     a = client_for("a@test.com", verify=False, onboarded=False)
     page = a.get("/bienvenida").get_data(as_text=True)
     assert "Saltar" not in page and "Tu usuario" in page
-    r = post(a, "/bienvenida", name="Ana García", username="a b", country="MX")
+    r = post(a, "/bienvenida", acepto="1", name="Ana García", username="a b", country="MX")
     assert "de 3 a 24" in r.get_data(as_text=True)
-    r = post(a, "/bienvenida", name="Ana García", username="anag")
+    r = post(a, "/bienvenida", acepto="1", name="Ana García", username="anag")
     assert "Elige tu país" in r.get_data(as_text=True)
-    post(a, "/bienvenida", name="Ana García", username="@AnaG", country="MX")
+    post(a, "/bienvenida", acepto="1", name="Ana García", username="@AnaG", country="MX")
     with A.app.app_context():
         u = A.User.query.filter_by(email="a@test.com").one()
         assert (u.name, u.username, u.country, u.languages) == ("Ana García", "anag", "MX", "es")
@@ -1575,7 +1577,7 @@ def test_onboarding_one_step_required_fields():
     home = a.get("/").get_data(as_text=True)
     assert "Primeros pasos" not in home and "Agrega tu cuenta" not in home
     b = client_for("b@test.com", verify=False)
-    r = post(b, "/bienvenida", name="Otra Ana", username="ANAG", country="ES")
+    r = post(b, "/bienvenida", acepto="1", name="Otra Ana", username="ANAG", country="ES")
     assert "ya está cogido" in r.get_data(as_text=True)
 
 
@@ -1585,7 +1587,7 @@ def test_ranking_masks_names():
     a = client_for("a@test.com", tiktok="ana")
     with A.app.app_context():
         A.User.query.filter_by(email="a@test.com").one().avatar_url = "/foto/1"; A.db.session.commit()
-    post(a, "/bienvenida", name="Ana García López", username="anagl", country="ES")
+    post(a, "/bienvenida", acepto="1", name="Ana García López", username="anagl", country="ES")
     post(a, f"/campana/{cid}", url=tt("ana", 1))
     with A.app.app_context():
         sid = A.Submission.query.one().id
@@ -2379,13 +2381,13 @@ def test_onboarding_other_country():
     a = client_for("otro@test.com", onboarded=False)
     with A.app.app_context():
         A.User.query.filter_by(email="otro@test.com").one().avatar_url = "/foto/1"; A.db.session.commit()
-    r = post(a, "/bienvenida", name="Otro", username="otro", country="OT")
+    r = post(a, "/bienvenida", acepto="1", name="Otro", username="otro", country="OT")
     assert "Escribe en qué país vives" in r.get_data(as_text=True)
-    post(a, "/bienvenida", name="Otro", username="otro", country="OT", country_other="  Alemania ")
+    post(a, "/bienvenida", acepto="1", name="Otro", username="otro", country="OT", country_other="  Alemania ")
     with A.app.app_context():
         u = A.User.query.filter_by(email="otro@test.com").one()
         assert (u.country, u.country_other, u.country_name) == ("OT", "Alemania", "Alemania")
-    post(a, "/bienvenida", name="Otro", username="otro", country="ES", country_other="Alemania")
+    post(a, "/bienvenida", acepto="1", name="Otro", username="otro", country="ES", country_other="Alemania")
     with A.app.app_context():
         u = A.User.query.filter_by(email="otro@test.com").one()
         assert (u.country_other, u.country_name) == ("", "España")
@@ -3267,13 +3269,98 @@ def test_legal_pages_complete():
         assert href in home
     assert "remember_token" in c.get("/cookies").get_data(as_text=True)
     assert "LSSI" in c.get("/aviso-legal").get_data(as_text=True)
+    # de serie, los datos del titular (29 nov): Daxia Normativas, S.L., con NIF, domicilio, correo y Registro Mercantil
+    notice = c.get("/aviso-legal").get_data(as_text=True)
+    for txt in ("Daxia Normativas, S.L.", "B99277154", "Calle Pedro María Ric, 21", "marketing@daxia.es", "hoja Z-50025", "ClipProfit Hispano"):
+        assert txt in notice, txt
+    privacy = c.get("/privacidad").get_data(as_text=True)
+    assert "Daxia Normativas, S.L." in privacy and "Agencia Española de Protección de Datos" in privacy and "Railway" in privacy
+    terms = c.get("/terminos").get_data(as_text=True)
+    assert "Términos y condiciones para clippers" in terms and "Impuestos" in terms and "fraude" in terms
     admin = client_for("admin@test.com")
-    assert "Faltan los datos del aviso legal" in admin.get("/admin/ajustes").get_data(as_text=True)
+    assert "Faltan los datos del aviso legal" not in admin.get("/admin/ajustes").get_data(as_text=True)
     post(admin, "/admin/ajustes/legal", owner="Felipe Prueba", nif="12345678Z", address="Calle Mayor 1, Madrid", email="legal@ejemplo.com", registry="")
     notice = c.get("/aviso-legal").get_data(as_text=True)
     assert "Felipe Prueba" in notice and "12345678Z" in notice and "Calle Mayor 1, Madrid" in notice
     assert "Felipe Prueba" in c.get("/privacidad").get_data(as_text=True)
     assert "Faltan los datos del aviso legal" not in admin.get("/admin/ajustes").get_data(as_text=True)
+
+
+def test_terms_checkbox_required_everywhere(monkeypatch):
+    """Casilla obligatoria sin marcar (29 nov): al registrarse con correo y en «Crea tu perfil» (cuentas de Google).
+    La web ya no da los términos por aceptados sola."""
+    monkeypatch.setattr(A, "PASSWORD_LOGIN", True)
+    c = A.app.test_client()
+    with c.session_transaction() as se:
+        se["_csrf"] = "t"
+    page = c.get("/login?modo=registro").get_data(as_text=True)
+    assert 'name="acepto"' in page and "checked" not in page.split('name="acepto"')[1][:40]
+    for href in ("/terminos", "/privacidad", "/cookies", "/aviso-legal"):
+        assert f'href="{href}"' in page
+    r = c.post("/registro", data={"_csrf": "t", "email": "sincasilla@test.com", "password": "una-clave-larga"}, follow_redirects=True)
+    assert "marca la casilla" in r.get_data(as_text=True)
+    with A.app.app_context():
+        assert not A.User.query.filter_by(email="sincasilla@test.com").first()
+    # cuenta nueva por Google (aquí, el acceso de pruebas): nada aceptado hasta «Crea tu perfil»
+    g = client_for("google@test.com", onboarded=False)
+    with A.app.app_context():
+        u = A.User.query.filter_by(email="google@test.com").one()
+        assert u.accepted_terms_at is None and u.terms_version == ""
+    assert 'name="acepto"' in g.get("/bienvenida").get_data(as_text=True)
+    r = post(g, "/bienvenida", name="Gina Google", username="gina", country="ES")
+    assert "marca la casilla" in r.get_data(as_text=True)
+    post(g, "/bienvenida", acepto="1", name="Gina Google", username="gina", country="ES")
+    with A.app.app_context():
+        u = A.User.query.filter_by(email="google@test.com").one()
+        assert u.onboarded_at and u.accepted_terms_at and u.terms_version == A.TERMS_VERSION
+    # quien ya tenía cuenta no tiene que volver a aceptar nada (29 nov, Mustapha: aún no hay usuarios)
+    old = client_for("antiguo@test.com")
+    with A.app.app_context():
+        u = A.User.query.filter_by(email="antiguo@test.com").one()
+        u.terms_version = ""
+        A.db.session.commit()
+    assert old.get("/mis-clips").status_code == 200
+    # los admins son el equipo: no se les pide
+    admin = client_for("admin@test.com")
+    with A.app.app_context():
+        a_ = A.User.query.filter_by(email="admin@test.com").one()
+        a_.terms_version = ""
+        A.db.session.commit()
+    assert admin.get("/admin").status_code == 200
+
+
+def test_deleted_account_keeps_payment_history_and_old_leads_expire():
+    """Al borrar una cuenta, su historial de pagos queda guardado aparte (6 años); las reservas de llamada se borran al año."""
+    cid = make_campaign()
+    admin = client_for("admin@test.com")
+    client_for("cobra@test.com")
+    with A.app.app_context():
+        u = A.User.query.filter_by(email="cobra@test.com").one()
+        u.whop_username = "cobrador"
+        A.db.session.add(A.Payout(user_id=u.id, amount=12.5, method=A.WHOP_METHOD, status="pagado", campaign_id=cid,
+                                  ext_id="tr_1", paid_at=A.datetime.utcnow()))
+        A.db.session.add(A.Payout(user_id=u.id, amount=3, method=A.WHOP_METHOD, status="rechazado"))
+        old_lead = A.CampaignLead(name="Vieja", email="v@x.com", brand="V", created_at=A.datetime.utcnow() - A.timedelta(days=400))
+        new_lead = A.CampaignLead(name="Nueva", email="n@x.com", brand="N")
+        A.db.session.add_all([old_lead, new_lead])
+        A.db.session.commit()
+        uid = u.id
+    r = post(admin, f"/admin/clipper/{uid}/eliminar", confirm="ELIMINAR")
+    with A.app.app_context():
+        assert not A.db.session.get(A.User, uid) and A.Payout.query.filter_by(user_id=uid).count() == 0
+        kept = A.AuditLog.query.filter_by(action="pagos_conservados").one()
+        assert "cobra@test.com" in kept.detail and "12.50 pagado" in kept.detail and "tr_1" in kept.detail
+        assert "rechazado" not in kept.detail                           # solo lo que se pagó o estaba en marcha
+        kept.created_at = A.datetime.utcnow() - A.timedelta(days=365 * 6 + 10)
+        A.db.session.add(A.AuditLog(action="clip_aprobado", detail="viejo", created_at=A.datetime.utcnow() - A.timedelta(days=800)))
+        A.db.session.add(A.AuditLog(action="clip_aprobado", detail="reciente"))
+        A.db.session.commit()
+        assert A.purge_old_records() == 3          # la reserva de hace más de un año, el historial caducado y la actividad de hace 2 años
+        assert [a_.detail for a_ in A.AuditLog.query.filter_by(action="clip_aprobado")] == ["reciente"]
+        assert [l.name for l in A.CampaignLead.query.all()] == ["Nueva"]
+        assert A.AuditLog.query.filter_by(action="pagos_conservados").count() == 0
+        lesson = A.Lesson(title="x", video_url="https://vimeo.com/123")
+        assert A.lesson_embed(lesson).endswith("?dnt=1")
 
 
 def test_admin_profile_menu_shows_balance():
@@ -3873,7 +3960,7 @@ def test_tech_notes():
 
 def test_every_error_is_noted_and_explained():
     c = client_for("ana@test.com", onboarded=False)
-    post(c, "/bienvenida", name="Ana", username="a b", country="ES")             # aviso a un usuario
+    post(c, "/bienvenida", acepto="1", name="Ana", username="a b", country="ES")             # aviso a un usuario
     c.get("/no-existe-esta-pagina")                                               # página que no existe
     c.get("/wp-login.php")                                                        # robots: no se apunta
     r = A.app.test_client().post("/api/error-navegador", json={"msg": "x is not a function", "page": "https://app.clipprofit.es/mis-clips",
@@ -3888,7 +3975,7 @@ def test_every_error_is_noted_and_explained():
     assert "no existe" in rows["pagina"].explain and "wp-login" not in rows["pagina"].path
     assert rows["navegador"].path == "/mis-clips" and "x is not a function" in rows["navegador"].explain
     assert "Tarea automática" in rows["tarea"].explain
-    post(c, "/bienvenida", name="Ana", username="a b", country="ES")             # el mismo aviso otra vez: suma, no repite
+    post(c, "/bienvenida", acepto="1", name="Ana", username="a b", country="ES")             # el mismo aviso otra vez: suma, no repite
     with A.app.app_context():
         assert A.ErrorLog.query.filter_by(kind="aviso").one().times == 2
     page = client_for("admin@test.com").get("/admin/errores?tipo=aviso").get_data(as_text=True)
@@ -3914,7 +4001,7 @@ def test_google_only_when_password_login_off(monkeypatch):
     assert "Continuar con Google" in page
     with c.session_transaction() as s:
         s["_csrf"] = "t"
-    r = c.post("/registro", data={"_csrf": "t", "name": "X", "email": "x@x.com", "password": "12345678"}, follow_redirects=True)
+    r = c.post("/registro", data={"_csrf": "t", "acepto": "1", "name": "X", "email": "x@x.com", "password": "12345678"}, follow_redirects=True)
     assert "solo se puede entrar con Google" in r.get_data(as_text=True)
     with A.app.app_context():
         assert A.User.query.filter_by(email="x@x.com").count() == 0
@@ -3927,7 +4014,7 @@ def test_new_account_must_finish_profile_first():
         r = c.get(path)
         assert r.status_code == 302 and "/bienvenida" in r.headers["Location"], path
     assert c.get("/bienvenida").status_code == 200 and c.get("/terminos").status_code == 200
-    post(c, "/bienvenida", name="Nueva", username="nueva", country="ES")
+    post(c, "/bienvenida", acepto="1", name="Nueva", username="nueva", country="ES")
     assert c.get("/ranking").status_code == 200
 
 
@@ -3943,6 +4030,25 @@ def test_book_call_tracks_plan_and_button():
         assert (l.plan, l.button) == ("Pro", "Precios")
     page = client_for("admin@test.com").get("/admin/solicitudes").get_data(as_text=True)
     assert "Reservas por plan" in page and "Plan: <b>Pro</b>" in page
+
+
+def test_booking_emails_every_admin(monkeypatch):
+    """Cada reserva de llamada manda un correo a cada admin que ve «Creadores interesados», a su propio correo (29 nov)."""
+    sent = _fake_resend(monkeypatch)
+    monkeypatch.setattr(A, "ADMIN_EMAILS", A.ADMIN_EMAILS | {"felipe@test.com"})
+    client_for("admin@test.com"); client_for("felipe@test.com"); client_for("clipper@test.com")
+    c = A.app.test_client()
+    with A.app.app_context():
+        at = A.book_slots()[0]
+    c.post("/reservar", data={"at": at.strftime("%Y-%m-%dT%H:%M"), "name": "Diego <b>", "phone": "+54 341 655 7477",
+                              "email": "diego@x.com", "brand": "Cen360.org", "tz": "America/Argentina/Cordoba"})
+    to = sorted(m["to"] if isinstance(m["to"], str) else m["to"][0] for m in sent)
+    assert to == ["admin@test.com", "felipe@test.com"]                       # los admins, no los clippers
+    m = sent[0]
+    assert "Llamada reservada: Diego" in m["subject"] and "hora de Argentina" in m["text"] and "+5434165574" in m["text"]
+    assert "Diego &lt;b&gt;" in m["html"] and "/admin/solicitudes" in m["html"]          # lo que escribe el creador va escapado
+    with A.app.app_context():
+        assert A.EmailLog.query.filter_by(kind="reserva").count() == 2
 
 
 def test_book_call_shows_creator_time_and_country():
@@ -4112,7 +4218,7 @@ def test_auto_notices_switches():
     assert admin.post("/admin/avisos/automaticos", data={"_csrf": "t", **on}, headers={"X-Requested-With": "fetch"}).status_code == 204
     make_campaign()
     a = client_for("nuevo@test.com", onboarded=False)
-    a.post("/bienvenida", data={"_csrf": "t", "name": "Nuevo Clipper", "username": "nuevo_clip", "country": "ES"})
+    a.post("/bienvenida", data={"_csrf": "t", "acepto": "1", "name": "Nuevo Clipper", "username": "nuevo_clip", "country": "ES"})
     with A.app.app_context():
         uid = A.User.query.filter_by(email="nuevo@test.com").one().id
         kinds = {n.kind for n in A.Notice.query.filter_by(user_id=uid).all()}
@@ -4159,7 +4265,7 @@ def test_register_with_email_must_confirm(monkeypatch):
     with c.session_transaction() as se:
         se["_csrf"] = "t"
     assert 'name="name"' not in c.get("/login?modo=registro").get_data(as_text=True)     # el nombre va en «Crea tu perfil»
-    r = c.post("/registro", data={"_csrf": "t", "email": "leo@test.com", "password": "una-clave-larga"})
+    r = c.post("/registro", data={"_csrf": "t", "acepto": "1", "email": "leo@test.com", "password": "una-clave-larga"})
     assert r.headers["Location"].endswith("/confirmar-correo")
     assert len(sent) == 1 and sent[0]["to"] == ["leo@test.com"] and "Confirmar mi correo" in sent[0]["html"]
     assert c.get("/campanas").headers["Location"].endswith("/confirmar-correo")          # sin confirmar, no entra
@@ -4181,7 +4287,7 @@ def test_confirm_link_on_phone_goes_to_profile(monkeypatch):
     c = A.app.test_client()
     with c.session_transaction() as se:
         se["_csrf"] = "t"
-    c.post("/registro", data={"_csrf": "t", "email": "movil@test.com", "password": "una-clave-larga"})
+    c.post("/registro", data={"_csrf": "t", "acepto": "1", "email": "movil@test.com", "password": "una-clave-larga"})
     path = "/" + re.search(r"https?://\S+/confirmar/\S+", sent[0]["text"]).group(0).split("/", 3)[3]
     phone = A.app.test_client()
     assert "/bienvenida" in phone.get(path).headers["Location"]
@@ -4505,7 +4611,7 @@ def test_audit_signup_and_recover_caps(monkeypatch):
         c = A.app.test_client()
         with c.session_transaction() as se:
             se["_csrf"] = "t"
-        r = c.post("/registro", data={"_csrf": "t", "email": f"bot{i}@test.com", "password": "una-clave-larga"}, follow_redirects=True)
+        r = c.post("/registro", data={"_csrf": "t", "acepto": "1", "email": f"bot{i}@test.com", "password": "una-clave-larga"}, follow_redirects=True)
     assert "muchas altas" in r.get_data(as_text=True)
     with A.app.app_context():
         assert A.User.query.filter(A.User.email.like("bot%")).count() == 2

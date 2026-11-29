@@ -34,6 +34,7 @@
         <span class="hint">Algunas campañas solo admiten ciertos países.</span></div>
       <div class="field" id="country-other"{% if form.country != 'OT' %} hidden{% endif %}><label for="country_other">¿En qué país vives?</label>
         <input id="country_other" name="country_other" maxlength="60" value="{{ form.country_other or '' }}" placeholder="Escribe tu país" autocomplete="country-name"{% if form.country == 'OT' %} required{% endif %}></div>
+      {% if ask_terms %}<label class="terms-ok"><input type="checkbox" name="acepto" value="1" required> <span>Soy mayor de 18 años, acepto los <a href="{{ url_for('terms') }}" target="_blank" rel="noopener">Términos y condiciones</a> y he leído la <a href="{{ url_for('privacy') }}" target="_blank" rel="noopener">Política de privacidad</a>.</span></label>{% endif %}
       <button class="btn onb-go">Empezar a clipear {{ icon("arrow") }}</button>
     </form>
   </main>

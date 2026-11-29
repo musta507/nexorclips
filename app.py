@@ -249,6 +249,7 @@ class User(UserMixin, db.Model):
     verified_handles = db.Column(db.String(1200), default="")   # sin uso (de una versión antigua); se puede borrar más adelante
     verify_code = db.Column(db.String(12), default="")           # código que el clipper pone en su bio para verificar sus cuentas
     accepted_terms_at = db.Column(db.DateTime, nullable=True)
+    terms_version = db.Column(db.String(12), default="")         # versión de los Términos que aceptó con la casilla (TERMS_VERSION)
     trusted = db.Column(db.Boolean, default=False)                # de confianza: sus clips se pueden aprobar solos
     country = db.Column(db.String(2), default="")
     country_other = db.Column(db.String(60), default="")       # si elige «Otro país», el que escribe
@@ -3248,6 +3249,11 @@ def run_daily_refresh(now=None):
             except Exception:  # noqa: BLE001
                 db.session.rollback()
                 log.exception("Fallo resumiendo el historial de vistas antiguo")
+            try:
+                purge_old_records()
+            except Exception:  # noqa: BLE001
+                db.session.rollback()
+                log.exception("Fallo borrando datos que han pasado su plazo")
     except Exception:  # noqa: BLE001
         db.session.rollback()
         log.exception("La lectura diaria falló (intento %s)", st["tries"])
@@ -3428,6 +3434,15 @@ def before():
             if request.method == "GET" and not request.path.startswith("/api/"):
                 return redirect(url_for("onboarding"))
     return None
+
+
+TERMS_NEEDED_MSG = "Para seguir, marca la casilla: tienes que aceptar los Términos y condiciones."
+
+
+def needs_terms(user):
+    """Le falta aceptar la versión vigente de los Términos (los admins no: son el equipo). Solo se pide al crear la cuenta
+    (registro con correo o «Crea tu perfil»); a quien ya tenía cuenta no se le vuelve a pedir (29 nov, Mustapha)."""
+    return bool(user and not getattr(user, "is_admin", False) and (user.terms_version or "") != TERMS_VERSION)
 
 
 ONBOARDING_FREE = {"onboarding", "logout", "static", "terms", "privacy", "legal_notice", "cookies_page", "health", "avatar",
@@ -3870,7 +3885,7 @@ def static_url(filename):
 
 @app.context_processor
 def inject_globals():
-    return {"csrf_token": csrf_token, "DARK_MODE": DARK_MODE, "REQUIRE_CREATOR": REQUIRE_CREATOR, "admin_can": admin_can, "legal_info": legal_info, "LEGAL_FIELDS": LEGAL_FIELDS, "site_verify": site_verify, "camp_admin_url": camp_admin_url, "is_tech": is_tech, "CLIPPER_WITHDRAW": CLIPPER_WITHDRAW, "storage_ready": storage_ready, "BACKUP_AT": BACKUP_AT, "staff_keys": staff_keys, "staff_home_url": staff_home_url, "bell_data": bell_data, "wallet_ready": wallet_ready, "ADMIN_ROLES": ADMIN_ROLES, "static_url": static_url, "APP_NAME": APP_NAME, "CUR": CURRENCY, "CUR_CODE": CURRENCY_CODE,
+    return {"csrf_token": csrf_token, "DARK_MODE": DARK_MODE, "REQUIRE_CREATOR": REQUIRE_CREATOR, "admin_can": admin_can, "legal_info": legal_info, "LEGAL_FIELDS": LEGAL_FIELDS, "LEGAL_UPDATED": LEGAL_UPDATED, "SENTRY_ON": bool(SENTRY_DSN), "site_verify": site_verify, "camp_admin_url": camp_admin_url, "is_tech": is_tech, "CLIPPER_WITHDRAW": CLIPPER_WITHDRAW, "storage_ready": storage_ready, "BACKUP_AT": BACKUP_AT, "staff_keys": staff_keys, "staff_home_url": staff_home_url, "bell_data": bell_data, "wallet_ready": wallet_ready, "ADMIN_ROLES": ADMIN_ROLES, "static_url": static_url, "APP_NAME": APP_NAME, "CUR": CURRENCY, "CUR_CODE": CURRENCY_CODE,
             "PLATFORMS": PLATFORMS, "cover_src": cover_src, "chan_icon": chan_icon, "cover_meta": cover_meta, "min_pay": min_pay, "MIN_WITHDRAW": MIN_WITHDRAW,
             "PAYOUT_METHODS": PAYOUT_METHODS, "PAYOUT_AVAILABLE": PAYOUT_AVAILABLE, "USDT_METHOD": USDT_METHOD, "WHOP_METHOD": WHOP_METHOD, "WHOP_CLIENT_ID": WHOP_CLIENT_ID, "WHOP_AUTO_MAX": WHOP_AUTO_MAX, "whop_enabled": whop_enabled, "account_verified": account_verified, "profile_url": profile_url, "CATEGORIES": CATEGORIES, "CATEGORY_ONE": CATEGORY_ONE,
             "LOGO_MAIN": LOGO_MAIN, "LOGO_SUB": LOGO_SUB, "SUPPORT_EMAIL": SUPPORT_EMAIL,
@@ -4030,7 +4045,7 @@ def sign_in(email, name, avatar="", sub=None, password_user=None):
     email = email.lower()
     user = password_user or (User.query.filter_by(google_sub=sub).first() if sub else None) or User.query.filter_by(email=email).first()
     if not user:
-        user = User(email=email, name=(name or email.split("@")[0])[:120], accepted_terms_at=datetime.utcnow())
+        user = User(email=email, name=(name or email.split("@")[0])[:120])     # los términos se aceptan con la casilla
         db.session.add(user)
         log.info("Nuevo usuario: %s", email)
     if sub and not user.google_sub and user.password_hash:
@@ -4040,8 +4055,6 @@ def sign_in(email, name, avatar="", sub=None, password_user=None):
         user.email_verified_at = datetime.utcnow()           # Google ya comprobó que el correo es suyo
     if not user.avatar_ver:                  # si subió su propia foto, no la cambiamos por la de Google
         user.avatar_url = (avatar or user.avatar_url or "")[:500]
-    if not user.accepted_terms_at:
-        user.accepted_terms_at = datetime.utcnow()
     if role_for(email) and password_user is None:   # el admin solo se activa entrando con Google, nunca con contraseña
         user.is_admin, user.admin_role = True, role_for(email)
     db.session.commit()
@@ -4104,7 +4117,7 @@ def mail_ready():
 MAIL_DAY_MAX = int(os.environ.get("MAIL_DAY_MAX", "100"))
 MAIL_MONTH_MAX = int(os.environ.get("MAIL_MONTH_MAX", "3000"))
 MAIL_RESERVE = int(os.environ.get("MAIL_RESERVE", "15"))
-MAIL_ESSENTIAL = {"confirmar", "recuperar"}
+MAIL_ESSENTIAL = {"confirmar", "recuperar", "reserva"}      # «reserva»: aviso al equipo de una llamada reservada
 
 
 def mail_counts(now=None):
@@ -4354,6 +4367,9 @@ def register():
     if len(password) < 8:
         flash("La contraseña tiene que tener al menos 8 caracteres.", "error")
         return back
+    if not request.form.get("acepto"):
+        flash(TERMS_NEEDED_MSG, "error")
+        return back
     if role_for(email):
         flash("Con este correo se entra con Google.", "error")
         return back
@@ -4365,7 +4381,8 @@ def register():
             User.created_at >= datetime.utcnow() - timedelta(hours=1)).count() >= SIGNUP_HOUR_MAX:   # podría confirmar
         flash("Ahora mismo hay muchas altas. Inténtalo en unos minutos o entra con Google.", "error")
         return back
-    user = User(email=email, name=name, password_hash=generate_password_hash(password), accepted_terms_at=datetime.utcnow())
+    user = User(email=email, name=name, password_hash=generate_password_hash(password), accepted_terms_at=datetime.utcnow(),
+                terms_version=TERMS_VERSION)
     db.session.add(user)
     db.session.commit()
     _login_fails.setdefault("reg:" + (request.remote_addr or ""), []).append(time.time())
@@ -4590,8 +4607,15 @@ def privacy():
     return render_template("legal_privacy.html")
 
 
-LEGAL_FIELDS = {"owner": "Titular (nombre y apellidos o empresa)", "nif": "NIF / CIF", "address": "Domicilio",
-                "email": "Correo de contacto legal", "registry": "Datos registrales (solo si es empresa)"}
+LEGAL_FIELDS = {"owner": "Titular (nombre y apellidos o empresa)", "trade_name": "Nombre comercial", "nif": "NIF",
+                "address": "Domicilio", "email": "Correo de contacto legal", "registry": "Datos registrales (solo si es empresa)"}
+# Titular de la plataforma (29 nov, Mustapha). Se pueden cambiar en Panel técnico → Datos; si un campo se deja vacío, vale este.
+LEGAL_DEFAULT = {"owner": "Daxia Normativas, S.L.", "trade_name": "ClipProfit Hispano", "nif": "B99277154",
+                 "address": "Calle Pedro María Ric, 21, bajo dcha., 50008 Zaragoza", "email": "marketing@daxia.es",
+                 "registry": "Registro Mercantil de Zaragoza, tomo 3772, libro 0, folio 116, hoja Z-50025"}
+# Versión de los Términos que acepta cada cuenta nueva con la casilla (se guarda en User.terms_version).
+TERMS_VERSION = "2026-11-29"
+LEGAL_UPDATED = "29 de noviembre de 2026"
 
 
 def legal_info():
@@ -4601,9 +4625,7 @@ def legal_info():
             d = json.loads(get_setting("legal_info", "") or "{}")
         except ValueError:
             d = {}
-        d = {k: (d.get(k) or "").strip() for k in LEGAL_FIELDS}
-        d["email"] = d["email"] or SUPPORT_EMAIL
-        return d
+        return {k: (d.get(k) or "").strip() or LEGAL_DEFAULT.get(k, "") for k in LEGAL_FIELDS}
     return ttl_cache("legal_info", 60, read)
 
 
@@ -5578,13 +5600,16 @@ def onboarding():
         problem = ("Escribe tu nombre." if len(name) < 2 else
                    username_problem(un, u.id) or
                    ("Elige tu país." if c not in COUNTRIES else
-                    "Escribe en qué país vives." if c == "OT" and len(other) < 2 else None))
+                    "Escribe en qué país vives." if c == "OT" and len(other) < 2 else
+                    TERMS_NEEDED_MSG if needs_terms(u) and not request.form.get("acepto") else None))
         if problem:
             session["onb_form"] = {"name": name, "username": un, "country": c, "country_other": other}
             flash(problem, "error")
             return redirect(url_for("onboarding"))
         u.name, u.username = name, un
         u.country, u.country_other = c, (other if c == "OT" else "")
+        if needs_terms(u):
+            u.accepted_terms_at, u.terms_version = datetime.utcnow(), TERMS_VERSION
         u.languages = "es"                       # todos publican en español: ya no se pregunta
         u.onboarded_at = datetime.utcnow()       # el cobro (Whop) se conecta luego en «Mi cuenta»
         session.pop("onb_form", None)
@@ -5595,7 +5620,7 @@ def onboarding():
         return redirect(url_for("index"))
     form = session.pop("onb_form", None) or {"name": u.name, "username": u.username or suggest_username(u),
                                              "country": u.country, "country_other": u.country_other}
-    return render_template("onboarding.html", form=form)
+    return render_template("onboarding.html", form=form, ask_terms=needs_terms(u))
 
 
 def process_avatar(file):
@@ -7876,7 +7901,7 @@ def load_demo(days=30, seed=7):
         handle = handle.encode("ascii", "ignore").decode() or f"clipper{i}"
         u = User(email=f"demo{i + 1}{DEMO_DOMAIN}", name=name, country=DEMO_COUNTRIES[i % len(DEMO_COUNTRIES)],
                  languages="es", created_at=now - timedelta(days=days + r.randint(1, 15), hours=r.randint(0, 23)),
-                 onboarded_at=now - timedelta(days=days), accepted_terms_at=now - timedelta(days=days),
+                 onboarded_at=now - timedelta(days=days), accepted_terms_at=now - timedelta(days=days), terms_version=TERMS_VERSION,
                  last_seen_at=now - timedelta(hours=r.randint(1, 70)), tiktok_handles=handle,
                  instagram_handles=handle if r.random() < .6 else "", youtube_handles=handle if r.random() < .35 else "",
                  trusted=r.random() < .2)
@@ -8269,6 +8294,7 @@ def delete_my_real_data(user):
             m.my_demo = True
         else:
             db.session.delete(m)
+    keep_payment_history(user, q["payouts"].all())
     for key in ("accounts", "waitlist", "payouts", "messages", "camp_messages", "notices", "lessons", "ignored", "tokens"):
         for row in q[key].all():
             db.session.delete(row)
@@ -10389,8 +10415,48 @@ def admin_clippers():
 LIST_PAGE = 50               # filas por tanda en las listas largas («Ver más»)
 
 
+PAYMENTS_KEEP_YEARS = 6        # historial de pagos de cuentas borradas: bloqueado este tiempo (art. 30 Código de Comercio)
+LEADS_KEEP_DAYS = 365           # reservas de llamada de creadores: se borran solas al año (política de privacidad)
+AUDIT_KEEP_YEARS = 2            # registro de actividad del equipo (puede llevar correos): 2 años (política de privacidad)
+
+
+def keep_payment_history(user, payouts=None):
+    """Antes de borrar la cuenta o los cobros de alguien, guarda su historial de pagos bloqueado (solo lo ve el técnico en
+    Actividad) durante PAYMENTS_KEEP_YEARS años, por obligaciones contables y fiscales (29 nov, política de privacidad)."""
+    rows = payouts if payouts is not None else Payout.query.filter_by(user_id=user.id).all()
+    rows = [p_ for p_ in rows if p_.status in ("pagado", "procesando", "solicitado")]
+    if not rows:
+        return
+    head = f"{user.name} · {user.email} · Whop @{user.whop_username or '-'} ({user.whop_user_id or '-'}) · "
+    items = [f"{(p_.paid_at or p_.created_at):%Y-%m-%d} {cents(p_.amount):.2f} {p_.status} camp#{p_.campaign_id or '-'}"
+             + (f" ref {p_.ext_id}" if p_.ext_id else "") for p_ in rows]
+    chunk = []
+    for it in items + [None]:                       # el registro admite 500 letras: en varias entradas si hace falta
+        if it is None or len(head) + len("; ".join(chunk + [it])) > 480:
+            if chunk:
+                audit("pagos_conservados", head + "; ".join(chunk))
+            chunk = []
+        if it is not None:
+            chunk.append(it)
+
+
+def purge_old_records(now=None):
+    """Plazos de la política de privacidad: reservas de llamada a los LEADS_KEEP_DAYS días, el registro de actividad a los
+    AUDIT_KEEP_YEARS años y el historial de pagos guardado de cuentas borradas a los PAYMENTS_KEEP_YEARS años."""
+    now = now or datetime.utcnow()
+    n = CampaignLead.query.filter(CampaignLead.created_at < now - timedelta(days=LEADS_KEEP_DAYS)).delete(synchronize_session=False)
+    n += AuditLog.query.filter(AuditLog.action == "pagos_conservados",
+                               AuditLog.created_at < now - timedelta(days=365 * PAYMENTS_KEEP_YEARS + 2)).delete(synchronize_session=False)
+    n += AuditLog.query.filter(AuditLog.action != "pagos_conservados",          # registro de actividad del equipo: 2 años
+                               AuditLog.created_at < now - timedelta(days=365 * AUDIT_KEEP_YEARS + 1)).delete(synchronize_session=False)
+    db.session.commit()
+    return n
+
+
 def delete_user_account(user):
-    """Borra un clipper y todo lo suyo. Lo que ganó vuelve al presupuesto de cada campaña."""
+    """Borra un clipper y todo lo suyo. Lo que ganó vuelve al presupuesto de cada campaña. Su historial de pagos queda
+    guardado aparte y bloqueado (keep_payment_history)."""
+    keep_payment_history(user)
     subs = Submission.query.filter_by(user_id=user.id).all()
     for s in subs:
         if s.earned and s.campaign:
@@ -10746,7 +10812,7 @@ def lesson_embed(lesson):
         return f"https://www.youtube-nocookie.com/embed/{vid}?enablejsapi=1&rel=0&origin={quote(origin, safe='')}" if vid else ""
     m = re.search(r"vimeo\.com/(?:video/)?(\d+)", u)
     if m:
-        return f"https://player.vimeo.com/video/{m.group(1)}"
+        return f"https://player.vimeo.com/video/{m.group(1)}?dnt=1"      # sin cookies de seguimiento de Vimeo
     return ""
 
 
@@ -12171,6 +12237,10 @@ def book_call():
                                         phone=phone[:30], meet_at=at, ip=ip, plan=form["plan"][:80], button=form["boton"][:80]))
             db.session.commit()
             log.info("Llamada reservada: %s", form["name"][:60])
+            try:
+                notify_team_booking(CampaignLead.query.filter_by(meet_at=at).order_by(CampaignLead.id.desc()).first())
+            except Exception:  # noqa: BLE001
+                log.exception("No se pudo avisar por correo de la reserva")
             done = at
     if request.method == "GET":                               # la landing puede decir el plan y el botón en la dirección
         form = {"plan": " ".join((request.args.get("plan") or "").split())[:80],
@@ -12354,6 +12424,34 @@ def lead_times(lead):
             theirs = t
     return {"spain": spain, "theirs": theirs, "place": place,
             "same": bool(lead.tz) and theirs is None and lead.tz not in ("Europe/Madrid", "Africa/Ceuta")}
+
+
+def notify_team_booking(lead):
+    """Llamada reservada: un correo a cada admin que ve «Creadores interesados», a su propio correo (29 nov, Mustapha).
+    Va por Resend como los demás correos (en segundo plano y dentro del tope del día). Devuelve a cuántos se mandó."""
+    if not lead or not mail_ready():
+        return 0
+    w = lead_times(lead)
+    sp = w["spain"]
+    when = f"{WEEKDAYS_ES[sp.weekday()]} {sp.day}/{sp.month} a las {sp:%H:%M} (hora de España)"
+    if w["theirs"]:
+        th = w["theirs"]
+        when += f"; para el creador, {th:%H:%M}" + (f" del {th.day}/{th.month}" if th.date() != sp.date() else "") + f", hora de {w['place']}"
+    elif w["place"]:
+        when += f"; el creador está en {w['place']}"
+    who = lead.name + (f" ({lead.brand})" if lead.brand and lead.brand != lead.name else "")
+    lines = [f"{who} ha reservado una llamada.", f"Cuándo: {when}.", f"WhatsApp: {lead.phone or '—'}", f"Correo: {lead.email or '—'}"]
+    lines += [x for x in (f"Presupuesto: {lead.budget}" if lead.budget else "", f"Enlace: {lead.link}" if lead.link else "",
+                          f"Plan: {lead.plan}" if lead.plan else "", f"Botón: {lead.button}" if lead.button else "") if x]
+    link = public_url("/admin/solicitudes")
+    subject = " ".join(f"Llamada reservada: {who[:60]} · {sp.day}/{sp.month} {sp:%H:%M}".split())
+    body = "\n".join(lines + ["", "Envíale el enlace de la llamada por WhatsApp desde el panel: " + link])
+    html = mail_html("Nueva llamada reservada", lines, ("Abrir Creadores interesados", link))
+    sent = 0
+    for u in User.query.filter_by(is_admin=True).order_by(User.id).all():
+        if u.email and not is_demo(u) and admin_can("admin_leads", u):
+            sent += bool(send_mail(u.email, subject, body, html=html, kind="reserva", user_id=u.id))
+    return sent
 
 
 @app.route("/admin/solicitudes/horario", methods=["POST"])

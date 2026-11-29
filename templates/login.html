@@ -22,6 +22,7 @@
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
         <div class="field"><label for="r-email">Correo</label><input id="r-email" name="email" type="email" value="{{ form_email }}" autocomplete="email" required></div>
         <div class="field"><label for="r-pass">Contraseña</label><input id="r-pass" name="password" type="password" autocomplete="new-password" minlength="8" required><span class="hint">Mínimo 8 caracteres.</span></div>
+        <label class="terms-ok"><input type="checkbox" name="acepto" value="1" required> <span>Soy mayor de 18 años, acepto los <a href="{{ url_for('terms') }}" target="_blank" rel="noopener">Términos y condiciones</a> y he leído la <a href="{{ url_for('privacy') }}" target="_blank" rel="noopener">Política de privacidad</a>.</span></label>
         <button class="btn accent block">Crear cuenta</button>
       </form>
       <p class="small muted" style="text-align:center">¿Ya tienes cuenta? <a href="{{ url_for('login') }}" style="text-decoration:underline;color:var(--ink)">Entra</a></p>
@@ -44,7 +45,7 @@
         </form>
       {% endif %}
       <p class="small muted">¿Eres creador? <a href="{{ url_for('launch') }}" style="text-decoration:underline;color:var(--ink-2)">Lanza una campaña</a></p>
-      <p class="legal">Al continuar, confirmas que eres mayor de 18 años y que aceptas los <a href="{{ url_for('terms') }}">términos del servicio</a> y la <a href="{{ url_for('privacy') }}">política de privacidad</a>.</p>
+      <p class="legal">Si es tu primera vez, antes de empezar te pediremos que aceptes los <a href="{{ url_for('terms') }}">Términos y condiciones</a>. Lee también la <a href="{{ url_for('privacy') }}">Política de privacidad</a>, la <a href="{{ url_for('cookies_page') }}">Política de cookies</a> y el <a href="{{ url_for('legal_notice') }}">Aviso legal</a>.</p>
     </div>
   </main>
 </body>

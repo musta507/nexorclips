@@ -1,34 +1,59 @@
 {% extends "_plain.html" %}
 {% block title %}Aviso legal · {{ APP_NAME }}{% endblock %}
 {% block content %}
+{% set web = (BASE_URL or request.host_url)|replace("https://", "")|replace("http://", "")|trim("/") %}
 <article class="legal-doc">
   <h1>Aviso legal</h1>
-  <p class="muted">Última actualización: {{ YEAR }}</p>
+  <p class="muted">Última actualización: {{ LEGAL_UPDATED }}</p>
 
-  <h2>Quién está detrás de {{ APP_NAME }}</h2>
-  <p>En cumplimiento de la Ley 34/2002 de Servicios de la Sociedad de la Información y de Comercio Electrónico (LSSI-CE), estos son los datos del titular de esta web:</p>
+  <h2>1. Titular de la web</h2>
+  <p>En cumplimiento del artículo 10 de la Ley 34/2002, de 11 de julio, de Servicios de la Sociedad de la Información y de Comercio Electrónico (LSSI-CE), estos son los datos del titular de esta web:</p>
   <ul>
-    <li><b>Titular:</b> {{ li.owner or "—" }}</li>
-    <li><b>NIF / CIF:</b> {{ li.nif or "—" }}</li>
-    <li><b>Domicilio:</b> {{ li.address or "—" }}</li>
-    {% if li.email %}<li><b>Correo:</b> <span class="selectable">{{ li.email }}</span></li>{% endif %}
+    <li><b>Titular:</b> {{ li.owner }}</li>
+    {% if li.trade_name %}<li><b>Nombre comercial:</b> {{ li.trade_name }}</li>{% endif %}
+    <li><b>NIF:</b> {{ li.nif }}</li>
+    <li><b>Domicilio:</b> {{ li.address }}</li>
+    <li><b>Correo electrónico:</b> <span class="selectable">{{ li.email }}</span></li>
     {% if li.registry %}<li><b>Datos registrales:</b> {{ li.registry }}</li>{% endif %}
-    <li><b>Web:</b> {{ (BASE_URL or request.host_url)|replace("https://", "")|replace("http://", "")|trim("/") }}</li>
+    <li><b>Web:</b> {{ web }}</li>
+  </ul>
+  <p>La actividad de la web no está sujeta a autorización administrativa previa ni se ejerce como profesión regulada.</p>
+
+  <h2>2. Objeto</h2>
+  <p>Este aviso regula el acceso y el uso de la web {{ web }} ({{ APP_NAME }}), una plataforma que pone en contacto a creadores de contenido que lanzan campañas con personas (clippers) que publican clips de esas campañas en sus propias redes sociales y cobran según las visualizaciones que consiguen.</p>
+  <p>Quien navega por la web tiene la condición de usuario y acepta este aviso. Quien se registra como clipper acepta además los <a class="link" href="{{ url_for('terms') }}">Términos y condiciones</a>, que prevalecen sobre este aviso en lo que regulen de forma específica.</p>
+
+  <h2>3. Condiciones de uso</h2>
+  <p>El usuario se compromete a usar la web de forma lícita, de buena fe y conforme a este aviso. En particular, no puede:</p>
+  <ul>
+    <li>Usarla con fines ilícitos, fraudulentos o que dañen a {{ APP_NAME }}, a los creadores o a otros usuarios.</li>
+    <li>Acceder o intentar acceder a cuentas, datos o zonas para las que no tiene permiso.</li>
+    <li>Introducir virus o cualquier código dañino, o hacer cosas que puedan saturar, inutilizar o dañar los servidores.</li>
+    <li>Extraer de forma masiva o automatizada contenidos o datos de la web sin autorización.</li>
+    <li>Dar datos falsos o suplantar a otra persona.</li>
+  </ul>
+  <p>El usuario es responsable de guardar en secreto sus medios de acceso y de lo que se haga con su cuenta. El titular puede suspender o retirar el acceso a quien incumpla estas condiciones.</p>
+
+  <h2>4. Propiedad intelectual e industrial</h2>
+  <p>El diseño, el código, los textos, los gráficos, el logotipo y el nombre comercial {{ li.trade_name or APP_NAME }} son de {{ li.owner }} o se usan con permiso de sus titulares, y están protegidos por el Real Decreto Legislativo 1/1996 (Ley de Propiedad Intelectual) y la normativa de propiedad industrial. No se pueden reproducir, distribuir, transformar ni comunicar públicamente sin autorización por escrito, salvo para el uso normal de la web.</p>
+  <p>Los vídeos, sonidos, imágenes y marcas de cada campaña pertenecen a su creador, y los clips, a quien los publica. Los nombres y logotipos de TikTok, Instagram, YouTube, Facebook, Whop y otros servicios son marcas de sus dueños y solo se usan para identificarlos.</p>
+  <p>Si crees que algún contenido de la web infringe tus derechos, escríbenos a <span class="selectable">{{ li.email }}</span> indicando cuál es y por qué. Lo revisaremos y, si procede, lo retiraremos.</p>
+
+  <h2>5. Responsabilidad</h2>
+  <ul>
+    <li><b>Disponibilidad:</b> intentamos que la web funcione siempre, pero puede haber cortes por mantenimiento, fallos técnicos o causas ajenas, de los que no respondemos salvo dolo o culpa grave.</li>
+    <li><b>Información de terceros:</b> las vistas y demás cifras de los clips salen de las redes sociales y pueden tener retrasos o errores que no dependen de nosotros. Cuando los detectamos, los corregimos.</li>
+    <li><b>Contenido de los usuarios:</b> cada usuario responde de lo que publica en sus redes y de lo que envía a la web. Conforme al artículo 16 de la LSSI-CE, el titular no responde de esos contenidos mientras no tenga conocimiento efectivo de que son ilícitos; en cuanto lo tenga, los retirará con diligencia.</li>
+    <li><b>Enlaces:</b> la web enlaza a otras (redes sociales, Whop, Google…). Conforme al artículo 17 de la LSSI-CE, no respondemos de sus contenidos ni de sus políticas, salvo conocimiento efectivo de su ilicitud.</li>
   </ul>
 
-  <h2>Qué es {{ APP_NAME }}</h2>
-  <p>Una plataforma que conecta a creadores de contenido que lanzan campañas con personas que publican clips de esas campañas en sus propias redes y cobran por las vistas que consiguen. Las condiciones de uso están en los <a class="link" href="{{ url_for('terms') }}">términos del servicio</a>.</p>
+  <h2>6. Datos personales y cookies</h2>
+  <p>Cómo tratamos los datos personales está en la <a class="link" href="{{ url_for('privacy') }}">Política de privacidad</a>, y qué cookies usamos, en la <a class="link" href="{{ url_for('cookies_page') }}">Política de cookies</a>.</p>
 
-  <h2>Propiedad intelectual</h2>
-  <p>El diseño, los textos, el logotipo y el código de la web pertenecen a su titular o se usan con permiso. Los vídeos, portadas y marcas de cada campaña pertenecen a sus creadores, y los de TikTok, Instagram y YouTube a sus dueños. No se pueden copiar ni usar con otros fines sin permiso.</p>
+  <h2>7. Ley aplicable y juzgados</h2>
+  <p>Este aviso se rige por la ley española. Para cualquier conflicto, si eres consumidor, son competentes los juzgados de tu domicilio; en los demás casos, las partes se someten a los juzgados y tribunales de Zaragoza.</p>
 
-  <h2>Responsabilidad</h2>
-  <p>Intentamos que la web funcione siempre y que la información sea correcta, pero puede haber cortes o errores puntuales, sobre todo en las cifras que dan las redes sociales. No respondemos del contenido que publican los usuarios en sus redes ni de las webs de terceros a las que enlazamos.</p>
-
-  <h2>Datos personales y cookies</h2>
-  <p>Cómo tratamos tus datos está en la <a class="link" href="{{ url_for('privacy') }}">política de privacidad</a>, y qué cookies usamos, en la <a class="link" href="{{ url_for('cookies_page') }}">política de cookies</a>.</p>
-
-  <h2>Ley aplicable</h2>
-  <p>Este aviso se rige por la ley española. Para cualquier conflicto, si eres consumidor, son competentes los juzgados de tu domicilio.</p>
+  <h2>8. Contacto</h2>
+  <p>Para cualquier cuestión sobre esta web, escríbenos a <span class="selectable">{{ li.email }}</span>{% if li.address %} o por correo postal a {{ li.owner }}, {{ li.address }}{% endif %}.</p>
 </article>
 {% endblock %}

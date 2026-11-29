@@ -1,46 +1,100 @@
 {% extends "_plain.html" %}
-{% block title %}Términos del servicio · {{ APP_NAME }}{% endblock %}
+{% block title %}Términos y condiciones · {{ APP_NAME }}{% endblock %}
 {% block content %}
+{% set li = legal_info() %}
 <article class="legal-doc">
-  <h1>Términos del servicio</h1>
-  <p class="muted">Última actualización: {{ YEAR }}</p>
+  <h1>Términos y condiciones para clippers</h1>
+  <p class="muted">Última actualización: {{ LEGAL_UPDATED }}</p>
 
-  <h2>1. Qué es {{ APP_NAME }}</h2>
-  <p>{{ APP_NAME }} es una plataforma que conecta a creadores de contenido que lanzan campañas con personas ("clippers") que crean y publican vídeos cortos para esas campañas. Los clippers cobran según las vistas que consiguen sus vídeos, con las condiciones de cada campaña.</p>
+  <h2>1. Quiénes somos y qué aceptas</h2>
+  <p>{{ APP_NAME }} es una plataforma de {{ li.owner }} (NIF {{ li.nif }}, {{ li.address }}; <span class="selectable">{{ li.email }}</span>). Sus datos completos están en el <a class="link" href="{{ url_for('legal_notice') }}">Aviso legal</a>.</p>
+  <p>Estos términos regulan el uso de la plataforma por los clippers: las personas que publican clips de las campañas en sus redes sociales y cobran según las visualizaciones que consiguen. Los aceptas al crear tu cuenta marcando la casilla correspondiente. Guardamos la fecha en que los aceptas, y la versión vigente está siempre en esta página, que puedes guardar o imprimir. El contrato se celebra en español. Antes de aceptar puedes revisar y corregir los datos que nos das.</p>
+  <p>Cómo tratamos tus datos está en la <a class="link" href="{{ url_for('privacy') }}">Política de privacidad</a>.</p>
 
-  <h2>2. Quién puede usarla</h2>
-  <p>Debes ser mayor de 18 años y entrar con tu propia cuenta (de Google o con tu correo). Solo puedes tener una cuenta en {{ APP_NAME }}. Las cuentas de TikTok, Instagram o YouTube que vincules tienen que ser tuyas o estar bajo tu control.</p>
-
-  <p>Si conectas tu cuenta de YouTube, aceptas también las <a class="link" href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">Condiciones del Servicio de YouTube</a>. Si conectas TikTok o Instagram, sigues sujeto a las condiciones de esas redes. Qué leemos de cada red y cómo retirarnos el permiso está en la <a class="link" href="{{ url_for('privacy') }}#redes">política de privacidad</a>.</p>
-
-  <h2>3. Cómo se gana dinero</h2>
+  <h2>2. Qué hace {{ APP_NAME }} y qué no</h2>
   <ul>
-    <li>Cada campaña indica cuánto paga por cada 1.000 vistas, el pago mínimo y máximo por clip y el presupuesto total.</li>
-    <li>Las vistas se leen automáticamente de la plataforma donde está publicado el vídeo {% if REFRESH_DAYS %}durante los primeros {{ REFRESH_DAYS }} días desde que lo envías{% else %}hasta que termina la campaña{% endif %}.</li>
-    <li>Solo cuentan los clips aprobados. Revisamos que cumplan las reglas de la campaña cuando llegan al pago mínimo; para revisarlos guardamos una copia temporal del vídeo.</li>
-    <li>El presupuesto de cada campaña se reparte por orden hasta agotarse. Cuando se agota, la campaña se cierra y los clips no suman más dinero.</li>
-    <li>Lo que ya has ganado en un clip aprobado no baja, salvo que detectemos fraude o un incumplimiento de estas normas.</li>
+    <li>Ponemos en contacto a creadores de contenido, que lanzan campañas y ponen el dinero, con clippers que publican clips para esas campañas.</li>
+    <li>Leemos las vistas de los clips, calculamos lo que corresponde a cada clipper según las reglas de cada campaña, revisamos los clips y ordenamos los pagos.</li>
+    <li>El dinero de cada campaña lo pone su creador y te llega <b>directamente desde la cuenta de Whop del creador a la tuya</b>. {{ APP_NAME }} no guarda ese dinero en ningún momento.</li>
+    <li>No somos tu empleador ni tu cliente: participas por tu cuenta, de forma independiente, eliges libremente en qué campañas participas y cuándo publicas, y no hay entre nosotros ninguna relación laboral.</li>
   </ul>
 
-  <h2>4. Retiros</h2>
-  <p>{% if CLIPPER_WITHDRAW %}Lo que ganas en una campaña se puede retirar cuando esa campaña termina. Los retiros se envían a tu cuenta de Whop al momento, con un mínimo de {{ MIN_WITHDRAW|money }} por retiro; para cobrar necesitas conectar tu usuario de Whop en «Mi cuenta».{% else %}Lo que ganas en una campaña se paga cuando esa campaña termina: el equipo revisa los clips y envía lo ganado a tu cuenta de Whop (mínimo {{ MIN_WITHDRAW|money }}). Para cobrar necesitas conectar tu Whop en «Mi cuenta»; si aún no lo tienes, tu dinero queda guardado hasta que lo conectes.{% endif %} Las comisiones de Whop pueden descontarse del importe. Eres responsable de declarar tus ingresos según las leyes fiscales de tu país.</p>
-
-  <h2>5. Qué no está permitido</h2>
+  <h2>3. Requisitos para usar la plataforma</h2>
   <ul>
-    <li>Comprar vistas, usar bots o cualquier forma de inflar las estadísticas.</li>
-    <li>Enviar vídeos de cuentas que no son tuyas o contenido que no tienes derecho a publicar.</li>
-    <li>Contenido engañoso, ofensivo, ilegal o que incumpla las normas de TikTok, Instagram o YouTube.</li>
-    <li>Borrar o poner privado un vídeo para volver a enviarlo, o enviar el mismo vídeo varias veces.</li>
+    <li>Ser mayor de 18 años.</li>
+    <li>Tener una sola cuenta en {{ APP_NAME }}, a tu nombre y con datos verdaderos.</li>
+    <li>Que las cuentas de redes sociales que añadas sean tuyas o estén bajo tu control, y demostrarlo con el código en la bio o conectándolas.</li>
+    <li>Cumplir las normas de cada red social y las de cada campaña.</li>
   </ul>
-  <p>Si detectamos alguna de estas prácticas podemos rechazar los clips, retirar las ganancias asociadas y suspender la cuenta.</p>
+  <p>Si conectas tu cuenta de YouTube, aceptas también las <a class="link" href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">Condiciones del Servicio de YouTube</a>. Si conectas TikTok, Instagram o Facebook, sigues sujeto a las condiciones de esas redes.</p>
 
-  <h2>6. Cuentas suspendidas</h2>
-  <p>Podemos suspender una cuenta que incumpla estos términos. Si crees que ha sido un error, puedes escribirnos y revisaremos el caso.</p>
+  <h2>4. Cómo funcionan las campañas</h2>
+  <ul>
+    <li>Cada campaña muestra sus condiciones: cuánto paga por las vistas en cada red, el pago mínimo y el máximo por clip, el presupuesto total, las reglas del contenido y, si los tiene, los países admitidos, las plazas, cuántos días cuentan las vistas de cada clip y el plazo para llegar al mínimo. Esas condiciones forman parte de estos términos para esa campaña.</li>
+    <li>Para participar pides unirte y añades la cuenta con la que vas a publicar. El equipo acepta o rechaza la solicitud.</li>
+    <li>Cada cuenta que añades a una campaña es de esa campaña: los vídeos que publiques en ella después de entrar se detectan solos y cuentan como clips de esa campaña. También puedes enviar un clip con su enlace.</li>
+    <li>El equipo revisa los clips (en general, cuando llegan al pago mínimo) y puede rechazar los que no cumplan las reglas de la campaña, explicando el motivo. Si no estás de acuerdo, puedes apelar desde Mis clips.</li>
+    <li>Cuando un clip llega al pago mínimo, te pedimos una grabación de las estadísticas de ese vídeo en tu red, para comprobar que las vistas son reales. Si no la envías, el clip no se aprueba.</li>
+  </ul>
 
-  <h2>7. Cambios</h2>
-  <p>Podemos actualizar estos términos. Si el cambio es importante, lo avisaremos dentro de la plataforma. Seguir usándola implica aceptar la versión vigente.</p>
+  <h2>5. Cómo se calcula lo que ganas</h2>
+  <ul>
+    <li>Las vistas se leen automáticamente de la red donde está publicado el clip, en general una vez al día{% if REFRESH_DAYS %}, durante los primeros {{ REFRESH_DAYS }} días desde que lo envías{% endif %}. Cuentan las vistas que da la propia red.</li>
+    <li>Lo que vale un clip es: vistas × la tarifa de su red en esa campaña. Si no llega al pago mínimo de la campaña, vale 0; si pasa del máximo por clip, se queda en el máximo.</li>
+    <li>Solo cobran los clips aprobados. Las cifras que ves antes de la aprobación son una estimación.</li>
+    <li>El presupuesto de cada campaña se reparte por orden de envío de los clips hasta que se agota. Cuando se agota, la campaña se cierra y los clips dejan de sumar dinero.</li>
+    <li>Si la campaña lo indica, las vistas solo cuentan durante un número de días desde que envías el clip, y un clip que no llega al mínimo en el plazo marcado se rechaza solo.</li>
+    <li>Si borras el vídeo o lo pones en privado, deja de sumar vistas.</li>
+    <li>Lo que ya has ganado en un clip aprobado no baja, salvo fraude, incumplimiento de estos términos o un error evidente en las cifras de la red, que corregiremos avisándote.</li>
+  </ul>
 
-  <h2>8. Contacto</h2>
-  <p>{% if SUPPORT_EMAIL %}Para cualquier duda escríbenos a <span class="selectable">{{ SUPPORT_EMAIL }}</span>.{% else %}Para cualquier duda, contacta con el equipo de {{ APP_NAME }}.{% endif %}</p>
+  <h2>6. Cuándo y cómo cobras</h2>
+  <ul>
+    {% if CLIPPER_WITHDRAW %}<li>Lo que ganas en una campaña lo puedes retirar cuando esa campaña termina, desde Ganancias.</li>
+    {% else %}<li>Lo que ganas en una campaña se paga cuando la campaña termina: el equipo revisa los clips y envía los pagos. No tienes que pedirlo.</li>{% endif %}
+    <li>Los pagos se hacen solo por <b>Whop</b>, {{ "en dólares estadounidenses" if CUR_CODE == "USD" else "en " ~ CUR_CODE }}, desde la cuenta de Whop del creador de la campaña a la tuya.</li>
+    <li>Para cobrar necesitas tener conectada tu cuenta de Whop en Ajustes → Cobros. Whop puede pedirte que verifiques tu identidad: es un requisito suyo, y sin él no podrás recibir pagos. Si aún no tienes Whop conectado, tu dinero queda guardado hasta que lo conectes.</li>
+    <li>El pago mínimo es de {{ MIN_WITHDRAW|money }}. Whop puede descontar sus comisiones del importe.</li>
+    <li>Los pagos dependen de que el creador tenga saldo suficiente en su Whop. Si no lo tiene, el pago queda pendiente (lo verás en Ganancias como «Por cobrar») hasta que lo tenga.</li>
+    <li>Podemos retener un pago mientras revisamos un posible fraude, el tiempo imprescindible para comprobarlo.</li>
+  </ul>
+
+  <h2>7. Vistas falsas y fraude</h2>
+  <p>Está prohibido, y es motivo de rechazo de los clips y de cierre de la cuenta:</p>
+  <ul>
+    <li>Comprar vistas, me gusta o seguidores, usar bots, granjas de dispositivos o cualquier sistema que infle las cifras de forma artificial.</li>
+    <li>Enviar vídeos de cuentas que no son tuyas, o tener varias cuentas en {{ APP_NAME }}.</li>
+    <li>Publicar contenido robado o que no tienes derecho a usar, o reenviar como nuevo un vídeo ya enviado (también borrándolo o poniéndolo en privado para volver a subirlo).</li>
+    <li>Manipular o falsear la grabación de estadísticas o cualquier dato que nos envíes.</li>
+    <li>Publicar contenido engañoso, ofensivo, ilegal o que incumpla las normas de la red social o de la campaña.</li>
+  </ul>
+  <p>La web marca de forma automática las señales de posible fraude, y una persona del equipo las revisa antes de decidir. Si detectamos fraude o un incumplimiento, podemos rechazar los clips afectados, anular lo ganado con ellos, reclamarte lo cobrado indebidamente, suspender o cerrar tu cuenta e informar al creador y, si es delito, a las autoridades. Siempre puedes explicarte y pedir que revisemos la decisión escribiendo a soporte.</p>
+
+  <h2>8. Tu contenido</h2>
+  <p>Eres responsable de lo que publicas en tus redes y de tener los derechos necesarios. Solo puedes usar el material de la campaña (vídeos, sonidos, imágenes y marcas del creador) para esa campaña y como indiquen sus reglas.</p>
+  <p>Nos autorizas, a nosotros y al creador de la campaña, a mostrar gratis los enlaces, las portadas y las cifras de tus clips dentro de la plataforma y en los informes de la campaña, sin que eso te quite ningún derecho sobre ellos.</p>
+
+  <h2>9. Impuestos</h2>
+  <p>Eres el único responsable de declarar lo que cobras y de pagar los impuestos y cotizaciones que te correspondan según las leyes de tu país (en España, por ejemplo, en tu declaración de la renta y, si procede, dándote de alta como autónomo). {{ APP_NAME }} no te practica retenciones.</p>
+  <p>Si la ley nos obliga a informar a la Agencia Tributaria de lo que cobran los usuarios de la plataforma, te pediremos los datos fiscales que exija (como tu NIF, domicilio y fecha de nacimiento) y se los comunicaremos. Si no nos los das, podremos dejar en suspenso los pagos hasta que lo hagas, en la medida en que la ley lo permita.</p>
+
+  <h2>10. Tu cuenta</h2>
+  <ul>
+    <li>Eres responsable de lo que se haga con tu cuenta. Avísanos si crees que alguien ha entrado en ella.</li>
+    <li>Podemos suspender o cerrar una cuenta que incumpla estos términos. Si crees que ha sido un error, escríbenos y revisaremos el caso.</li>
+    <li>Puedes dejar de usar la plataforma cuando quieras y pedirnos que borremos tu cuenta por el chat de soporte o en <span class="selectable">{{ li.email }}</span>. Si te queda dinero por cobrar de clips aprobados, te lo pagaremos antes según estas reglas.</li>
+  </ul>
+
+  <h2>11. Responsabilidad</h2>
+  <p>No garantizamos que vayas a ganar una cantidad concreta ni que siempre haya campañas abiertas. No respondemos de los cambios o fallos de las redes sociales o de Whop, ni del contenido que publican los usuarios. Nada de lo anterior limita nuestra responsabilidad por dolo o culpa grave ni los derechos que te dé la ley.</p>
+
+  <h2>12. Cambios en estos términos</h2>
+  <p>Podemos cambiar estos términos, por ejemplo por cambios legales o en el funcionamiento de la plataforma. Si el cambio es importante, te lo avisaremos dentro de la plataforma antes de que se aplique; si no estás de acuerdo, puedes cerrar tu cuenta.</p>
+
+  <h2>13. Ley aplicable y juzgados</h2>
+  <p>Estos términos se rigen por la ley española. Para cualquier conflicto, si eres consumidor, son competentes los juzgados de tu domicilio; en los demás casos, los juzgados y tribunales de Zaragoza.</p>
+
+  <h2>14. Contacto</h2>
+  <p>Para cualquier duda sobre estos términos, escríbenos por el chat de soporte de la web o a <span class="selectable">{{ li.email }}</span>.</p>
 </article>
 {% endblock %}

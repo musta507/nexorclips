@@ -504,6 +504,11 @@ details.answers[open] summary::before{content:"▾ "}
 .auth-points li{display:flex;gap:10px;align-items:flex-start}
 .auth-points li::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--ink);margin-top:7px}
 .legal{font-size:12px;color:var(--muted);line-height:1.6}
+/* Casilla de aceptación de los Términos (registro con correo y «Crea tu perfil»; 29 nov) */
+.terms-ok{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45;color:var(--ink-2);cursor:pointer;text-align:left}
+.terms-ok input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--ac)}
+.terms-ok a{color:var(--ink);text-decoration:underline}
+.legal-doc td code{white-space:nowrap}
 .or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 .path-tag{font-size:14px;font-weight:600;color:var(--ink)}
