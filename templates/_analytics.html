@@ -47,13 +47,13 @@
     <div class="card an-bars">
       <h3>Visualizaciones</h3>
       {% for p in an.by_platform %}
-      <div class="an-bar"><span class="an-fill" style="width:{{ (p.views / totv * 60)|round(1) if totv else 0 }}%"></span><span class="an-name">{{ icon(p.key) }} {{ p.name }}</span><b class="tnum">{{ p.views|short }}</b></div>
+      <div class="an-bar"><span class="an-fill" style="width:{{ (p.views / totv * 60)|round(1) if totv else 0 }}%"></span><span class="an-name" title="{{ p.name }}">{{ icon(p.key) }} <span class="an-nt">{{ p.name }}</span></span><b class="tnum">{{ p.views|short }}</b></div>
       {% endfor %}
     </div>
     <div class="card an-bars">
       <h3>Publicaciones</h3>
       {% for p in an.by_platform %}
-      <div class="an-bar"><span class="an-fill" style="width:{{ (p.posts / totp * 60)|round(1) if totp else 0 }}%"></span><span class="an-name">{{ icon(p.key) }} {{ p.name }}</span><b class="tnum">{{ p.posts|num }}</b></div>
+      <div class="an-bar"><span class="an-fill" style="width:{{ (p.posts / totp * 60)|round(1) if totp else 0 }}%"></span><span class="an-name" title="{{ p.name }}">{{ icon(p.key) }} <span class="an-nt">{{ p.name }}</span></span><b class="tnum">{{ p.posts|num }}</b></div>
       {% endfor %}
     </div>
   </div>

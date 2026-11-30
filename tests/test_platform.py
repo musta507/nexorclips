@@ -4873,3 +4873,25 @@ def test_reopen_finished_campaign_without_paying(monkeypatch):
     with A.app.app_context():
         rows = A.campaign_pay_rows(A.db.session.get(A.Campaign, cid))
         assert rows[0]["owed"] == 10
+
+
+def test_campaign_analytics_without_clips_is_a_flat_chart():
+    cid = make_campaign(budget=5000)
+    with A.app.app_context():
+        an = A.campaign_analytics(get(A.Campaign, cid))
+        assert len(an["series"]["labels"]) == 30 and set(an["series"]["cumulative"]["views"]) == {0}
+
+
+def test_mobile_compact_markup():
+    """Móvil compacto (30 nov): cabecera de campaña en una línea (flecha y ojo), estructura de canales plegable,
+    nombre de red en las barras para lectores de pantalla y textos cortos para el móvil."""
+    cid = make_campaign()
+    admin = client_for("admin@test.com")
+    page = admin.get(f"/admin/campana/{cid}/clippers").get_data(as_text=True)
+    assert 'class="cn-up"' in page and "cn-view" in page and "cn-back" in page
+    page = admin.get(f"/admin/campana/{cid}/canales").get_data(as_text=True)
+    assert "data-xb-fold" in page and '<aside class="xb-side"' in page          # con un canal abierto, la estructura va plegada
+    page = admin.get(f"/admin/campana/{cid}").get_data(as_text=True)
+    assert 'class="an-nt"' in page
+    page = admin.get("/admin/errores").get_data(as_text=True)
+    assert page.count("<!doctype") <= 1

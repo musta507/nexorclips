@@ -2516,3 +2516,88 @@ document.addEventListener("close", function (e) {           // al cerrar, la pr�
     document.querySelectorAll("details.xb-menu[open]").forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute("open"); });
   });
 })();
+
+/* Móvil compacto: en las tablas-tarjeta, los datos largos ocupan 2 o 3 columnas de la rejilla (style.css, «Móvil compacto») */
+(function () {
+  function anchos() {
+    if (window.innerWidth > 640) return;
+    document.querySelectorAll("table.rt:not(.mc-mine):not(.cl-clips) tbody tr > td[data-label]:not(:first-child):not(.td-ic):not([data-label=''])").forEach(function (td) {
+      td.classList.remove("rt-w2", "rt-w3");
+      var n = td.textContent.replace(/\s+/g, " ").trim().length + 2 * td.querySelectorAll("svg, .avatar, .chip").length;
+      var ctrls = td.querySelectorAll(".btn, input:not([type=hidden]), select, textarea").length;
+      if (ctrls > 1 || n > 26) td.classList.add("rt-w3");
+      else if (n > 12 || ctrls === 1) td.classList.add("rt-w2");
+    });
+  }
+  document.addEventListener("turbo:load", anchos);
+  document.addEventListener("turbo:frame-load", anchos);
+  var t; window.addEventListener("resize", function () { clearTimeout(t); t = setTimeout(anchos, 150); });
+})();
+
+/* Barras de pestañas que no caben (móvil): la pestaña elegida se ve entera y los bordes se difuminan
+   donde quedan más pestañas a un lado (clases ov-l / ov-r) */
+(function () {
+  function marca(bar) {
+    var max = bar.scrollWidth - bar.clientWidth;
+    bar.classList.toggle("ov-l", max > 2 && bar.scrollLeft > 2);
+    bar.classList.toggle("ov-r", max > 2 && bar.scrollLeft < max - 2);
+  }
+  function barras() {
+    document.querySelectorAll(".seg, .sortbar, .an-tg, .tl").forEach(function (bar) {
+      if (bar.scrollWidth <= bar.clientWidth + 2) { bar.classList.remove("ov-l", "ov-r"); return; }
+      var on = bar.querySelector(".on, [aria-current=page], [aria-selected=true]");
+      if (on && !bar.dataset.ovDone) {
+        var l = on.getBoundingClientRect().left - bar.getBoundingClientRect().left + bar.scrollLeft;
+        if (l < bar.scrollLeft || l + on.offsetWidth > bar.scrollLeft + bar.clientWidth)
+          bar.scrollLeft = Math.max(0, l - (bar.clientWidth - on.offsetWidth) / 2);
+      }
+      bar.dataset.ovDone = "1";
+      if (!bar.dataset.ovOn) { bar.dataset.ovOn = "1"; bar.addEventListener("scroll", function () { marca(bar); }, { passive: true }); }
+      marca(bar);
+    });
+  }
+  document.addEventListener("turbo:load", barras);
+  document.addEventListener("turbo:frame-load", barras);
+  document.addEventListener("turbo:before-cache", function () { document.querySelectorAll("[data-ov-done]").forEach(function (b) { delete b.dataset.ovDone; }); });
+  var t; window.addEventListener("resize", function () { clearTimeout(t); t = setTimeout(barras, 150); });
+})();
+
+/* Canales (panel) en el móvil: la estructura del hub va plegada y se abre con «Ver canales» */
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-xb-fold]");
+  if (!b) return;
+  var side = b.closest(".xb-side");
+  var open = side.classList.toggle("open");
+  b.setAttribute("aria-expanded", open ? "true" : "false");
+});
+
+/* Móvil: el botón redondo del chat se aparta al bajar por la página (no tapa cifras ni botones) y vuelve al subir */
+(function () {
+  var lastY = window.scrollY, ticking = false;
+  window.addEventListener("scroll", function () {
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(function () {
+      ticking = false;
+      var y = window.scrollY, fab = document.getElementById("chat-fab");
+      if (!fab || window.innerWidth > 640 || fab.getAttribute("aria-expanded") === "true") { lastY = y; return; }
+      if (y > lastY + 6 && y > 80) fab.classList.add("fab-away");
+      else if (y < lastY - 6 || y < 80) fab.classList.remove("fab-away");
+      lastY = y;
+    });
+  }, { passive: true });
+  document.addEventListener("turbo:load", function () { var f = document.getElementById("chat-fab"); if (f) f.classList.remove("fab-away"); lastY = window.scrollY; });
+})();
+
+/* Menús que se abren (···, Rechazar…): si se salen de la pantalla por un lado, se corren hacia dentro */
+document.addEventListener("toggle", function (e) {
+  var d = e.target;
+  if (!d || d.tagName !== "DETAILS" || !d.open) return;
+  var pop = d.querySelector(":scope > .cr-pop, :scope > .xb-pop, :scope > .rm-pop, :scope > div:not(.rules-doc)");
+  if (!pop) return;
+  pop.style.translate = "";
+  var r = pop.getBoundingClientRect(), vw = document.documentElement.clientWidth, dx = 0;
+  if (r.width === 0 || getComputedStyle(pop).position !== "absolute") return;
+  if (r.left < 8) dx = 8 - r.left;
+  else if (r.right > vw - 8) dx = Math.max(8 - r.left, vw - 8 - r.right);
+  if (dx) pop.style.translate = Math.round(dx) + "px 0";
+}, true);

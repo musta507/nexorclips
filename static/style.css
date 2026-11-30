@@ -4306,3 +4306,344 @@ body.page-hub .page{padding-block:0;gap:0}
   .xb-types{grid-template-columns:1fr}
   .xb-field .xb-inline{max-width:none;width:100%}
 }
+
+/* ===== Móvil compacto (30 nov, Mustapha: «no apilar todo», máxima información por pantalla) =====
+   Tablas en el móvil: cada fila es una tarjeta con el título arriba y los datos en una rejilla de 3 columnas
+   (nombre pequeño encima, cifra debajo). app.js marca los datos largos para que ocupen 2 o 3 columnas
+   (`rt-w2`, `rt-w3`). El botón o menú de la fila va arriba a la derecha. Mis clips y los clips de la ficha
+   del clipper tienen su propia tarjeta (`mc-mine`, `cl-clips`). */
+@media (max-width:640px){
+  table.rt:not(.mc-mine):not(.cl-clips) tbody tr:not(.mc-more){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    grid-auto-flow:row dense;gap:10px 12px;padding:14px 16px;position:relative;align-items:start}
+  table.rt:not(.mc-mine):not(.cl-clips) tbody tr > td{padding:0!important;min-height:0;text-align:left;font-size:14px;line-height:1.35;width:auto;
+    white-space:normal;overflow-wrap:anywhere;border:0}
+  table.rt:not(.mc-mine):not(.cl-clips) tbody tr > td::before{position:static;display:block;max-width:none;margin:0 0 2px;
+    font-size:12px;line-height:16px;font-weight:400;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  table.rt:not(.mc-mine):not(.cl-clips) tbody tr > td:first-child{grid-column:1 / -1;font-size:14px;overflow-wrap:normal}
+  table.rt:not(.mc-mine):not(.cl-clips) tbody tr > td:first-child::before{display:none}
+  table.rt:not(.mc-mine):not(.cl-clips) tbody tr > td.rt-w2{grid-column:span 2}
+  table.rt:not(.mc-mine):not(.cl-clips) tbody tr > td.rt-w3,
+  table.rt:not(.mc-mine):not(.cl-clips) tbody tr > td[data-label="Acción"]{grid-column:1 / -1;padding:2px 0 0}
+  table.rt:not(.mc-mine):not(.cl-clips) tbody tr > td:not([data-label]){grid-column:1 / -1;text-align:center;padding:12px 0}
+  table.rt:not(.mc-mine):not(.cl-clips) td .inline{justify-content:flex-start}
+  table.rt:not(.mc-mine):not(.cl-clips) tbody tr > :is(td.td-ic,td[data-label=""].r:last-child,td:last-child:not([data-label]):not([colspan]):not(:first-child)){
+    position:absolute;top:12px;right:12px;grid-column:auto;width:auto}
+  table.rt:not(.mc-mine):not(.cl-clips) tbody tr > :is(td.td-ic,td[data-label=""].r:last-child)::before{display:none}
+  table.rt:not(.mc-mine):not(.cl-clips) tr:has(> :is(td.td-ic,td[data-label=""].r:last-child,td:last-child:not([data-label]):not([colspan]):not(:first-child))) > td:first-child{padding-right:104px!important}
+  table.rt:not(.mc-mine):not(.cl-clips) tr:has(> td:last-child:not([data-label]):not([colspan]) > :is(form,.rowmenu,.mc-btn):only-child) > td:first-child{padding-right:44px!important}
+  table.rt:not(.mc-mine):not(.cl-clips) tr:has(> td.td-ic .btn.ic-only) > td:first-child{padding-right:52px!important}
+  table.rt .btn.ic-only{width:36px;height:36px;padding:0;justify-content:center}
+  table.rt .btn.ic-only span{display:none}
+  table.rt:not(.mc-mine):not(.cl-clips) td.td-ic .btn{min-height:36px}
+  table.rt:not(.mc-mine):not(.cl-clips) td.camp-rep .rep-bar{margin-left:0;max-width:none}
+  table.rt:not(.mc-mine):not(.cl-clips) td .who-cell{gap:10px}
+}
+.rep-n{display:none}
+@media (max-width:640px){
+  table.rt td .hl{display:inline-flex;align-items:center;gap:4px;margin:0 10px 2px 0}
+  /* Informe del creador: el puesto va delante de la cuenta */
+  table.rt.rep-top tbody tr > td:first-child{display:none}
+  table.rt.rep-top tbody tr > td:nth-child(2){grid-column:1 / -1;padding-right:96px!important}
+  table.rt.rep-top tbody tr > td:nth-child(2)::before{display:none}
+  .rep-n{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;margin-right:8px;border-radius:999px;background:var(--soft);font-size:12px;font-weight:600;color:var(--ink-2)}
+  /* Pagos de la campaña: la casilla a la izquierda del nombre */
+  #cpay-table tbody tr > td.cpay-ck{position:absolute;left:14px;top:23px}
+  #cpay-table td.cpay-ck input{margin:0}
+  #cpay-table tbody tr > td.cpay-ck::before{display:none}
+  #cpay-table tbody tr > td:nth-child(2){grid-column:1 / -1;padding-left:34px!important}
+  #cpay-table tbody tr > td:nth-child(2)::before{display:none}
+  #cpay-table tbody tr:has(> td.cpay-ck:empty) > td:nth-child(2){padding-left:0!important}
+}
+@media (max-width:640px){
+  /* Actividad: quién, qué y cuándo en una línea; el detalle debajo */
+  #act-rows tr{grid-template-columns:auto minmax(0,1fr) auto!important;gap:6px 10px!important;align-items:center!important}
+  #act-rows tr > td::before{display:none!important}
+  #act-rows tr > td:nth-child(1){grid-column:1!important;grid-row:1}
+  #act-rows tr > td:nth-child(2){grid-column:2!important;grid-row:1;min-width:0}
+  #act-rows tr > td:nth-child(2) .act-tag{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle}
+  #act-rows tr > td:nth-child(4){grid-column:3!important;grid-row:1;text-align:right}
+  #act-rows tr > td:nth-child(3){grid-column:1 / 3!important;grid-row:2;color:var(--ink-2);display:-webkit-box!important;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  #act-rows tr > td:nth-child(5){grid-column:3!important;grid-row:2;text-align:right;padding:0!important;align-self:start}
+}
+@media (max-width:640px){
+  .empty{padding:24px 16px;gap:4px}
+  .empty::before{width:36px;height:36px;margin-bottom:4px;background-size:18px}
+  .empty h3{font-size:16px}
+  .empty p{font-size:13px}
+}
+
+/* Cabecera de una campaña en el panel: en el móvil, todo en una línea (flecha, portada, nombre y el ojo de «Ver como clipper») */
+.cn-up{display:none}
+@media (max-width:640px){
+  .cn-back{display:none}
+  .cn-head{flex-wrap:nowrap;gap:10px;margin:0 0 12px}
+  .cn-up{display:grid;place-items:center;flex:none;width:36px;height:36px;margin-left:-6px;border-radius:999px;color:var(--ink)}
+  .cn-up svg{width:20px;height:20px}
+  .cn-head .dthumb{width:40px;height:40px;border-radius:12px}
+  .cn-head .cn-title{flex:1 1 auto;min-width:0}
+  .cn-title h1,.adm-main .cn-title h1{font-size:18px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cn-title > .small{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cn-head > .push{margin-left:auto;flex:none}
+  .cn-view{width:36px;height:36px;padding:0!important;justify-content:center}
+  .cn-view svg{width:18px;height:18px}
+  .cn-view span{display:none}
+}
+/* Barras de pestañas que no caben: borde difuminado donde quedan más (app.js pone ov-l / ov-r) */
+:is(.seg,.sortbar,.an-tg,.tl).ov-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+:is(.seg,.sortbar,.an-tg,.tl).ov-l{-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px);mask-image:linear-gradient(90deg,transparent,#000 40px)}
+:is(.seg,.sortbar,.an-tg,.tl).ov-l.ov-r{-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
+/* Revisar clips en el móvil: el vídeo y las cifras lado a lado, y Rechazar / Aprobar en una sola fila */
+@media (max-width:640px){
+  .cr-head{position:relative;padding:12px 12px 10px;gap:10px}
+  .cr-head > .who-cell{width:100%;padding-right:118px;min-width:0}
+  .cr-head :is(.cr-late,.cr-wait){position:absolute;top:12px;right:12px;font-size:12px;padding:4px 8px}
+  .cr-head .cr-wait{padding:4px 0}
+  .cr-actions{width:100%;flex-wrap:nowrap;gap:8px}
+  .cr-actions .cr-next{display:none}
+  .cr-actions > :is(form,details.cr-reject){flex:1 1 0;min-width:0}
+  .cr-actions > form > .btn,.cr-actions > details.cr-reject > summary{width:100%;justify-content:center}
+  .cr-actions > details.cr-more{flex:none}
+  .cr-actions .cr-pop{left:0;right:auto;max-width:calc(100vw - 48px)}
+  .cr-actions > details.cr-more .cr-pop{left:auto;right:0}
+  .cr-cap{padding:0 12px;margin:8px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .cr-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"v t" "sv sv" "c c" "f f";gap:10px;padding:12px}
+  .cr-video,.cr-stats{display:contents}
+  .cr-video > :is(iframe,.cr-novideo){grid-area:v;max-width:none;margin:0;border-radius:12px}
+  .cr-stats-video{grid-area:sv;margin:0;flex-direction:row;flex-wrap:wrap;align-items:center}
+  .cr-copy{grid-area:c}
+  .cr-tiles{grid-area:t;grid-template-columns:1fr;gap:6px;align-content:start}
+  .cr-tile{padding:8px 10px;gap:1px}
+  .cr-tile b,.cr-tile.main b{font-size:18px}
+  .cr-tile .cr-tl{font-size:12px}
+  .cr-tile .cr-delta{font-size:12px;line-height:1.3}
+  .cr-long{display:none}
+  .cr-tile:not(.main){flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:space-between;column-gap:6px;padding:8px 10px}
+  .cr-tile:not(.main) b{font-size:16px}
+  .cr-tile:not(.main) .cr-delta{width:100%;text-align:right;margin-top:-2px}
+  .cr-facts{grid-area:f;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cr-facts>div{padding:8px 10px}
+  .cr-facts>div:nth-child(3n){border-right:0}
+  .cr-facts>div:nth-child(2n):not(:nth-child(3n)){border-right:1px solid var(--line)}
+  .cr-facts>div:nth-last-child(-n+3){border-bottom:0}
+  .cr-facts>div:nth-last-child(3){border-bottom:0}
+  .cr-facts dd{font-size:13px}
+  .cr-bot{padding:10px 12px;gap:6px}
+  .cr-bot > .btn{display:none}
+}
+/* Canales (panel) en el móvil y la tablet: la estructura plegada en una línea encima del canal */
+.xb-fold{display:none}
+@media (max-width:900px){
+  .xb-side .xb-sh{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;text-align:left}
+  .xb-fold{display:inline-flex;gap:6px}
+  .xb-fold svg{width:14px;height:14px;transition:transform .2s}
+  .xb-side.open .xb-fold svg{transform:rotate(180deg)}
+  .xb-sh .xb-fold span{display:inline;font-size:13px;color:inherit}
+  .xb-side:not(.open) .xb-fold .xb-fc,.xb-side.open .xb-fold .xb-fo{display:none}
+  .xb-side{padding:12px 14px}
+  .xb-side:not(.open) > :not(.xb-sh){display:none}
+  .xb-side:not(.open) .xb-sh{margin:0;padding-bottom:0;border-bottom:0}
+}
+/* Estadísticas (panel, Mis clips): «Visualizaciones» y «Publicaciones» por red lado a lado en el móvil, con el icono de la red
+   (el nombre queda para lectores de pantalla), y las cuatro cifras pequeñas en una fila */
+@media (max-width:640px){
+  .an-split-cards{grid-template-columns:1fr 1fr;gap:10px}
+  .an-split-cards .card{padding:12px 12px 8px}
+  .an-split-cards h3{font-size:13px;margin-bottom:6px}
+  .an-bar{min-height:36px;padding:0 2px 0 10px;gap:6px}
+  .an-nt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .an-mini{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .an-mini div{padding:10px 8px;min-width:0}
+  .an-mini b{font-size:16px}
+  .an-mini span{font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+/* Filtros en el móvil: dos por fila en vez de uno debajo de otro (Avisos, Mis clips…); la búsqueda ocupa la fila entera */
+@media (max-width:640px){
+  .mc-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .mc-tools > :is(label,.cr-q,.mc-q,input[type=search]){grid-column:1 / -1}
+  .mc-tools select,.mc-tools .dd{width:100%;min-width:0}
+  .mc-tools select{text-overflow:ellipsis}
+  .mc-tools > .btn{grid-column:1 / -1;justify-self:start}
+  .nt-row{gap:8px;padding:10px}
+  .nt-30{display:none}
+  .nt-who b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media (max-width:640px){
+  .mc-tools:has(> select:only-of-type){grid-template-columns:minmax(0,1fr) auto}
+  .mc-tools:has(> select:only-of-type) > :is(label,.cr-q,.mc-q){grid-column:auto}
+  .mc-tools:has(> select:only-of-type) select{width:auto;max-width:150px}
+}
+@media (max-width:640px){
+  /* Mis clips: las redes y el periodo en una fila, la campaña debajo */
+  .mc-bar{flex-wrap:wrap}
+  .mc-bar .mc-plats{flex:none}
+  .mc-bar select[name=dias]{flex:1 1 130px;min-width:0}
+  .mc-bar select[name=campana]{flex:1 1 100%;order:3}
+}
+@media (max-width:640px){
+  /* Opciones con círculo (Campaña destacada, formulario de campaña): el círculo no pisa el texto */
+  .wz-opt{padding:12px 14px 12px 42px}
+  .wz-opt input{left:14px;top:14px;width:18px;height:18px;min-height:0;margin:0}
+  /* Formación (panel): portada con su texto al lado sin salirse; capítulo con el nombre en su fila y los botones debajo */
+  .cover-pick{align-items:flex-start;gap:12px}
+  .cover-pick .cx-adm-prev{width:120px;flex:none}
+  .cover-pick .cx-adm-prev b{font-size:18px}
+  .cover-pick > .form-stack{min-width:0;flex:1}
+  .adm-ch-head{gap:6px}
+  .adm-ch-head > form:first-child{flex:1 1 100%!important}
+  .adm-ch-head > form:first-child input{min-width:0}
+}
+@media (max-width:640px){
+  /* Errores (panel técnico): fichas más bajas */
+  .err-row{padding:12px 14px!important;margin-bottom:8px}
+  .err-row .err-abs{display:none}
+  .err-top b{font-size:14px}
+  .err-explain{margin:6px 0 0;font-size:13px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .err-row details{margin-top:6px!important}
+}
+@media (max-width:640px){
+  .cn-head:has(.ds-link){flex-wrap:wrap}
+  .cn-head:has(.ds-link) .cn-title{flex:1 1 calc(100% - 60px)}
+  .cn-head:has(.ds-link) > .push.inline{flex:1 1 100%;margin-left:0}
+  .cn-head:has(.ds-link) > .push.inline .btn{flex:1;justify-content:center}
+  .cn-head .ds-link{display:none}
+  #cpay-table tbody tr > td:nth-child(2){padding-left:38px!important}
+}
+/* Ganancias en el móvil: las cuatro tarjetas iguales, de dos en dos */
+@media (max-width:640px){
+  .stats.four{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .stats.four .hero{grid-column:auto}
+  .stats.four .stat{padding:14px;gap:6px;min-width:0}
+  .stats.four .stat .l{font-size:13px}
+  .stats.four .stat .v{font-size:24px}
+  .stats.four .stat .row{flex-wrap:wrap;gap:8px}
+  .stats.four .stat .small{font-size:12px;line-height:1.4}
+}
+/* Inicio del clipper en el móvil: tarjetas más bajas (mismo contenido) */
+@media (max-width:640px){
+  .hm-heroes{gap:10px}
+  .hm-hero{padding:18px;min-height:0;gap:12px}
+  .hm-hero.welcome h1,.hm-hero.light h2,.hm-hero h1,.hm-hero h2{font-size:20px;margin:4px 0}
+  .hm-hero p{font-size:13px}
+  .hm-hero .hm-learn{margin-top:10px;gap:6px}
+  .hm-hero .hm-learn span{font-size:12px;padding:4px 9px}
+  .hm-steps{padding:14px}
+  .hm-steps-head{gap:8px;margin-bottom:10px}
+  .hm-steps-head h2{font-size:16px}
+  .hm-step-list li{padding:10px 12px;row-gap:6px}
+  .hm-step-list small{font-size:12px}
+  .hm-quick{gap:10px}
+  .hm-q{padding:12px 14px;gap:2px}
+  .hm-q b{font-size:22px}
+}
+/* Tarjetas de campaña en el móvil: misma información, menos alto */
+@media (max-width:640px){
+  .dcard{padding:14px;gap:10px}
+  .dcard-top{gap:12px}
+  .dcard .dthumb{width:48px;height:48px;border-radius:12px}
+  .ddesc{font-size:13px;min-height:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .drange{gap:6px}
+  .drange span{font-size:12px;padding:3px 9px}
+  .dbudget{gap:5px;font-size:12px}
+  .drate b{font-size:22px}
+}
+@media (max-width:640px){
+  /* Campaña destacada: portada apaisada (menos alta) y textos más juntos */
+  .featured{padding:14px;gap:14px}
+  .featured .art{aspect-ratio:16/9;border-radius:12px}
+  .featured .info{gap:10px;padding-right:0}
+  .featured h2{font-size:24px}
+  .featured .artist{font-size:15px;margin-top:2px}
+}
+@media (max-width:640px){
+  /* Campaña (vista de fuera): portada pequeña al lado del nombre, no un cuadrado enorme encima */
+  .album{grid-template-columns:88px minmax(0,1fr);gap:14px;justify-items:stretch;text-align:left;align-items:start}
+  .album .art{width:88px;border-radius:12px;box-shadow:var(--sh-2)}
+  .album-info{gap:6px}
+  .album-info h1{font-size:22px}
+  .album-info .artist{font-size:15px;margin-top:0}
+  .album-info .eyebrow{font-size:12px}
+  .album-info .chips{justify-content:flex-start;gap:6px}
+  .album-info .chips .chip{font-size:12px;padding:4px 9px}
+  .pay-row{padding:10px 14px;gap:2px 10px}
+}
+@media (max-width:640px){
+  .chat-fab{transition:transform .25s cubic-bezier(.22,.61,.36,1),opacity .2s,background-color .15s}
+  .chat-fab.fab-away{transform:translateY(calc(100% + 110px));opacity:0;pointer-events:none}
+  .album .album-info .chips{justify-content:flex-start!important}
+  .album .album-info .artist{align-self:flex-start;justify-content:flex-start}
+}
+@media (max-width:640px){
+  /* Lección: «Atrás» y «Anterior / Siguiente» en la misma línea */
+  .lx-top{flex-wrap:nowrap;gap:8px}
+  .lx-nav{width:auto;display:flex;gap:6px;flex:none}
+  .lx-nav .btn{width:auto}
+  .lx-chip:empty{display:none}
+  /* Formación: cada curso en una fila (portada pequeña a la izquierda) */
+  .cx-grid{grid-template-columns:1fr;gap:10px}
+  .cx-card{flex-direction:row;align-items:stretch}
+  .cx-cover{width:116px;flex:none;aspect-ratio:auto;border-bottom:0;border-right:1px solid var(--line)}
+  .cx-cover img{width:100%;height:100%;object-fit:cover}
+  .cx-cover-gen{padding:8px;gap:4px}
+  .cx-cover-gen b{font-size:20px}
+  .cx-cover-gen small{display:none}
+  .cx-body{padding:12px 14px;gap:6px;min-width:0}
+  .cx-title{font-size:15px}
+  .cx-desc{font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+}
+@media (max-width:640px){
+  /* Informe del creador: vídeos destacados más bajos (centrados, no a todo el ancho) */
+  .best-video{width:min(100%,280px);margin:0 auto}
+  .report-head .art{max-width:88px}
+}
+@media (max-width:640px){
+  .an-mini{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .report-head .album-info{align-items:flex-start;text-align:left}
+  .report-head .album-info > *{align-self:flex-start;text-align:left}
+}
+@media (max-width:640px){
+  .call-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .call-grid input,.call-grid select{min-width:0;width:100%}
+}
+@media (max-width:640px){
+  /* Vista previa del formulario de campaña: portada pequeña a la izquierda */
+  .wz-pv{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:start}
+  .wz-pv-cover{width:88px;margin:14px 0 14px 14px;border-radius:12px}
+  .wz-pv-body{padding:14px}
+}
+/* Panel en tablet (641–900 px): sin el buscador de arriba, la campana y la foto van a la derecha, no al centro */
+@media (max-width:900px){body.admin-shell .topbar .wrap{grid-template-columns:1fr auto}}
+/* Tablet: los pasos del Inicio uno al lado del otro */
+@media (min-width:641px) and (max-width:900px){
+  .hm-step-list:not(.solo){grid-template-columns:repeat(auto-fit,minmax(200px,1fr))!important}
+}
+/* Pantallas muy estrechas (320–360 px) */
+@media (max-width:360px){
+  body.admin-shell .topbar .cp-name{display:none}          /* panel: logo + «Admin»; el nombre no cabe con la campana y la foto */
+  .aud-donut{gap:12px}
+  .aud-donut svg,.aud-ring{width:104px;height:104px;flex:none}
+  .aud-leg span{font-size:13px;gap:6px}
+}
+@media (max-width:640px){
+  .sortbar{overflow-x:auto;scrollbar-width:none;max-width:100%}
+  .sortbar::-webkit-scrollbar{display:none}
+}
+@media (max-width:360px){.aud-rc b{font-size:18px}}
+@media (max-width:640px){
+  /* rejillas que no deben ensancharse más que la pantalla */
+  .wz-grid{grid-template-columns:minmax(0,1fr)}
+  .wz-grid > *,.v2-row > *,.mods-grid > *{min-width:0}
+  .mods-grid{grid-template-columns:minmax(0,1fr)}
+  .mod-card-head{flex-wrap:wrap}
+  .mod-card-head > form{margin-left:auto}
+  .v2-row{grid-template-columns:minmax(0,1fr)}
+  .v2-card .seg{max-width:100%}
+}
+@media (max-width:640px){
+  .sl-money-t :is(th,td):nth-child(2),.sl-money-t :is(th,td):nth-child(6){display:none}
+  .camp-budget-top > form{flex:1 1 100%;min-width:0}
+  .camp-budget-top > form input{flex:1;width:auto!important;min-width:0}
+  .wz-foot{flex-wrap:wrap}
+  .wz-foot > .btn{flex:1 1 auto;justify-content:center}
+  .wz-foot > span:empty{display:none}
+}
+@media (max-width:400px){.sl-money-t :is(th,td):nth-child(4){display:none}}

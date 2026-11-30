@@ -126,7 +126,7 @@
               <div class="cr-tile main">
                 <span class="cr-tl">{{ icon("eye") }} Visualizaciones</span>
                 <b class="tnum">{{ s.views|num }}</b>
-                <span class="cr-delta{% if g.views %} up{% endif %}">{% if g.views %}+{{ g.views|short }} en las últimas 24 h{% else %}Sin cambios en 24 h{% endif %}</span>
+                <span class="cr-delta{% if g.views %} up{% endif %}">{% if g.views %}+{{ g.views|short }} en<span class="cr-long"> las últimas</span> 24 h{% else %}Sin cambios en 24 h{% endif %}</span>
               </div>
               <div class="cr-tile"><span class="cr-tl">♥ Me gusta</span><b class="tnum">{{ (s.likes or 0)|short }}</b>{% if g.likes %}<span class="cr-delta up">+{{ g.likes|short }}</span>{% endif %}</div>
               <div class="cr-tile"><span class="cr-tl">{{ icon("chat") }} Comentarios</span><b class="tnum">{{ (s.comments or 0)|short }}</b>{% if g.comments %}<span class="cr-delta up">+{{ g.comments|short }}</span>{% endif %}</div>

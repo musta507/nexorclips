@@ -9,8 +9,9 @@
 {% set mod = acting_as_mod() %}
 {% macro hid(act) %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="{{ act }}">{% endmacro %}
 <div class="xb{% if mod %} xb-ro{% endif %}">
-  <aside class="xb-side" aria-label="Estructura del hub">
-    <div class="xb-sh"><b>Estructura del hub</b>{% if not mod %}<span>Arrastra para ordenar</span>{% endif %}</div>
+  <aside class="xb-side{% if not chan and not new_sec %} open{% endif %}" aria-label="Estructura del hub">
+    <div class="xb-sh"><b>Estructura del hub</b>{% if not mod %}<span>Arrastra para ordenar</span>{% endif %}
+      <button type="button" class="btn sm soft xb-fold" data-xb-fold aria-expanded="{{ 'false' if chan or new_sec else 'true' }}"><span class="xb-fo">Ver canales</span><span class="xb-fc">Ocultar</span>{{ icon("down") }}</button></div>
     <div class="xb-secs" data-xb-sort>
     {% for sec in sections %}
     <div class="xb-sec" data-sec="{{ sec.id }}"{% if not mod %} draggable="true"{% endif %}>

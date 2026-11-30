@@ -1879,7 +1879,11 @@ def campaign_analytics(camp, max_days=180):
            "cpm": (camp.rate or 0) / 1000,
            "engagement": (totals["likes"] + totals["comments"] + totals["shares"]) / totals["views"] * 100 if totals["views"] else 0,
            "by_platform": by_platform, "series": None}
-    if not subs:
+    if not subs:                                     # sin clips: la gráfica a cero, con sus fechas (como en Mis clips)
+        today = datetime.utcnow().date()
+        days = [today - timedelta(days=i) for i in range(min(30, max_days) - 1, -1, -1)]
+        zero = {m: [0] * len(days) for m in METRICS}
+        out["series"] = {"labels": [d.isoformat() for d in days], "cumulative": zero, "daily": {m: list(v) for m, v in zero.items()}}
         return out
     now = datetime.utcnow()
     today = now.date()

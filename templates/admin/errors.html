@@ -17,9 +17,9 @@
 {% for r in rows %}
 <article class="card tight err-row err-{{ r.kind or 'servidor' }}">
   <div class="err-top"><span><span class="err-kind">{{ kinds.get(r.kind or 'servidor', r.kind) }}</span> <b class="tnum selectable">{{ r.code }}</b>{% if r.times and r.times > 1 %} <span class="err-times">×{{ r.times }}</span>{% endif %}</span>
-    <span class="muted small">{{ when_madrid(r.last_at or r.created_at) }} · {{ (r.last_at or r.created_at)|ago }}</span></div>
+    <span class="muted small"><span class="err-abs">{{ when_madrid(r.last_at or r.created_at) }} · </span>{{ (r.last_at or r.created_at)|ago }}</span></div>
   <p class="err-explain">{{ r.explain or r.what }}</p>
-  {% if r.detail or r.explain %}<details style="margin-top:8px"><summary class="small">Detalle técnico (cópialo y pásaselo a Claude)</summary><pre class="err-pre selectable">{{ r.code }} · {{ r.what }}
+  {% if r.detail or r.explain %}<details style="margin-top:8px"><summary class="small">Detalle técnico<span class="err-abs"> (cópialo y pásaselo a Claude)</span></summary><pre class="err-pre selectable">{{ r.code }} · {{ r.what }}
 {{ r.path }}{% if r.user_id %} · usuario #{{ r.user_id }}{% endif %}
 
 {{ r.detail }}</pre></details>{% endif %}

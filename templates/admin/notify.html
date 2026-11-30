@@ -55,7 +55,7 @@
         <input type="checkbox" name="uids" value="{{ u.id }}">
         {{ av(u) }}
         <span class="nt-who"><b>{{ u.name }}</b><small class="muted">{% if p.last %}último clip {{ p.last|ago }}{% else %}sin clips{% endif %}</small></span>
-        <span class="nt-stat"><b class="tnum">{{ p.earned|earn(0) }}</b><small class="muted">{{ p.views|short }} vistas · 30 d</small></span>
+        <span class="nt-stat"><b class="tnum">{{ p.earned|earn(0) }}</b><small class="muted">{{ p.views|short }} vistas<span class="nt-30"> · 30 d</span></small></span>
       </label>
       {% else %}<p class="small muted nt-none">Aún no hay clippers.</p>{% endfor %}
       <p class="small muted nt-none" hidden data-nt-none>Nadie coincide con estos filtros.</p>
