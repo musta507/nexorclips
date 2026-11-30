@@ -1,16 +1,31 @@
 {# Audiencia (país, edad y sexo). Necesita `aud` = audience_for(clips). Sin datos, explica cuándo saldrá. #}
 <section class="card aud">
   <div class="aud-h"><h3>Audiencia</h3>{% if aud and aud.demo %}<span class="status pendiente" title="Estas cifras son inventadas: salen de los datos de demostración, no de las redes.">Datos de demostración</span>{% endif %}{% if aud %}<span class="small muted">Media de {{ aud.clips }} {{ "clip" if aud.clips == 1 else "clips" }}, según sus vistas</span>{% endif %}</div>
-  {% if aud %}
-  <div class="aud-grid">
-    {% for key, title in [("country", "Ubicación"), ("age", "Edad"), ("gender", "Sexo")] %}
-    <div class="aud-col"><span class="small muted">{{ title }}</span>
-      {% for k, v in ((aud.get(key) or {})|dictsort if key == 'age' else (aud.get(key) or {}).items()) %}
-      <div class="aud-bar"><span class="aud-fill" style="width:{{ [v, 100]|min }}%"></span><span class="aud-k">{% if key == 'country' %}{{ COUNTRIES.get(k, k) if k != 'US' else 'Estados Unidos' }}{% elif key == 'gender' %}{{ {"male": "Hombres", "female": "Mujeres", "M": "Hombres", "F": "Mujeres"}.get(k, "Otros") }}{% else %}{{ k.replace("65-", "65+") }} años{% endif %}</span><b class="tnum">{{ "%.1f"|format(v)|replace(".", ",") }} %</b></div>
-      {% else %}<p class="small muted">Esta red no da este dato.</p>{% endfor %}
+  {% if aud %}{% set av = audience_view(aud) %}
+  <div class="aud-grid aud-v2">
+    <div class="aud-card"><span class="aud-l">Ubicación</span>
+      {% if av.country %}
+      <div class="aud-donut">
+        <div class="aud-ring"><svg viewBox="0 0 {{ av.ring_size }} {{ av.ring_size }}" width="{{ av.ring_size }}" height="{{ av.ring_size }}" aria-hidden="true">{% for sg in av.ring %}<circle cx="{{ av.ring_size / 2 }}" cy="{{ av.ring_size / 2 }}" r="{{ av.ring_r }}" fill="none" stroke="{{ sg.color }}" stroke-width="22" stroke-dasharray="{{ sg.dash }}" stroke-dashoffset="{{ sg.off }}"/>{% endfor %}</svg>
+          <div class="aud-rc"><b class="tnum">{{ "%.0f"|format(av.top_country.pct) }} %</b><small>{{ av.top_country.name }}</small></div></div>
+        <div class="aud-leg">{% for c in av.country %}<span><i style="background:{{ c.color }}"></i>{{ c.name }}<b class="tnum">{{ "%.1f"|format(c.pct)|replace(".", ",") }} %</b></span>{% endfor %}</div>
+      </div>
+      {% else %}<p class="small muted">Esta red no da este dato.</p>{% endif %}
     </div>
-    {% endfor %}
+    <div class="aud-card"><span class="aud-l">Edad</span>
+      {% if av.age %}<div class="aud-ages">{% for a_ in av.age %}<div class="aud-ar{% if a_.top %} top{% endif %}"><small>{{ a_.label }}</small><span class="aud-track"><i style="width:{{ a_.w }}%"></i></span><b class="tnum">{{ "%.0f"|format(a_.pct) }} %</b></div>{% endfor %}</div>
+      {% else %}<p class="small muted">Esta red no da este dato.</p>{% endif %}
+    </div>
+    <div class="aud-card"><span class="aud-l">Sexo</span>
+      {% if av.gender %}
+      <div class="aud-split">{% for g in av.gender %}<span style="flex:{{ g.pct }}"{% if loop.first %} class="on"{% endif %}></span>{% endfor %}</div>
+      <div class="aud-sx">{% for g in av.gender[:2] %}<div{% if not loop.first %} class="r"{% endif %}><b class="tnum">{{ "%.1f"|format(g.pct)|replace(".", ",") }} %</b><span>{{ g.label }}</span></div>{% endfor %}</div>
+      {% else %}<p class="small muted">Esta red no da este dato.</p>{% endif %}
+    </div>
   </div>
+  {% if av.who %}<div class="aud-who"><span class="aud-wi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></span>
+    <p><span class="muted">Quién ve los clips:</span> {{ av.who }}</p>
+    {% if av.chips %}<div class="aud-chips">{% for c in av.chips %}<span>{{ c }}</span>{% endfor %}</div>{% endif %}</div>{% endif %}
   {% else %}
   <div class="aud-empty">
     <div class="aud-ghost" aria-hidden="true">{% for t_ in ["Ubicación", "Edad", "Sexo"] %}<div class="aud-col"><span class="small muted">{{ t_ }}</span><div class="aud-bar g" style="--w:72%"></div><div class="aud-bar g" style="--w:45%"></div><div class="aud-bar g" style="--w:24%"></div></div>{% endfor %}</div>

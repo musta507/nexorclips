@@ -2800,6 +2800,83 @@ def audience_for(subs):
     return out
 
 
+AUD_RING = ["#14b8a6", "#9a9ca4", "#c0c2c8", "#dcdde1", "#eceef1"]    # el primero en turquesa, el resto en grises
+AUD_GENDER = {"male": "Hombres", "female": "Mujeres", "M": "Hombres", "F": "Mujeres"}
+
+
+def _age_label(k):
+    """«18-24» → «18–24»; «65-» o «65+» → «65+»."""
+    k = str(k)
+    return k.rstrip("-+") + "+" if k.endswith(("-", "+")) else k.replace("-", "–")
+
+
+def _age_upper(k):
+    k = str(k)
+    if k.endswith(("-", "+")):
+        return 999
+    try:
+        return int(k.split("-")[-1])
+    except ValueError:
+        return 999
+
+
+def audience_view(aud):
+    """Lo que pinta la sección Audiencia (30 nov, diseño elegido por Mustapha: anillo de países, barras de edad y
+    barra partida de sexo, en grises con lo principal en turquesa, y abajo una línea «Quién ve los clips»)."""
+    if not aud:
+        return None
+    import math
+    out = {"country": [], "ring": [], "age": [], "gender": [], "who": "", "chips": []}
+    ctry = list((aud.get("country") or {}).items())
+    if ctry:
+        top4 = ctry[:4]
+        rest = max(0.0, round(100 - sum(v for _, v in top4), 1))
+        rows = [(COUNTRIES.get(k, k), v) for k, v in top4] + ([("Otros", rest)] if rest >= 0.5 else [])
+        r_, size, gap = 59.0, 140, 3.0
+        circ = 2 * math.pi * r_
+        off = 0.0
+        for i, (name, v) in enumerate(rows):
+            color = AUD_RING[i] if name != "Otros" else AUD_RING[-1]
+            ln = circ * v / 100
+            out["country"].append({"name": name, "pct": v, "color": color})
+            out["ring"].append({"color": color, "dash": f"{max(ln - gap, 0.5):.1f} {circ - max(ln - gap, 0.5):.1f}",
+                                "off": f"{-off:.1f}"})
+            off += ln
+        out["ring_r"], out["ring_size"] = r_, size
+        out["top_country"] = out["country"][0]
+    ages = sorted((aud.get("age") or {}).items(), key=lambda kv: (_age_upper(kv[0]), kv[0]))
+    if ages:
+        mx = max(v for _, v in ages) or 1
+        out["age"] = [{"label": _age_label(k), "pct": v, "w": round(v / mx * 100), "top": v == mx} for k, v in ages]
+        out["top_age"] = max(out["age"], key=lambda a: a["pct"])
+    gen = sorted(((AUD_GENDER.get(k, "Otros"), v) for k, v in (aud.get("gender") or {}).items()), key=lambda kv: -kv[1])
+    out["gender"] = [{"label": k, "pct": v} for k, v in gen]
+    # la frase de abajo y sus tres datos
+    parts = []
+    if gen and gen[0][0] != "Otros" and gen[0][1] > 50:
+        parts.append(f"<b>{gen[0][0].lower()}</b>")
+        out["chips"].append(f"{gen[0][1]:.0f} % {gen[0][0].lower()}")
+    if ages:
+        lab = out["top_age"]["label"]
+        parts.append("de <b>" + (f"más de {lab[:-1]}" if lab.endswith("+") else lab.replace("–", " a ")) + " años</b>")
+        young = sum(v for k, v in ages if _age_upper(k) <= 34)
+        if young:
+            out["chips"].append(f"{young:.0f} % menores de 35")
+    if ctry:
+        names = [f"<b>{COUNTRIES.get(ctry[0][0], ctry[0][0])}</b>"]
+        if len(ctry) > 1 and ctry[1][1] >= 10:
+            names.append(f"<b>{COUNTRIES.get(ctry[1][0], ctry[1][0])}</b>")
+        parts.append("desde " + " y ".join(names))
+        out["chips"].append(f"{ctry[0][1]:.0f} % {COUNTRIES.get(ctry[0][0], ctry[0][0])}")
+    if parts:
+        from markupsafe import Markup
+        out["who"] = Markup("Sobre todo " + " ".join(parts) if parts[0].startswith("<b>") else "Sobre todo gente " + " ".join(parts))
+    return out
+
+
+app.jinja_env.globals["audience_view"] = audience_view
+
+
 _api_fresh = set()      # clips cuyas cifras ya leyó la API oficial en esta pasada (refresh_views no los manda a Apify)
 
 

@@ -4088,3 +4088,54 @@ body.page-hub .page{padding-block:0;gap:0}
 .hub-skel .ln.a{width:38%}.hub-skel .ln.b{width:92%}.hub-skel .ln.c{width:70%}
 @keyframes hubsk{from{background-position:200% 0}to{background-position:0 0}}
 @media (prefers-reduced-motion:reduce){.hub-skel i{animation:none}}
+
+
+/* Audiencia (30 nov; Mustapha eligió el diseño 2 con la frase abajo en pequeño y dejó el color a elección: grises con
+   lo principal en el turquesa que la web ya usa para las personas). Países en anillo con leyenda, edad en barras
+   con la franja que más ve resaltada, sexo en una barra partida con las dos cifras grandes, y abajo una línea
+   «Quién ve los clips» que se escribe sola (`audience_view`). */
+.aud-v2{display:grid;grid-template-columns:1.2fr 1fr .8fr;gap:14px}
+.aud-card{border:1px solid var(--line);border-radius:20px;padding:18px 20px 20px;min-width:0}
+.aud-l{font-size:13px;color:var(--muted)}
+.aud-donut{display:flex;align-items:center;gap:22px;margin-top:14px}
+.aud-ring{position:relative;flex:none;display:grid;place-items:center}
+.aud-ring svg{transform:rotate(-90deg);display:block}
+.aud-rc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.aud-rc b{font:600 22px/1 var(--font)}
+.aud-rc small{font-size:12px;color:var(--muted);margin-top:4px;max-width:80px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aud-leg{display:flex;flex-direction:column;gap:9px;flex:1;min-width:0}
+.aud-leg span{display:flex;align-items:center;gap:8px;font-size:14px;min-width:0}
+.aud-leg i{width:10px;height:10px;border-radius:3px;flex:none}
+.aud-leg b{margin-left:auto;font-weight:600;white-space:nowrap}
+.aud-ages{display:flex;flex-direction:column;gap:9px;margin-top:14px}
+.aud-ar{display:grid;grid-template-columns:44px 1fr 40px;align-items:center;gap:10px}
+.aud-ar small{font-size:12px;color:var(--muted)}
+.aud-track{height:10px;border-radius:999px;background:var(--soft);overflow:hidden}
+.aud-track i{display:block;height:100%;border-radius:999px;background:#d3d5da}
+.aud-ar b{font-size:13px;font-weight:600;text-align:right}
+.aud-ar.top .aud-track i{background:#14b8a6}
+.aud-ar.top b,.aud-ar.top small{color:#0b7f73;font-weight:600}
+.aud-split{display:flex;gap:4px;height:44px;margin-top:18px}
+.aud-split span{border-radius:10px;background:#e3e4e8;min-width:4px}
+.aud-split span.on{background:#14b8a6}
+.aud-sx{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
+.aud-sx div{display:flex;flex-direction:column}
+.aud-sx .r{align-items:flex-end}
+.aud-sx b{font:600 26px/1.1 var(--font)}
+.aud-sx span{font-size:13px;color:var(--muted)}
+.aud-who{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--soft)}
+.aud-wi{width:24px;height:24px;border-radius:50%;background:#14b8a6;color:#fff;display:grid;place-items:center;flex:none}
+.aud-wi svg{width:13px;height:13px}
+.aud-who p{margin:0;font-size:14px;line-height:1.4;min-width:0}
+.aud-who p b{font-weight:600}
+.aud-chips{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.aud-chips span{background:var(--card);border-radius:999px;padding:3px 9px;font:600 12px var(--font);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);white-space:nowrap}
+@media (max-width:1100px){.aud-v2{grid-template-columns:1fr 1fr}.aud-v2 .aud-card:first-child{grid-column:1 / -1}}
+@media (max-width:640px){
+  .aud-v2{grid-template-columns:1fr}
+  .aud-card{padding:16px}
+  .aud-donut{gap:16px}
+  .aud-ring svg{width:120px;height:120px}
+  .aud-who{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:start;row-gap:8px}
+  .aud-chips{grid-column:2;margin-left:0;justify-content:flex-start}
+}

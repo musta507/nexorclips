@@ -1815,6 +1815,22 @@ def test_admin_channels_posts_likes_comments_and_whatsapp():
     assert outsider.post(f"/campana/{cid}/publicacion/{pid}/megusta", data={"_csrf": "t"}).status_code == 404
 
 
+def test_audience_view_writes_who_watches():
+    """Audiencia (30 nov): anillo de países con «Otros», edades en orden y la franja mayor marcada, sexo, y la línea
+    «Quién ve los clips» que se escribe sola con sus tres datos."""
+    v = A.audience_view({"country": {"ES": 43.4, "MX": 19.7, "AR": 10.0, "CO": 8.7, "CL": 6.3},
+                         "age": {"25-34": 28.4, "13-17": 13.5, "65-": 1.0, "18-24": 38.3},
+                         "gender": {"male": 46.1, "female": 53.9}, "clips": 3})
+    assert str(v["who"]) == "Sobre todo <b>mujeres</b> de <b>18 a 24 años</b> desde <b>España</b> y <b>México</b>"
+    assert v["chips"] == ["54 % mujeres", "80 % menores de 35", "43 % España"]
+    assert [a["label"] for a in v["age"]] == ["13–17", "18–24", "25–34", "65+"] and v["age"][1]["top"]
+    assert [c["name"] for c in v["country"]] == ["España", "México", "Argentina", "Colombia", "Otros"]
+    assert v["country"][-1]["pct"] == 18.2 and v["gender"][0]["label"] == "Mujeres"
+    v = A.audience_view({"country": {"MX": 60.0}, "age": {"65-": 60.0, "45-54": 40.0}, "gender": {"male": 50, "female": 50}, "clips": 1})
+    assert str(v["who"]) == "Sobre todo gente de <b>más de 65 años</b> desde <b>México</b>"     # sin mayoría clara de sexo
+    assert A.audience_view({}) is None
+
+
 def test_rules_render_as_a_document_and_my_clips_in_columns():
     """Normas como documento (30 nov, referencia de Whop) y «Tus clips aquí» en filas con columnas fijas."""
     html = str(A.richtext("# Normas\n\n🏠 BIENVENID@\nHola **amigo**, lee *todo*.\n\n- Uno\n- Dos\n\n1. Primero\n2. Segundo\n---\n"
