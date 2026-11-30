@@ -11793,9 +11793,11 @@ def agent_info(u):
 
 
 def support_team():
-    """Los que contestan el soporte (para la cabecera del chat): primero soporte, luego el resto."""
+    """Los que contestan el soporte (para la cabecera del chat): primero soporte, luego el resto.
+    El técnico (quien ve el Panel técnico) no sale: no es del equipo del cliente."""
     order = {"support": 0, "owner": 1, "reviewer": 2}
-    admins = [u for u in User.query.filter_by(is_admin=True).all() if (u.admin_role or "owner") in ("support", "owner")]
+    admins = [u for u in User.query.filter_by(is_admin=True).all() if (u.admin_role or "owner") in ("support", "owner")
+              and (u.email or "").lower() not in TECH_EMAILS]
     return [agent_info(u) for u in sorted(admins, key=lambda u: order.get(u.admin_role or "owner", 9))[:3]]
 
 

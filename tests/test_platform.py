@@ -3392,6 +3392,7 @@ def test_secondary_screens_follow_the_style():
     css = open(os.path.join(root, "static", "style.css"), encoding="utf-8").read()
     assert "input[type=checkbox],input[type=radio]{accent-color:var(--ac)}" in css
     assert "body.admin-shell .adm-main h2,body.admin-shell .section-head h2{font-size:18px" in css
+    assert ".mc-chart-head,.an-chart-head{flex-direction:column;align-items:flex-start" in css      # cifra arriba, pestañas debajo (referencia de Whop)
     # ficha del clipper: las filas de Campañas llevan el mismo margen y las mismas columnas de cifras que la tabla de Clips
     assert "132px 84px 104px}}" in css and "row-gap:8px;padding:12px 10px}" in css
     js = open(os.path.join(root, "static", "app.js"), encoding="utf-8").read()
@@ -4515,6 +4516,21 @@ def test_audit_delete_real_users_needs_allow_wipe(monkeypatch):
     with A.app.app_context():
         assert A.User.query.filter_by(email="real@test.com").first()
     assert "Borrar los 1 usuarios" in admin.get("/admin/ajustes").get_data(as_text=True)
+
+
+def test_support_header_hides_the_tech(monkeypatch):
+    """Cabecera del chat de soporte (30 nov, Mustapha): salen los admins del cliente, no quien lleva el Panel técnico."""
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    client_for("admin@test.com"); client_for("felipe@test.com")
+    with A.app.app_context():
+        A.User.query.filter_by(email="admin@test.com").one().name = "Tecnico Oculto"
+        f = A.User.query.filter_by(email="felipe@test.com").one()
+        f.name, f.is_admin = "Felipe Cliente", True
+        A.db.session.commit()
+    c = client_for("clip@test.com")
+    for url in ("/soporte/mini", "/soporte"):
+        page = c.get(url).get_data(as_text=True)
+        assert "Felipe" in page and "Tecnico" not in page, url
 
 
 def test_tech_deletes_own_real_clipper_data(monkeypatch):

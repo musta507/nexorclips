@@ -1719,6 +1719,10 @@ body.has-tabs>.site-footer{flex:none}
 .mc-kpi.on .mc-ico{background:var(--k);color:#fff}
 .mc-chart{padding:20px 20px 12px}
 .mc-chart-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:8px}
+/* Cabecera de la gráfica como en la referencia de Whop (30 nov, Mustapha): la cifra arriba y las barras de pestañas
+   debajo, a la izquierda. Si solo queda «Acumulado / Diario» (dinero, clips…), va a la derecha en la misma línea. */
+.mc-chart-head,.an-chart-head{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:12px;margin-bottom:12px}
+.mc:not([data-metric=views]):not([data-metric=likes]):not([data-metric=comments]):not([data-metric=shares]) .mc-chart-head{flex-direction:row;align-items:center;justify-content:space-between}
 .lbl-s{display:none}   /* texto corto de una pestaña, solo en móvil (el largo es .lbl-l) */
 .mc-total{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .mc-total b{font-size:clamp(28px,3.4vw,40px)}
