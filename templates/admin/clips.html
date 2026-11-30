@@ -78,17 +78,17 @@
               {% else %}<span class="cr-wait">{% if d %}{{ d }}d {% endif %}{{ hh }}h esperando</span>{% endif %}
             {% endif %}
             {% if tab == 'apelaciones' %}
-              <form method="post" action="{{ url_for('admin_review', sid=s.id, accion='apelacion_rechazar') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm cr-no" data-key-reject>Mantener rechazo</button></form>
+              <form method="post" action="{{ url_for('admin_review', sid=s.id, accion='apelacion_rechazar') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm soft cr-no" data-key-reject>Mantener rechazo</button></form>
               <form method="post" action="{{ url_for('admin_review', sid=s.id, accion='apelacion_aceptar') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="approve" value="1"><button class="btn sm cr-yes" data-key-approve{% if not account_verified(s) %} disabled title="La cuenta no está verificada en esta campaña"{% endif %}>Darle la razón y aprobar</button></form>
             {% else %}
               {% if s.status != 'rechazado' %}<details class="cr-reject">
-                <summary class="btn sm cr-no" data-key-reject>Rechazar</summary>
+                <summary class="btn sm soft cr-no" data-key-reject>Rechazar</summary>
                 <form method="post" action="{{ url_for('admin_review', sid=s.id, accion='rechazar') }}" class="cr-pop form-stack">
                   <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
                   <b>¿Por qué lo rechazas?</b>
                   <select name="code" aria-label="Motivo">{% for k, label in REJECT_REASONS.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select>
                   <input name="reason" placeholder="Mensaje para el clipper (opcional)" aria-label="Mensaje para el clipper">
-                  <button class="btn sm cr-no">Rechazar clip</button>
+                  <button class="btn sm red cr-no">Rechazar clip</button>
                 </form>
               </details>{% endif %}
               {% if s.status != 'aprobado' %}<form method="post" action="{{ url_for('admin_review', sid=s.id, accion='aprobar') }}"{% if s.flag_list %} data-confirm="Este clip tiene avisos. ¿Aprobarlo igualmente?"{% endif %}><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm cr-yes" data-key-approve{% if not account_verified(s) %} disabled title="La cuenta no está verificada en esta campaña"{% endif %}>Aprobar</button></form>{% endif %}

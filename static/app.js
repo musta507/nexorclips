@@ -727,7 +727,11 @@ function pillSync(box, target, animate) {
     if (c._html !== it.innerHTML) { c.innerHTML = it.innerHTML; c._html = it.innerHTML; }
     c.className = it.className.replace(/(^|\s)on(\s|$)/, " ");
     c.style.cssText = "left:" + it.offsetLeft + "px;top:" + it.offsetTop + "px;width:" + it.offsetWidth + "px;height:" + it.offsetHeight +
-      "px;padding:" + s.padding + ";font:" + s.font + ";letter-spacing:" + s.letterSpacing + ";text-align:" + s.textAlign;
+      "px;padding:" + s.padding + ";font:" + s.font + ";letter-spacing:" + s.letterSpacing + ";text-align:" + s.textAlign +
+      // misma colocación que la pestaña: si va centrada con flex (en el móvil miden 40 px de alto), la copia también;
+      // sin esto el texto blanco quedaba pegado arriba dentro de la pastilla negra (30 nov)
+      (s.display.indexOf("flex") >= 0 ? ";display:flex;align-items:" + s.alignItems + ";justify-content:" + s.justifyContent +
+        ";gap:" + s.gap + ";flex-direction:" + s.flexDirection : "");
   }
   target = target || box.querySelector(":scope > .on");
   if (!target) { pill.style.opacity = 0; return; }

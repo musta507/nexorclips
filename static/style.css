@@ -1256,8 +1256,9 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .cr-late{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:#e5342a;background:var(--red-soft);border-radius:999px;padding:6px 10px}
 .cr-late svg{width:13px;height:13px}
 .cr-wait{font-size:13px;color:var(--muted);padding:6px 4px}
-.btn.cr-no{background:#ef4444;color:#fff}
-.btn.cr-no:hover{background:#dc2626}
+/* Revisar clips: «Aprobar» es el botón principal (negro) y «Rechazar» el secundario (gris). Antes eran dos negros iguales (30 nov) */
+.btn.cr-no{background:var(--soft);color:var(--ink)}
+.btn.cr-no:hover{background:var(--line)}
 .btn.cr-yes{background:var(--fill);color:var(--on-ink)}
 .btn.cr-yes:hover{background:#2a2a2e}
 .btn.cr-yes:disabled{opacity:.4;cursor:not-allowed}
@@ -1322,7 +1323,8 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 /* revisión: estadísticas del clip (sin gráfica) */
 .cr-tiles{display:grid;grid-template-columns:1.4fr repeat(3,minmax(0,1fr));gap:8px}
 .cr-tile{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
-.cr-tile.main{background:#f7f9ff;border-color:#dbe6ff}
+/* el recuadro de vistas, en el naranja de las vistas (como la tarjeta elegida de Mis clips); antes era azulado y en la web no hay azul */
+.cr-tile.main{--k:#f08a24;background:color-mix(in srgb,var(--k) 9%,var(--card));border-color:color-mix(in srgb,var(--k) 35%,transparent)}
 .cr-tl{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:500;white-space:nowrap}
 .cr-tl svg{width:13px;height:13px}
 .cr-tile b{font:650 22px/1.15 var(--display);letter-spacing:-.02em;color:var(--ink)}
@@ -1717,6 +1719,7 @@ body.has-tabs>.site-footer{flex:none}
 .mc-kpi.on .mc-ico{background:var(--k);color:#fff}
 .mc-chart{padding:20px 20px 12px}
 .mc-chart-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:8px}
+.lbl-s{display:none}   /* texto corto de una pestaña, solo en móvil (el largo es .lbl-l) */
 .mc-total{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .mc-total b{font-size:clamp(28px,3.4vw,40px)}
 .mc-total span{font:600 clamp(22px,2.6vw,32px) var(--display);color:var(--muted);letter-spacing:-.02em;margin:0}
@@ -2455,10 +2458,35 @@ tr.row-link:hover{background:#fafafb}
   .acc-top .acc-h{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .acc-top .status{flex:none}
   .acc-top .acc-del{flex:none}
-  /* Gráfica de Mis clips: las métricas pasan con el dedo en una línea */
-  .mc-chart .an-toggles{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;margin-right:-4px}
-  .mc-chart .an-toggles::-webkit-scrollbar{display:none}
-  .mc-chart .an-tg{flex-wrap:nowrap;flex:none;max-width:none;overflow:visible}
+  /* Gráfica de Mis clips: las cuatro métricas caben en una línea (texto corto) y «Acumulado / Diario» va debajo.
+     Antes se cortaban («Comentar…») y la segunda barra quedaba fuera de la pantalla (30 nov) */
+  .mc-chart .an-toggles{flex-direction:column;align-items:flex-start;flex-wrap:nowrap;gap:8px;width:100%;max-width:100%}
+  .mc-chart .an-tg{flex-wrap:nowrap;max-width:100%}
+  .mc-chart .an-tg.mc-sub{display:flex;width:100%}
+  .mc-chart .an-tg.mc-sub{gap:0}
+  .mc-chart .an-tg.mc-sub button{flex:1 1 auto;justify-content:center;padding-left:3px;padding-right:3px;font-size:12px}
+  .mc-chart .lbl-l{display:none}
+  .mc-chart .lbl-s{display:inline}
+  /* Mis clips: cada clip en una tarjeta compacta (30 nov). Arriba el clip y, a la derecha, vistas y ganado; debajo el
+     estado, el aviso y el menú «···». Antes eran 5 filas con su rótulo y los «···» solos en otra línea. */
+  table.rt.mc-mine tr:not(.mc-more){display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+  table.rt.mc-mine tr:not(.mc-more) > td{display:block;width:auto;min-height:0;padding:0;text-align:left;overflow-wrap:normal}
+  table.rt.mc-mine tr:not(.mc-more) > td::before{display:none}
+  table.rt.mc-mine td:nth-child(1){grid-column:1 / 3;grid-row:1 / 3;min-width:0;max-width:none}
+  table.rt.mc-mine tr:not(.mc-more) > td:nth-child(3){grid-column:3;grid-row:1;text-align:right;align-self:end;font-size:14px}
+  table.rt.mc-mine td:nth-child(3)::after{content:" vistas";font-size:12px;font-weight:400;color:var(--muted)}
+  table.rt.mc-mine tr:not(.mc-more) > td:nth-child(4){grid-column:3;grid-row:2;text-align:right;align-self:start;font-size:14px}
+  table.rt.mc-mine td:nth-child(2){grid-column:1;grid-row:3;margin-top:8px}
+  table.rt.mc-mine td:nth-child(5){grid-column:2;grid-row:3;margin-top:8px;min-width:0}
+  table.rt.mc-mine tr:not(.mc-more) > td:nth-child(6){display:none}
+  table.rt.mc-mine tr:not(.mc-more) > td.mc-acts{display:contents}
+  table.rt.mc-mine .mc-acts > .rowmenu{grid-column:3;grid-row:3;justify-self:end;margin-top:8px}
+  table.rt.mc-mine .mc-acts > .btn{grid-column:1 / -1;grid-row:4;justify-self:start;margin:8px 0 0}
+  table.rt.mc-mine .mc-ct b,table.rt.mc-mine .mc-ct small{max-width:none}
+  /* Aviso «Aún no estás en ninguna campaña»: el botón baja debajo del texto en vez de apretarlo */
+  .auto-scan{flex-wrap:wrap}
+  .auto-scan > div{flex:1 1 calc(100% - 52px);min-width:0}
+  .auto-scan .btn{margin-left:52px}
   /* Forma de cobro: el texto ocupa el ancho y el estado baja debajo */
   .paym-top{flex-wrap:wrap}
   .paym-txt{flex:1 1 60%}
@@ -3015,6 +3043,7 @@ a.lr:hover{background:var(--soft)}
 /* Botones: siempre redondos (pastilla), dos tamaños, mismas letras, sin sombras */
 .btn,body.admin-shell .btn,body.admin-shell .btn.soft,body.admin-shell .btn:not(.soft):not(.red):not(.green):not(.ghost):not(.link){border-radius:999px;min-height:var(--b-h);padding:6px 18px;font:600 14px/1 var(--font);box-shadow:none;border:0;gap:8px}
 .btn.sm,body.admin-shell .btn.sm{border-radius:999px;min-height:var(--b-h-sm);padding:4px 14px;font-size:13px}
+body.admin-shell .btn.sm.cr-no,.btn.sm.cr-no{min-height:var(--b-h);padding:6px 18px;font-size:14px}   /* «Rechazar», del mismo tamaño que «Aprobar» */
 .btn svg{width:16px;height:16px}.btn.sm svg{width:14px;height:14px}
 .btn.block{width:100%}
 /* Tres estilos: negro (lo principal), gris (lo secundario), blanco con borde (lo de al lado); rojo suave para borrar */
@@ -3280,7 +3309,7 @@ table.cl-clips .mc-ct b,table.cl-clips .mc-ct small{max-width:100%}
 
 /* Mínimo táctil en el móvil: pestañas, filtros y casillas más fáciles de tocar */
 @media (max-width:640px){
-  .seg > a,.seg > button,.sortbar > a,.an-tg > button,.fchips > a,.cn-tabs.seg a{min-height:40px;display:inline-flex;align-items:center}
+  .seg > a,.seg > button,.sortbar > a,.an-tg > button,.fchips > a,.cn-tabs.seg a{min-height:40px;display:inline-flex;align-items:center;justify-content:center}
   input[type=checkbox],input[type=radio]{width:22px;height:22px}
   summary.mods-add-sum{min-height:40px;display:flex;align-items:center}
   .back{min-height:40px;display:inline-flex;align-items:center}
@@ -3756,7 +3785,7 @@ html[data-theme=dark] .k-views{--k-soft:rgba(240,138,36,.16)}
 html[data-theme=dark] .k-spent{--k-soft:rgba(18,183,106,.16)}
 html[data-theme=dark] .k-sent{--k-soft:rgba(139,108,240,.18)}
 html[data-theme=dark] .k-users{--k-soft:rgba(20,184,166,.16)}
-html[data-theme=dark] .btn.cr-no{color:var(--on-ink)}
+html[data-theme=dark] .btn.cr-no{color:var(--ink)}
 html[data-theme=dark] .hm-step-list .done{background:rgba(47,213,133,.08)}
 
 /* Pagos de la campaña (24 nov): revisar y pagar a todos de una vez */

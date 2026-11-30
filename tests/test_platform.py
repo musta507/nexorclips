@@ -3363,6 +3363,23 @@ def test_deleted_account_keeps_payment_history_and_old_leads_expire():
         assert A.lesson_embed(lesson).endswith("?dnt=1")
 
 
+def test_design_phase1_hooks():
+    """Pulido de diseño, fase 1 (30 nov): los ganchos de los que dependen los estilos de móvil y de Revisar clips."""
+    cid = make_campaign()
+    c = client_for("pulido@test.com", tiktok="pulido")
+    post(c, f"/campana/{cid}", url=tt("pulido", 77))
+    page = c.get("/mis-clips").get_data(as_text=True)
+    assert 'class="rt mc-table mc-mine"' in page                                   # tarjeta compacta de cada clip en móvil
+    assert '<span class="lbl-l">Visualizaciones</span><span class="lbl-s">Vistas</span>' in page   # pestaña corta en móvil
+    css = open(os.path.join(os.path.dirname(A.__file__), "static", "style.css"), encoding="utf-8").read()
+    assert "table.rt.mc-mine tr:not(.mc-more)" in css and "#f7f9ff" not in css     # sin el recuadro azulado
+    js = open(os.path.join(os.path.dirname(A.__file__), "static", "app.js"), encoding="utf-8").read()
+    assert "display:flex;align-items:" in js                                       # el texto de la pastilla, centrado como la pestaña
+    admin = client_for("admin@test.com")
+    page = admin.get(f"/admin/campana/{cid}/revisar").get_data(as_text=True)
+    assert 'class="btn sm soft cr-no" data-key-reject>Rechazar<' in page and 'class="btn sm red cr-no">Rechazar clip<' in page
+
+
 def test_admin_profile_menu_shows_balance():
     """El admin también puede clipear: su menú de perfil enseña su saldo, como el de cualquier clipper."""
     make_campaign(budget=5000)

@@ -42,7 +42,7 @@
       <div class="an-total mc-total"><b class="tnum" data-chart-total>{{ an.totals.views|short if an.totals.views >= 10000 else an.totals.views|num }}</b> <span data-chart-label>Visualizaciones</span></div>
       <div class="an-toggles">
         <div class="an-tg mc-sub" role="group" aria-label="Métrica">
-          <button type="button" data-chart-metric="views" class="on">Visualizaciones</button>
+          <button type="button" data-chart-metric="views" class="on"><span class="lbl-l">Visualizaciones</span><span class="lbl-s">Vistas</span></button>
           <button type="button" data-chart-metric="likes">Me gusta</button>
           <button type="button" data-chart-metric="comments">Comentarios</button>
           <button type="button" data-chart-metric="shares">Compartidos</button>
@@ -76,7 +76,7 @@
   </form>
   <div class="table-card">
     {% if subs %}
-    <div class="table-scroll"><table class="rt mc-table">
+    <div class="table-scroll"><table class="rt mc-table mc-mine">
       <thead><tr><th>Clip</th><th>Estado</th><th class="r">Vistas</th><th class="r">Ganado</th><th>Avisos</th><th>Actualizado</th><th></th></tr></thead>
       <tbody>
       {% for s in subs %}
