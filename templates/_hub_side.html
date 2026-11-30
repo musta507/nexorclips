@@ -1,10 +1,13 @@
-{# Barra izquierda de la campaña (estilo Discord/Whop) para los clippers que ya están dentro #}
-<aside class="hub-side card tight" aria-label="Canales de la campaña">
-  <a class="hub-camp" href="{{ url_for('campaign', cid=camp.id) }}">
-    {% set _t, lqip = cover_meta(camp) %}<span class="dthumb"{% if lqip %} style="background-image:url({{ lqip }})"{% endif %}>{% if cover_src(camp) %}<img src="{{ cover_src(camp, 160) }}" alt="" width="40" height="40">{% endif %}</span>
-    <span><b>{{ camp.song }}</b><small class="muted">{{ camp.artist }}</small></span>
+{# Menú de la campaña, pegado a la izquierda (variante B elegida por Mustapha el 30 nov): portada, presupuesto y canales #}
+<aside class="hub-side" id="hub-side" aria-label="Canales de la campaña">
+  <a class="hub-back" href="{{ url_for('campaigns_page') }}">← Campañas</a>
+  <a class="hub-camp" href="{{ url_for('campaign', cid=camp.id, hub=hubq) }}">
+    {% set _t, lqip = cover_meta(camp) %}<span class="hub-cover"{% if lqip %} style="background-image:url({{ lqip }})"{% endif %}>{% if cover_src(camp) %}<img src="{{ cover_src(camp, 720) }}" alt="" width="248" height="124">{% else %}<span class="cover-fallback">{{ camp.song[:1] }}</span>{% endif %}</span>
+    <span class="hub-camp-t"><b>{{ camp.song }}</b><small class="muted">{{ camp.artist }}</small></span>
   </a>
-  <a class="hub-ch{% if not chan %} on{% endif %}" href="{{ url_for('campaign', cid=camp.id, hub=hubq) }}"><span class="hub-emo">{{ icon("home") }}</span>Resumen</a>
+  <div class="hub-prog"><span class="tnum">{{ st.spent|money(0) }} de {{ camp.budget|money(0) }} repartidos</span>
+    <div class="budget-bar" role="progressbar" aria-label="Presupuesto repartido" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ st.pct }}"><span style="width:{{ st.pct }}%"></span></div></div>
+  <a class="hub-ch{% if not chan and not (support and support.open) %} on{% endif %}" href="{{ url_for('campaign', cid=camp.id, hub=hubq) }}"><span class="hub-emo">{{ icon("home") }}</span>Resumen</a>
   {% for sec in sections %}
   {% if sec.live %}
   <div class="hub-sec">

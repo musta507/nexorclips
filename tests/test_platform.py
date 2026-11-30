@@ -1767,14 +1767,23 @@ def test_campaign_hub_channels_for_members():
     cid = make_campaign(rules="Menciona a @marca", ideas="Reacción", announcements="12/11 | Nuevo material")
     outsider = client_for("b@test.com", verify=False)
     page = outsider.get(f"/campana/{cid}").get_data(as_text=True)
-    assert 'class="hub"' not in page and "Solicitar entrar" in page
+    assert 'class="hub' not in page and "Solicitar entrar" in page and "page-hub" not in page
+    assert 'class="back"' in page                                        # fuera del hub, «← Campañas» sigue arriba
     a = client_for("a@test.com", tiktok="ana")
     _auto_accept()
     page = a.get(f"/campana/{cid}").get_data(as_text=True)
-    assert 'class="hub"' in page and "Anuncios" in page and "Cuentas TOP" in page
+    assert 'class="hub hub-c"' in page and "Anuncios" in page and "Cuentas TOP" in page
+    # hub nuevo (30 nov): página a todo el ancho, menú pegado con «← Campañas», portada y presupuesto, cabecera por canal
+    assert "page-hub" in page and 'class="hub-back"' in page and 'class="hub-prog"' in page and 'class="back"' not in page
+    assert re.search(r'<header class="hub-title">.*?<h2>Resumen</h2>', page, re.S) and "data-hub-menu" in page
+    assert len(re.findall(r'class="hub-ch on"', page)) == 1               # solo un canal marcado
+    sup = a.get(f"/campana/{cid}?soporte=1").get_data(as_text=True)
+    assert re.search(r'<h2>Soporte</h2>', sup) and len(re.findall(r'class="hub-ch on"', sup)) == 1
     with A.app.app_context():
         chans = {c.name: c.id for c in A.Channel.query.filter_by(campaign_id=cid)}
-    assert "Nuevo material" in a.get(f"/campana/{cid}?canal={chans['Anuncios']}").get_data(as_text=True)
+    page = a.get(f"/campana/{cid}?canal={chans['Anuncios']}").get_data(as_text=True)
+    assert "Nuevo material" in page and "<h2>Anuncios</h2>" in page and 'class="hub-body feed"' in page
+    assert re.search(r'class="hub-desc">\d+ publicaci', page)
     assert "Reacción" in a.get(f"/campana/{cid}?canal={chans['Ideas virales']}").get_data(as_text=True)
     assert "Menciona a @marca" in a.get(f"/campana/{cid}?canal={chans['Normas']}").get_data(as_text=True)
 

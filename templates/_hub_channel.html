@@ -1,6 +1,5 @@
 {# Contenido de un canal de la campaña #}
 {% from "_icons.html" import icon, av %}
-<div class="hub-title"><span class="hub-emo big">{{ icon(chan_icon(chan)) }}</span><h2>{{ chan.name }}</h2></div>
 {% if chan.kind == 'rules' and camp.rules_text %}
 <article class="card post pinned-sys"><header class="post-head"><span class="avatar sm team"><span class="logo-mark"></span></span><div><b>Reglas de la campaña</b><span class="small muted">Léelas antes de publicar</span></div></header>
   <div class="post-body">{{ camp.rules_text|linkify }}</div></article>
@@ -61,7 +60,7 @@
 {% endif %}
 {% for p in posts %}
 <article class="card post" id="p{{ p.id }}">
-  <header class="post-head">{% if p.author_id in mod_ids %}{{ av(p.author) }}{% else %}<span class="avatar sm team"><span class="logo-mark"></span></span>{% endif %}<div><b>{% if p.author_id in mod_ids %}{{ p.author.name }} <span class="mod-tag">MOD</span>{% else %}Equipo {{ APP_NAME }}{% endif %}</b><span class="small muted">{{ p.created_at|ago }}{% if p.pinned %} · 📌 Fijado{% endif %}</span></div></header>
+  <header class="post-head">{% if p.author_id in mod_ids %}{{ av(p.author) }}{% else %}<span class="avatar sm team"><span class="logo-mark"></span></span>{% endif %}<div><b>{% if p.author_id in mod_ids %}{{ p.author.name }} <span class="mod-tag">MOD</span>{% else %}Equipo {{ APP_NAME }}{% endif %}</b><span class="small muted">{{ p.created_at|ago }}{% if p.pinned %} · <span class="post-pin">Fijado</span>{% endif %}</span></div></header>
   {% if p.body %}<div class="post-body">{{ p.body|linkify }}</div>{% endif %}
   {% if p.image_mime %}<img class="post-img" src="{{ url_for('post_image', pid=p.id) }}" alt="" loading="lazy">{% endif %}
   <footer class="post-foot">

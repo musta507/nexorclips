@@ -5,11 +5,16 @@
 {% block content %}
 {% if not member and accepted %}{% set member = {"status": "aceptada"} %}{% endif %}
 {% set ctab = 'resumen' %}{# las secciones (normas, recursos, comunidad…) solo existen dentro del hub de los aceptados #}
-<a class="back" href="{{ url_for('campaigns_page') }}">← Campañas</a>
-{% if current_user.is_admin %}<div class="staff-note small">{% if staff_view %}Estás viendo el hub de la campaña como equipo. <a class="link" href="{{ url_for('campaign', cid=camp.id) }}">Verla como un clipper de fuera</a>{% else %}Estás viendo la campaña como un clipper que aún no está dentro. <a class="link" href="{{ url_for('campaign', cid=camp.id, hub=1) }}">Ver el hub (secciones)</a> · <a class="link" href="{{ url_for('admin_campaign', cid=camp.id) }}">Panel de la campaña</a>{% endif %}</div>{% endif %}
+{% if not hub %}<a class="back" href="{{ url_for('campaigns_page') }}">← Campañas</a>
+{% if current_user.is_admin %}<div class="staff-note small">{% if staff_view %}Estás viendo el hub de la campaña como equipo. <a class="link" href="{{ url_for('campaign', cid=camp.id) }}">Verla como un clipper de fuera</a>{% else %}Estás viendo la campaña como un clipper que aún no está dentro. <a class="link" href="{{ url_for('campaign', cid=camp.id, hub=1) }}">Ver el hub (secciones)</a> · <a class="link" href="{{ url_for('admin_campaign', cid=camp.id) }}">Panel de la campaña</a>{% endif %}</div>{% endif %}{% endif %}
 {% set open_camp = camp.status == 'activa' and not st.exhausted %}
 {% set sup_open = support and support.open %}
-{% if hub %}<div class="hub">{% include "_hub_side.html" %}<section class="hub-main">{% if sup_open %}{% include "_hub_support.html" %}{% elif chan %}{% include "_hub_channel.html" %}{% endif %}{% endif %}
+{% if hub %}<div class="hub hub-c" data-hub>{% include "_hub_side.html" %}<section class="hub-main">
+{% set hub_name = ("Soporte" if sup_open else (chan.name if chan else "Resumen")) %}{% set hub_ico = ("chat" if sup_open else (chan_icon(chan) if chan else "home")) %}
+<header class="hub-title"><button type="button" class="hub-menu-btn" data-hub-menu aria-label="Ver los canales" aria-controls="hub-side" aria-expanded="false">{{ icon("menu") }}</button><span class="hub-emo big">{{ icon(hub_ico) }}</span><h2>{{ hub_name }}</h2>{% if chan and chan.kind == "posts" and posts %}<span class="hub-desc">{{ posts|length }} {{ "publicación" if posts|length == 1 else "publicaciones" }}</span>{% endif %}</header>
+<div class="hub-body {% if sup_open %}chat{% elif chan and chan.kind in ("posts", "rules") %}feed{% else %}wide{% endif %}">
+{% if current_user.is_admin %}<div class="staff-note small">{% if staff_view %}Estás viendo el hub de la campaña como equipo. <a class="link" href="{{ url_for('campaign', cid=camp.id) }}">Verla como un clipper de fuera</a>{% else %}Estás viendo la campaña como un clipper que aún no está dentro. <a class="link" href="{{ url_for('campaign', cid=camp.id, hub=1) }}">Ver el hub (secciones)</a> · <a class="link" href="{{ url_for('admin_campaign', cid=camp.id) }}">Panel de la campaña</a>{% endif %}</div>{% endif %}
+{% if sup_open %}{% include "_hub_support.html" %}{% elif chan %}{% include "_hub_channel.html" %}{% endif %}{% endif %}
 {% if not chan and not sup_open %}
 <div class="cdetail">
   <header class="album">
@@ -210,7 +215,7 @@
   {% endif %}
 </div>
 {% endif %}
-{% if hub %}</section></div>{% endif %}
+{% if hub %}</div></section><button type="button" class="hub-shade" data-hub-menu aria-label="Cerrar los canales" tabindex="-1"></button></div>{% endif %}
 
 
 {% if open_camp and member and member.status == 'aceptada' and accounts|length < 5 %}

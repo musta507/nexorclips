@@ -2351,3 +2351,26 @@ document.addEventListener("close", function (e) {           // al cerrar, la pr�
   document.addEventListener("turbo:frame-load", init);
   if (document.readyState !== "loading") init(); else document.addEventListener("DOMContentLoaded", init);
 })();
+
+
+// Hub de la campaña en móvil: el botón de la cabecera abre el menú de canales como hoja desde abajo
+(function () {
+  function poner(hub, abrir) {
+    hub.classList.toggle("menu-open", abrir);
+    hub.querySelectorAll("[data-hub-menu][aria-expanded]").forEach(function (b) { b.setAttribute("aria-expanded", abrir ? "true" : "false"); });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-hub-menu]");
+    if (!b) return;
+    var hub = b.closest("[data-hub]");
+    if (hub) poner(hub, !hub.classList.contains("menu-open"));
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    var hub = document.querySelector("[data-hub].menu-open");
+    if (hub) poner(hub, false);
+  });
+  document.addEventListener("turbo:before-cache", function () {
+    document.querySelectorAll("[data-hub].menu-open").forEach(function (h) { poner(h, false); });
+  });
+})();
