@@ -203,12 +203,6 @@ COUNTRIES = {
 LANGUAGES = {"es": "Español", "en": "Inglés", "pt": "Portugués", "ca": "Catalán", "fr": "Francés", "it": "Italiano"}
 MAX_HANDLES = 5
 MAX_QUESTIONS = 10
-DEFAULT_QUESTIONS = "\n".join([                 # preguntas que salen ya escritas al crear una campaña
-    "¿Cuánto tiempo llevas haciendo clips?",
-    "Pásanos el enlace de un clip tuyo que haya funcionado bien",
-    "¿Cuántos clips puedes publicar al día?",
-    "¿En qué redes vas a publicar (TikTok, Instagram, YouTube)?",
-])
 CENT = 0.005
 
 db = SQLAlchemy(app)
@@ -8983,8 +8977,6 @@ def admin_campaign_form(cid=None):
     camp = db.session.get(Campaign, cid) if cid else Campaign(platforms="tiktok,instagram,youtube", status="activa",
                                                               category="streamer", spent=0.0)
     lead = db.session.get(CampaignLead, request.args.get("solicitud", type=int) or 0) if not cid else None
-    if not cid and request.method == "GET":
-        camp.join_questions = DEFAULT_QUESTIONS
     if lead and request.method == "GET":       # crear campaña a partir de una solicitud
         camp.song, camp.artist = "", lead.brand
         camp.sound_url = lead.link if lead.link.startswith(("https://", "http://")) else ""
