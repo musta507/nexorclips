@@ -23,16 +23,6 @@
       </form>
     </div>
     <div class="cr-title">
-      {# Filtros con su nombre (30 nov, Mustapha: la barra de iconos sueltos «no hay quien la entienda») #}
-      <nav class="cr-filters" aria-label="Filtrar">
-        {% set fs = namespace(sep=false) %}
-        {% for k, (label, ico) in filters.items() %}
-        {% if k in ("todos", "atrasados", "avisos") or counts.get(k) %}
-        {% if k not in ("todos", "atrasados", "avisos") and not fs.sep %}{% set fs.sep = true %}<span class="cr-fsep" aria-hidden="true"></span>{% endif %}
-        <a class="cr-f{% if f == k %} on{% endif %}{% if k == 'atrasados' and counts.atrasados %} hot{% endif %}" href="{{ url_for(rev_ep, **dict(base, f=k if k != 'todos' else None)) }}"{% if f == k %} aria-current="true"{% endif %}>{{ icon(ico) }}<span>{{ label }}</span>{% if k != "todos" %}<b class="tnum">{{ counts.get(k, 0) }}</b>{% endif %}</a>
-        {% endif %}
-        {% endfor %}
-      </nav>
       <span class="small muted push cr-keys">Atajos: ← → cambiar de clip · A aprobar · R rechazar</span>
     </div>
 
