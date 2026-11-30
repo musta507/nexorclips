@@ -2460,13 +2460,13 @@ tr.row-link:hover{background:#fafafb}
   .acc-top .acc-del{flex:none}
   /* Gráfica de Mis clips: las cuatro métricas caben en una línea (texto corto) y «Acumulado / Diario» va debajo.
      Antes se cortaban («Comentar…») y la segunda barra quedaba fuera de la pantalla (30 nov) */
-  .mc-chart .an-toggles{flex-direction:column;align-items:flex-start;flex-wrap:nowrap;gap:8px;width:100%;max-width:100%}
-  .mc-chart .an-tg{flex-wrap:nowrap;max-width:100%}
-  .mc-chart .an-tg.mc-sub{display:flex;width:100%}
-  .mc-chart .an-tg.mc-sub{gap:0}
-  .mc-chart .an-tg.mc-sub button{flex:1 1 auto;justify-content:center;padding-left:3px;padding-right:3px;font-size:12px}
-  .mc-chart .lbl-l{display:none}
-  .mc-chart .lbl-s{display:inline}
+  :is(.mc-chart,.an-chart) .an-toggles{flex-direction:column;align-items:flex-start;flex-wrap:nowrap;gap:8px;width:100%;max-width:100%}
+  :is(.mc-chart,.an-chart) .an-tg{flex-wrap:nowrap;max-width:100%}
+  :is(.mc-chart,.an-chart) .an-tg.mc-sub{display:flex;width:100%}
+  :is(.mc-chart,.an-chart) .an-tg.mc-sub{gap:0}
+  :is(.mc-chart,.an-chart) .an-tg.mc-sub button{flex:1 1 auto;justify-content:center;padding-left:3px;padding-right:3px;font-size:12px}
+  :is(.mc-chart,.an-chart) .lbl-l{display:none}
+  :is(.mc-chart,.an-chart) .lbl-s{display:inline}
   /* Mis clips: cada clip en una tarjeta compacta (30 nov). Arriba el clip y, a la derecha, vistas y ganado; debajo el
      estado, el aviso y el menú «···». Antes eran 5 filas con su rótulo y los «···» solos en otra línea. */
   table.rt.mc-mine tr:not(.mc-more){display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center}
@@ -2483,6 +2483,21 @@ tr.row-link:hover{background:#fafafb}
   table.rt.mc-mine .mc-acts > .rowmenu{grid-column:3;grid-row:3;justify-self:end;margin-top:8px}
   table.rt.mc-mine .mc-acts > .btn{grid-column:1 / -1;grid-row:4;justify-self:start;margin:8px 0 0}
   table.rt.mc-mine .mc-ct b,table.rt.mc-mine .mc-ct small{max-width:none}
+  table.rt.cl-clips tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+  table.rt.cl-clips tr > td{display:block;width:auto;min-height:0;padding:0;text-align:left;overflow-wrap:normal}
+  table.rt.cl-clips tr > td::before{display:none}
+  table.rt.cl-clips tr > td:nth-child(1){grid-column:1;grid-row:1 / 3;min-width:0;max-width:none}
+  table.rt.cl-clips tr > td:nth-child(3){grid-column:2;grid-row:1;text-align:right;align-self:end;font-size:14px}
+  table.rt.cl-clips tr > td:nth-child(3)::after{content:" vistas";font-size:12px;font-weight:400;color:var(--muted)}
+  table.rt.cl-clips tr > td:nth-child(4){grid-column:2;grid-row:2;text-align:right;align-self:start;font-size:14px}
+  table.rt.cl-clips tr > td:nth-child(2){grid-column:1 / -1;grid-row:3;margin-top:8px}
+  /* Pasos del formulario de campaña: los cuatro en una línea */
+  .wz-steps{flex-wrap:nowrap}
+  .wz-pill:not(.on){padding:6px}
+  .wz-pill:not(.on) span{display:none}          /* en móvil, solo el paso en el que estás lleva el nombre */
+  /* Horario de llamadas: el resumen baja debajo del título en vez de partirse en dos columnas */
+  .bk-cfg summary{flex-wrap:wrap}
+  .bk-cfg summary .muted{flex-basis:100%;padding-left:24px}
   /* Aviso «Aún no estás en ninguna campaña»: el botón baja debajo del texto en vez de apretarlo */
   .auto-scan{flex-wrap:wrap}
   .auto-scan > div{flex:1 1 calc(100% - 52px);min-width:0}
@@ -3043,7 +3058,7 @@ a.lr:hover{background:var(--soft)}
 /* Botones: siempre redondos (pastilla), dos tamaños, mismas letras, sin sombras */
 .btn,body.admin-shell .btn,body.admin-shell .btn.soft,body.admin-shell .btn:not(.soft):not(.red):not(.green):not(.ghost):not(.link){border-radius:999px;min-height:var(--b-h);padding:6px 18px;font:600 14px/1 var(--font);box-shadow:none;border:0;gap:8px}
 .btn.sm,body.admin-shell .btn.sm{border-radius:999px;min-height:var(--b-h-sm);padding:4px 14px;font-size:13px}
-body.admin-shell .btn.sm.cr-no,.btn.sm.cr-no{min-height:var(--b-h);padding:6px 18px;font-size:14px}   /* «Rechazar», del mismo tamaño que «Aprobar» */
+body.admin-shell .btn.sm.cr-no,.btn.sm.cr-no,body.admin-shell .btn.sm.btn-pair,.btn.sm.btn-pair{min-height:var(--b-h);padding:6px 18px;font-size:14px}   /* «Rechazar», del mismo tamaño que «Aprobar» */
 .btn svg{width:16px;height:16px}.btn.sm svg{width:14px;height:14px}
 .btn.block{width:100%}
 /* Tres estilos: negro (lo principal), gris (lo secundario), blanco con borde (lo de al lado); rojo suave para borrar */
@@ -3835,3 +3850,15 @@ html[data-theme=dark] .hm-step-list .done{background:rgba(47,213,133,.08)}
 .camp-reopen-txt{display:flex;flex-direction:column;gap:2px;max-width:520px}
 .camp-reopen-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .camp-reopen-act input[name=amount]{width:130px}
+
+/* === Coherencia de las pantallas secundarias (30 nov, Mustapha: «que siga el estilo que hemos ido creando») ===
+   Casillas y opciones en negro (había verdes y azules del navegador), títulos de sección del panel del tamaño de los de
+   las tarjetas (18 px; había sueltos de 26), título de campaña de 26 px (escala única), letra pequeña de 12 px (había de
+   11,67) y «Añadir cuentas» en pastilla. Los botones verdes de «Aceptar» pasaron a negro en las plantillas. */
+input[type=checkbox],input[type=radio]{accent-color:var(--ac)}
+small{font-size:12px}
+body.admin-shell .adm-main h2,body.admin-shell .section-head h2{font-size:18px;line-height:1.3}
+body.admin-shell .section-head{margin-bottom:12px}
+.cn-title h1,.adm-main .cn-title h1{font-size:clamp(22px,3vw,26px)}
+.ds-add > summary.link{border-radius:999px;min-height:var(--b-h-sm);padding:4px 14px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+.wz-pv-cpm small{font:500 13px/1.2 var(--font);color:var(--muted)}

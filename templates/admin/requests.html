@@ -37,8 +37,8 @@
         <td data-label="Cuenta"><a class="link" href="{{ profile_url(a.platform, a.handle) }}" target="_blank" rel="noopener">@{{ a.handle }}</a> <span class="small muted">· {{ PLATFORMS[a.platform] }}</span></td>
         <td data-label="Comprobación" class="small muted">{{ a.bio_status or "Aún no ha comprobado la bio" }}</td>
         <td data-label="Acción"><div class="inline" style="gap:6px;flex-wrap:wrap">
-          <form method="post" action="{{ url_for('admin_campaign_account', aid=a.id, accion='aceptar') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm green">Aceptar cuenta</button></form>
-          <form method="post" action="{{ url_for('admin_campaign_account', aid=a.id, accion='rechazar') }}" data-confirm="¿Rechazar la cuenta @{{ a.handle }}?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm red">Rechazar</button></form>
+          <form method="post" action="{{ url_for('admin_campaign_account', aid=a.id, accion='aceptar') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm accent">Aceptar cuenta</button></form>
+          <form method="post" action="{{ url_for('admin_campaign_account', aid=a.id, accion='rechazar') }}" data-confirm="¿Rechazar la cuenta @{{ a.handle }}?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm soft btn-pair">Rechazar</button></form>
         </div></td></tr>
     {% endfor %}</tbody></table></div>
 </section>
@@ -65,8 +65,8 @@
         <td data-label="{{ 'Acción' if estado == 'pendiente' else 'Estado' }}">
           {% if a.status == "pendiente" %}
           <div class="inline" style="gap:6px;flex-wrap:wrap">
-            <form method="post" action="{{ url_for('admin_campaign_member', mid=a.id, accion='aceptar') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm green">Aceptar</button></form>
-            <form method="post" action="{{ url_for('admin_campaign_member', mid=a.id, accion='rechazar') }}" data-confirm="¿Rechazar a {{ a.user.name }} en «{{ a.campaign.song }}»?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm red">Rechazar</button></form>
+            <form method="post" action="{{ url_for('admin_campaign_member', mid=a.id, accion='aceptar') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm accent">Aceptar</button></form>
+            <form method="post" action="{{ url_for('admin_campaign_member', mid=a.id, accion='rechazar') }}" data-confirm="¿Rechazar a {{ a.user.name }} en «{{ a.campaign.song }}»?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm soft btn-pair">Rechazar</button></form>
           </div>
           {% else %}<span class="status {{ 'aprobado' if a.status == 'aceptada' else 'rechazado' }}">{{ "Aceptado" if a.status == "aceptada" else "Rechazado" }}</span>{% endif %}
         </td>

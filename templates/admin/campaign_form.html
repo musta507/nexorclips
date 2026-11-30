@@ -146,7 +146,7 @@
           <div class="wz-pv-body">
             <b data-pv="name">{{ camp.song or "Nombre de la campaña" }}</b>
             <span class="small muted" data-pv="artist">{{ camp.artist or "Creador" }}</span>
-            <span class="wz-pv-cpm tnum" data-pv="cpm">—</span>
+            <span class="wz-pv-cpm tnum"><span data-pv="cpm">—</span> <small>por 1.000 vistas</small></span>
             <span class="wz-pv-pf">{% for key, label in PLATFORMS.items() %}<span class="small" data-pv-pf="{{ key }}">{{ label }}</span>{% endfor %}</span>
             <span class="small muted">Presupuesto <b class="tnum" data-pv="budget">—</b></span>
           </div>

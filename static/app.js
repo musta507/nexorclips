@@ -1106,7 +1106,11 @@ function asistente() {
   var pv = document.querySelector("[data-wz-preview]");
   function val(n) { var f = wz.querySelector("[name='" + n + "']"); return f ? f.value.trim() : ""; }
   function num(v) { v = (v || "").replace(/\s/g, ""); if (/^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, ""); return parseFloat(v.replace(",", ".")) || 0; }
-  function money(v) { return "$" + (Math.round(v * 100) / 100).toLocaleString("es-ES", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
+  // mismo formato que el resto de la web: «1,50 $», «8.000 $» (antes «$1» y «$8000», 30 nov)
+  function money(v, dec) {
+    var p = (Math.round(v * 100) / 100).toFixed(dec || v % 1 ? 2 : 0).split(".");
+    return p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".") + (p[1] ? "," + p[1] : "") + " $";
+  }
   function preview() {
     if (!pv) return;
     var on = Array.prototype.slice.call(wz.querySelectorAll("input[name^='pf_']:checked")).map(function (c) { return c.name.slice(3); });
@@ -1114,7 +1118,7 @@ function asistente() {
     on.forEach(function (p) { top = Math.max(top, num(val("rate_k_" + p))); });
     pv.querySelector("[data-pv=name]").textContent = val("song") || "Nombre de la campaña";
     pv.querySelector("[data-pv=artist]").textContent = val("artist") || "Creador";
-    pv.querySelector("[data-pv=cpm]").textContent = top ? money(top) + " / 1K vistas" : "— / 1K vistas";
+    pv.querySelector("[data-pv=cpm]").textContent = top ? money(top, true) : "—";
     pv.querySelector("[data-pv=budget]").textContent = num(val("budget")) ? money(num(val("budget"))) : "—";
     pv.querySelectorAll("[data-pv-pf]").forEach(function (i) { i.hidden = on.indexOf(i.getAttribute("data-pv-pf")) < 0; });
   }

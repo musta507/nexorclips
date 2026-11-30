@@ -3380,6 +3380,32 @@ def test_design_phase1_hooks():
     assert 'class="btn sm soft cr-no" data-key-reject>Rechazar<' in page and 'class="btn sm red cr-no">Rechazar clip<' in page
 
 
+def test_secondary_screens_follow_the_style():
+    """Pantallas secundarias (30 nov): sin botones verdes del estilo viejo, casillas en negro y el mismo formato de dinero."""
+    import glob
+    root = os.path.dirname(A.__file__)
+    for f in glob.glob(os.path.join(root, "templates", "**", "*.html"), recursive=True):
+        assert not re.search(r'class="btn[^"]* green', open(f, encoding="utf-8").read()), f      # «Aceptar» va en negro
+    css = open(os.path.join(root, "static", "style.css"), encoding="utf-8").read()
+    assert "input[type=checkbox],input[type=radio]{accent-color:var(--ac)}" in css
+    assert "body.admin-shell .adm-main h2,body.admin-shell .section-head h2{font-size:18px" in css
+    js = open(os.path.join(root, "static", "app.js"), encoding="utf-8").read()
+    assert '"$" +' not in js                                                         # la vista previa ya no pinta «$1»
+    cid = make_campaign()
+    admin = client_for("admin@test.com")
+    client_for("pide@test.com", verify=False)
+    with A.app.app_context():
+        u = A.User.query.filter_by(email="pide@test.com").one()
+        A.db.session.add(A.CampaignMember(user_id=u.id, campaign_id=cid, status="pendiente"))
+        A.db.session.commit()
+        uid = u.id
+    page = admin.get(f"/admin/campana/{cid}/solicitudes").get_data(as_text=True)
+    assert 'class="btn sm accent"' in page and 'class="btn sm soft btn-pair">Rechazar<' in page
+    page = admin.get(f"/admin/clipper/{uid}").get_data(as_text=True)
+    assert 'btn-pair">Rechazar<' in page and 'class="btn sm accent">Aceptar<' in page
+    assert '<span class="lbl-s">Vistas</span>' in admin.get(f"/admin/campana/{cid}").get_data(as_text=True)
+
+
 def test_admin_profile_menu_shows_balance():
     """El admin también puede clipear: su menú de perfil enseña su saldo, como el de cualquier clipper."""
     make_campaign(budget=5000)

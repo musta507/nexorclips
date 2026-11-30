@@ -45,8 +45,8 @@
       {% if mb.answer_list %}<details class="answers"><summary>Sus respuestas</summary>{% for q, ans in mb.answer_list %}<div class="qa"><span>{{ q }}</span><p>{{ ans }}</p></div>{% endfor %}</details>{% endif %}
       {% if mb.status == 'pendiente' %}
       <div class="cs-act">
-        <form method="post" action="{{ url_for('admin_campaign_member', mid=mb.id, accion='aceptar') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm green">Aceptar</button></form>
-        <form method="post" action="{{ url_for('admin_campaign_member', mid=mb.id, accion='rechazar') }}" data-confirm="¿Rechazar a {{ user.name }} en «{{ mb.campaign.song }}»?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm red">Rechazar</button></form>
+        <form method="post" action="{{ url_for('admin_campaign_member', mid=mb.id, accion='aceptar') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm accent">Aceptar</button></form>
+        <form method="post" action="{{ url_for('admin_campaign_member', mid=mb.id, accion='rechazar') }}" data-confirm="¿Rechazar a {{ user.name }} en «{{ mb.campaign.song }}»?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm soft btn-pair">Rechazar</button></form>
       </div>
       {% endif %}
     </div>
