@@ -3389,6 +3389,8 @@ def test_secondary_screens_follow_the_style():
     css = open(os.path.join(root, "static", "style.css"), encoding="utf-8").read()
     assert "input[type=checkbox],input[type=radio]{accent-color:var(--ac)}" in css
     assert "body.admin-shell .adm-main h2,body.admin-shell .section-head h2{font-size:18px" in css
+    # ficha del clipper: las filas de Campañas llevan el mismo margen y las mismas columnas de cifras que la tabla de Clips
+    assert "132px 84px 104px}}" in css and "row-gap:8px;padding:12px 10px}" in css
     js = open(os.path.join(root, "static", "app.js"), encoding="utf-8").read()
     assert '"$" +' not in js                                                         # la vista previa ya no pinta «$1»
     cid = make_campaign()

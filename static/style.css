@@ -3224,8 +3224,9 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):
 .btn.ic-only svg{flex:none;width:16px;height:16px}
 @media (max-width:640px){.btn.ic-only,.btn.sm.ic-only{padding:0 14px;width:auto}}
 
-/* Ficha del clipper: columnas iguales en todas las filas y cifras juntas (el dinero ya no queda suelto a la derecha) */
-.cl-crow{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 88px 88px 108px;column-gap:16px;row-gap:8px;padding:12px 14px}
+/* Ficha del clipper: columnas iguales en todas las filas y cifras juntas (el dinero ya no queda suelto a la derecha).
+   El margen de las filas (6 + 10) y el ancho de «ganado» (104) hacen que vistas y dinero caigan en la misma vertical que en la tabla de Clips de debajo. */
+.cl-crow{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 88px 88px 104px;column-gap:16px;row-gap:8px;padding:12px 10px}
 .cl-crow .cl-act,.cl-crow .cl-ans{grid-column:1/-1}
 .cl-crow .cl-act{display:flex;gap:8px;padding-left:46px}
 .cl-crow .cl-ans{padding-left:46px}
@@ -3283,7 +3284,7 @@ table.cl-clips .mc-ct b,table.cl-clips .mc-ct small{max-width:100%}
 .cl-flags>.small{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .cl-flags b,.cl-flags .muted{display:inline!important;font-size:12px!important;font-weight:500}
 .cl-flags b{font-weight:600!important}
-@media (min-width:901px){.cl-crow{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 132px 84px 108px}}
+@media (min-width:901px){.cl-crow{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 132px 84px 104px}}
 @media (max-width:900px){.cl-n small{white-space:normal}}
 .cl-n small{white-space:nowrap}
 
