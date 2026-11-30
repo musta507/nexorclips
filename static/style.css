@@ -1838,7 +1838,6 @@ turbo-frame[busy] .fr-dim { opacity: .55; transition: opacity .15s .1s; pointer-
 .mc-acts{display:flex;gap:6px;align-items:center;justify-content:flex-end}
 .mc-table td.mc-acts{display:table-cell}
 .mc-acts>*{vertical-align:middle}
-.mc-appeal-btn{margin-right:2px}
 .mc-btn:hover{background:var(--soft);color:var(--ink)}
 /* Menú «⋯» de cada fila */
 .rowmenu{position:relative;display:inline-block}

@@ -1441,7 +1441,7 @@ document.addEventListener("click", function (e) {
   if (!b) return;
   var row = document.getElementById(b.getAttribute("data-row-toggle"));
   if (!row) return;
-  row.hidden = !row.hidden;
+  row.hidden = b.hasAttribute("data-focus") ? false : !row.hidden;   // «Apelar» siempre abre (y lleva al cuadro de texto); el resto abre y cierra
   document.querySelectorAll('[data-row-toggle="' + row.id + '"]').forEach(function (x) { x.setAttribute("aria-expanded", row.hidden ? "false" : "true"); });
   var dd = b.closest("details"); if (dd) dd.removeAttribute("open");
   var f = !row.hidden && b.getAttribute("data-focus");

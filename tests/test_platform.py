@@ -1469,6 +1469,9 @@ def test_reject_with_fixed_reason_and_appeal_once():
     post(admin, f"/admin/envio/{sid}/rechazar", code="menciones", reason="falta @marca")
     with A.app.app_context():
         assert get(A.Submission, sid).reject_reason == "Faltan las menciones o hashtags obligatorios: falta @marca"
+    page = a.get("/mis-clips").get_data(as_text=True)                               # «Apelar» va dentro del menú «···», no suelto en la fila
+    assert re.search(r'role="menuitem" data-row-toggle="mr%d" data-focus="#ap%d"[^>]*>.*?Apelar</button>' % (sid, sid), page, re.S)
+    assert "mc-appeal-btn" not in page
     post(a, f"/clip/{sid}/apelar", text="Sí que puse la mención, mira el minuto 0:03")
     assert "ya no se puede" in post(a, f"/clip/{sid}/apelar", text="otra vez lo mismo, por favor").get_data(as_text=True)
     assert "minuto 0:03" in admin.get("/admin/clips?tab=apelaciones").get_data(as_text=True)
