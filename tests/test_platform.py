@@ -2417,7 +2417,12 @@ def test_my_clips_panel_filters_and_series():
         sid = A.Submission.query.filter_by(status="aprobado").one().id
     assert f"#{sid}" in a.get(f"/mis-clips?q=%23{sid}").get_data(as_text=True)
     assert "Nada por aquí" in a.get("/mis-clips?q=noexiste").get_data(as_text=True)
-    assert "No hay datos que ver" in a.get("/mis-clips?red=youtube").get_data(as_text=True)
+    page = a.get("/mis-clips?red=youtube").get_data(as_text=True)      # sin datos: la gráfica se queda a cero (como Whop), sin mensaje
+    assert "No hay datos que ver" not in page and 'data-chart-plot></div>' in page and "data-chart-data" in page
+    js = open(os.path.join(os.path.dirname(A.__file__), "static", "app.js"), encoding="utf-8").read()
+    assert "No hay datos que ver" not in js and "var plano = " in js
+    with A.app.app_context():
+        assert len(A.clipper_analytics([], 0)["series"]["labels"]) == 30          # «Todo» sin clips: 30 días a cero
 
 
 def test_clipper_deletes_clip_and_it_is_not_rediscovered(monkeypatch):

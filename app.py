@@ -1865,7 +1865,8 @@ def clipper_analytics(subs, days=30):
     if days:
         start = today - timedelta(days=days - 1)
     else:
-        start = max(min((s.created_at.date() for s in subs), default=today), today - timedelta(days=364))
+        # sin clips, «Todo» enseña los últimos 30 días (la gráfica a cero necesita fechas)
+        start = max(min((s.created_at.date() for s in subs), default=today - timedelta(days=29)), today - timedelta(days=364))
     subs = [s for s in subs if s.created_at.date() >= start]
     live = [s for s in subs if s.status != "rechazado"]
     approved = [s for s in subs if s.status == "aprobado"]
