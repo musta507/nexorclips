@@ -4139,3 +4139,26 @@ body.page-hub .page{padding-block:0;gap:0}
   .aud-who{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:start;row-gap:8px}
   .aud-chips{grid-column:2;margin-left:0;justify-content:flex-start}
 }
+
+
+/* Filtros de Revisar clips (30 nov, Mustapha: la barra de iconos de la izquierda no se entendía). Ahora van con su
+   nombre y su número en una fila debajo de las pestañas: Todos, Atrasados (en rojo si hay), Con avisos y, separadas,
+   las redes que tienen clips. Ya no hay columna a la izquierda. */
+.cr{grid-template-columns:minmax(0,1fr)}
+.cr-filters{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}
+.cr-f{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;font:500 13px var(--font);color:var(--ink-2);background:transparent;white-space:nowrap}
+.cr-f svg{width:14px;height:14px;color:var(--muted)}
+.cr-f b{font-weight:600;color:var(--muted)}
+.cr-f:hover{background:var(--soft);color:var(--ink)}
+.cr-f.on{background:var(--fill);color:var(--on-ink);font-weight:600}
+.cr-f.on svg,.cr-f.on b{color:var(--on-ink)}
+.cr-f.hot:not(.on){color:#c62a22}
+.cr-f.hot:not(.on) svg{color:#e5342a}
+.cr-f.hot b{min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#e5342a;color:#fff;font-size:12px;line-height:18px;text-align:center}
+.cr-fsep{width:1px;height:18px;background:var(--line);margin:0 6px}
+@media (max-width:900px){
+  .cr-title{flex-wrap:wrap}
+  .cr-keys{display:none}
+  .cr-filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+  .cr-filters::-webkit-scrollbar{display:none}
+}

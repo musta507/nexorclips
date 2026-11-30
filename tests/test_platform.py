@@ -1815,6 +1815,16 @@ def test_admin_channels_posts_likes_comments_and_whatsapp():
     assert outsider.post(f"/campana/{cid}/publicacion/{pid}/megusta", data={"_csrf": "t"}).status_code == 404
 
 
+def test_review_filters_have_names():
+    """Revisar clips (30 nov): los filtros van con su nombre y su número, ya no como iconos sueltos a la izquierda."""
+    cid = make_campaign()
+    admin = client_for("admin@test.com")
+    page = admin.get(f"/admin/campana/{cid}/revisar").get_data(as_text=True)
+    assert 'class="cr-filters"' in page and "cr-rail" not in page
+    assert re.search(r'class="cr-f on"[^>]*>.*?<span>Todos</span>', page, re.S)
+    assert "<span>Atrasados</span>" in page and "<span>Con avisos</span>" in page
+
+
 def test_audience_view_writes_who_watches():
     """Audiencia (30 nov): anillo de países con «Otros», edades en orden y la franja mayor marcada, sexo, y la línea
     «Quién ve los clips» que se escribe sola con sus tres datos."""

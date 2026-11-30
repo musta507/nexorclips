@@ -8,14 +8,6 @@
 {% if in_camp %}{% set base = dict(base, cid=cid) %}{% else %}{% set base = dict(base, c=cid or None) %}{% endif %}
 {% if in_camp %}{% include "admin/_camp_nav.html" %}{% else %}<h1 class="sr-only">Revisar clips</h1>{% endif %}
 <div class="cr" data-review>
-  <nav class="cr-rail" aria-label="Filtros">
-    {% for k, (label, ico) in filters.items() %}
-    {% if k in ("todos", "atrasados", "avisos") or counts.get(k) %}
-    <a class="cr-rail-btn{% if f == k %} on{% endif %}{% if k == 'atrasados' and counts.atrasados %} hot{% endif %}" href="{{ url_for(rev_ep, **dict(base, f=k if k != 'todos' else None)) }}" title="{{ label }} ({{ counts.get(k, 0) }})" aria-label="{{ label }}: {{ counts.get(k, 0) }}">{{ icon(ico) }}{% if counts.get(k) and k != 'todos' %}<b>{{ counts[k] }}</b>{% endif %}</a>
-    {% endif %}
-    {% if k == "avisos" %}<span class="cr-rail-sep"></span>{% endif %}
-    {% endfor %}
-  </nav>
 
   <div class="cr-main">
     <div class="cr-top">
@@ -31,9 +23,17 @@
       </form>
     </div>
     <div class="cr-title">
-      {% if f == "atrasados" %}<span class="cr-late-t">{{ icon("clock") }} Atrasados</span>{% else %}<b>{{ filters[f][0] if f != "todos" else {"revisar": "Por revisar", "contando": "Contando vistas", "apelaciones": "Apelaciones", "aprobados": "Aprobados", "rechazados": "Rechazados"}[tab] }}</b>{% endif %}
-      <span class="muted tnum">{{ total }}</span>
-      <span class="small muted push">Atajos: ← → cambiar de clip · A aprobar · R rechazar</span>
+      {# Filtros con su nombre (30 nov, Mustapha: la barra de iconos sueltos «no hay quien la entienda») #}
+      <nav class="cr-filters" aria-label="Filtrar">
+        {% set fs = namespace(sep=false) %}
+        {% for k, (label, ico) in filters.items() %}
+        {% if k in ("todos", "atrasados", "avisos") or counts.get(k) %}
+        {% if k not in ("todos", "atrasados", "avisos") and not fs.sep %}{% set fs.sep = true %}<span class="cr-fsep" aria-hidden="true"></span>{% endif %}
+        <a class="cr-f{% if f == k %} on{% endif %}{% if k == 'atrasados' and counts.atrasados %} hot{% endif %}" href="{{ url_for(rev_ep, **dict(base, f=k if k != 'todos' else None)) }}"{% if f == k %} aria-current="true"{% endif %}>{{ icon(ico) }}<span>{{ label }}</span>{% if k != "todos" %}<b class="tnum">{{ counts.get(k, 0) }}</b>{% endif %}</a>
+        {% endif %}
+        {% endfor %}
+      </nav>
+      <span class="small muted push cr-keys">Atajos: ← → cambiar de clip · A aprobar · R rechazar</span>
     </div>
 
     {% if rows and tab == 'contando' %}
