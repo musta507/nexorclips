@@ -1159,6 +1159,15 @@ def chan_icon(chan):
 
 CHANNEL_KINDS = {"posts": "Publicaciones", "calls": "Llamadas", "top": "Cuentas TOP (automático)",
                  "winners": "Vídeos virales (automático)"}   # los que se pueden crear a mano (normas y recursos ya vienen)
+# Para «Estructura del hub» del panel: etiqueta del tipo, si es automático y qué hace (las tarjetas al crear un canal)
+CHANNEL_KIND_INFO = {
+    "posts": ("Publicaciones", "", "Anuncios y novedades. Los clippers dan me gusta y responden."),
+    "calls": ("Llamadas", "", "Llamadas en directo con día y hora. Se avisa sola 30 min antes."),
+    "top": ("Automático", "auto", "Las cuentas de la campaña con más vistas, por red. Se rellena sola."),
+    "winners": ("Automático", "auto", "Los clips con más vistas, con filtros por red y fecha. Se rellena solo."),
+    "rules": ("Normas", "", "Las normas de la campaña como documento (se escriben en Ajustes)."),
+    "resources": ("Recursos", "", "Los materiales de la campaña y publicaciones debajo."),
+}
 
 
 def upgrade_channels(camp, sections):
@@ -9314,6 +9323,19 @@ def admin_campaign_channels(cid):
                     s.deleted_at, n = None, n + 1
             audit("canales_restaurados", f"«{camp.song}» · {n}")
             flash("Se han restaurado todas las secciones y canales borrados." if n else "No había nada borrado.", "ok")
+        elif act == "orden":                          # arrastrar en «Estructura del hub»: «sec:canal,canal;sec:…»
+            for si, part in enumerate((request.form.get("orden") or "").split(";")):
+                sid, _, rest = part.partition(":")
+                sec = secs.get(int(sid)) if sid.isdigit() else None
+                if not sec:
+                    continue
+                sec.position = si
+                for ci, x in enumerate(rest.split(",")):
+                    ch = chans.get(int(x)) if x.isdigit() else None
+                    if ch:
+                        ch.section_id, ch.position = sec.id, ci
+            db.session.commit()
+            return back()
         elif act.startswith("seccion_"):
             sec = secs.get(request.form.get("section", type=int)) or abort(404)
             if act == "seccion_nombre" and name:
@@ -9344,6 +9366,11 @@ def admin_campaign_channels(cid):
                 return redirect(url_for("admin_campaign_channels", cid=cid))
             elif act in ("canal_subir", "canal_bajar"):
                 _move(Channel, ch, ch.section.live, "subir" if act == "canal_subir" else "bajar")
+            elif act == "canal_mover":                # a otra sección, al final
+                to = secs.get(request.form.get("section", type=int)) or abort(404)
+                if to.id != ch.section_id:
+                    ch.section_id, ch.position = to.id, len(to.live)
+                    flash(f"«{ch.name}» está ahora en «{to.title}».", "ok")
         elif act in ("llamada_nueva", "llamada_editar", "llamada_borrar"):
             ch = chans.get(chid) or abort(404)
             call = None
@@ -9395,7 +9422,8 @@ def admin_campaign_channels(cid):
             if not body and not img:
                 flash("Escribe algo o añade una imagen.", "error")
                 return back()
-            post_ = Post(channel_id=ch.id, author_id=current_user.id, body=body, image_data=img, image_mime=mime)
+            post_ = Post(channel_id=ch.id, author_id=current_user.id, body=body, image_data=img, image_mime=mime,
+                         pinned=bool(request.form.get("fijar")))
             db.session.add(post_)
             db.session.flush()
             n = 0
@@ -9426,9 +9454,11 @@ def admin_campaign_channels(cid):
     calls = (Call.query.filter_by(campaign_id=cid).order_by(Call.starts_at.desc()).all()
              if chan and chan.kind == "calls" else [])
     n_deleted = sum(1 for s in campaign_channels(camp, deleted=True) for x in [s, *s.channels] if x.deleted_at)
+    new_sec = secs.get(request.args.get("nuevo", type=int) or 0)     # «+ Canal»: elegir el tipo en la parte derecha
+    vista = "ajustes" if request.args.get("vista") == "ajustes" and not acting_as_mod() else ""
     return render_template("admin/channels.html", camp=camp, sections=sections, chan=chan, posts=posts, mod_ids=campaign_mod_ids(cid),
                            pend=pending_by_campaign().get(cid, {}), sec="canales", calls=calls, n_deleted=n_deleted,
-                           channel_kinds=CHANNEL_KINDS)
+                           channel_kinds=CHANNEL_KINDS, kind_info=CHANNEL_KIND_INFO, new_sec=new_sec, vista=vista)
 
 
 @app.route("/admin/campana/<int:cid>/contenido", methods=["POST"])

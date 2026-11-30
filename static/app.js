@@ -2446,3 +2446,73 @@ document.addEventListener("close", function (e) {           // al cerrar, la pr�
     }, 120);
   });
 })();
+
+
+// Canales del panel (versión «Organizador»): arrastrar secciones y canales para ordenarlos. Al soltar se guarda el
+// orden nuevo («sec:canal,canal;sec:…») y la página se recarga. En el móvil se usa Subir/Bajar (menú y Ajustes).
+(function () {
+  var arrastrando = null, movido = false;
+  function guardar(root) {
+    var f = document.querySelector("[data-xb-order]");
+    if (!f) return;
+    f.querySelector("input[name=orden]").value = Array.prototype.map.call(root.querySelectorAll(".xb-sec[data-sec]"), function (s) {
+      return s.dataset.sec + ":" + Array.prototype.map.call(s.querySelectorAll(".xb-row[data-ch]"), function (r) { return r.dataset.ch; }).join(",");
+    }).join(";");
+    f.requestSubmit ? f.requestSubmit() : f.submit();
+  }
+  function despues(lista, y, sel) {          // el elemento delante del cual se suelta
+    var hijos = Array.prototype.filter.call(lista.querySelectorAll(sel), function (x) { return x !== arrastrando; });
+    for (var i = 0; i < hijos.length; i++) {
+      var r = hijos[i].getBoundingClientRect();
+      if (y < r.top + r.height / 2) return hijos[i];
+    }
+    return null;
+  }
+  document.addEventListener("dragstart", function (e) {
+    var el = e.target.closest && e.target.closest("[data-xb-sort] .xb-row[draggable], [data-xb-sort] .xb-sec[draggable]");
+    if (!el) return;
+    if (el.classList.contains("xb-sec") && !(e.target.closest(".xb-st"))) { e.preventDefault(); return; }   // la sección solo se coge por su cabecera
+    arrastrando = el; movido = false;
+    el.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move";
+    try { e.dataTransfer.setData("text/plain", ""); } catch (_) {}
+    e.stopPropagation();
+  });
+  document.addEventListener("dragover", function (e) {
+    if (!arrastrando) return;
+    var root = arrastrando.closest("[data-xb-sort]");
+    if (arrastrando.classList.contains("xb-row")) {
+      var lista = e.target.closest && e.target.closest(".xb-sec") && e.target.closest(".xb-sec").querySelector(".xb-list");
+      if (!lista || !root.contains(lista)) return;
+      e.preventDefault();
+      var ref = despues(lista, e.clientY, ".xb-row");
+      if (ref !== arrastrando.nextSibling || arrastrando.parentNode !== lista) { lista.insertBefore(arrastrando, ref); movido = true; }
+    } else {
+      if (!root.contains(e.target)) return;
+      e.preventDefault();
+      var refS = despues(root, e.clientY, ".xb-sec");
+      if (refS !== arrastrando.nextSibling) { root.insertBefore(arrastrando, refS); movido = true; }
+    }
+  });
+  document.addEventListener("drop", function (e) { if (arrastrando) e.preventDefault(); });
+  document.addEventListener("dragend", function () {
+    if (!arrastrando) return;
+    var root = arrastrando.closest("[data-xb-sort]");
+    arrastrando.classList.remove("dragging");
+    arrastrando = null;
+    if (movido && root) guardar(root);
+  });
+  // el botón «Imagen» dice qué foto se ha elegido
+  document.addEventListener("change", function (e) {
+    var i = e.target;
+    if (!i.matches || !i.matches(".xb-tool input[type=file]")) return;
+    var lab = i.closest(".xb-tool");
+    lab.classList.toggle("has-file", !!(i.files && i.files.length));
+    var t = Array.prototype.find.call(lab.childNodes, function (n) { return n.nodeType === 3 && n.textContent.trim(); });
+    if (t) t.textContent = i.files && i.files.length ? " " + i.files[0].name.slice(0, 22) : " Imagen";
+  });
+  // cerrar los menús «···» al pulsar fuera
+  document.addEventListener("click", function (e) {
+    document.querySelectorAll("details.xb-menu[open]").forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute("open"); });
+  });
+})();

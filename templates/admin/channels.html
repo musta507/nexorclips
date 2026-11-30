@@ -2,90 +2,172 @@
 {% from "_icons.html" import icon, av %}
 {% block title %}Canales · {{ camp.song }}{% endblock %}
 {% block content %}
+{# Canales de la campaña, versión 2 «Organizador» (30 nov, Mustapha la eligió entre dos capturas): a la izquierda la
+   estructura del hub en bloques que se ordenan arrastrando, cada canal con su tipo; a la derecha el canal con dos
+   pestañas (Publicaciones / Ajustes) o, al pulsar «+ Canal», las tarjetas para elegir el tipo de canal. #}
 {% include "admin/_camp_nav.html" %}
-<div class="hub hub-admin">
-  <aside class="hub-side card tight">
+{% set mod = acting_as_mod() %}
+{% macro hid(act) %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="{{ act }}">{% endmacro %}
+<div class="xb{% if mod %} xb-ro{% endif %}">
+  <aside class="xb-side" aria-label="Estructura del hub">
+    <div class="xb-sh"><b>Estructura del hub</b>{% if not mod %}<span>Arrastra para ordenar</span>{% endif %}</div>
+    <div class="xb-secs" data-xb-sort>
     {% for sec in sections %}
-    <div class="hub-sec">
-      {% if acting_as_mod() %}<span class="hub-sec-title">{{ sec.title }}</span>{% else %}
-      <details class="hub-sec-edit">
-        <summary class="hub-sec-title">{{ sec.title }} <span class="muted">✎</span></summary>
-        <div class="hub-mini form-stack">
-          <form method="post" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="seccion_nombre"><input type="hidden" name="section" value="{{ sec.id }}"><input name="name" value="{{ sec.title }}" maxlength="80" aria-label="Nombre de la sección"><button class="btn sm soft">Guardar</button></form>
-          <div class="inline" style="gap:6px">
-            {% for act, label in [("seccion_subir", "↑"), ("seccion_bajar", "↓")] %}<form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="{{ act }}"><input type="hidden" name="section" value="{{ sec.id }}"><button class="btn sm soft">{{ label }}</button></form>{% endfor %}
-            <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="seccion_borrar"><input type="hidden" name="section" value="{{ sec.id }}"><button class="btn sm red">Borrar</button></form>
+    <div class="xb-sec" data-sec="{{ sec.id }}"{% if not mod %} draggable="true"{% endif %}>
+      <div class="xb-st">
+        {% if not mod %}<span class="xb-grip" aria-hidden="true">{{ icon("grip") }}</span>{% endif %}
+        <b>{{ sec.title }}</b>
+        {% if not mod %}
+        <details class="xb-menu">
+          <summary class="xb-ib" aria-label="Opciones de la sección {{ sec.title }}">{{ icon("dots") }}</summary>
+          <div class="xb-pop">
+            <form method="post" class="xb-rename">{{ hid("seccion_nombre") }}<input type="hidden" name="section" value="{{ sec.id }}">
+              <input name="name" value="{{ sec.title }}" maxlength="80" required aria-label="Nombre de la sección"><button class="btn sm soft">Guardar</button></form>
+            <form method="post">{{ hid("seccion_subir") }}<input type="hidden" name="section" value="{{ sec.id }}"><button>{{ icon("up") }} Subir</button></form>
+            <form method="post">{{ hid("seccion_bajar") }}<input type="hidden" name="section" value="{{ sec.id }}"><button>{{ icon("down") }} Bajar</button></form>
+            <hr>
+            <form method="post">{{ hid("seccion_borrar") }}<input type="hidden" name="section" value="{{ sec.id }}"><button class="red">{{ icon("trash") }} Borrar sección</button></form>
           </div>
-          <form method="post" class="form-stack hub-newch"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="canal_nuevo"><input type="hidden" name="section" value="{{ sec.id }}">
-            <div class="inline"><input name="name" placeholder="Canal nuevo" maxlength="60" required aria-label="Nombre del canal"></div>
-            <div class="inline"><select name="kind" aria-label="Tipo de canal" data-native>{% for k, label in channel_kinds.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select><button class="btn sm soft">Crear</button></div></form>
-        </div>
-      </details>{% endif %}
-      {% for c in sec.live %}
-      <a class="hub-ch{% if chan and c.id == chan.id %} on{% endif %}" href="{{ url_for('admin_campaign_channels', cid=camp.id, canal=c.id) }}"><span class="hub-emo">{{ icon(chan_icon(c)) }}</span>{{ c.name }}{% if c.kind == 'posts' %}<span class="hub-count">{{ c.posts|length }}</span>{% endif %}</a>
+        </details>
+        {% endif %}
+      </div>
+      <div class="xb-list" data-sec-list="{{ sec.id }}">
+      {% for c in sec.live %}{% set ki = kind_info.get(c.kind, kind_info["posts"]) %}
+        <a class="xb-row{% if chan and c.id == chan.id and not new_sec %} on{% endif %}" data-ch="{{ c.id }}"{% if not mod %} draggable="true"{% endif %}
+           href="{{ url_for('admin_campaign_channels', cid=camp.id, canal=c.id) }}"{% if chan and c.id == chan.id and not new_sec %} aria-current="page"{% endif %}>
+          {% if not mod %}<span class="xb-grip" aria-hidden="true">{{ icon("grip") }}</span>{% endif %}
+          <span class="xb-ic">{{ icon(chan_icon(c)) }}</span><span class="xb-nm">{{ c.name }}</span>
+          <span class="xb-kind{% if ki[1] %} k-{{ ki[1] }}{% elif c.kind == 'calls' %} k-calls{% endif %}">{{ ki[0] }}</span>
+        </a>
       {% endfor %}
+      </div>
+      {% if not mod %}<a class="xb-add{% if new_sec and new_sec.id == sec.id %} on{% endif %}" href="{{ url_for('admin_campaign_channels', cid=camp.id, nuevo=sec.id) }}">{{ icon("plus") }} Canal</a>{% endif %}
     </div>
     {% endfor %}
-    {% if not acting_as_mod() %}{% if n_deleted %}<form method="post" class="hub-restore" data-confirm="¿Volver a poner todas las secciones y canales borrados ({{ n_deleted }})?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="restaurar_todo"><button class="btn sm soft">↺ Restaurar todas las secciones ({{ n_deleted }})</button></form>{% endif %}
-    <form method="post" class="inline hub-newsec"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="seccion_nueva"><input name="name" placeholder="Sección nueva" maxlength="80" required aria-label="Nombre de la sección"><button class="btn sm soft">+</button></form>
-    <div class="hub-discord form-stack">
-      <b class="small">Grupo de WhatsApp de la campaña</b>
-      <form method="post" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="whatsapp"><input name="whatsapp_url" value="{{ camp.whatsapp_url or '' }}" placeholder="https://chat.whatsapp.com/…" aria-label="Enlace del grupo de WhatsApp"><button class="btn sm soft">Guardar</button></form>
-      <span class="hint">Solo lo ven los clippers aceptados. Vacío = no sale el botón.</span>
-    </div>{% endif %}
+    </div>
+    {% if not mod %}
+    <form method="post" class="xb-order" hidden data-xb-order>{{ hid("orden") }}<input type="hidden" name="orden" value=""><input type="hidden" name="canal" value="{{ chan.id if chan else '' }}"></form>
+    <details class="xb-newsec">
+      <summary>{{ icon("plus") }} Nueva sección</summary>
+      <form method="post" class="xb-inline">{{ hid("seccion_nueva") }}<input name="name" placeholder="Nombre de la sección" maxlength="80" required aria-label="Nombre de la sección"><button class="btn sm accent">Crear</button></form>
+    </details>
+    {% if n_deleted %}<form method="post" class="hub-restore" data-confirm="¿Volver a poner todas las secciones y canales borrados ({{ n_deleted }})?">{{ hid("restaurar_todo") }}<button class="btn sm soft">↺ Restaurar todas las secciones ({{ n_deleted }})</button></form>{% endif %}
+    <details class="xb-wa"{% if not camp.whatsapp_url %}{% endif %}>
+      <summary><span class="xb-wai">{{ icon("chat") }}</span><span class="xb-wat"><b>Grupo de WhatsApp</b><small>{% if camp.whatsapp_url %}Puesto{% else %}Sin grupo{% endif %}</small></span><span class="btn sm soft">{{ "Cambiar" if camp.whatsapp_url else "Añadir" }}</span></summary>
+      <form method="post" class="xb-inline">{{ hid("whatsapp") }}<input name="whatsapp_url" value="{{ camp.whatsapp_url or '' }}" placeholder="https://chat.whatsapp.com/…" aria-label="Enlace del grupo de WhatsApp"><button class="btn sm accent">Guardar</button></form>
+      <span class="hint">Solo lo ven los clippers aceptados. Déjalo vacío para quitar el botón.</span>
+    </details>
+    {% endif %}
   </aside>
 
-  <section class="hub-main">
-    {% if chan %}
-    {% if acting_as_mod() %}<div class="hub-top card tight"><b>{{ chan.name }}</b></div>{% else %}<div class="hub-top card tight">
-      <form method="post" class="inline" style="flex:1;flex-wrap:wrap"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="canal_editar"><input type="hidden" name="channel" value="{{ chan.id }}">
-        <input name="name" value="{{ chan.name }}" maxlength="60" style="flex:1;min-width:160px" aria-label="Nombre del canal"><button class="btn sm soft">Guardar</button></form>
-      {% for act, label in [("canal_subir", "↑"), ("canal_bajar", "↓")] %}<form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="{{ act }}"><input type="hidden" name="channel" value="{{ chan.id }}"><button class="btn sm soft">{{ label }}</button></form>{% endfor %}
-      <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="canal_borrar"><input type="hidden" name="channel" value="{{ chan.id }}"><button class="btn sm red">Borrar canal</button></form>
-    </div>{% endif %}
-    {% if chan.kind == 'rules' %}<p class="small muted hub-note">Este canal enseña arriba las <b>reglas de la campaña</b> (se cambian en Ajustes). Puedes añadir publicaciones debajo.</p>
-    {% elif chan.kind == 'resources' %}<p class="small muted hub-note">Este canal enseña arriba los <b>materiales de la campaña</b> (se cambian en Ajustes). Puedes añadir publicaciones debajo.</p>
-    {% elif chan.kind == 'winners' %}<p class="small muted hub-note">Este canal es automático: enseña los vídeos con más vistas de la campaña, con filtros por red y fecha.</p>
-    {% elif chan.kind == 'top' %}<p class="small muted hub-note">Este canal es automático: enseña las cuentas de la campaña con más vistas, por red, con su foto de perfil.</p>
-    {% elif chan.kind == 'calls' %}<p class="small muted hub-note">Las horas se escriben en <b>hora de España</b>. Cada clipper las ve también en la hora de su país. 30 min antes de empezar se avisa solo a todos.</p>
+  <section class="xb-main">
+  {% if new_sec %}
+    {# ── crear un canal: elegir el tipo con tarjetas ── #}
+    <form method="post" class="xb-new">{{ hid("canal_nuevo") }}<input type="hidden" name="section" value="{{ new_sec.id }}">
+      <div class="xb-newh"><b>Añadir un canal a «{{ new_sec.title }}»</b><span>Elige qué tipo de canal quieres</span></div>
+      <div class="xb-types" role="radiogroup" aria-label="Tipo de canal">
+        {% for k in channel_kinds %}{% set ki = kind_info[k] %}
+        <label class="xb-type"><input type="radio" name="kind" value="{{ k }}"{% if loop.first %} checked{% endif %}>
+          <span class="xb-tic">{{ icon({"posts": "megaphone", "calls": "phone", "top": "trophy", "winners": "trend"}[k]) }}</span>
+          <b>{{ channel_kinds[k].split(" (")[0] }}</b>{% if ki[1] == "auto" %}<span class="xb-kind k-auto">Automático</span>{% endif %}
+          <small>{{ ki[2] }}</small></label>
+        {% endfor %}
+      </div>
+      <div class="xb-nf"><input name="name" placeholder="Nombre del canal, por ejemplo «Anuncios»" maxlength="60" required aria-label="Nombre del canal" autofocus>
+        <a class="btn sm soft" href="{{ url_for('admin_campaign_channels', cid=camp.id, canal=chan.id if chan else None) }}">Cancelar</a><button class="btn sm accent">Crear canal</button></div>
+    </form>
+  {% elif chan %}{% set ki = kind_info.get(chan.kind, kind_info["posts"]) %}
+    <header class="xb-head">
+      <span class="xb-hi">{{ icon(chan_icon(chan)) }}</span>
+      <div class="xb-ht"><h2>{{ chan.name }}</h2><span>{{ ki[0] }} · en «{{ chan.section.title }}»</span></div>
+      <a class="btn sm soft xb-view" href="{{ url_for('campaign', cid=camp.id, canal=chan.id, hub=1) }}" target="_blank" rel="noopener">{{ icon("eye") }} Ver como clipper</a>
+      {% if not mod %}
+      <nav class="seg xb-tabs" aria-label="Vista del canal">
+        <a class="{{ '' if vista else 'on' }}" href="{{ url_for('admin_campaign_channels', cid=camp.id, canal=chan.id) }}">{% if chan.kind == 'calls' %}Llamadas <b>{{ calls|length }}</b>{% elif chan.kind in ('top', 'winners') %}Qué enseña{% else %}Publicaciones <b>{{ posts|length }}</b>{% endif %}</a>
+        <a class="{{ 'on' if vista else '' }}" href="{{ url_for('admin_campaign_channels', cid=camp.id, canal=chan.id, vista='ajustes') }}">Ajustes</a>
+      </nav>
+      {% endif %}
+    </header>
+
+    {% if vista == "ajustes" %}
+    {# ── ajustes del canal ── #}
+    <div class="xb-card xb-set">
+      <form method="post" class="xb-field">{{ hid("canal_editar") }}<input type="hidden" name="channel" value="{{ chan.id }}"><input type="hidden" name="canal" value="{{ chan.id }}">
+        <label for="xb-name"><b>Nombre</b><small>Así lo ven los clippers en el menú del hub.</small></label>
+        <div class="xb-inline"><input id="xb-name" name="name" value="{{ chan.name }}" maxlength="60" required><button class="btn sm soft">Guardar</button></div></form>
+      <form method="post" class="xb-field">{{ hid("canal_mover") }}<input type="hidden" name="channel" value="{{ chan.id }}"><input type="hidden" name="canal" value="{{ chan.id }}">
+        <label for="xb-sec"><b>Sección</b><small>También puedes arrastrarlo en la estructura de la izquierda.</small></label>
+        <div class="xb-inline"><select id="xb-sec" name="section" data-native>{% for s_ in sections %}<option value="{{ s_.id }}"{% if s_.id == chan.section_id %} selected{% endif %}>{{ s_.title }}</option>{% endfor %}</select><button class="btn sm soft">Mover</button></div></form>
+      <div class="xb-field"><label><b>Orden</b><small>Sube o baja el canal dentro de su sección.</small></label>
+        <div class="xb-inline">{% for act, lbl, ic in [("canal_subir", "Subir", "up"), ("canal_bajar", "Bajar", "down")] %}<form method="post">{{ hid(act) }}<input type="hidden" name="channel" value="{{ chan.id }}"><input type="hidden" name="canal" value="{{ chan.id }}"><button class="btn sm soft">{{ icon(ic) }} {{ lbl }}</button></form>{% endfor %}</div></div>
+      <div class="xb-field"><label><b>Tipo</b><small>{{ ki[2] }}</small></label><span class="xb-kind{% if ki[1] %} k-{{ ki[1] }}{% endif %}">{{ ki[0] }}</span></div>
+      <form method="post" class="xb-field xb-danger" data-confirm="¿Borrar el canal «{{ chan.name }}»? Podrás deshacerlo.">{{ hid("canal_borrar") }}<input type="hidden" name="channel" value="{{ chan.id }}">
+        <label><b>Borrar el canal</b><small>Deja de verse en el hub. Se puede deshacer o restaurar.</small></label><button class="btn sm red">{{ icon("trash") }} Borrar canal</button></form>
+    </div>
+    {% else %}
+    {# ── contenido del canal ── #}
+    {% if chan.kind == 'rules' %}<p class="xb-note">Arriba del canal salen las <b>normas de la campaña</b> (se escriben en Ajustes de la campaña). Lo que publiques aquí sale debajo.</p>
+    {% elif chan.kind == 'resources' %}<p class="xb-note">Arriba del canal salen los <b>materiales de la campaña</b> (se cambian en Ajustes de la campaña). Lo que publiques aquí sale debajo.</p>
+    {% elif chan.kind == 'winners' %}<p class="xb-note">Este canal se rellena solo: enseña los vídeos con más vistas de la campaña, con filtros por red y fecha. No hay que publicar nada.</p>
+    {% elif chan.kind == 'top' %}<p class="xb-note">Este canal se rellena solo: enseña las cuentas de la campaña con más vistas, por red, con su foto de perfil. No hay que publicar nada.</p>
+    {% elif chan.kind == 'calls' %}<p class="xb-note">Las horas se escriben en <b>hora de España</b>. Cada clipper las ve también en la hora de su país. 30 min antes de empezar se avisa solo a todos.</p>
     {% include "admin/_calls.html" %}{% endif %}
+
     {% if chan.kind not in ('winners', 'top', 'calls') %}
-    <form method="post" enctype="multipart/form-data" class="card hub-compose form-stack">
-      <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="publicar"><input type="hidden" name="canal" value="{{ chan.id }}">
-      <textarea name="body" rows="3" maxlength="8000" placeholder="¿Qué quieres contar en {{ chan.name }}? Los enlaces se pueden pulsar." aria-label="Publicación"></textarea>
-      <div class="hub-compose-foot">
-        <label class="btn soft sm file-btn">{{ icon("plus") }} Imagen<input type="file" name="image" accept="image/*"></label>
-        <label class="check small"><input type="checkbox" name="notify" checked> Avisar a los clippers por la campanita</label>
-        <button class="btn accent sm push">Publicar</button>
+    <form method="post" enctype="multipart/form-data" class="xb-card xb-compose">{{ hid("publicar") }}<input type="hidden" name="canal" value="{{ chan.id }}">
+      <span class="avatar sm team" aria-hidden="true"><span class="logo-mark"></span></span>
+      <div class="xb-cm">
+        <textarea name="body" rows="3" maxlength="8000" placeholder="Escribe algo para los clippers en «{{ chan.name }}»…" aria-label="Publicación"></textarea>
+        <div class="xb-tools">
+          <label class="xb-tool file-btn">{{ icon("image") }} Imagen<input type="file" name="image" accept="image/*"></label>
+          <label class="xb-sw"><input type="checkbox" name="fijar"><i aria-hidden="true"></i>{{ icon("pin") }} Fijar arriba</label>
+          <label class="xb-sw"><input type="checkbox" name="notify" checked><i aria-hidden="true"></i>{{ icon("bell") }} Avisar a los clippers</label>
+          <button class="btn sm accent xb-pub">Publicar</button>
+        </div>
       </div>
     </form>
+    {% if posts %}
+    <div class="xb-card xb-feed">
+      {% for p in posts %}
+      <article class="xb-post" id="p{{ p.id }}">
+        {% if p.author and p.author_id in mod_ids %}{{ av(p.author) }}{% else %}<span class="avatar sm team" aria-hidden="true"><span class="logo-mark"></span></span>{% endif %}
+        <div class="xb-pm">
+          <div class="xb-ph"><b>{% if p.author_id in mod_ids %}{{ p.author.name }} <span class="mod-tag">MOD</span>{% else %}Equipo {{ APP_NAME }}{% endif %}</b>
+            <span>{{ p.created_at|ago }}{% if p.edited_at %} · editado{% endif %}{% if p.pinned %} · <b class="xb-pin">Fijado</b>{% endif %}</span>
+            <details class="xb-menu xb-pmenu">
+              <summary class="xb-ib" aria-label="Opciones de la publicación">{{ icon("dots") }}</summary>
+              <div class="xb-pop">
+                <form method="post">{{ hid("post_fijar") }}<input type="hidden" name="post" value="{{ p.id }}"><input type="hidden" name="canal" value="{{ chan.id }}"><button>{{ icon("pin") }} {{ "Quitar de arriba" if p.pinned else "Fijar arriba" }}</button></form>
+                <hr>
+                <form method="post" data-confirm="¿Borrar esta publicación?">{{ hid("post_borrar") }}<input type="hidden" name="post" value="{{ p.id }}"><input type="hidden" name="canal" value="{{ chan.id }}"><button class="red">{{ icon("trash") }} Borrar</button></form>
+              </div>
+            </details>
+          </div>
+          {% if p.body %}<div class="xb-body">{{ p.body|linkify }}</div>{% endif %}
+          {% if p.image_mime %}<img class="xb-img" src="{{ url_for('post_image', pid=p.id) }}" alt="" loading="lazy">{% endif %}
+          <div class="xb-stats"><span>{{ icon("heart") }} {{ p.likes|length }}</span><span>{{ icon("chat") }} {{ p.comments|length }} {{ "respuesta" if p.comments|length == 1 else "respuestas" }}</span>
+            <details class="xb-edit"><summary>{{ icon("edit") }} Editar</summary>
+              <form method="post" class="xb-editf">{{ hid("post_editar") }}<input type="hidden" name="post" value="{{ p.id }}"><input type="hidden" name="canal" value="{{ chan.id }}">
+                <textarea name="body" rows="4" maxlength="8000" aria-label="Texto de la publicación">{{ p.body }}</textarea><button class="btn sm accent">Guardar</button></form></details>
+          </div>
+          {% if p.comments %}
+          <details class="xb-coms"><summary>Ver {{ "la respuesta" if p.comments|length == 1 else "las " ~ p.comments|length ~ " respuestas" }}</summary>
+            <ul>{% for co in p.comments %}<li>{{ av(co.user) }}<div><b>{{ co.user.name }}</b> <span class="small muted">{{ co.created_at|ago }}</span><p>{{ co.body }}</p></div>
+              <form method="post" action="{{ url_for('delete_comment', coid=co.id) }}" data-confirm="¿Borrar esta respuesta?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('admin_campaign_channels', cid=camp.id, canal=chan.id) }}"><button class="icon-btn" aria-label="Borrar respuesta">{{ icon("x") }}</button></form></li>{% endfor %}</ul>
+          </details>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% elif chan.kind == 'posts' %}
+    <div class="xb-card xb-empty"><b>Aún no hay publicaciones</b><span>Escribe la primera arriba. Los clippers aceptados la verán en el hub.</span></div>
     {% endif %}
-    {% for p in posts %}
-    <article class="card post" id="p{{ p.id }}">
-      <header class="post-head">{% if p.author and p.author_id in mod_ids %}{{ av(p.author) }}{% elif p.author %}{{ av(p.author) }}{% else %}<span class="avatar sm team"><span class="logo-mark"></span></span>{% endif %}
-        <div><b>{% if p.author_id in mod_ids %}{{ p.author.name }} <span class="mod-tag">MOD</span>{% else %}Equipo {{ APP_NAME }}{% endif %}</b><span class="small muted">{{ p.created_at|ago }}{% if p.edited_at %} · editado{% endif %}{% if p.pinned %} · 📌 Fijado{% endif %}</span></div>
-        <details class="cr-more push"><summary class="btn sm soft" aria-label="Opciones">···</summary>
-          <div class="cr-pop cr-menu">
-            <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="post_fijar"><input type="hidden" name="post" value="{{ p.id }}"><input type="hidden" name="canal" value="{{ chan.id }}"><button>{{ "Quitar fijado" if p.pinned else "Fijar arriba" }}</button></form>
-            <form method="post" data-confirm="¿Borrar esta publicación?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="post_borrar"><input type="hidden" name="post" value="{{ p.id }}"><input type="hidden" name="canal" value="{{ chan.id }}"><button>Borrar</button></form>
-          </div></details>
-      </header>
-      <details class="post-edit"><summary class="small link">Editar texto</summary>
-        <form method="post" class="form-stack" style="margin-top:8px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="post_editar"><input type="hidden" name="post" value="{{ p.id }}"><input type="hidden" name="canal" value="{{ chan.id }}"><textarea name="body" rows="4">{{ p.body }}</textarea><button class="btn sm" style="align-self:flex-start">Guardar</button></form>
-      </details>
-      {% if p.body %}<div class="post-body">{{ p.body|linkify }}</div>{% endif %}
-      {% if p.image_mime %}<img class="post-img" src="{{ url_for('post_image', pid=p.id) }}" alt="" loading="lazy">{% endif %}
-      <footer class="post-foot small muted"><span>♥ {{ p.likes|length }}</span><span>{{ icon("chat") }} {{ p.comments|length }}</span></footer>
-      {% if p.comments %}<ul class="post-comments">{% for co in p.comments %}<li>{{ av(co.user) }}<div><b>{{ co.user.name }}</b> <span class="small muted">{{ co.created_at|ago }}</span><p>{{ co.body }}</p></div>
-        <form method="post" action="{{ url_for('delete_comment', coid=co.id) }}" data-confirm="¿Borrar este comentario?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('admin_campaign_channels', cid=camp.id, canal=chan.id) }}"><button class="icon-btn" aria-label="Borrar comentario">✕</button></form></li>{% endfor %}</ul>{% endif %}
-    </article>
-    {% else %}
-    {% if chan.kind == 'posts' %}<div class="table-card"><div class="empty"><h3>Aún no hay publicaciones</h3><p class="muted">Escribe la primera arriba.</p></div></div>{% endif %}
-    {% endfor %}
-    {% else %}
-    <div class="table-card"><div class="empty"><h3>Sin canales</h3><p class="muted">Crea una sección y un canal a la izquierda.</p></div></div>
     {% endif %}
+    {% endif %}
+  {% else %}
+    <div class="xb-card xb-empty"><b>Sin canales</b><span>Crea una sección y añade un canal con «+ Canal».</span></div>
+  {% endif %}
   </section>
 </div>
-</turbo-frame>
 {% endblock %}

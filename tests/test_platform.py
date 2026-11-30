@@ -1815,6 +1815,36 @@ def test_admin_channels_posts_likes_comments_and_whatsapp():
     assert outsider.post(f"/campana/{cid}/publicacion/{pid}/megusta", data={"_csrf": "t"}).status_code == 404
 
 
+def test_channels_organizer():
+    """Canales del panel, versión «Organizador» (30 nov): estructura con el tipo de cada canal, tarjetas para elegir el
+    tipo al crear uno, pestaña Ajustes, mover de sección, ordenar arrastrando y fijar al publicar."""
+    cid = make_campaign()
+    admin = client_for("admin@test.com")
+    page = admin.get(f"/admin/campana/{cid}/canales").get_data(as_text=True)
+    assert "Estructura del hub" in page and 'class="xb-kind k-auto">Automático' in page and "data-xb-sort" in page
+    with A.app.app_context():
+        secs = [s.id for s in A.ChannelSection.query.filter_by(campaign_id=cid).order_by(A.ChannelSection.position)]
+        chans = {c.name: c.id for c in A.Channel.query.filter_by(campaign_id=cid)}
+    page = admin.get(f"/admin/campana/{cid}/canales?nuevo={secs[1]}").get_data(as_text=True)
+    assert "Añadir un canal a" in page and page.count('class="xb-type"') == 4 and 'name="kind" value="calls"' in page
+    post(admin, f"/admin/campana/{cid}/canales", act="canal_nuevo", section=str(secs[1]), name="Directos", kind="calls")
+    page = admin.get(f"/admin/campana/{cid}/canales?canal={chans['Anuncios']}&vista=ajustes").get_data(as_text=True)
+    assert "Borrar el canal" in page and 'name="act" value="canal_mover"' in page
+    post(admin, f"/admin/campana/{cid}/canales", act="canal_mover", channel=str(chans["Anuncios"]), section=str(secs[0]))
+    with A.app.app_context():
+        assert get(A.Channel, chans["Anuncios"]).section_id == secs[0]
+    # arrastrar: la segunda sección pasa a ser la primera y «Normas» va a ella, la primera del todo
+    orden = f"{secs[1]}:{chans['Normas']};{secs[0]}:{chans['Anuncios']}"
+    post(admin, f"/admin/campana/{cid}/canales", act="orden", orden=orden)
+    with A.app.app_context():
+        assert get(A.ChannelSection, secs[1]).position == 0 and get(A.ChannelSection, secs[0]).position == 1
+        n = get(A.Channel, chans["Normas"])
+        assert n.section_id == secs[1] and n.position == 0
+    post(admin, f"/admin/campana/{cid}/canales?canal={chans['Anuncios']}", act="publicar", canal=str(chans["Anuncios"]), body="Arriba", fijar="on")
+    with A.app.app_context():
+        assert A.Post.query.filter_by(body="Arriba").one().pinned
+
+
 def test_review_has_no_filter_row():
     """Revisar clips (30 nov): primero los filtros pasaron de iconos a nombres y luego Mustapha los quitó del todo."""
     cid = make_campaign()
