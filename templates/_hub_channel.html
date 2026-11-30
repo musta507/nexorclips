@@ -1,8 +1,7 @@
 {# Contenido de un canal de la campaña #}
 {% from "_icons.html" import icon, av %}
 {% if chan.kind == 'rules' and camp.rules_text %}
-<article class="card post pinned-sys"><header class="post-head"><span class="avatar sm team"><span class="logo-mark"></span></span><div><b>Reglas de la campaña</b><span class="small muted">Léelas antes de publicar</span></div></header>
-  <div class="post-body">{{ camp.rules_text|linkify }}</div></article>
+<article class="rules-doc">{{ camp.rules_text|richtext }}</article>
 {% elif chan.kind == 'resources' and camp.resources %}
 <div class="res-grid">{% for r in camp.resources %}<a class="card res-card" href="{{ r.url }}" target="_blank" rel="noopener">
   <span class="res-ico ri-{{ r.icon }}">{{ icon(r.icon) }}</span>

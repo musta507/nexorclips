@@ -4027,3 +4027,64 @@ body.page-hub .page{padding-block:0;gap:0}
   .pm-thread > span:not(.pm-avs){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pm-compose{gap:10px}
 }
+
+
+/* «Tus clips aquí» del resumen de la campaña (30 nov, Mustapha: las etiquetas de estado no quedaban en la misma
+   línea). Ahora son filas con columnas fijas, como en Mis clips: clip, estado, vistas y ganado; las etiquetas
+   empiezan todas en la misma vertical y las cifras se alinean a la derecha. En el móvil: clip y vistas arriba,
+   estado (debajo del título) y ganado abajo. */
+.clm-n{margin-left:2px;font-size:13px;font-weight:500;color:var(--muted)}
+.clm{padding:0 20px 6px}
+.clm-row{display:grid;grid-template-columns:minmax(0,1fr) 128px 84px 96px;align-items:center;column-gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+.clm-row.clm-h{border-top:0;padding:10px 0 8px;font-size:12px;color:var(--muted)}
+.clm-row.clm-h + .clm-row{border-top:1px solid var(--line)}
+.clm-h .r,.clm-v,.clm-e{text-align:right}
+.clm-clip{display:flex;align-items:center;gap:12px;min-width:0}
+.clm-clip .ccov{flex:none}
+.clm-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.clm-t a{font-weight:600;font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clm-t a:hover{text-decoration:underline}
+.clm-st{justify-self:start}
+.clm-v b,.clm-e{font:600 14px/1.2 var(--font);font-variant-numeric:tabular-nums}
+.clm-v small{display:none}
+@media (max-width:640px){
+  .clm{padding:0 16px 4px}
+  .clm-row{grid-template-columns:minmax(0,1fr) auto;row-gap:6px;column-gap:12px}
+  .clm-row.clm-h{display:none}
+  .clm-row.clm-h + .clm-row{border-top:0}
+  .clm-clip{grid-column:1;grid-row:1}
+  .clm-v{grid-column:2;grid-row:1}
+  .clm-v small{display:inline;font-size:12px;font-weight:400;color:var(--muted)}
+  .clm-st{grid-column:1;grid-row:2;padding-left:50px}
+  .clm-e{grid-column:2;grid-row:2}
+}
+
+/* Normas como documento (30 nov, referencia de Whop que pasó Mustapha): texto largo a buena medida, con títulos,
+   listas y negritas (`richtext`). Las líneas cortas en MAYÚSCULAS salen como títulos. */
+.rules-doc{max-width:720px;font-size:16px;line-height:1.7;color:var(--ink);overflow-wrap:anywhere}
+.rules-doc > :first-child{margin-top:0}
+.rules-doc h2{font-size:26px;line-height:1.25;letter-spacing:-.02em;margin:36px 0 12px}
+.rules-doc h3{font-size:22px;line-height:1.3;letter-spacing:-.01em;margin:32px 0 10px}
+.rules-doc h4{font-size:18px;line-height:1.35;margin:24px 0 8px}
+.rules-doc p{margin:0 0 14px}
+.rules-doc ul,.rules-doc ol{margin:0 0 14px;padding-left:24px}
+.rules-doc li{margin:4px 0;padding-left:2px}
+.rules-doc b{font-weight:700}
+.rules-doc hr{border:0;border-top:1px solid var(--line);margin:28px 0}
+.rules-doc a{word-break:break-all}
+.hub-body.doc{padding-top:32px;padding-bottom:96px}
+.box-body.rules-doc{max-width:none}
+.rules-peek .rules-doc{margin-top:12px}
+@media (max-width:640px){.rules-doc{font-size:15px}.rules-doc h2{font-size:22px}.rules-doc h3{font-size:18px}.rules-doc h4{font-size:16px}.hub-body.doc{padding-top:20px}}
+
+/* Cambio de sección en el hub: la sección pulsada se marca al momento y, si la página tarda, el contenido pasa a
+   «cargando» (`hub-loading`) hasta que llega. */
+.hub-body.hub-loading{pointer-events:none}
+.hub-skel{display:flex;flex-direction:column;gap:22px;padding-top:12px}
+.hub-skel-row{display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:12px}
+.hub-skel i{display:block;border-radius:8px;background:linear-gradient(90deg,var(--soft) 25%,#f7f8f9 50%,var(--soft) 75%);background-size:200% 100%;animation:hubsk 1.1s linear infinite}
+.hub-skel .av{width:40px;height:40px;border-radius:50%}
+.hub-skel .ln{height:12px;margin:6px 0}
+.hub-skel .ln.a{width:38%}.hub-skel .ln.b{width:92%}.hub-skel .ln.c{width:70%}
+@keyframes hubsk{from{background-position:200% 0}to{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){.hub-skel i{animation:none}}

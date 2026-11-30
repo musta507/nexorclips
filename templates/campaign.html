@@ -12,7 +12,7 @@
 {% if hub %}<div class="hub hub-c" data-hub>{% include "_hub_side.html" %}<section class="hub-main">
 {% set hub_name = ("Soporte" if sup_open else (chan.name if chan else "Resumen")) %}{% set hub_ico = ("chat" if sup_open else (chan_icon(chan) if chan else "home")) %}
 <header class="hub-title"><button type="button" class="hub-menu-btn" data-hub-menu aria-label="Ver los canales" aria-controls="hub-side" aria-expanded="false">{{ icon("menu") }}</button>{% if thread %}<a class="hub-up" href="{{ url_for('campaign', cid=camp.id, canal=chan.id, hub=hubq, _anchor='p' ~ thread.id) }}" aria-label="Volver a {{ chan.name }}">{{ icon("back") }}</a>{% endif %}<span class="hub-emo big">{{ icon(hub_ico) }}</span><h2>{{ hub_name }}</h2>{% if thread %}<span class="hub-desc">Publicación</span>{% elif chan and chan.kind == "posts" and posts %}<span class="hub-desc">{{ posts|length }} {{ "publicación" if posts|length == 1 else "publicaciones" }}</span>{% endif %}</header>
-<div class="hub-body {% if sup_open %}chat{% elif chan and chan.kind in ("posts", "rules") %}feed{% else %}wide{% endif %}">
+<div class="hub-body {% if sup_open %}chat{% elif chan and chan.kind == "rules" %}feed doc{% elif chan and chan.kind == "posts" %}feed{% else %}wide{% endif %}">
 {% if current_user.is_admin %}<div class="staff-note small">{% if staff_view %}Estás viendo el hub de la campaña como equipo. <a class="link" href="{{ url_for('campaign', cid=camp.id) }}">Verla como un clipper de fuera</a>{% else %}Estás viendo la campaña como un clipper que aún no está dentro. <a class="link" href="{{ url_for('campaign', cid=camp.id, hub=1) }}">Ver el hub (secciones)</a> · <a class="link" href="{{ url_for('admin_campaign', cid=camp.id) }}">Panel de la campaña</a>{% endif %}</div>{% endif %}
 {% if sup_open %}{% include "_hub_support.html" %}{% elif chan %}{% include "_hub_channel.html" %}{% endif %}{% endif %}
 {% if not chan and not sup_open %}
@@ -125,7 +125,7 @@
   {% if ctab == 'normas' %}
   <section class="card box">
     <div class="box-head">{{ icon("doc") }} Reglas de la campaña</div>
-    <div class="box-body rules">{{ camp.rules_text }}</div>
+    <div class="box-body rules-doc">{{ camp.rules_text|richtext }}</div>
   </section>
   {% elif ctab == 'anuncios' %}
   <section class="card box">
@@ -180,8 +180,8 @@
   {% if not hub and camp.rules_text %}
   <section class="card box rules-peek">
     <div class="box-head">{{ icon("doc") }} Normas de la campaña</div>
-    <details class="box-body"><summary class="rules-clip">{{ camp.rules_text|truncate(320, True, "…") }}{% if camp.rules_text|length > 320 %} <span class="link small">Leer todas</span>{% endif %}</summary>
-      {% if camp.rules_text|length > 320 %}<div class="rules">{{ camp.rules_text }}</div>{% endif %}</details>
+    <details class="box-body"><summary class="rules-clip">{{ camp.rules_text|plainrules|truncate(320, True, "…") }}{% if camp.rules_text|length > 320 %} <span class="link small">Leer todas</span>{% endif %}</summary>
+      {% if camp.rules_text|length > 320 %}<div class="rules-doc">{{ camp.rules_text|richtext }}</div>{% endif %}</details>
     <p class="box-foot small muted">Cuando te acepten tendrás acceso a todo: recursos, ideas virales, cuentas TOP, vídeos virales, llamadas y la comunidad.</p>
   </section>
   {% endif %}
@@ -200,13 +200,15 @@
 
   {% if mine %}
   <section class="card box">
-    <div class="box-head">{{ icon("film") }} Tus clips aquí</div>
-    <div class="box-body clip-list">
-      {% for s in mine %}
-      <div class="clip">
-        {{ clip_cover(s) }}
-        <div class="meta"><a href="{{ s.url }}" target="_blank" rel="noopener" class="clip-t" title="{{ clip_title(s) }}">{{ s.caption or PLATFORMS[s.platform] }}</a><span class="small muted">{% if s.views_error %}{{ s.views_error }}{% else %}{{ s|checked }}{% endif %}</span></div>
-        <div><div class="views tnum">{{ s.views|short }}{% if s.status == "aprobado" %} · {{ s.earned|earn }}{% endif %}</div>{% set stg = clip_stage(s) %}<span class="status {{ stg }}">{{ STAGE_LABELS[stg] }}</span></div>
+    <div class="box-head">{{ icon("film") }} Tus clips aquí <span class="clm-n">{{ mine|length }}</span></div>
+    <div class="clm">
+      <div class="clm-row clm-h" aria-hidden="true"><span>Clip</span><span>Estado</span><span class="r">Vistas</span><span class="r">Ganado</span></div>
+      {% for s in mine %}{% set stg = clip_stage(s) %}
+      <div class="clm-row">
+        <div class="clm-clip">{{ clip_cover(s) }}<div class="clm-t"><a href="{{ s.url }}" target="_blank" rel="noopener" title="{{ clip_title(s) }}">{{ s.caption or PLATFORMS[s.platform] }}</a><span class="small muted">{% if s.views_error %}{{ s.views_error }}{% else %}{{ s|checked }}{% endif %}</span></div></div>
+        <span class="clm-st"><span class="status {{ stg }}">{{ STAGE_LABELS[stg] }}</span></span>
+        <span class="clm-v tnum"><b>{{ s.views|short }}</b><small> vistas</small></span>
+        <span class="clm-e tnum">{{ (s.earned if s.status == "aprobado" else 0)|earn }}</span>
       </div>
       {% endfor %}
     </div>

@@ -1260,6 +1260,78 @@ def linkify(text_):
     return Markup("").join(out)
 
 
+_RT_BOLD = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*")
+_RT_ITAL = re.compile(r"(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])")
+_RT_OL = re.compile(r"^(\d{1,3})[.)]\s+")
+
+
+def _rt_heading(line):
+    """Una línea corta escrita en MAYÚSCULAS se toma como título (así salen bien las normas copiadas de Whop)."""
+    letters = [ch for ch in line if ch.isalpha()]
+    return len(letters) >= 4 and len(line) <= 90 and line == line.upper() and not line.endswith((".", ","))
+
+
+@app.template_filter("richtext")
+def richtext(text_):
+    """Normas de la campaña con formato sencillo (30 nov, Mustapha quería que se vieran como en Whop): «# », «## » y
+    «### » títulos; las líneas cortas en MAYÚSCULAS también son títulos; «- », «* » o «• » listas; «1. » listas
+    numeradas; «---» una raya; **negrita** y *cursiva*; los enlaces se pueden pulsar. Todo lo demás se escapa."""
+    from markupsafe import Markup
+
+    def inline(t):
+        h = str(linkify(t))
+        h = _RT_BOLD.sub(r"<b>\1</b>", h)
+        return _RT_ITAL.sub(r"<i>\1</i>", h)
+    out, para, items, kind = [], [], [], None
+
+    def close_para():
+        if para:
+            out.append("<p>" + "<br>".join(inline(x) for x in para) + "</p>")
+            para.clear()
+
+    def close_list():
+        nonlocal kind
+        if items:
+            out.append(f"<{kind}>" + "".join(f"<li>{inline(x)}</li>" for x in items) + f"</{kind}>")
+            items.clear()
+        kind = None
+    for raw in (text_ or "").replace("\r\n", "\n").split("\n"):
+        line = raw.strip()
+        if not line:
+            close_para(); close_list()
+            continue
+        m_ol = _RT_OL.match(line)
+        if line.startswith(("- ", "* ", "• ")) or m_ol:
+            close_para()
+            k = "ol" if m_ol else "ul"
+            if kind and kind != k:
+                close_list()
+            kind = k
+            items.append(line[m_ol.end():] if m_ol else line[2:].strip())
+            continue
+        close_list()
+        if line in ("---", "***", "___"):
+            close_para(); out.append("<hr>")
+        elif line.startswith("#"):
+            close_para()
+            lvl = min(3, len(line) - len(line.lstrip("#")))
+            out.append(f"<h{lvl + 1}>{inline(line.lstrip('#').strip())}</h{lvl + 1}>")
+        elif _rt_heading(line):
+            close_para(); out.append(f"<h3>{inline(line)}</h3>")
+        else:
+            para.append(line)
+    close_para(); close_list()
+    return Markup("".join(out))
+
+
+@app.template_filter("plainrules")
+def plainrules(text_):
+    """Las normas sin las marcas de formato (para el resumen corto de la campaña)."""
+    t = re.sub(r"(?m)^\s*#{1,3}\s*", "", text_ or "")
+    t = re.sub(r"(?m)^\s*(---|\*\*\*|___)\s*$", "", t)
+    return re.sub(r"\*\*?(\S(?:.*?\S)?)\*\*?", r"\1", t)
+
+
 class PushSub(db.Model):
     """Un navegador o móvil del clipper que aceptó recibir avisos."""
     id = db.Column(db.Integer, primary_key=True)
@@ -4932,14 +5004,17 @@ def campaign(cid):
         flash(msg, "ok" if ok else "error")
         return redirect(url_for("campaign", cid=cid))
     st = campaign_stats(camp)
-    mine = (Submission.query.filter_by(campaign_id=camp.id, user_id=current_user.id)
-            .order_by(Submission.created_at.desc()).all())
+    # dentro de una sección del hub (canal o soporte) no se enseñan «Tus clips aquí» ni los vídeos destacados del
+    # resumen: no se calculan, para que el cambio de sección sea más rápido
+    in_section = bool(request.args.get("canal") or request.args.get("soporte") == "1")
+    mine = [] if in_section else (Submission.query.filter_by(campaign_id=camp.id, user_id=current_user.id)
+                                  .order_by(Submission.created_at.desc()).all())
     accounts = campaign_accounts(current_user.id, camp.id)
     accepted = [a for a in accounts if a.status == "aceptada"]
     waiting = bool(CampaignWaitlist.query.filter_by(user_id=current_user.id, campaign_id=camp.id).first())
-    winners = (Submission.query.options(joinedload(Submission.user))
-               .filter(Submission.campaign_id == camp.id, Submission.status == "aprobado", Submission.views > 0)
-               .order_by(Submission.views.desc()).limit(10).all())
+    winners = [] if in_section else (Submission.query.options(joinedload(Submission.user))
+                                     .filter(Submission.campaign_id == camp.id, Submission.status == "aprobado", Submission.views > 0)
+                                     .order_by(Submission.views.desc()).limit(10).all())
     ctab = request.args.get("tab", "resumen")
     real_member = (not current_user.is_admin and is_campaign_member(current_user, camp)) or is_mod(current_user, camp.id)
     staff_view = current_user.is_admin and request.args.get("hub") == "1"   # el equipo ve la campaña como un clipper de fuera…

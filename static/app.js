@@ -2394,3 +2394,55 @@ document.addEventListener("close", function (e) {           // al cerrar, la pr�
   document.addEventListener("turbo:load", alLlegar);
   if (document.readyState !== "loading") alLlegar(); else document.addEventListener("DOMContentLoaded", alLlegar);
 })();
+
+
+// Hub de la campaña: al cambiar de sección
+//  · el menú de la izquierda se queda donde estaba (antes volvía arriba en cada cambio)
+//  · la sección pulsada se marca al momento, con su nombre arriba, y si la página tarda se ve «cargando»
+(function () {
+  var guardado = null;              // { path, top } del menú antes de cambiar de página
+  var ENLACES = ".hub-c a.hub-ch, .hub-c a.hub-camp, .hub-c a.pm-open, .hub-c a.pm-thread, .hub-c a.hub-up, .hub-c .pm-acts a.pm-pill";
+  var ESQUELETO = '<div class="hub-skel" role="status" aria-label="Cargando">' +
+    Array(3).join('<div class="hub-skel-row"><i class="av"></i><div><i class="ln a"></i><i class="ln b"></i><i class="ln c"></i></div></div>') +
+    '<div class="hub-skel-row"><i class="av"></i><div><i class="ln a"></i><i class="ln b"></i></div></div></div>';
+  function recordar() {
+    var side = document.querySelector(".hub-c .hub-side");
+    guardado = side ? { path: location.pathname, top: side.scrollTop } : null;
+  }
+  document.addEventListener("turbo:before-visit", recordar);
+  document.addEventListener("turbo:render", function () {
+    if (!guardado || guardado.path !== location.pathname) return;
+    var side = document.querySelector(".hub-c .hub-side");
+    if (side) side.scrollTop = guardado.top;
+  });
+  document.addEventListener("click", function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target.closest && e.target.closest(ENLACES);
+    if (!a || a.target === "_blank" || a.getAttribute("data-turbo") === "false") return;
+    var hub = a.closest("[data-hub]");
+    if (!hub) return;
+    recordar();
+    if (a.classList.contains("hub-ch")) {           // la sección nueva, marcada ya
+      hub.querySelectorAll(".hub-ch.on").forEach(function (x) { x.classList.remove("on"); });
+      a.classList.add("on");
+      var t = hub.querySelector(".hub-title");
+      if (t) {
+        var h2 = t.querySelector("h2"), ico = t.querySelector(".hub-emo.big"), svg = a.querySelector(".hub-emo svg");
+        if (h2) h2.textContent = Array.prototype.filter.call(a.childNodes, function (n) { return n.nodeType === 3; }).map(function (n) { return n.textContent; }).join("").trim();
+        if (ico && svg) ico.innerHTML = svg.outerHTML;
+        t.querySelectorAll(".hub-desc, .hub-up").forEach(function (x) { x.remove(); });
+      }
+      hub.classList.remove("menu-open");
+    }
+    var body = hub.querySelector(".hub-body");
+    if (!body) return;
+    setTimeout(function () {                        // si la página nueva ya ha llegado, no se toca nada
+      if (!body.isConnected) return;
+      body.classList.add("hub-loading");
+      body.setAttribute("aria-busy", "true");
+      body.innerHTML = ESQUELETO;
+      var top = hub.getBoundingClientRect().top + window.scrollY;
+      if (window.scrollY > top) window.scrollTo(0, 0);
+    }, 120);
+  });
+})();

@@ -1815,6 +1815,30 @@ def test_admin_channels_posts_likes_comments_and_whatsapp():
     assert outsider.post(f"/campana/{cid}/publicacion/{pid}/megusta", data={"_csrf": "t"}).status_code == 404
 
 
+def test_rules_render_as_a_document_and_my_clips_in_columns():
+    """Normas como documento (30 nov, referencia de Whop) y «Tus clips aquí» en filas con columnas fijas."""
+    html = str(A.richtext("# Normas\n\n🏠 BIENVENID@\nHola **amigo**, lee *todo*.\n\n- Uno\n- Dos\n\n1. Primero\n2. Segundo\n---\n"
+                          "## Instagram\nMira https://x.com/a y <script>no</script>"))
+    assert "<h2>Normas</h2>" in html and "<h3>🏠 BIENVENID@</h3>" in html and "<b>amigo</b>" in html and "<i>todo</i>" in html
+    assert "<ul><li>Uno</li><li>Dos</li></ul>" in html and "<ol><li>Primero</li><li>Segundo</li></ol>" in html
+    assert "<hr>" in html and "<h3>Instagram</h3>" in html and 'href="https://x.com/a"' in html
+    assert "<script>" not in html and "&lt;script&gt;" in html                             # se escapa todo lo demás
+    assert str(A.plainrules("# Título\n**Negrita** y *cursiva*")) == "Título\nNegrita y cursiva"
+    cid = make_campaign(rules="# NORMAS\n- Menciona a @marca")
+    a = client_for("a@test.com", tiktok="ana")
+    _auto_accept()
+    post(a, f"/campana/{cid}", url=tt("ana", 1))
+    with A.app.app_context():
+        chans = {c.name: c.id for c in A.Channel.query.filter_by(campaign_id=cid)}
+    page = a.get(f"/campana/{cid}?canal={chans['Normas']}").get_data(as_text=True)
+    assert '<article class="rules-doc"><h2>NORMAS</h2><ul><li>Menciona a @marca</li></ul>' in page and "hub-body feed doc" in page
+    assert 'class="clm"' not in page                                   # dentro de una sección no se calculan tus clips
+    page = a.get(f"/campana/{cid}").get_data(as_text=True)
+    assert 'class="clm-row clm-h"' in page and 'class="clm-st"' in page and 'class="clm-e tnum"' in page
+    js = open(os.path.join(os.path.dirname(A.__file__), "static", "app.js"), encoding="utf-8").read()
+    assert "hub-loading" in js and "turbo:before-visit" in js                   # cambio de sección al momento y menú quieto
+
+
 def test_hub_post_opens_in_its_own_page():
     """Publicaciones del hub (30 nov, diseño A): en el canal, mensaje compacto con las respuestas plegadas y todo él se
     puede pulsar; abierto (?pub=), la publicación entera con todas las respuestas y el campo para responder."""
