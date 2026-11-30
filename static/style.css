@@ -3955,3 +3955,75 @@ body.page-hub .page{padding-block:0;gap:0}
   @media (prefers-reduced-motion:reduce){.hub-c .hub-side,.hub-shade{transition:none}}
 }
 @media (max-width:640px){.hub-c{--hub-top:61px}.hub-c .vr-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+
+
+/* Publicaciones del hub, diseño A (30 nov, Mustapha eligió entre tres capturas: «coge el diseño 1», con la línea entre
+   mensajes). Cada publicación es un mensaje compacto (nombre y hora en una línea), «♥» y «Responder» en pastillas y las
+   respuestas plegadas en una caja («3 respuestas · la última hace…»). Toda la publicación se puede pulsar (`.pm-open`,
+   enlace que la cubre; lo de dentro que se pulsa va por encima) y se abre en su propia página (`?pub=<id>`, `.pm-full`)
+   con todas las respuestas y el campo para escribir. */
+.hub-c .hpost{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:12px;padding:18px 14px;margin:0 -14px;border-radius:0;scroll-margin-top:calc(var(--hub-top) + 72px)}
+.hub-c .hpost:not(.pm-full):hover{background:#fafafb}
+.pm-open{position:absolute;inset:0;z-index:0;border-radius:inherit}
+.pm-open:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.pm-av,.pm-main{position:relative;z-index:1;min-width:0}
+.hub-c .hpost:not(.pm-full) .pm-av,.hub-c .hpost:not(.pm-full) .pm-main{pointer-events:none}
+.hub-c .hpost:not(.pm-full) .pm-main :is(a,button,form,input,img){pointer-events:auto}
+.hub-c .hpost .pm-av .avatar{width:40px;height:40px;font-size:14px}
+.pm-head{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:8px;line-height:1.35}
+.pm-head b{font-size:16px;font-weight:600}
+.pm-time{font-size:13px;color:var(--muted)}
+.hub-c .hpost .pm-body{padding:3px 0 0;font-size:16px;line-height:1.55}
+.hub-c .hpost:not(.pm-full) .pm-body{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.hub-c .hpost .pm-img{display:block;margin:10px 0 0;max-width:100%;max-height:360px;border-radius:12px}
+.hub-c .pm-full .pm-img{max-height:640px}
+.pm-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+.pm-acts form{margin:0}
+.pm-pill{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;border:1px solid transparent;background:var(--soft);font:600 13px var(--font);color:var(--ink-2);cursor:pointer;text-decoration:none}
+.pm-pill svg{width:15px;height:15px;flex:none}
+.pm-pill:hover{background:var(--soft-2);color:var(--ink)}
+.pm-pill.on{background:#fdecef;border-color:#f6c6d0;color:#e11d48}
+.pm-pill.ghost{background:transparent;color:var(--muted);font-weight:500}
+.pm-pill.ghost:hover{background:var(--soft);color:var(--ink)}
+.pm-thread{display:inline-flex;align-items:center;gap:10px;max-width:100%;margin-top:10px;padding:8px 12px;border-radius:12px;background:var(--soft);font-size:13px;color:var(--ink-2);text-decoration:none}
+.pm-thread:hover{background:var(--soft-2)}
+.pm-thread b{color:var(--ink);font-weight:600}
+.pm-last{color:var(--muted)}
+.pm-thread > svg{width:14px;height:14px;color:var(--muted);flex:none}
+.pm-avs{display:flex;flex:none}
+.pm-avs .avatar{width:22px;height:22px;font-size:12px;border:2px solid var(--soft);margin-left:-6px}
+.pm-avs .avatar:first-child{margin-left:0}
+/* la publicación abierta */
+.hub-up{display:grid;place-items:center;width:32px;height:32px;border-radius:999px;color:var(--ink);flex:none}
+.hub-up:hover{background:var(--soft)}
+.hub-up svg{width:18px;height:18px}
+.hub-c .pm-full{margin:0;padding:24px 0 20px;border-bottom:1px solid var(--line)}
+.pm-replies{display:flex;flex-direction:column;padding:4px 0 24px}
+.pm-rh{font-size:14px;font-weight:600;color:var(--muted);margin:16px 0 4px}
+.pm-reply{display:grid;grid-template-columns:32px minmax(0,1fr) auto;column-gap:12px;align-items:start;padding:12px 0;scroll-margin-top:calc(var(--hub-top) + 72px)}
+.pm-reply .avatar{width:32px;height:32px;font-size:12px}
+.pm-reply .pm-head b{font-size:14px}
+.pm-reply .pm-time{font-size:12px}
+.pm-rtext{margin:2px 0 0;font-size:16px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.pm-reply form{margin:0}
+.pm-reply .icon-btn{color:var(--muted)}
+.pm-reply .icon-btn svg{width:14px;height:14px}
+.pm-reply .icon-btn:hover{color:var(--red-ink)}
+.pm-none{margin:0;padding:12px 0;font-size:14px;color:var(--muted)}
+.pm-compose{display:flex;align-items:center;gap:12px;margin-top:12px;padding-top:16px;border-top:1px solid var(--line);scroll-margin-top:calc(var(--hub-top) + 72px)}
+.pm-compose .avatar{width:32px;height:32px;font-size:12px}
+.pm-field{position:relative;flex:1;min-width:0}
+.pm-field input{width:100%;height:44px;border-radius:999px;border:1px solid transparent;background:var(--soft);padding:0 52px 0 18px;font-size:16px}
+.pm-field input:focus{background:var(--card);border-color:var(--line)}
+.pm-send{position:absolute;right:6px;top:6px;width:32px;height:32px;border:0;border-radius:50%;background:var(--fill);color:var(--on-ink);display:grid;place-items:center;cursor:pointer}
+.pm-send svg{width:16px;height:16px}
+@media (max-width:900px){
+  .hub-c .hpost{grid-template-columns:36px minmax(0,1fr);column-gap:10px;padding:16px;margin:0 -16px}
+  .hub-c .hpost .pm-av .avatar{width:36px;height:36px}
+  .hub-c .pm-full{margin:0;padding:20px 0 16px}
+  .pm-head b{font-size:15px}
+  .hub-c .hpost .pm-body{font-size:15px}
+  .pm-thread{display:flex;width:fit-content}
+  .pm-thread > span:not(.pm-avs){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pm-compose{gap:10px}
+}

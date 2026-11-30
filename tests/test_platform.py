@@ -1815,6 +1815,39 @@ def test_admin_channels_posts_likes_comments_and_whatsapp():
     assert outsider.post(f"/campana/{cid}/publicacion/{pid}/megusta", data={"_csrf": "t"}).status_code == 404
 
 
+def test_hub_post_opens_in_its_own_page():
+    """Publicaciones del hub (30 nov, diseño A): en el canal, mensaje compacto con las respuestas plegadas y todo él se
+    puede pulsar; abierto (?pub=), la publicación entera con todas las respuestas y el campo para responder."""
+    cid = make_campaign()
+    admin = client_for("admin@test.com")
+    a = client_for("a@test.com", tiktok="ana")
+    _auto_accept()
+    admin.get(f"/admin/campana/{cid}/canales")
+    with A.app.app_context():
+        ch = A.Channel.query.filter_by(campaign_id=cid, name="Anuncios").one().id
+    post(admin, f"/admin/campana/{cid}/canales?canal={ch}", act="publicar", canal=str(ch), body="Nuevo audio subido")
+    with A.app.app_context():
+        pid = A.Post.query.one().id
+    post(a, f"/campana/{cid}/publicacion/{pid}/comentar", body="Primera respuesta")
+    post(a, f"/campana/{cid}/publicacion/{pid}/comentar", body="Segunda respuesta")
+    feed = a.get(f"/campana/{cid}?canal={ch}").get_data(as_text=True)
+    url = f"/campana/{cid}?canal={ch}&amp;pub={pid}"
+    assert f'class="pm-open" href="{url}"' in feed and "2 respuestas" in feed and 'class="pm-thread"' in feed
+    assert "Primera respuesta" not in feed and 'class="pm-compose"' not in feed        # plegadas: se leen al abrirla
+    page = a.get(f"/campana/{cid}?canal={ch}&pub={pid}").get_data(as_text=True)
+    assert "Nuevo audio subido" in page and "Primera respuesta" in page and "Segunda respuesta" in page
+    assert 'class="pm-compose" id="responder"' in page and 'class="hub-up"' in page and "pm-open" not in page
+    assert page.count('class="post hpost') == 1
+    r = a.post(f"/campana/{cid}/publicacion/{pid}/comentar", data={"_csrf": "t", "body": "Desde la página", "hilo": "1"})
+    assert f"pub={pid}" in r.headers["Location"] and "#c" in r.headers["Location"]          # se queda en la publicación
+    r = a.post(f"/campana/{cid}/publicacion/{pid}/megusta", data={"_csrf": "t", "hilo": "1"})
+    assert f"pub={pid}" in r.headers["Location"]
+    r = a.post(f"/campana/{cid}/publicacion/{pid}/megusta", data={"_csrf": "t"})
+    assert "pub=" not in r.headers["Location"] and f"#p{pid}" in r.headers["Location"]      # desde el canal, vuelve al canal
+    r = a.get(f"/campana/{cid}?canal={ch}&pub=99999")
+    assert r.status_code == 302 and "pub=" not in r.headers["Location"]
+
+
 def test_campaign_admin_tabs_and_menu():
     cid = make_campaign()
     admin = client_for("admin@test.com")

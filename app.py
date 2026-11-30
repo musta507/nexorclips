@@ -4975,6 +4975,13 @@ def campaign(cid):
             if chan.kind in ("posts", "rules", "resources", "calls"):
                 posts = (Post.query.filter_by(channel_id=chan.id).options(selectinload(Post.likes), selectinload(Post.comments))
                          .order_by(Post.pinned.desc(), Post.created_at.desc()).limit(50).all())
+                pub = request.args.get("pub", type=int)
+                if pub:                                    # una publicación abierta en su propia página, con todas sus respuestas
+                    one = (Post.query.filter_by(id=pub, channel_id=chan.id)
+                           .options(selectinload(Post.likes), selectinload(Post.comments).joinedload(PostComment.user)).first())
+                    if not one:
+                        return redirect(url_for("campaign", cid=cid, canal=chan.id, hub=1 if staff_view else None))
+                    posts, extra["thread"] = [one], one
                 liked = {lk.post_id for lk in PostLike.query.filter(PostLike.user_id == current_user.id,
                                                                     PostLike.post_id.in_([p_.id for p_ in posts] or [0]))}
     return render_template("campaign.html", camp=camp, st=st, mine=mine, accounts=accounts, accepted=accepted,
@@ -5051,7 +5058,15 @@ def post_like(cid, pid):
     db.session.commit()
     if wants_json():
         return {"liked": not row, "count": PostLike.query.filter_by(post_id=pid).count()}
-    return redirect(url_for("campaign", cid=cid, canal=post_.channel_id, _anchor=f"p{pid}"))
+    return redirect(_post_back(cid, post_, f"p{pid}"))
+
+
+def _post_back(cid, post_, anchor):
+    """Después de dar me gusta o comentar: a la publicación abierta si se hizo desde ella, si no al canal."""
+    hubq = 1 if current_user.is_admin else None          # el equipo ve el hub con ?hub=1
+    if request.form.get("hilo"):
+        return url_for("campaign", cid=cid, canal=post_.channel_id, pub=post_.id, hub=hubq, _anchor=anchor)
+    return url_for("campaign", cid=cid, canal=post_.channel_id, hub=hubq, _anchor=f"p{post_.id}")
 
 
 @app.route("/campana/<int:cid>/publicacion/<int:pid>/comentar", methods=["POST"])
@@ -5065,9 +5080,11 @@ def post_comment(cid, pid):
         if recent >= 20 and not current_user.is_admin:
             flash("Has escrito muchos comentarios seguidos. Espera un poco.", "error")
         else:
-            db.session.add(PostComment(post_id=pid, user_id=current_user.id, body=body))
+            co = PostComment(post_id=pid, user_id=current_user.id, body=body)
+            db.session.add(co)
             db.session.commit()
-    return redirect(url_for("campaign", cid=cid, canal=post_.channel_id, _anchor=f"p{pid}"))
+            return redirect(_post_back(cid, post_, f"c{co.id}"))
+    return redirect(_post_back(cid, post_, "responder"))
 
 
 @app.route("/comentario/<int:coid>/borrar", methods=["POST"])

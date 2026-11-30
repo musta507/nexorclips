@@ -2374,3 +2374,23 @@ document.addEventListener("close", function (e) {           // al cerrar, la pr�
     document.querySelectorAll("[data-hub].menu-open").forEach(function (h) { poner(h, false); });
   });
 })();
+
+
+// Publicación abierta del hub: «Responder» (o llegar con #responder) lleva al campo de escribir y lo deja listo
+(function () {
+  function campo() { var f = document.getElementById("responder"); return f && f.querySelector("input[name=body]"); }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("[data-focus-reply]");
+    var i = a && campo();
+    if (!i) return;
+    e.preventDefault();
+    i.scrollIntoView({ block: "center", behavior: "smooth" });
+    i.focus({ preventScroll: true });
+  });
+  function alLlegar() {
+    if (location.hash !== "#responder") return;
+    setTimeout(function () { var i = campo(); if (i) { i.scrollIntoView({ block: "center" }); i.focus({ preventScroll: true }); } }, 80);
+  }
+  document.addEventListener("turbo:load", alLlegar);
+  if (document.readyState !== "loading") alLlegar(); else document.addEventListener("DOMContentLoaded", alLlegar);
+})();

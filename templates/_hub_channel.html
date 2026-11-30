@@ -58,20 +58,44 @@
     {% if c.recording_url %}<a class="btn soft sm push" href="{{ c.recording_url }}" target="_blank" rel="noopener">Ver grabación</a>{% else %}<span class="small muted push">Sin grabación todavía</span>{% endif %}</div>
 {% endfor %}</div>{% endif %}
 {% endif %}
-{% for p in posts %}
-<article class="card post" id="p{{ p.id }}">
-  <header class="post-head">{% if p.author_id in mod_ids %}{{ av(p.author) }}{% else %}<span class="avatar sm team"><span class="logo-mark"></span></span>{% endif %}<div><b>{% if p.author_id in mod_ids %}{{ p.author.name }} <span class="mod-tag">MOD</span>{% else %}Equipo {{ APP_NAME }}{% endif %}</b><span class="small muted">{{ p.created_at|ago }}{% if p.pinned %} · <span class="post-pin">Fijado</span>{% endif %}</span></div></header>
-  {% if p.body %}<div class="post-body">{{ p.body|linkify }}</div>{% endif %}
-  {% if p.image_mime %}<img class="post-img" src="{{ url_for('post_image', pid=p.id) }}" alt="" loading="lazy">{% endif %}
-  <footer class="post-foot">
-    <form method="post" action="{{ url_for('post_like', cid=camp.id, pid=p.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="post-btn{% if p.id in liked %} on{% endif %}" aria-pressed="{{ 'true' if p.id in liked else 'false' }}">♥ <span>{{ p.likes|length }}</span></button></form>
-    <span class="post-btn">{{ icon("chat") }} <span>{{ p.comments|length }}</span></span>
-  </footer>
-  {% if p.comments %}<ul class="post-comments">{% for co in p.comments %}<li>{{ av(co.user) }}<div><b>{{ co.user.name }}</b>{% if co.user_id in mod_ids %} <span class="mod-tag">MOD</span>{% elif co.user.is_admin %} <span class="mod-tag">EQUIPO</span>{% endif %} <span class="small muted">{{ co.created_at|ago }}</span><p>{{ co.body }}</p></div>
-    {% if co.user_id == current_user.id or mod_del %}<form method="post" action="{{ url_for('delete_comment', coid=co.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="icon-btn" aria-label="Borrar mi comentario">✕</button></form>{% endif %}</li>{% endfor %}</ul>{% endif %}
-  <form method="post" action="{{ url_for('post_comment', cid=camp.id, pid=p.id) }}" class="post-reply"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <input name="body" maxlength="1000" placeholder="Escribe un comentario…" aria-label="Comentario" required><button class="btn sm soft">Enviar</button></form>
+{% for p in posts %}{% set purl = url_for('campaign', cid=camp.id, canal=chan.id, pub=p.id, hub=hubq) %}{% set nco = p.comments|length %}
+<article class="post hpost{% if thread %} pm-full{% endif %}" id="p{{ p.id }}">
+  {% if not thread %}<a class="pm-open" href="{{ purl }}" aria-label="Abrir la publicación{% if nco %} y sus {{ nco }} respuestas{% endif %}"></a>{% endif %}
+  <div class="pm-av">{% if p.author_id in mod_ids %}{{ av(p.author) }}{% else %}<span class="avatar sm team"><span class="logo-mark"></span></span>{% endif %}</div>
+  <div class="pm-main">
+    <div class="pm-head"><b>{% if p.author_id in mod_ids %}{{ p.author.name }} <span class="mod-tag">MOD</span>{% else %}Equipo {{ APP_NAME }}{% endif %}</b><span class="pm-time">{{ p.created_at|ago }}{% if p.pinned %} · <span class="post-pin">Fijado</span>{% endif %}</span></div>
+    {% if p.body %}<div class="post-body pm-body">{{ p.body|linkify }}</div>{% endif %}
+    {% if p.image_mime %}<img class="post-img pm-img" src="{{ url_for('post_image', pid=p.id) }}" alt="" loading="lazy">{% endif %}
+    <div class="pm-acts">
+      <form method="post" action="{{ url_for('post_like', cid=camp.id, pid=p.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% if thread %}<input type="hidden" name="hilo" value="1">{% endif %}
+        <button class="pm-pill pm-like{% if p.id in liked %} on{% endif %}" aria-pressed="{{ 'true' if p.id in liked else 'false' }}" aria-label="Me gusta">{{ icon("heart_f" if p.id in liked else "heart") }} <span>{{ p.likes|length }}</span></button></form>
+      {% if thread %}<button type="button" class="pm-pill ghost" data-focus-reply aria-controls="responder">{{ icon("chat") }} Responder</button>
+      {% else %}<a class="pm-pill ghost" href="{{ purl }}#responder">{{ icon("chat") }} Responder</a>{% endif %}
+    </div>
+    {% if not thread and nco %}
+    <a class="pm-thread" href="{{ purl }}"><span class="pm-avs">{% for u in p.comments|map(attribute='user')|unique(attribute='id')|list|reverse %}{% if loop.index <= 3 %}{{ av(u) }}{% endif %}{% endfor %}</span>
+      <span><b>{{ nco }} {{ "respuesta" if nco == 1 else "respuestas" }}</b> <span class="pm-last">· la última {{ p.comments[-1].created_at|ago }}</span></span>{{ icon("chev") }}</a>
+    {% endif %}
+  </div>
 </article>
+{% if thread %}
+<section class="pm-replies" aria-label="Respuestas">
+  <h3 class="pm-rh">{% if nco %}{{ nco }} {{ "respuesta" if nco == 1 else "respuestas" }}{% else %}Respuestas{% endif %}</h3>
+  {% for co in p.comments %}
+  <div class="pm-reply" id="c{{ co.id }}">
+    {{ av(co.user) }}
+    <div class="pm-main"><div class="pm-head"><b>{{ co.user.name }}</b>{% if co.user_id in mod_ids %} <span class="mod-tag">MOD</span>{% elif co.user.is_admin %} <span class="mod-tag">EQUIPO</span>{% endif %}<span class="pm-time">{{ co.created_at|ago }}</span></div>
+      <p class="pm-rtext">{{ co.body }}</p></div>
+    {% if co.user_id == current_user.id or mod_del %}<form method="post" action="{{ url_for('delete_comment', coid=co.id) }}" data-confirm="¿Borrar esta respuesta?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ purl }}"><button class="icon-btn" aria-label="Borrar la respuesta">{{ icon("x") }}</button></form>{% endif %}
+  </div>
+  {% else %}
+  <p class="pm-none">Aún nadie ha respondido. Sé el primero.</p>
+  {% endfor %}
+  <form method="post" action="{{ url_for('post_comment', cid=camp.id, pid=p.id) }}" class="pm-compose" id="responder"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="hilo" value="1">
+    {{ av(current_user) }}<div class="pm-field"><input name="body" maxlength="1000" placeholder="Escribe una respuesta…" aria-label="Tu respuesta" autocomplete="off" required>
+    <button class="pm-send" aria-label="Enviar">{{ icon("send") }}</button></div></form>
+</section>
+{% endif %}
 {% else %}
 {% if chan.kind == 'posts' %}<div class="table-card"><div class="empty"><h3>Aún no hay nada aquí</h3><p class="muted">Cuando el equipo publique en este canal, lo verás aquí.</p></div></div>{% endif %}
 {% endfor %}
