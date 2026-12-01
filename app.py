@@ -6868,7 +6868,8 @@ def api_connect(platform):
     # Aunque aún no estén las claves, se manda a la página real de la red (lo pidió Mustapha): sin claves, la red
     # enseña su propio error. Al volver, el aviso de «muy pronto» lo da api_callback.
     state = secrets.token_urlsafe(16)
-    session["api_state"] = {"s": state, "p": platform, "next": safe_next(request.args.get("next", "")) or "",
+    nxt = request.args.get("next", "")
+    session["api_state"] = {"s": state, "p": platform, "next": safe_next(nxt) if nxt else "",   # sin «next»: vuelve a Ajustes
                             "cid": request.args.get("cid", type=int)}       # desde «Añadir cuenta» de una campaña
     return redirect(official.auth_url(platform, state, api_redirect(platform)))
 
@@ -6950,6 +6951,8 @@ def api_callback(platform):
     audit("cuenta_conectada", f"{official.LABELS[platform]} @{handle}")
     db.session.commit()
     flash(f"{official.LABELS[platform]} conectado: @{handle}." + (added or (" Cuenta verificada en tu campaña." if n else "")), "ok")
+    if not st.get("next"):                 # conectada desde Ajustes: vuelve ahí con «Ver tus vídeos» de esa cuenta ya abierto
+        return redirect(url_for("account", abrir=tok.id, _anchor="redes"))
     return redirect(back)
 
 

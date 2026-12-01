@@ -79,7 +79,7 @@
         <div class="set-row api-row"><span class="api-acc"><span class="acc-pl p-{{ t.platform }}">{{ icon(t.platform) }}</span><b>@{{ t.handle }}</b>{% if t.status != 'ok' %}<span class="status rechazado">Hay que volver a conectarla</span>{% else %}<span class="status aprobado">Conectada</span>{% endif %}</span>
           <span class="inline" style="gap:6px">{% if t.status != 'ok' and api_ready(t.platform) %}<a class="btn sm accent" href="{{ url_for('api_connect', platform=t.platform) }}" data-turbo="false">Reconectar</a>{% endif %}
           <form method="post" action="{{ url_for('api_disconnect', tid=t.id) }}" data-confirm="¿Desconectar @{{ t.handle }}?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm soft">Desconectar</button></form></span></div>
-        {% if t.status == 'ok' %}<details class="netv"><summary>Ver tus vídeos</summary>
+        {% if t.status == 'ok' %}<details class="netv"{% if request.args.get('abrir') == t.id|string %} open{% endif %}><summary>Ver tus vídeos</summary>
           <turbo-frame id="netv-{{ t.id }}" src="{{ url_for('net_videos', tid=t.id) }}" loading="lazy"><p class="small muted netv-src">Leyendo de {{ OFFICIAL.LABELS[t.platform] }}…</p></turbo-frame></details>{% endif %}
       {% endfor %}</div>{% endif %}
       <div class="api-btns">{% for p in ("tiktok", "instagram", "youtube", "facebook") %}<a class="btn soft api-btn" href="{{ url_for('api_connect', platform=p) }}" data-turbo="false">{{ icon(p) }} Conectar {{ OFFICIAL.LABELS[p] }}</a>{% endfor %}</div>

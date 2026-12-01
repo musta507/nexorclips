@@ -5014,3 +5014,22 @@ def test_clip_by_link_and_automatic_upload_switch(monkeypatch):
         A.db.session.commit()
         A.discover_clips()
     assert "clipsdeana" in seen
+
+
+def test_connecting_from_settings_comes_back_to_settings_with_videos_open(monkeypatch):
+    """Conectar una red desde Ajustes (sin «next») vuelve a Ajustes con «Ver tus vídeos» abierto, no al Inicio
+    (1 dic: en el ensayo del vídeo para Google volvía al Inicio)."""
+    a = client_for("a@test.com", verify=False)
+    monkeypatch.setattr(A.official, "GOOGLE_CLIENT_ID", "gid"); monkeypatch.setattr(A.official, "GOOGLE_CLIENT_SECRET", "gs")
+    with A.app.app_context():
+        A.set_setting("api_mode", "on")
+        A.db.session.commit()
+    a.get("/conectar/youtube")
+    with a.session_transaction() as s:
+        st = s["api_state"]["s"]
+    monkeypatch.setattr(A.official, "exchange_code", lambda p, c, ru: {"access": "AT", "scope": " ".join(A.official.SCOPES["youtube"])})
+    monkeypatch.setattr(A.official, "profile", lambda p, t: {"id": "UC9", "handle": "micanal", "avatar": ""})
+    r = a.get(f"/conectar/youtube/vuelta?code=c&state={st}")
+    assert r.status_code == 302 and "/cuenta?abrir=" in r.headers["Location"] and r.headers["Location"].endswith("#redes")
+    page = a.get(r.headers["Location"].split("#")[0]).get_data(as_text=True)
+    assert '<details class="netv" open>' in page
