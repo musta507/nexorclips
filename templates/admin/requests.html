@@ -8,7 +8,7 @@
 {% if camp %}
 <section class="card inv-box" id="invitaciones">
   <div class="inv-head">
-    <div><h3>Enlaces de invitación</h3><p class="small muted">Cada enlace sirve para <b>una sola persona</b>: al abrirlo entra directo en la campaña, ya aceptada. Úsalos con quien apruebes por el formulario de Google{% if camp.apply_form_url %} (<a class="link" href="{{ camp.apply_form_url }}" target="_blank" rel="noopener">ver formulario</a>){% endif %}.</p></div>
+    <div><h3>Enlaces de invitación <details class="qh"><summary aria-label="¿Qué son los enlaces de invitación?">?</summary><div class="qh-pop" role="note">Cada enlace sirve para <b>una sola persona</b>: al abrirlo entra directo en la campaña, ya aceptada. Úsalos con quien apruebes por el formulario de Google{% if camp.apply_form_url %} (<a class="link" href="{{ camp.apply_form_url }}" target="_blank" rel="noopener">ver formulario</a>){% endif %}.</div></details></h3><p class="small muted inv-expl">Cada enlace sirve para <b>una sola persona</b>: al abrirlo entra directo en la campaña, ya aceptada. Úsalos con quien apruebes por el formulario de Google{% if camp.apply_form_url %} (<a class="link" href="{{ camp.apply_form_url }}" target="_blank" rel="noopener">ver formulario</a>){% endif %}.</p></div>
     <form method="post" action="{{ url_for('admin_invites', cid=camp.id) }}" class="inline inv-new"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="crear">
       <input name="note" maxlength="120" placeholder="Para quién (opcional)" aria-label="Para quién"><input name="n" type="number" min="1" max="50" value="1" aria-label="Cuántos enlaces" style="width:70px"><button class="btn sm accent">{{ icon("plus") }} Crear</button></form>
   </div>

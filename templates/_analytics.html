@@ -23,8 +23,8 @@
         <div class="an-tg mc-sub" role="group" aria-label="Métrica">
           <button type="button" data-chart-metric="views" class="on"><span class="lbl-l">Visualizaciones</span><span class="lbl-s">Vistas</span></button>
           <button type="button" data-chart-metric="likes">Me gusta</button>
-          <button type="button" data-chart-metric="comments"><span class="lbl-l2">Comentarios</span><span class="lbl-s2" aria-hidden="true">Coment.</span></button>
-          <button type="button" data-chart-metric="shares"><span class="lbl-l2">Compartidos</span><span class="lbl-s2" aria-hidden="true">Compart.</span></button>
+          <button type="button" data-chart-metric="comments">Comentarios</button>
+          <button type="button" data-chart-metric="shares">Compartidos</button>
         </div>
         <div class="an-tg" role="group" aria-label="Forma de ver">
           <button type="button" data-chart-mode="cumulative" class="on">Acumulado</button>
@@ -56,6 +56,14 @@
       <div class="an-bar"><span class="an-fill" style="width:{{ (p.posts / totp * 60)|round(1) if totp else 0 }}%"></span><span class="an-name" title="{{ p.name }}">{{ icon(p.key) }} <span class="an-nt">{{ p.name }}</span></span><b class="tnum">{{ p.posts|num }}</b></div>
       {% endfor %}
     </div>
+  </div>
+
+  {# móvil: una sola tabla por red en vez de dos tarjetas de barras (1 dic, Mustapha: «se ve feo») #}
+  <div class="card an-plat-m">
+    <div class="apm-r apm-h"><span>Red</span><span>Vistas</span><span>Publicaciones</span></div>
+    {% for p in an.by_platform %}
+    <div class="apm-r{% if not p.views and not p.posts %} apm-0{% endif %}"><span class="apm-n">{{ icon(p.key) }} {{ p.name }}</span><b class="tnum">{{ p.views|short }}</b><b class="tnum">{{ p.posts|num }}</b></div>
+    {% endfor %}
   </div>
 
   <div class="an-mini">

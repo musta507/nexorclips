@@ -4906,3 +4906,18 @@ def test_lists_are_one_line_on_mobile():
         assert "m-line" in page, url
     page = admin.get("/admin/campanas").get_data(as_text=True)
     assert 'class="m-t"' in page and "m-v" in page and 'class="m-s"' in page
+
+
+def test_mobile_admin_harmony_markup():
+    """Panel en el móvil (1 dic): menú flotante con ↕, «?» con ventanita, tabla fina por red y audiencia con pestañas."""
+    cid = make_campaign()
+    admin = client_for("admin@test.com")
+    home = admin.get("/admin").get_data(as_text=True)
+    assert 'class="adm-ud"' in home
+    req = admin.get(f"/admin/campana/{cid}/solicitudes").get_data(as_text=True)
+    assert '<details class="qh">' in req and 'class="qh-pop"' in req
+    css = open(os.path.join(os.path.dirname(__file__), "..", "static", "style.css"), encoding="utf-8").read()
+    for s in (".an-plat-m", '[data-aud-show="1"]', ".qh-pop", '[data-chart-metric="shares"]{display:none}', ".v2-act{display:none}"[1:]):
+        assert s in css, s
+    tpl = open(os.path.join(os.path.dirname(__file__), "..", "templates", "_audience.html"), encoding="utf-8").read()
+    assert "data-aud-tab" in tpl and "data-aud-show" in tpl

@@ -121,8 +121,8 @@
         <textarea name="body" rows="3" maxlength="8000" placeholder="Escribe algo para los clippers en «{{ chan.name }}»…" aria-label="Publicación"></textarea>
         <div class="xb-tools">
           <label class="xb-tool file-btn">{{ icon("image") }} Imagen<input type="file" name="image" accept="image/*"></label>
-          <label class="xb-sw"><input type="checkbox" name="fijar"><i aria-hidden="true"></i>{{ icon("pin") }} Fijar arriba</label>
-          <label class="xb-sw"><input type="checkbox" name="notify" checked><i aria-hidden="true"></i>{{ icon("bell") }} Avisar a los clippers</label>
+          <label class="xb-sw"><input type="checkbox" name="fijar"><i aria-hidden="true"></i>{{ icon("pin") }} Fijar<span class="pc-only"> arriba</span></label>
+          <label class="xb-sw"><input type="checkbox" name="notify" checked><i aria-hidden="true"></i>{{ icon("bell") }} Avisar<span class="pc-only"> a los clippers</span></label>
           <button class="btn sm accent xb-pub">Publicar</button>
         </div>
       </div>

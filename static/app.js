@@ -718,7 +718,8 @@ function pillSync(box, target, animate) {
       // misma colocación que la pestaña: si va centrada con flex (en el móvil miden 40 px de alto), la copia también;
       // sin esto el texto blanco quedaba pegado arriba dentro de la pastilla negra (30 nov)
       (s.display.indexOf("flex") >= 0 ? ";display:flex;align-items:" + s.alignItems + ";justify-content:" + s.justifyContent +
-        ";gap:" + s.gap + ";flex-direction:" + s.flexDirection : "");
+        ";gap:" + s.gap + ";flex-direction:" + s.flexDirection : "") +
+      (s.display === "none" ? ";display:none" : "");   // una pestaña oculta en el móvil (p. ej. «Compartidos») tampoco sale en la copia
   }
   target = target || box.querySelector(":scope > .on");
   if (!target) { pill.style.opacity = 0; return; }
@@ -2609,4 +2610,22 @@ document.addEventListener("click", function (e) {
   var art = b.closest(".lead");
   var open = art.classList.toggle("open");
   b.setAttribute("aria-expanded", open ? "true" : "false");
+});
+
+/* Audiencia en el móvil: Ubicación, Edad y Sexo de uno en uno, con una barra para cambiar */
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-aud-tab]");
+  if (!b) return;
+  var sec = b.closest(".aud"), grid = sec && sec.querySelector("[data-aud-show]");
+  if (!grid) return;
+  grid.setAttribute("data-aud-show", b.getAttribute("data-aud-tab"));
+  sec.querySelectorAll("[data-aud-tab]").forEach(function (x) { var on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", on ? "true" : "false"); });
+});
+
+// «?» de ayuda: una ventanita que se cierra al tocar fuera o con Esc
+document.addEventListener("click", function (e) {
+  document.querySelectorAll("details.qh[open]").forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute("open"); });
+});
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") document.querySelectorAll("details.qh[open]").forEach(function (d) { d.removeAttribute("open"); });
 });

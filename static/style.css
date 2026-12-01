@@ -4731,10 +4731,192 @@ body.page-hub .page{padding-block:0;gap:0}
   .leads > .lead.card{border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;border-bottom:1px solid var(--line)!important}
   .leads > .lead.card:last-child{border-bottom:0!important}
 }
-/* Barra de métricas de las gráficas: en pantallas estrechas (o con la letra del móvil más grande) los nombres largos se acortan */
-.lbl-s2{display:none}
-@media (max-width:400px){
-  :is(.mc-chart,.an-chart) .an-tg.mc-sub button{flex:1 1 0;min-width:0;white-space:nowrap}
-  :is(.mc-chart,.an-chart) .lbl-l2{display:none}
-  :is(.mc-chart,.an-chart) .lbl-s2{display:inline}
+
+/* ===== Panel en el móvil: menú como en la referencia de Mustapha (1 dic) =====
+   Barra de abajo flotante en forma de pastilla, solo iconos (el nombre queda para lectores de pantalla); «Más» (flechas
+   arriba/abajo) abre una ventanita flotante con todas las secciones por grupos, separados por una raya. */
+.adm-ud{display:none}
+@media (max-width:640px){
+  .adm-bar{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));border:1px solid var(--line);border-radius:999px;
+    padding:6px 8px;box-shadow:0 10px 30px rgba(16,24,40,.16);background:rgba(255,255,255,.97)}
+  .adm-bi{min-height:46px;border-radius:999px;gap:0}
+  .adm-bi > span:not(.adm-n){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .adm-bi svg{width:22px;height:22px}
+  .adm-bi.on{background:var(--soft-2,#ececf0)}
+  .adm-bi .adm-n{top:4px;left:calc(50% + 7px)}
+  .adm-bi[data-adm-more] > svg:not(.adm-ud){display:none}
+  .adm-bi[data-adm-more] .adm-ud{display:block}
+  body.admin-shell .adm-main{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+  body.admin-shell .cr-bar{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  /* el menú: ventanita flotante encima de la barra */
+  body.admin-shell .adm-side{left:12px;right:auto;width:min(300px,calc(100vw - 24px));bottom:calc(80px + env(safe-area-inset-bottom,0px));
+    max-height:calc(100vh - 170px);border-radius:28px;padding:10px 8px;border:1px solid var(--line);box-shadow:0 18px 50px rgba(16,24,40,.22);
+    transform:translateY(12px) scale(.97);transform-origin:bottom left;opacity:0;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .2s,visibility .2s}
+  body.admin-shell .adm-side.open{transform:none;opacity:1}
+  body.admin-shell .adm-side .adm-nav{gap:0}
+  body.admin-shell .adm-side .adm-group{gap:0;padding:6px 0;border-top:1px solid var(--line)}
+  body.admin-shell .adm-side .adm-group:first-child{border-top:0;padding-top:0}
+  body.admin-shell .adm-side .adm-gt{display:none}
+  body.admin-shell .adm-side .adm-link{min-height:42px;padding:9px 14px;border-radius:999px;font-size:15px;gap:14px}
+  body.admin-shell .adm-side .adm-link svg{width:20px;height:20px}
+  body.admin-shell .adm-side .adm-link.on{background:var(--soft-2,#ececf0);color:var(--ink);font-weight:600}
+  body.admin-shell .adm-side .adm-foot{padding:6px 0 0}
+  .adm-shade{background:rgba(14,14,14,.18)}
+}
+
+/* ===== Móvil: resumen y estadísticas más compactos (dic 2026) ===== */
+.an-plat-m,.aud-tabs,.aud-wl{display:none}
+@media (max-width:640px){
+  /* Resumen */
+  .v2-head{margin-bottom:10px}
+  .v2-head .btn.accent,.v2-act{display:none}
+  .v2-kpis{gap:8px;margin-bottom:10px}
+  .v2-card{padding:14px;border-radius:16px}
+  .v2-kpi{padding:10px 12px 8px;gap:2px}
+  .v2-kpi-top{gap:8px;align-items:center}
+  .v2-kpi-top > span:last-child{min-width:0;flex:1}
+  .v2-kpi-top .v2-ico{width:28px;height:28px;border-radius:9px}
+  .v2-kpi-top .v2-ico svg{width:15px;height:15px}
+  .v2-kpi-top b{font-size:16px}
+  .v2-kl{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .v2-ch{font-size:11px}
+  .v2-spark{height:24px;margin-top:auto;display:block}
+  .v2-row{gap:10px;margin-bottom:10px}
+  .v2-ch-head{margin-bottom:6px}
+  .v2-ch-head h3{font-size:15px}
+  .v2-chart .ov-pane:not([hidden]){min-height:230px}
+  .v2-chart .ov-pane .v2-bars{min-height:190px}
+  .ov-tg > button{font-size:12.5px;min-height:34px}
+
+  /* Estadísticas de campaña: botones de la gráfica con el mismo tamaño */
+  .an-kpis{gap:8px}
+  .an-kpi{padding:10px 12px;gap:10px}
+  .an-kpi b{font-size:16px}
+  .an-kpi span{font-size:11.5px}
+  .an-chart{padding:14px}
+  .an-chart-head{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 10px}
+  .an-chart-head .an-toggles{display:contents}
+  .an-chart-head .an-tg.mc-sub{grid-column:1 / -1;grid-row:1;display:flex;width:100%}
+  .an-chart-head .an-tg.mc-sub > button{flex:1}
+  .an-chart-head .an-total{grid-row:2;min-width:0}
+  .an-chart-head .an-tg:not(.mc-sub){grid-row:2}
+  .an-chart-head .an-tg > button{font-size:12.5px;font-weight:500;min-height:32px;padding:0 10px}
+  .an-chart-head .an-tg > button.on{font-weight:600}
+  .an-chart-head [data-chart-metric="shares"]{display:none}
+  .an-total b{font-size:20px}
+  .an-total span{font-size:13px}
+  /* Vistas y publicaciones por red: una tabla fina en vez de dos tarjetas */
+  .an-split-cards{display:none}
+  .an-plat-m{display:block;padding:6px 14px}
+  .apm-r{display:grid;grid-template-columns:minmax(0,1fr) 64px 92px;align-items:center;gap:8px;padding:9px 0;font-size:13px;border-top:1px solid var(--line)}
+  .apm-r > :not(:first-child){text-align:right}
+  .apm-h{border-top:0;font-size:11.5px;color:var(--muted);padding:6px 0 4px}
+  .apm-n{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .apm-n svg{width:16px;height:16px;flex:none}
+  .apm-r b{font-weight:600}
+  .apm-0{color:var(--muted)}
+  .apm-0 b{font-weight:500}
+  .an-mini{gap:8px}
+  .an-mini > div{padding:10px 12px}
+  .an-mini b{font-size:16px}
+  .an-mini span{font-size:11.5px}
+
+  /* Audiencia: un carrusel con pestañas */
+  .aud{padding:14px}
+  .aud-h{gap:6px;flex-wrap:wrap}
+  .aud-h h3{font-size:15px}
+  .aud-tabs{display:flex;width:100%;margin:10px 0}
+  .aud-tabs > button{flex:1;font-size:12.5px;min-height:32px;padding:0 8px}
+  .aud-grid[data-aud-show] > .aud-card{display:none}
+  .aud-grid[data-aud-show="0"] > .aud-card:nth-child(1),
+  .aud-grid[data-aud-show="1"] > .aud-card:nth-child(2),
+  .aud-grid[data-aud-show="2"] > .aud-card:nth-child(3){display:block}
+  .aud-grid[data-aud-show] > .aud-card > .aud-l{display:none}
+  .aud-grid[data-aud-show]{display:block}
+  /* «Quién ve los clips»: una línea pequeña */
+  .aud-who{margin-top:10px;padding:7px 10px;gap:8px;border-radius:10px;flex-wrap:nowrap}
+  .aud-who .aud-wi,.aud-who p{display:none}
+  .aud-wl{display:inline;font-size:11.5px;color:var(--muted);white-space:nowrap}
+  .aud-chips{margin-left:0;flex-wrap:nowrap;overflow:hidden;gap:6px}
+  .aud-chips span{font-size:11.5px;white-space:nowrap;padding:0;background:none;border:0;box-shadow:none}
+  .aud-grid[data-aud-show] > .aud-card{border:0;padding:4px 0 0;border-radius:0}
+  .aud-chips span + span::before{content:"·";margin-right:6px;color:var(--muted)}
+}
+@media (max-width:640px){
+  .adm-main .page{gap:12px}
+  .v2-head,.v2-kpis,.v2-row{margin-bottom:0}
+  .aud-who{display:flex}
+}
+/* «?» de ayuda con una ventanita (en el móvil sustituye a los textos largos) */
+.qh{display:none;position:relative;vertical-align:middle;margin-left:4px}
+.qh > summary{list-style:none;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--muted);color:var(--muted);font:700 12px/1 var(--font);cursor:pointer;user-select:none}
+.qh > summary::-webkit-details-marker{display:none}
+.qh[open] > summary{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.qh-pop{position:absolute;z-index:40;top:calc(100% + 8px);left:-60px;width:min(280px,calc(100vw - 48px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:12px 14px;font:400 13px/1.45 var(--font);letter-spacing:0;text-transform:none}
+@media (max-width:640px){
+  .qh{display:inline-block}
+  .inv-expl{display:none}
+  .inv-box{padding:12px 14px;gap:10px}
+  .inv-head{gap:8px}
+  .inv-head > div{min-width:0;flex-basis:100%}
+  .inv-head h3{font-size:15px;margin:0;display:flex;align-items:center}
+  .inv-new{flex-wrap:nowrap;width:100%}
+  .inv-new input{height:38px;font-size:15px}
+  .inv-new input[name=note]{flex:1 1 auto;min-width:0}
+  .inv-new input[name=n]{width:54px!important;flex:none}
+  .inv-new .btn{height:38px;flex:none}
+  .inv-row{padding:8px 10px;gap:8px}
+}
+
+/* ===== Móvil: panel de admin más compacto y con la misma escala de letra (dic 2026) =====
+   Escala: título de tarjeta 16 px · texto 14 px · etiquetas 13 px · ayudas 12 px. Campos de 40 px de alto
+   (la letra de los campos sigue en 16 px: con menos, el iPhone hace zoom al escribir). */
+@media (max-width:640px){
+  .adm-main .card{padding:14px}
+  .adm-main .card.tight{padding:12px 14px}
+  .adm-main .card h2{font-size:17px}
+  .adm-main .card h3,.adm-main .form-stack > legend,.adm-main .wz-step h3{font-size:16px;letter-spacing:-.01em}
+  .adm-main .form-stack{gap:12px}
+  .adm-main .field{gap:4px}
+  .adm-main .label,.adm-main label{font-size:13px}
+  .adm-main .hint{font-size:12px;line-height:1.45}
+  .adm-main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),.adm-main select{padding:9px 12px;min-height:40px}
+  .adm-main select{padding-right:36px}
+  .adm-main textarea{padding:10px 12px;line-height:1.45}
+  .adm-main .btn{min-height:36px}
+  .adm-main .btn.sm{min-height:32px;padding:0 12px;font-size:12.5px}
+
+  /* Ajustes de la campaña */
+  .cn-actions{gap:8px;margin-bottom:0}
+  .cn-actions h3{font-size:15px;margin:0}
+  .cn-actions p{display:none}
+  .cn-actions .inline{gap:6px!important}
+  .wz-aside{display:none}
+  .wz-steps{margin-bottom:4px}
+  .wz-pill{min-height:34px}
+  .wz-grid{gap:12px}
+  .wz-foot{gap:8px}
+  .wz-foot .btn{flex:1;min-height:40px}
+  .res-erow{align-items:flex-start;gap:8px}
+  .res-fields{gap:6px}
+  .res-fields > .inline{flex-direction:column;align-items:stretch;gap:6px}
+  .res-fields > .inline > input{width:100%;min-width:0}
+}
+@media (max-width:640px){.aud-chips span:nth-child(n+3){display:none}}
+/* Canales y pagos en el móvil: más compactos */
+@media (max-width:640px){
+  .xb-compose{padding:12px;gap:10px}
+  .xb-compose textarea{min-height:64px;padding:8px 0;font-size:16px}
+  .xb-tools{gap:6px 10px;flex-wrap:wrap;align-items:center}
+  .xb-tools .xb-tool,.xb-tools .xb-sw{font-size:12.5px}
+  .xb-tools .xb-pub{margin-left:auto}
+  .xb-feed .xb-post{padding-block:12px}
+  .xb-post .xb-body,.xb-post p{font-size:14px;line-height:1.45}
+}
+@media (max-width:640px){
+  .pc-only{display:none}
+  .xb-compose{grid-template-columns:minmax(0,1fr)}
+  .xb-compose > .avatar{display:none}
+  .xb-tools{flex-wrap:nowrap;padding-top:8px}
+  .xb-tools > *{flex:none}
 }

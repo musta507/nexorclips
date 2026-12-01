@@ -2,7 +2,8 @@
 <section class="card aud">
   <div class="aud-h"><h3>Audiencia</h3>{% if aud and aud.demo %}<span class="status pendiente" title="Estas cifras son inventadas: salen de los datos de demostración, no de las redes.">Datos de demostración</span>{% endif %}{% if aud %}<span class="small muted">Media de {{ aud.clips }} {{ "clip" if aud.clips == 1 else "clips" }}, según sus vistas</span>{% endif %}</div>
   {% if aud %}{% set av = audience_view(aud) %}
-  <div class="aud-grid aud-v2">
+  <div class="an-tg aud-tabs" role="tablist" aria-label="Qué ver de la audiencia">{% for t_ in ["Ubicación", "Edad", "Sexo"] %}<button type="button" role="tab" data-aud-tab="{{ loop.index0 }}" class="{{ 'on' if loop.first }}" aria-selected="{{ 'true' if loop.first else 'false' }}">{{ t_ }}</button>{% endfor %}</div>
+  <div class="aud-grid aud-v2" data-aud-show="0">
     <div class="aud-card"><span class="aud-l">Ubicación</span>
       {% if av.country %}
       <div class="aud-donut">
@@ -25,7 +26,7 @@
   </div>
   {% if av.who %}<div class="aud-who"><span class="aud-wi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></span>
     <p><span class="muted">Quién ve los clips:</span> {{ av.who }}</p>
-    {% if av.chips %}<div class="aud-chips">{% for c in av.chips %}<span>{{ c }}</span>{% endfor %}</div>{% endif %}</div>{% endif %}
+    {% if av.chips %}<span class="aud-wl">Quién lo ve</span><div class="aud-chips">{% for c in av.chips %}<span>{{ c }}</span>{% endfor %}</div>{% endif %}</div>{% endif %}
   {% else %}
   <div class="aud-empty">
     <div class="aud-ghost" aria-hidden="true">{% for t_ in ["Ubicación", "Edad", "Sexo"] %}<div class="aud-col"><span class="small muted">{{ t_ }}</span><div class="aud-bar g" style="--w:72%"></div><div class="aud-bar g" style="--w:45%"></div><div class="aud-bar g" style="--w:24%"></div></div>{% endfor %}</div>

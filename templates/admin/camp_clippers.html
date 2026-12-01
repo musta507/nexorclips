@@ -11,11 +11,11 @@
     <tbody>
     {% for m, st, accs in rows %}
     <tr data-search="{{ m.user.name }} {% if not acting_as_mod() %}{{ m.user.email }}{% endif %} {% for a in accs %}{{ a.handle }} {% endfor %}">
-      <td data-label="Clipper" class="m-t">{{ av(m.user) }} {% if not acting_as_mod() %}<a class="link" href="{{ url_for('admin_clipper', uid=m.user_id) }}"><b>{{ m.user.name }}</b></a>{% else %}<b>{{ m.user.name }}</b>{% endif %}{% if m.user.is_banned %} <span class="flag">Bloqueado</span>{% endif %}<div class="small muted">Entró {{ m.created_at|ago }}</div>{% set acc1 = accs|selectattr("status", "equalto", "aceptada")|first %}<span class="m-s"><span class="seen-dot {{ m.user.last_seen_at|seen_level }}"></span>{{ m.user.last_seen_at|seen }}{% if acc1 %} · @{{ acc1.handle }}{% endif %}</span></td>
+      <td data-label="Clipper" class="m-t">{{ av(m.user) }} {% if not acting_as_mod() %}<a class="link" href="{{ url_for('admin_clipper', uid=m.user_id) }}"><b>{{ m.user.name }}</b></a>{% else %}<b>{{ m.user.name }}</b>{% endif %}{% if m.user.is_banned %} <span class="flag">Bloqueado</span>{% endif %}<div class="small muted">Entró {{ m.created_at|ago }}</div><span class="m-s">{{ st.clips }} clip{{ "s" if st.clips != 1 }} · {{ st.views|short }} vistas</span></td>
       <td data-label="Cuentas" class="small">{% for a in accs if a.status == 'aceptada' %}<div class="hl">{{ icon(a.platform) }} @{{ a.handle }}</div>{% else %}<span class="muted">Aún sin cuenta</span>{% endfor %}</td>
       <td data-label="Clips" class="r tnum">{{ st.clips }}{% if st.approved %} <span class="small muted">· {{ st.approved }} ✓</span>{% endif %}</td>
       <td data-label="Vistas" class="r tnum">{{ st.views|short }}</td>
-      <td data-label="Ganado" class="r tnum m-v"><b>{{ st.earned|earn }}</b><span class="m-s">{{ st.views|short }} vistas · {{ st.clips }} clip{{ 's' if st.clips != 1 }}</span></td>
+      <td data-label="Ganado" class="r tnum m-v"><b>{{ st.earned|earn }}</b></td>
       <td data-label="Último clip" class="small muted">{{ st.last|ago if st.last else "—" }}</td>
       <td data-label="Última vez" class="small nowrap"><span class="seen-dot {{ m.user.last_seen_at|seen_level }}"></span> {{ m.user.last_seen_at|seen }}</td>
       <td data-label="" class="r"><div class="inline" style="justify-content:flex-end;gap:6px">
