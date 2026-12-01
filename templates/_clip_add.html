@@ -1,7 +1,8 @@
 {# Añadir un clip por enlace + casilla «Subida automática» (Mis clips y la campaña). Va plegado: se abre con un enlace pequeño. #}
-{% macro clip_add(camps, action, back, cid=None) %}
+{% macro clip_add(camps, action, back, cid=None, bare=False) %}
 <details class="cadd">
-  <summary><i class="cadd-dot{{ ' off' if current_user.clips_manual }}" aria-hidden="true"></i>{% if current_user.clips_manual %}Subida automática apagada{% else %}Tus clips se añaden solos cada día a las 3:00{% endif %}<span class="cadd-go">Añadir por enlace</span></summary>
+  {% if bare %}<summary class="cadd-bare"><span class="cadd-go">Añadir por enlace</span></summary>
+  {% else %}<summary><i class="cadd-dot{{ ' off' if current_user.clips_manual }}" aria-hidden="true"></i>{% if current_user.clips_manual %}Subida automática apagada{% else %}Tus clips se añaden solos cada día a las 3:00{% endif %}<span class="cadd-go">Añadir por enlace</span></summary>{% endif %}
   <div class="cadd-box">
     <form method="post" action="{{ action }}" class="cadd-f">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">

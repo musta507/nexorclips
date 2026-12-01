@@ -64,7 +64,6 @@
     {% else %}
       <div class="box-head st-ok">{{ icon("ok") }} Solicitud aprobada</div>
       <p class="box-body muted">{% if accepted %}Ya puedes publicar clips para esta campaña.{% else %}Añade la cuenta con la que vas a publicar (puede ser una nueva solo para esta campaña) y verifícala: conectándola o con un código en su bio.{% endif %}</p>
-      {% if accepted and camp.status == 'activa' %}{% from "_clip_add.html" import clip_add with context %}<div class="box-body cadd-wrap">{{ clip_add([camp], url_for('campaign', cid=camp.id), url_for('campaign', cid=camp.id), cid=camp.id) }}</div>{% endif %}
       {% if accounts %}
       <ul class="acc-rows">
         {% for a in accounts %}
@@ -112,7 +111,12 @@
       </ul>
       {% endif %}
       {% if accepted %}{% set nxt = next_scan_utc() %}
-      <div class="box-body auto-note"><span class="auto-ico" aria-hidden="true">{{ icon("pulse") }}</span><p class="small"><b>Tus clips se suben solos.</b> Publica en tu cuenta verificada y cada día{% if nxt %} a las <time datetime="{{ nxt|iso }}" data-local data-local-hm>{{ REFRESH_AT }}</time> <span data-local-zone>(hora de España)</span>{% endif %} los añadimos a <a class="link" href="{{ url_for('my_clips') }}">Mis clips</a> con sus vistas.</p></div>
+      {% from "_clip_add.html" import clip_add with context %}
+      <div class="box-body auto-note"><span class="auto-ico{{ ' off' if current_user.clips_manual }}" aria-hidden="true">{{ icon("pulse") }}</span><div class="auto-txt">
+        {% if current_user.clips_manual %}<p class="small"><b>Subida automática apagada.</b> Solo cuentan los clips que añadas por enlace.</p>
+        {% else %}<p class="small"><b>Tus clips se suben solos.</b> Publica en tu cuenta verificada y cada día{% if nxt %} a las <time datetime="{{ nxt|iso }}" data-local data-local-hm>{{ REFRESH_AT }}</time> <span data-local-zone>(hora de España)</span>{% endif %} los añadimos a <a class="link" href="{{ url_for('my_clips') }}">Mis clips</a> con sus vistas.</p>{% endif %}
+        {% if camp.status == 'activa' %}{{ clip_add([camp], url_for('campaign', cid=camp.id), url_for('campaign', cid=camp.id), cid=camp.id, bare=True) }}{% endif %}
+      </div></div>
       {% endif %}
       <div class="box-foot">
         <span class="small muted">{{ accounts|length }} {{ "cuenta" if accounts|length == 1 else "cuentas" }} en tu solicitud</span>

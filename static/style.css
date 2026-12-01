@@ -5006,3 +5006,9 @@ body.page-hub .page{padding-block:0;gap:0}
   .cadd > summary{position:relative;padding-left:15px}
   .cadd-go::before{display:none}
 }
+.auto-txt{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.auto-txt p{margin:0}
+.cadd > summary.cadd-bare{padding-left:0;font-size:13px}
+.cadd-bare .cadd-go::before{display:none}
+.auto-ico.off{filter:grayscale(1);opacity:.6}
+.auto-note:has(.cadd[open]){align-items:flex-start}
