@@ -2629,3 +2629,67 @@ document.addEventListener("click", function (e) {
 document.addEventListener("keydown", function (e) {
   if (e.key === "Escape") document.querySelectorAll("details.qh[open]").forEach(function (d) { d.removeAttribute("open"); });
 });
+
+/* Pestañas en el móvil (1 dic, Mustapha eligió la opción A): la barra de secciones de la campaña, y cualquier barra de
+   pestañas del panel que no quepa, se cambia por un selector: un botón con la pestaña elegida que abre una ventanita
+   con todas (icono, nombre y avisos). Va dentro de la propia barra, así sigue ahí cuando la barra es permanente. */
+(function () {
+  var MQ = window.matchMedia("(max-width: 640px)");
+  var CARET = '<svg class="msel-car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>';
+  function items(bar) { return bar.querySelectorAll(":scope > a, :scope > button"); }
+  function cierra(w) {
+    if (!w) return;
+    var m = w.querySelector(".msel-m"), b = w.querySelector(".msel-b");
+    if (m) m.hidden = true;
+    if (b) b.setAttribute("aria-expanded", "false");
+    w.classList.remove("open");
+  }
+  function sync(bar) {
+    var w = bar._msel; if (!w) return;
+    var its = items(bar), on = bar.querySelector(":scope > .on") || bar.querySelector(":scope > [aria-current=page]") || its[0];
+    if (!on) return;
+    var b = w.querySelector(".msel-b"), m = w.querySelector(".msel-m");
+    var html = '<span class="msel-t">' + on.innerHTML + "</span>" + CARET;
+    if (b._html !== html) { b.innerHTML = html; b._html = html; }
+    var key = Array.prototype.map.call(its, function (x) { return x.innerHTML + (x === on ? "*" : ""); }).join("|");
+    if (m._key === key) return;
+    m._key = key; m.textContent = "";
+    its.forEach(function (it) {
+      if (it.hasAttribute("data-msel-sep")) { var hr = document.createElement("hr"); m.appendChild(hr); }
+      var x = document.createElement("button");
+      x.type = "button"; x.className = "msel-i" + (it === on ? " on" : ""); x.setAttribute("role", "menuitem");
+      x.innerHTML = it.innerHTML;
+      x.addEventListener("click", function () { cierra(w); if (it !== on) it.click(); });
+      m.appendChild(x);
+    });
+  }
+  function monta(bar) {
+    if (MQ.matches && bar._msel && bar._msel.parentNode === bar) { sync(bar); return; }
+    bar.querySelectorAll(":scope > .msel").forEach(function (o) { o.remove(); });   // copia vieja (página restaurada)
+    bar._msel = null; bar.classList.remove("msel-on");
+    if (!MQ.matches || items(bar).length < 2) return;
+    var forced = bar.classList.contains("cn-tabs");
+    if (!forced && bar.scrollWidth <= bar.clientWidth + 2) return;
+    var w = document.createElement("div");
+    w.className = "msel" + (forced ? "" : " msel-sub");
+    w.innerHTML = '<button type="button" class="msel-b" aria-haspopup="menu" aria-expanded="false"></button><div class="msel-m" role="menu" hidden></div>';
+    bar.appendChild(w); bar.classList.add("msel-on"); bar._msel = w;
+    w.querySelector(".msel-b").addEventListener("click", function (e) {
+      e.stopPropagation();
+      var m = w.querySelector(".msel-m"), abre = m.hidden;
+      document.querySelectorAll(".msel.open").forEach(cierra);
+      if (abre) { m.hidden = false; w.classList.add("open"); this.setAttribute("aria-expanded", "true"); }
+    });
+    sync(bar);
+    if (window.MutationObserver) new MutationObserver(function () { sync(bar); })
+      .observe(bar, { subtree: true, attributes: true, attributeFilter: ["class", "aria-current"], childList: true });
+  }
+  function todas() { document.querySelectorAll(".cn-tabs, .adm-main nav.seg").forEach(monta); }
+  document.addEventListener("turbo:load", todas);
+  document.addEventListener("turbo:frame-load", todas);
+  if (document.readyState !== "loading") todas(); else document.addEventListener("DOMContentLoaded", todas);
+  var t; window.addEventListener("resize", function () { clearTimeout(t); t = setTimeout(todas, 150); });
+  document.addEventListener("click", function (e) { document.querySelectorAll(".msel.open").forEach(function (w) { if (!w.contains(e.target)) cierra(w); }); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") document.querySelectorAll(".msel.open").forEach(cierra); });
+  document.addEventListener("turbo:before-cache", function () { document.querySelectorAll(".msel.open").forEach(cierra); });
+})();

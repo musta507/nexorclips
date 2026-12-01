@@ -4921,3 +4921,14 @@ def test_mobile_admin_harmony_markup():
         assert s in css, s
     tpl = open(os.path.join(os.path.dirname(__file__), "..", "templates", "_audience.html"), encoding="utf-8").read()
     assert "data-aud-tab" in tpl and "data-aud-show" in tpl
+
+
+def test_campaign_tabs_are_a_selector_on_mobile():
+    """Opción A (1 dic): cada pestaña de la campaña lleva su icono (solo se ve en el selector del móvil) y la línea
+    separa lo diario del resto; el selector lo monta app.js."""
+    cid = make_campaign()
+    admin = client_for("admin@test.com")
+    page = admin.get(f"/admin/campana/{cid}/clippers").get_data(as_text=True)
+    assert 'class="cn-i"' in page and "data-msel-sep" in page
+    js = open(os.path.join(os.path.dirname(__file__), "..", "static", "app.js"), encoding="utf-8").read()
+    assert ".cn-tabs, .adm-main nav.seg" in js and "msel-on" in js

@@ -4917,6 +4917,38 @@ body.page-hub .page{padding-block:0;gap:0}
   .pc-only{display:none}
   .xb-compose{grid-template-columns:minmax(0,1fr)}
   .xb-compose > .avatar{display:none}
-  .xb-tools{flex-wrap:nowrap;padding-top:8px}
-  .xb-tools > *{flex:none}
+  .xb-tools{padding-top:8px}
+}
+/* La ventanita del «?» se coloca respecto a su título, para no salirse de la pantalla */
+:has(> .qh){position:relative}
+.qh{position:static}
+.qh-pop{left:0;right:auto;width:min(300px,100%)}
+
+/* ===== Pestañas en el móvil como selector (opción A, 1 dic) ===== */
+.cn-i,.msel{display:none}
+@media (max-width:640px){
+  .msel-on{display:block!important;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;overflow:visible!important;height:auto!important;width:100%!important;max-width:none!important}
+  .msel-on::before,.msel-on::after{display:none!important}
+  .msel-on > :not(.msel){display:none!important}
+  .msel-on > .msel{display:block;position:relative}
+  .msel-b{display:flex;align-items:center;gap:10px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 14px;min-height:46px;font:600 14px/1.2 var(--font);color:var(--ink);cursor:pointer;text-align:left;box-shadow:var(--sh-1)}
+  .msel-t{display:flex;align-items:center;gap:10px;min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .msel-car{width:18px;height:18px;flex:none;color:var(--muted);transition:transform .2s}
+  .msel.open .msel-car{transform:rotate(180deg)}
+  .msel .cn-i{display:inline-flex}
+  .msel .cn-i svg{width:18px;height:18px}
+  .msel :is(.cn-n,.seg-n){position:static;margin:0 0 0 2px}
+  .msel-m{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:45;background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 16px 40px rgba(16,24,40,.18);padding:6px;max-height:70vh;overflow-y:auto}
+  .msel-m[hidden]{display:none}
+  .msel-m hr{border:0;border-top:1px solid var(--line);margin:4px 10px}
+  .msel-i{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;border-radius:999px;padding:0 14px;min-height:42px;font:500 14px/1.2 var(--font);color:var(--ink);cursor:pointer;text-align:left}
+  .msel-i.on{background:var(--soft-2,#ececf0);font-weight:600}
+  .msel-i :is(.cn-n,.seg-n){margin-left:auto}
+  /* Las de dentro (Por revisar, Aprobados…): el mismo selector, más pequeño */
+  .msel-sub .msel-b{min-height:38px;border-radius:12px;font-size:13px;font-weight:500;box-shadow:none;background:transparent}
+  .msel-sub .msel-i{min-height:38px;font-size:13.5px}
+}
+@media (max-width:640px){
+  .msel-sub :is(.msel-t,.msel-i) :is(b,.seg-n){font-weight:500;color:var(--muted)}
+  .msel-sub .msel-i > :is(b,.seg-n):last-child{margin-left:auto}
 }
