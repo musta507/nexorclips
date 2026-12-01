@@ -6874,12 +6874,24 @@ def api_callback(platform):
         return redirect(back)
     try:
         tk = official.exchange_code(platform, request.args["code"], api_redirect(platform))
+        granted = set((tk.get("scope") or "").replace(",", " ").split())
+        if platform == "youtube" and tk.get("scope") and not set(official.SCOPES["youtube"]) <= granted:
+            # Google deja desmarcar cada permiso: sin el de YouTube no podemos ver el canal
+            note_error("YouTube: el clipper no marcó todos los permisos", detail=f"concedidos={sorted(granted)}", kind="aviso")
+            flash("No se ha conectado YouTube: en la pantalla de Google hay que marcar las casillas de YouTube. "
+                  "Vuelve a pulsar «Conectar YouTube» y márcalas todas.", "info")
+            return redirect(back)
         prof = official.profile(platform, tk["access"])
     except official.ApiError as e:
         log.warning("Fallo conectando %s: %s", platform, e)
-        flash(f"No hemos podido conectar tu {official.LABELS[platform]}. Inténtalo de nuevo en un rato.", "error")
+        code = note_error(f"Fallo conectando {official.LABELS[platform]}", detail=str(e)[:600], kind="servidor")
+        flash(f"No hemos podido conectar tu {official.LABELS[platform]}. Inténtalo de nuevo en un rato."
+              + (f" (código {code})" if code else ""), "error")
         return redirect(back)
     ext_id, handle = str(prof.get("id") or tk.get("open_id") or ""), viewcounter.clean_handle(prof.get("handle") or "")
+    if not ext_id and platform == "youtube":
+        flash("Esa cuenta de Google no tiene canal de YouTube. Conecta la cuenta de Google donde está tu canal.", "info")
+        return redirect(back)
     if not ext_id:
         flash("La red no nos ha dicho qué cuenta es. Inténtalo de nuevo.", "error")
         return redirect(back)

@@ -4932,3 +4932,34 @@ def test_campaign_tabs_are_a_selector_on_mobile():
     assert 'class="cn-i"' in page and "data-msel-sep" in page
     js = open(os.path.join(os.path.dirname(__file__), "..", "static", "app.js"), encoding="utf-8").read()
     assert ".cn-tabs, .adm-main nav.seg" in js and "msel-on" in js
+
+
+def test_youtube_connect_explains_why_it_failed(monkeypatch):
+    """Conectar YouTube (1 dic, primera prueba real): sin marcar las casillas de YouTube, con una cuenta de Google sin canal
+    o con un fallo de Google, el clipper lee qué pasa y el fallo queda apuntado con el motivo exacto."""
+    a = client_for("a@test.com", verify=False)
+    monkeypatch.setattr(A.official, "GOOGLE_CLIENT_ID", "gid"); monkeypatch.setattr(A.official, "GOOGLE_CLIENT_SECRET", "gs")
+    monkeypatch.setattr(A, "GOOGLE_CLIENT_ID", "gid", raising=False)
+    with A.app.app_context():
+        A.set_setting("api_mode", "on")
+        A.db.session.commit()
+
+    def vuelta():
+        a.get("/conectar/youtube")
+        with a.session_transaction() as s:
+            st = s["api_state"]["s"]
+        return a.get(f"/conectar/youtube/vuelta?code=c&state={st}", follow_redirects=True).get_data(as_text=True)
+
+    monkeypatch.setattr(A.official, "exchange_code", lambda p, c, ru: {"access": "AT", "scope": "openid email"})
+    assert "marcar las casillas de YouTube" in vuelta()
+    full = " ".join(A.official.SCOPES["youtube"])
+    monkeypatch.setattr(A.official, "exchange_code", lambda p, c, ru: {"access": "AT", "scope": full})
+    monkeypatch.setattr(A.official, "profile", lambda p, t: {"id": "", "handle": ""})
+    assert "no tiene canal de YouTube" in vuelta()
+
+    def boom(p, t):
+        raise A.official.ApiError("YouTube: permiso caducado o retirado (403) accessNotConfigured")
+    monkeypatch.setattr(A.official, "profile", boom)
+    assert "código" in vuelta()
+    with A.app.app_context():
+        assert A.ErrorLog.query.filter(A.ErrorLog.detail.contains("accessNotConfigured")).count() == 1

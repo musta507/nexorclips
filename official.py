@@ -77,7 +77,8 @@ def _int(v):
 
 def _check(resp, what):
     if resp.status_code in (401, 403):
-        raise ApiError(f"{what}: permiso caducado o retirado ({resp.status_code})", expired=True)
+        # el texto de la red dice el motivo exacto (API sin activar, permiso no dado, cuenta sin canal…)
+        raise ApiError(f"{what}: permiso caducado o retirado ({resp.status_code}) {resp.text[:300]}", expired=True)
     if resp.status_code >= 400:
         raise ApiError(f"{what}: {resp.status_code} {resp.text[:200]}")
     try:
