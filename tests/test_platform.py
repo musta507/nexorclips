@@ -4963,3 +4963,27 @@ def test_youtube_connect_explains_why_it_failed(monkeypatch):
     assert "código" in vuelta()
     with A.app.app_context():
         assert A.ErrorLog.query.filter(A.ErrorLog.detail.contains("accessNotConfigured")).count() == 1
+
+
+def test_connected_account_shows_its_videos_and_audience(monkeypatch):
+    """«Ver tus vídeos» (1 dic): bajo la cuenta conectada salen sus últimos vídeos con vistas y la audiencia de la cuenta,
+    leídos al momento con la API; solo el dueño de la cuenta puede verlos."""
+    a = client_for("a@test.com", verify=False)
+    with A.app.app_context():
+        u = A.User.query.filter_by(email="a@test.com").one()
+        t = A.ApiToken(user_id=u.id, platform="youtube", ext_id="UC1", handle="micanal", status="ok",
+                       access_enc=A.enc("AT"), expires_at=datetime.utcnow() + timedelta(hours=2))
+        A.db.session.add(t)
+        A.db.session.commit()
+        tid = t.id
+    assert f'src="/cuenta/red/{tid}/videos"' in a.get("/cuenta").get_data(as_text=True)
+    monkeypatch.setattr(A.official, "videos", lambda p, acc, h, limit=30: [
+        {"url": "https://www.youtube.com/shorts/x1", "caption": "Mi short", "views": 12345, "likes": 9, "comments": 2,
+         "thumb": "", "posted_at": datetime(2026, 11, 30)}])
+    monkeypatch.setattr(A.official, "audience", lambda p, acc, ids=(): {"account": {
+        "country": {"ES": 70.0, "MX": 30.0}, "age": {"18-24": 60.0, "25-34": 40.0}, "gender": {"female": 55.0, "male": 45.0}}})
+    page = a.get(f"/cuenta/red/{tid}/videos").get_data(as_text=True)
+    assert "Mi short" in page and "12,3K" in page
+    assert "España 70 %" in page and "Mujeres 55 %" in page and "18–24 60 %" in page
+    b = client_for("b@test.com", verify=False)
+    assert b.get(f"/cuenta/red/{tid}/videos").status_code == 404

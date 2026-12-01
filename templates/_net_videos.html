@@ -1,0 +1,33 @@
+{# «Tus vídeos» de una cuenta conectada: se carga al abrir el desplegable (turbo-frame perezoso) #}
+<turbo-frame id="netv-{{ tok.id }}">
+  {% if error %}
+  <p class="small netv-err">{{ error }}</p>
+  {% else %}
+  <p class="small muted netv-src">Leído ahora de {{ label }} con su API oficial. Solo leemos: nunca publicamos ni cambiamos nada.</p>
+  {% if vids %}
+  <div class="netv-list">
+    {% for v in vids %}
+    <a class="netv-row" href="{{ v.url }}" target="_blank" rel="noopener">
+      {% if v.thumb %}<img class="netv-img" src="{{ v.thumb }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="netv-img"></span>{% endif %}
+      <span class="netv-t"><b>{{ v.caption or "Sin título" }}</b><span class="small muted">{% if v.posted_at %}{{ v.posted_at|date }}{% endif %}</span></span>
+      <span class="netv-n"><b class="tnum">{{ (v.views or 0)|short }}</b><span class="small muted">vistas</span></span>
+      <span class="netv-n netv-x"><b class="tnum">{{ (v.likes or 0)|short }}</b><span class="small muted">me gusta</span></span>
+      <span class="netv-n netv-x"><b class="tnum">{{ (v.comments or 0)|short }}</b><span class="small muted">comentarios</span></span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="small muted">Aún no hay vídeos en esta cuenta.</p>
+  {% endif %}
+  <div class="netv-aud">
+    <b class="small">Audiencia de la cuenta</b>
+    {% if countries or ages or gender %}
+      {% if countries %}<p class="small"><span class="muted">Países:</span> {% for n, v in countries %}{{ n }} {{ v|round|int }} %{{ " · " if not loop.last }}{% endfor %}</p>{% endif %}
+      {% if ages %}<p class="small"><span class="muted">Edad:</span> {% for n, v in ages %}{{ n }} {{ v|round|int }} %{{ " · " if not loop.last }}{% endfor %}</p>{% endif %}
+      {% if gender %}<p class="small"><span class="muted">Sexo:</span> {% for n, v in gender %}{{ n }} {{ v|round|int }} %{{ " · " if not loop.last }}{% endfor %}</p>{% endif %}
+    {% else %}
+      <p class="small muted">Aún no hay datos de audiencia: {{ label }} los da cuando la cuenta tiene suficientes visitas.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</turbo-frame>

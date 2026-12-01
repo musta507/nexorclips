@@ -4952,3 +4952,27 @@ body.page-hub .page{padding-block:0;gap:0}
   .msel-sub :is(.msel-t,.msel-i) :is(b,.seg-n){font-weight:500;color:var(--muted)}
   .msel-sub .msel-i > :is(b,.seg-n):last-child{margin-left:auto}
 }
+
+/* «Tus vídeos» de una cuenta conectada (Ajustes → Redes conectadas) */
+.netv{border-top:1px solid var(--line);padding:4px 0 10px}
+.netv > summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font:600 13px/1 var(--font);color:var(--ink);padding:8px 0}
+.netv > summary::-webkit-details-marker{display:none}
+.netv > summary::after{content:"";width:7px;height:7px;border:solid var(--muted);border-width:0 1.6px 1.6px 0;transform:rotate(45deg) translateY(-2px);transition:transform .2s}
+.netv[open] > summary::after{transform:rotate(-135deg) translateY(-1px)}
+.netv-src{margin:0 0 8px}
+.netv-err{color:var(--red-ink)}
+.netv-list{display:flex;flex-direction:column}
+.netv-row{display:grid;grid-template-columns:72px minmax(0,1fr) 76px 76px 86px;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none}
+.netv-row:first-child{border-top:0}
+.netv-img{width:72px;height:40px;border-radius:8px;object-fit:cover;background:var(--soft)}
+.netv-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.netv-t b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.netv-n{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.netv-n b{font-size:14px}
+.netv-aud{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--soft);display:flex;flex-direction:column;gap:4px}
+.netv-aud p{margin:0}
+@media (max-width:640px){
+  .netv-row{grid-template-columns:56px minmax(0,1fr) auto;gap:10px}
+  .netv-img{width:56px;height:32px}
+  .netv-x{display:none}
+}
