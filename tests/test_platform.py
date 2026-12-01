@@ -2830,7 +2830,7 @@ def test_official_api_connect_verify_read_and_delete(monkeypatch):
     assert a.post("/meta/borrar-datos", data={"signed_request": f"malo.{payload}"}).status_code == 400
     with A.app.app_context():
         assert not A.ApiToken.query.filter_by(platform="instagram").first()
-    assert "Cómo borrar tus datos" in a.get("/eliminar-datos").get_data(as_text=True)
+    assert "Eliminación de datos" in a.get("/eliminar-datos").get_data(as_text=True)
 
 
 def test_api_refresh_by_ids_and_solo_mode(monkeypatch):

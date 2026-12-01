@@ -6,8 +6,8 @@
   <h1>Aviso legal</h1>
   <p class="muted">Última actualización: {{ LEGAL_UPDATED }}</p>
 
-  <h2>1. Titular de la web</h2>
-  <p>En cumplimiento del artículo 10 de la Ley 34/2002, de 11 de julio, de Servicios de la Sociedad de la Información y de Comercio Electrónico (LSSI-CE), estos son los datos del titular de esta web:</p>
+  <h2>1. Datos identificativos del titular</h2>
+  <p><b>1.1.</b> En cumplimiento del artículo 10 de la Ley 34/2002, de 11 de julio, de Servicios de la Sociedad de la Información y de Comercio Electrónico (LSSI-CE), se facilitan los datos identificativos del titular de este sitio web (en adelante, el «Titular»):</p>
   <ul>
     <li><b>Titular:</b> {{ li.owner }}</li>
     {% if li.trade_name %}<li><b>Nombre comercial:</b> {{ li.trade_name }}</li>{% endif %}
@@ -17,43 +17,41 @@
     {% if li.registry %}<li><b>Datos registrales:</b> {{ li.registry }}</li>{% endif %}
     <li><b>Web:</b> {{ web }}</li>
   </ul>
-  <p>La actividad de la web no está sujeta a autorización administrativa previa ni se ejerce como profesión regulada.</p>
+  <p><b>1.2.</b> La actividad desarrollada a través del sitio web no está sujeta a autorización administrativa previa ni constituye el ejercicio de una profesión regulada.</p>
 
-  <h2>2. Objeto</h2>
-  <p>Este aviso regula el acceso y el uso de la web {{ web }} ({{ APP_NAME }}), una plataforma que pone en contacto a creadores de contenido que lanzan campañas con personas (clippers) que publican clips de esas campañas en sus propias redes sociales y cobran según las visualizaciones que consiguen.</p>
-  <p>Quien navega por la web tiene la condición de usuario y acepta este aviso. Quien se registra como clipper acepta además los <a class="link" href="{{ url_for('terms') }}">Términos y condiciones</a>, que prevalecen sobre este aviso en lo que regulen de forma específica.</p>
+  <h2>2. Objeto y ámbito de aplicación</h2>
+  <p><b>2.1.</b> El presente Aviso legal regula el acceso y la utilización del sitio web {{ web }} ({{ APP_NAME }}, en adelante, la «Plataforma»), que pone en contacto a creadores de contenido que lanzan campañas con personas (clippers) que publican clips de dichas campañas en sus propias redes sociales y perciben una remuneración en función de las visualizaciones obtenidas.</p>
+  <p><b>2.2.</b> La navegación por la Plataforma atribuye la condición de usuario e implica la aceptación del presente Aviso legal. Quienes se registren como clippers aceptan asimismo los <a class="link" href="{{ url_for('terms') }}">Términos y condiciones</a>, que prevalecerán sobre este Aviso legal en las materias que regulen de forma específica.</p>
 
   <h2>3. Condiciones de uso</h2>
-  <p>El usuario se compromete a usar la web de forma lícita, de buena fe y conforme a este aviso. En particular, no puede:</p>
+  <p><b>3.1.</b> El usuario se compromete a utilizar la Plataforma de forma lícita, conforme a la buena fe y a lo dispuesto en el presente Aviso legal. En particular, queda prohibido:</p>
   <ul>
-    <li>Usarla con fines ilícitos, fraudulentos o que dañen a {{ APP_NAME }}, a los creadores o a otros usuarios.</li>
-    <li>Acceder o intentar acceder a cuentas, datos o zonas para las que no tiene permiso.</li>
-    <li>Introducir virus o cualquier código dañino, o hacer cosas que puedan saturar, inutilizar o dañar los servidores.</li>
-    <li>Extraer de forma masiva o automatizada contenidos o datos de la web sin autorización.</li>
-    <li>Dar datos falsos o suplantar a otra persona.</li>
+    <li>utilizarla con fines ilícitos o fraudulentos, o que causen perjuicio a {{ APP_NAME }}, a los creadores o a otros usuarios;</li>
+    <li>acceder o intentar acceder a cuentas, datos o áreas para las que no se disponga de autorización;</li>
+    <li>introducir virus o cualquier otro código malicioso, o realizar actuaciones que puedan sobrecargar, inutilizar o dañar los servidores;</li>
+    <li>extraer de forma masiva o automatizada contenidos o datos de la Plataforma sin autorización;</li>
+    <li>facilitar datos falsos o suplantar la identidad de terceros.</li>
   </ul>
-  <p>El usuario es responsable de guardar en secreto sus medios de acceso y de lo que se haga con su cuenta. El titular puede suspender o retirar el acceso a quien incumpla estas condiciones.</p>
+  <p><b>3.2.</b> El usuario es responsable de la custodia y confidencialidad de sus medios de acceso, así como de la actividad realizada con su cuenta. El Titular podrá suspender o retirar el acceso a quienes incumplan estas condiciones.</p>
 
   <h2>4. Propiedad intelectual e industrial</h2>
-  <p>El diseño, el código, los textos, los gráficos, el logotipo y el nombre comercial {{ li.trade_name or APP_NAME }} son de {{ li.owner }} o se usan con permiso de sus titulares, y están protegidos por el Real Decreto Legislativo 1/1996 (Ley de Propiedad Intelectual) y la normativa de propiedad industrial. No se pueden reproducir, distribuir, transformar ni comunicar públicamente sin autorización por escrito, salvo para el uso normal de la web.</p>
-  <p>Los vídeos, sonidos, imágenes y marcas de cada campaña pertenecen a su creador, y los clips, a quien los publica. Los nombres y logotipos de TikTok, Instagram, YouTube, Facebook, Whop y otros servicios son marcas de sus dueños y solo se usan para identificarlos.</p>
-  <p>Si crees que algún contenido de la web infringe tus derechos, escríbenos a <span class="selectable">{{ li.email }}</span> indicando cuál es y por qué. Lo revisaremos y, si procede, lo retiraremos.</p>
+  <p><b>4.1.</b> El diseño, el código fuente, los textos, los gráficos, el logotipo y el nombre comercial {{ li.trade_name or APP_NAME }} son titularidad de {{ li.owner }} o se utilizan con autorización de sus titulares, y se encuentran protegidos por el Real Decreto Legislativo 1/1996, de 12 de abril, por el que se aprueba el texto refundido de la Ley de Propiedad Intelectual, y por la normativa de propiedad industrial. Queda prohibida su reproducción, distribución, transformación o comunicación pública sin autorización expresa y por escrito, salvo en lo necesario para el uso ordinario de la Plataforma.</p>
+  <p><b>4.2.</b> Los vídeos, sonidos, imágenes y marcas de cada campaña pertenecen a su creador, y los clips, a quien los publica. Los nombres y logotipos de TikTok, Instagram, YouTube, Facebook, Whop y otros servicios son marcas de sus respectivos titulares y se utilizan únicamente con fines identificativos.</p>
+  <p><b>4.3.</b> Quien considere que algún contenido de la Plataforma vulnera sus derechos podrá comunicarlo a <span class="selectable">{{ li.email }}</span>, identificando el contenido y el motivo. El Titular lo revisará y, en su caso, procederá a su retirada.</p>
 
-  <h2>5. Responsabilidad</h2>
-  <ul>
-    <li><b>Disponibilidad:</b> intentamos que la web funcione siempre, pero puede haber cortes por mantenimiento, fallos técnicos o causas ajenas, de los que no respondemos salvo dolo o culpa grave.</li>
-    <li><b>Información de terceros:</b> las vistas y demás cifras de los clips salen de las redes sociales y pueden tener retrasos o errores que no dependen de nosotros. Cuando los detectamos, los corregimos.</li>
-    <li><b>Contenido de los usuarios:</b> cada usuario responde de lo que publica en sus redes y de lo que envía a la web. Conforme al artículo 16 de la LSSI-CE, el titular no responde de esos contenidos mientras no tenga conocimiento efectivo de que son ilícitos; en cuanto lo tenga, los retirará con diligencia.</li>
-    <li><b>Enlaces:</b> la web enlaza a otras (redes sociales, Whop, Google…). Conforme al artículo 17 de la LSSI-CE, no respondemos de sus contenidos ni de sus políticas, salvo conocimiento efectivo de su ilicitud.</li>
-  </ul>
+  <h2>5. Exclusión de responsabilidad</h2>
+  <p><b>5.1. Disponibilidad.</b> El Titular procura el funcionamiento continuado de la Plataforma, si bien pueden producirse interrupciones por mantenimiento, incidencias técnicas o causas ajenas, de las que no responderá salvo dolo o culpa grave.</p>
+  <p><b>5.2. Información de terceros.</b> Las visualizaciones y demás cifras de los clips proceden de las redes sociales y pueden presentar retrasos o errores ajenos al Titular, que procederá a su corrección cuando los detecte.</p>
+  <p><b>5.3. Contenidos de los usuarios.</b> Cada usuario responde de los contenidos que publica en sus redes y de los que remite a la Plataforma. Conforme al artículo 16 de la LSSI-CE, el Titular no será responsable de dichos contenidos mientras no tenga conocimiento efectivo de su ilicitud; en tal caso, procederá a retirarlos con diligencia.</p>
+  <p><b>5.4. Enlaces.</b> La Plataforma contiene enlaces a sitios de terceros (redes sociales, Whop, Google, entre otros). Conforme al artículo 17 de la LSSI-CE, el Titular no responde de sus contenidos ni de sus políticas, salvo conocimiento efectivo de su ilicitud.</p>
 
   <h2>6. Datos personales y cookies</h2>
-  <p>Cómo tratamos los datos personales está en la <a class="link" href="{{ url_for('privacy') }}">Política de privacidad</a>, y qué cookies usamos, en la <a class="link" href="{{ url_for('cookies_page') }}">Política de cookies</a>.</p>
+  <p><b>6.1.</b> El tratamiento de los datos personales se rige por la <a class="link" href="{{ url_for('privacy') }}">Política de privacidad</a>, y el uso de cookies, por la <a class="link" href="{{ url_for('cookies_page') }}">Política de cookies</a>.</p>
 
-  <h2>7. Ley aplicable y juzgados</h2>
-  <p>Este aviso se rige por la ley española. Si eres consumidor, puedes acudir a los juzgados de tu domicilio.</p>
+  <h2>7. Legislación aplicable y jurisdicción</h2>
+  <p><b>7.1.</b> El presente Aviso legal se rige por la legislación española. Si el usuario tiene la condición de consumidor, podrá acudir a los juzgados y tribunales de su domicilio.</p>
 
   <h2>8. Contacto</h2>
-  <p>Para cualquier cuestión sobre esta web, escríbenos a <span class="selectable">{{ li.email }}</span>{% if li.address %} o por correo postal a {{ li.owner }}, {{ li.address }}{% endif %}.</p>
+  <p><b>8.1.</b> Para cualquier cuestión relativa a la Plataforma, el usuario puede dirigirse al Titular en <span class="selectable">{{ li.email }}</span>{% if li.address %} o por correo postal a {{ li.owner }}, {{ li.address }}{% endif %}.</p>
 </article>
 {% endblock %}
