@@ -15,15 +15,15 @@
   </div>
   <div class="table-card">
     {% if logs %}
-    <div class="table-scroll"><table class="rt mc-table act-table">
+    <div class="table-scroll"><table class="rt mc-table act-table m-line">
       <thead><tr><th>Quién</th><th>Acción</th><th>Detalle</th><th>Cuándo</th><th></th></tr></thead>
       <tbody id="act-rows">
       {% for l in logs %}{% set who = l.admin.name if l.admin else "Sistema" %}{% set act = l.action|replace("_", " ")|capitalize %}
       <tr data-search="{{ who }} {{ act }} {{ l.detail }}">
-        <td data-label="Quién"><span class="act-who">{% if l.admin %}{{ av(l.admin) }}{% else %}<span class="avatar sm act-sys" aria-hidden="true">⚙</span>{% endif %}<b>{{ who }}</b></span></td>
+        <td data-label="Quién" class="m-t"><span class="act-who">{% if l.admin %}{{ av(l.admin) }}{% else %}<span class="avatar sm act-sys" aria-hidden="true">⚙</span>{% endif %}<b><span class="m-h">{{ who }}</span><span class="m-only">{{ act }}</span></b><span class="m-s">{{ who }}{% if l.detail %} · {{ l.detail }}{% endif %}</span></span></td>
         <td data-label="Acción"><span class="act-tag g-{{ audit_group(l.action) }}">{{ act }}</span></td>
         <td data-label="Detalle" class="small act-detail" title="{{ l.detail }}">{{ l.detail or "—" }}</td>
-        <td data-label="Cuándo" class="small muted nowrap"><time datetime="{{ l.created_at|iso }}" data-local title="{{ l.created_at|datetime }} UTC">{{ l.created_at|ago }}</time></td>
+        <td data-label="Cuándo" class="small muted nowrap m-v"><time datetime="{{ l.created_at|iso }}" data-local title="{{ l.created_at|datetime }} UTC">{{ l.created_at|ago }}</time></td>
         <td class="r mc-acts"><form method="post" action="{{ url_for('admin_activity_delete', lid=l.id) }}" data-confirm="¿Borrar este registro de la actividad?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="mc-btn" aria-label="Borrar registro" title="Borrar registro">{{ icon("trash") }}</button></form></td>
       </tr>
       {% endfor %}

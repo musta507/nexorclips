@@ -30,15 +30,15 @@
 <section class="card tight form-stack">
   <h3>Cuentas por verificar <span class="muted">{{ accounts|length }}</span></h3>
   <p class="small muted">Cuentas que los clippers aceptados han añadido y aún no han pasado la comprobación de la bio. Puedes aceptarlas a mano si ya sabes que son suyas.</p>
-  <div class="table-scroll"><table class="rt">
+  <div class="table-scroll"><table class="rt m-line">
     <thead><tr><th>Clipper</th><th>Cuenta</th><th>Comprobación</th><th>Acción</th></tr></thead>
     <tbody>{% for a in accounts %}
-      <tr><td data-label="Clipper">{{ av(a.user) }} {% if admin_can('admin_clipper') %}<a class="link" href="{{ url_for('admin_clipper', uid=a.user_id) }}"><b>{{ a.user.name }}</b></a>{% else %}<b>{{ a.user.name }}</b>{% endif %}</td>
+      <tr><td data-label="Clipper" class="m-t">{{ av(a.user) }} {% if admin_can('admin_clipper') %}<a class="link" href="{{ url_for('admin_clipper', uid=a.user_id) }}"><b>{{ a.user.name }}</b></a>{% else %}<b>{{ a.user.name }}</b>{% endif %}<span class="m-s">@{{ a.handle }} · {{ PLATFORMS[a.platform] }}</span></td>
         <td data-label="Cuenta"><a class="link" href="{{ profile_url(a.platform, a.handle) }}" target="_blank" rel="noopener">@{{ a.handle }}</a> <span class="small muted">· {{ PLATFORMS[a.platform] }}</span></td>
         <td data-label="Comprobación" class="small muted">{{ a.bio_status or "Aún no ha comprobado la bio" }}</td>
-        <td data-label="Acción"><div class="inline" style="gap:6px;flex-wrap:wrap">
-          <form method="post" action="{{ url_for('admin_campaign_account', aid=a.id, accion='aceptar') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm accent">Aceptar cuenta</button></form>
-          <form method="post" action="{{ url_for('admin_campaign_account', aid=a.id, accion='rechazar') }}" data-confirm="¿Rechazar la cuenta @{{ a.handle }}?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm soft btn-pair">Rechazar</button></form>
+        <td data-label="Acción" class="m-a"><div class="inline" style="gap:6px;flex-wrap:wrap">
+          <form method="post" action="{{ url_for('admin_campaign_account', aid=a.id, accion='aceptar') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm accent m-ic" aria-label="Aceptar la cuenta @{{ a.handle }}"><i class="m-only" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span>Aceptar cuenta</span></button></form>
+          <form method="post" action="{{ url_for('admin_campaign_account', aid=a.id, accion='rechazar') }}" data-confirm="¿Rechazar la cuenta @{{ a.handle }}?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm soft btn-pair m-ic" aria-label="Rechazar la cuenta @{{ a.handle }}"><i class="m-only" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg></i><span>Rechazar</span></button></form>
         </div></td></tr>
     {% endfor %}</tbody></table></div>
 </section>
@@ -51,22 +51,22 @@
 <section id="unirse">
   <div class="live-bar"><label class="cr-q live-q">{{ icon("eye") }}<input type="search" placeholder="Buscar solicitud por nombre o correo" data-live-search="#joins-table tbody" aria-label="Buscar"></label></div>
   <div class="table-card">
-    <div class="table-scroll"><table class="rt" id="joins-table">
+    <div class="table-scroll"><table class="rt m-line" id="joins-table">
       <thead><tr><th>Clipper</th><th>{{ "Respuestas" if camp else "Campaña y respuestas" }}</th><th>Pidió</th><th>{{ "Acción" if estado == "pendiente" else "Estado" }}</th></tr></thead>
       <tbody>
       {% for a in joins %}
       <tr data-search="{{ a.user.name }} {{ a.user.email }} {{ a.campaign.song }}">
-        <td data-label="Clipper">{{ av(a.user) }} {% if admin_can('admin_clipper') %}<a class="link" href="{{ url_for('admin_clipper', uid=a.user_id) }}"><b>{{ a.user.name }}</b></a>{% else %}<b>{{ a.user.name }}</b>{% endif %}<div class="small muted">{{ a.user.email }}</div></td>
-        <td data-label="{{ 'Respuestas' if camp else 'Campaña' }}">{% if not camp %}{{ a.campaign.song }}{% endif %}{% if a.answer_list %}
+        <td data-label="Clipper" class="m-t">{{ av(a.user) }} {% if admin_can('admin_clipper') %}<a class="link" href="{{ url_for('admin_clipper', uid=a.user_id) }}"><b>{{ a.user.name }}</b></a>{% else %}<b>{{ a.user.name }}</b>{% endif %}<div class="small muted">{{ a.user.email }}</div><span class="m-s">Pidió {{ a.created_at|ago }}{% if not camp %} · {{ a.campaign.song }}{% endif %}</span></td>
+        <td data-label="{{ 'Respuestas' if camp else 'Campaña' }}"{% if a.answer_list %} class="m-x"{% endif %}>{% if not camp %}{{ a.campaign.song }}{% endif %}{% if a.answer_list %}
           <details class="answers"><summary>Respuestas ({{ a.answer_list|length }})</summary>
             {% for q, ans in a.answer_list %}<div class="qa"><span>{{ q }}</span><p>{{ ans }}</p></div>{% endfor %}
           </details>{% endif %}</td>
         <td data-label="Pidió" class="small muted">{{ a.created_at|ago }}</td>
-        <td data-label="{{ 'Acción' if estado == 'pendiente' else 'Estado' }}">
+        <td data-label="{{ 'Acción' if estado == 'pendiente' else 'Estado' }}" class="m-a">
           {% if a.status == "pendiente" %}
           <div class="inline" style="gap:6px;flex-wrap:wrap">
-            <form method="post" action="{{ url_for('admin_campaign_member', mid=a.id, accion='aceptar') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm accent">Aceptar</button></form>
-            <form method="post" action="{{ url_for('admin_campaign_member', mid=a.id, accion='rechazar') }}" data-confirm="¿Rechazar a {{ a.user.name }} en «{{ a.campaign.song }}»?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm soft btn-pair">Rechazar</button></form>
+            <form method="post" action="{{ url_for('admin_campaign_member', mid=a.id, accion='aceptar') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm accent m-ic" aria-label="Aceptar a {{ a.user.name }}"><i class="m-only" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span>Aceptar</span></button></form>
+            <form method="post" action="{{ url_for('admin_campaign_member', mid=a.id, accion='rechazar') }}" data-confirm="¿Rechazar a {{ a.user.name }} en «{{ a.campaign.song }}»?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm soft btn-pair m-ic" aria-label="Rechazar a {{ a.user.name }}"><i class="m-only" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg></i><span>Rechazar</span></button></form>
           </div>
           {% else %}<span class="status {{ 'aprobado' if a.status == 'aceptada' else 'rechazado' }}">{{ "Aceptado" if a.status == "aceptada" else "Rechazado" }}</span>{% endif %}
         </td>

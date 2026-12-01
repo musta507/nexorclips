@@ -46,11 +46,11 @@
   <div class="section-head"><h2>Últimos vídeos</h2><p class="muted">Se añaden solos cada día a las {{ REFRESH_AT or "03:00" }} (hora de España).</p></div>
   <div class="table-card">
     {% if clips %}
-    <div class="table-scroll"><table class="rt mc-table">
+    <div class="table-scroll"><table class="rt mc-table m-line">
       <thead><tr><th>Vídeo</th><th class="r">Vistas</th><th class="r">Me gusta</th><th class="r">Comentarios</th><th>Publicado</th></tr></thead>
       <tbody>{% for s in clips %}
-        <tr><td data-label="Vídeo"><div class="mc-clip">{{ clip_cover(s) }}<div class="mc-ct"><a class="link" href="{{ s.url }}" target="_blank" rel="noopener"><b title="{{ clip_title(s) }}">{{ s.caption or ('@' ~ s.author) }}</b></a><small>@{{ s.author }} · {{ PLATFORMS[s.platform] }}</small></div></div></td>
-          <td data-label="Vistas" class="r tnum"><b>{{ s.views|num }}</b></td>
+        <tr><td data-label="Vídeo" class="m-t"><div class="mc-clip">{{ clip_cover(s) }}<div class="mc-ct"><a class="link" href="{{ s.url }}" target="_blank" rel="noopener"><b title="{{ clip_title(s) }}">{{ s.caption or ('@' ~ s.author) }}</b></a><small>@{{ s.author }} · {{ PLATFORMS[s.platform] }}</small><span class="m-s">{{ (s.posted_at or s.created_at)|ago }} · {{ (s.likes or 0)|short }} me gusta</span></div></div></td>
+          <td data-label="Vistas" class="r tnum m-v"><b>{{ s.views|short }}</b><span class="m-s">vistas</span></td>
           <td data-label="Me gusta" class="r tnum">{{ (s.likes or 0)|short }}</td>
           <td data-label="Comentarios" class="r tnum">{{ (s.comments or 0)|short }}</td>
           <td data-label="Publicado" class="small muted">{{ (s.posted_at or s.created_at)|ago }}</td></tr>

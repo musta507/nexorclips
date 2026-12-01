@@ -2521,7 +2521,7 @@ document.addEventListener("close", function (e) {           // al cerrar, la pr�
 (function () {
   function anchos() {
     if (window.innerWidth > 640) return;
-    document.querySelectorAll("table.rt:not(.mc-mine):not(.cl-clips) tbody tr > td[data-label]:not(:first-child):not(.td-ic):not([data-label=''])").forEach(function (td) {
+    document.querySelectorAll("table.rt:not(.mc-mine):not(.cl-clips):not(.m-line) tbody tr > td[data-label]:not(:first-child):not(.td-ic):not([data-label=''])").forEach(function (td) {
       td.classList.remove("rt-w2", "rt-w3");
       var n = td.textContent.replace(/\s+/g, " ").trim().length + 2 * td.querySelectorAll("svg, .avatar, .chip").length;
       var ctrls = td.querySelectorAll(".btn, input:not([type=hidden]), select, textarea").length;
@@ -2601,3 +2601,12 @@ document.addEventListener("toggle", function (e) {
   else if (r.right > vw - 8) dx = Math.max(8 - r.left, vw - 8 - r.right);
   if (dx) pop.style.translate = Math.round(dx) + "px 0";
 }, true);
+
+/* Creadores interesados en el móvil: cada reserva es una línea; al pulsarla se abre entera */
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-lead-toggle]");
+  if (!b) return;
+  var art = b.closest(".lead");
+  var open = art.classList.toggle("open");
+  b.setAttribute("aria-expanded", open ? "true" : "false");
+});

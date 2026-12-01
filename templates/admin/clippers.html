@@ -21,23 +21,24 @@
     </div>
   </div>
   <div class="table-card">
-    <div class="table-scroll"><table class="rt" id="clippers-table">
+    <div class="table-scroll"><table class="rt m-line" id="clippers-table">
       <thead><tr><th>Clipper</th><th>Última vez</th><th>Cuentas</th><th>Cobra por</th><th class="r">Clips</th><th class="r">Ganado</th><th class="r">Pagado</th><th class="r">Disponible</th><th></th></tr></thead>
       <tbody>
       {% for u, m, n in rows %}
       <tr class="row-link{% if u.is_banned %} row-flag{% endif %}" data-row-link="{{ url_for('admin_clipper', uid=u.id) }}" data-search="{{ u.name }} {{ u.email }} {{ u.tiktok_handles }} {{ u.instagram_handles }} {{ u.youtube_handles }} {{ u.facebook_handles or '' }}">
-        <td data-label="Clipper"><div class="who-cell">{{ av(u) }}<div><a class="link" href="{{ url_for('admin_clipper', uid=u.id) }}"><b>{{ u.name }}</b></a>{% if u.is_admin %} <span class="admin-tag" style="font-size:12px">Admin</span>{% endif %}{% if u.is_banned %} <span class="flag">Bloqueado</span>{% endif %}
+        <td data-label="Clipper" class="m-t"><div class="who-cell">{{ av(u) }}<div><a class="link" href="{{ url_for('admin_clipper', uid=u.id) }}"><b>{{ u.name }}</b></a>{% if u.is_admin %} <span class="admin-tag" style="font-size:12px">Admin</span>{% endif %}{% if u.is_banned %} <span class="flag">Bloqueado</span>{% endif %}
           <div class="small muted" title="{{ u.email }} · desde {{ u.created_at|date }}">{{ u.email }}</div>
+          <span class="m-s"><span class="seen-dot {{ u.last_seen_at|seen_level }}"></span>{{ u.last_seen_at|seen }} · {{ n }} clip{{ 's' if n != 1 }}</span>
           {% if u.is_banned and u.ban_reason %}<div class="small" style="color:var(--red)">{{ u.ban_reason }}</div>{% endif %}</div></div></td>
         <td data-label="Última vez" class="small nowrap" title="{{ u.last_seen_at|date if u.last_seen_at else '' }}"><span class="seen-dot {{ u.last_seen_at|seen_level }}"></span> {{ u.last_seen_at|seen }}</td>
         <td data-label="Cuentas" class="small">{% set hs = [] %}{% for p in PLATFORMS %}{% for h in u.handles(p) %}{% set _ = hs.append((p, h)) %}{% endfor %}{% endfor %}
           {% if hs %}<span class="acc-chips" title="{% for p, h in hs %}{{ PLATFORMS[p] }}: @{{ h }}{{ '\n' if not loop.last }}{% endfor %}">{% for p, h in hs[:3] %}<span class="acc-chip p-{{ p }}">{{ icon(p) }}</span>{% endfor %}{% if hs|length > 3 %}<span class="acc-more">+{{ hs|length - 3 }}</span>{% endif %}<span class="acc-first">@{{ hs[0][1] }}</span></span>{% else %}<span class="muted">Sin cuentas</span>{% endif %}</td>
         <td data-label="Cobra por" class="small">{% if u.payout_ready %}{{ u.payout_label }}{% else %}<span class="muted">Sin cuenta</span>{% endif %}</td>
         <td data-label="Clips" class="r tnum">{{ n }}</td>
-        <td data-label="Ganado" class="r tnum">{{ m.earned|earn }}</td>
+        <td data-label="Ganado" class="r tnum m-v">{{ m.earned|earn }}{% if m.available %}<span class="m-s">{{ m.available|money }} libre</span>{% endif %}</td>
         <td data-label="Pagado" class="r tnum">{{ m.paid|money }}</td>
         <td data-label="Disponible" class="r tnum"><b>{{ m.available|money }}</b>{% if m.debt %}<div class="small" style="color:var(--red)">Debe {{ m.debt|money }}</div>{% endif %}</td>
-        <td data-label="" class="r td-ic">
+        <td data-label="" class="r td-ic m-a">
           {% if not u.is_admin %}
             <a class="btn sm soft ic-only" href="{{ url_for('admin_chat', uid=u.id) }}" title="Escribir a {{ u.name }}" aria-label="Escribir a {{ u.name }}">{{ icon("chat") }}<span>Escribir</span></a>
           {% endif %}

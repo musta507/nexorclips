@@ -30,6 +30,12 @@
 <div class="leads">
   {% for l in leads %}
   <article class="card lead{% if l.status == 'nueva' %} is-new{% endif %}">
+    {% set dn = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"] %}{% set w0 = lead_times(l) if l.meet_at else none %}
+    <button type="button" class="lead-line" data-lead-toggle aria-expanded="false">
+      <span class="lead-lt"><b>{{ l.brand or l.name }}</b><span class="m-s2"><span class="m-dot {{ 'warn' if l.status == 'nueva' else 'ok' if l.status in ['contactada', 'convertida'] else 'bad' }}"></span>{% if w0 %}{{ dn[w0.spain.weekday()] }} {{ w0.spain.day }}/{{ w0.spain.month }} · {{ w0.spain.strftime("%H:%M") }}{% else %}{{ statuses[l.status] }}{% endif %} · {{ l.name }}</span></span>
+      <span class="lead-lb">{{ l.budget or "" }}</span>
+      <svg class="lead-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
     <div class="lead-top">
       <div>
         <span class="status {{ 'pendiente' if l.status == 'nueva' else ('aprobado' if l.status in ['contactada', 'convertida'] else 'rechazado') }}">{{ statuses[l.status] }}</span>

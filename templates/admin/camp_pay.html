@@ -35,18 +35,18 @@
     <span><i class="cpay-dot ok"></i>Todo en orden</span><span><i class="cpay-dot orange"></i>Revísalo</span><span><i class="cpay-dot red"></i>Alerta: viene sin marcar</span>
   </div>
   <div class="table-card">
-    <div class="table-scroll"><table class="rt" id="cpay-table">
+    <div class="table-scroll"><table class="rt m-line" id="cpay-table">
       <thead><tr><th class="cpay-ck">{% if payable and camp.status == "finalizada" and not queued %}<input type="checkbox" data-check-all aria-label="Marcar todos">{% endif %}</th><th>Clipper</th><th class="r">Clips</th><th class="r">Vistas</th><th class="r">Ganado</th><th class="r">Ya pagado</th><th class="r">Por pagar</th><th>Comprobaciones</th></tr></thead>
       <tbody>
       {% for r in rows %}{% set u = r.user %}
       <tr class="cpay-row {{ r.level }}{% if r.owed < 0.01 %} cpay-done{% endif %}">
-        <td class="cpay-ck" data-label="">{% if r.can_pay and camp.status == "finalizada" and not queued %}<input type="checkbox" name="uids" value="{{ u.id }}" data-amount="{{ r.owed }}"{% if r.level != "red" %} checked{% endif %} aria-label="Pagar a {{ u.name }}">{% endif %}</td>
-        <td data-label="Clipper"><div class="who-cell">{{ av(u) }}<div><a class="link" href="{{ url_for('admin_clipper', uid=u.id) if admin_can('admin_clipper') else '#' }}"><b>{{ u.name }}</b></a><div class="small muted">{% if u.whop_username %}<span class="whop-ico" aria-hidden="true"></span> @{{ u.whop_username }}{% else %}Sin Whop{% endif %}</div></div></div></td>
+        <td class="cpay-ck m-c" data-label="">{% if r.can_pay and camp.status == "finalizada" and not queued %}<input type="checkbox" name="uids" value="{{ u.id }}" data-amount="{{ r.owed }}"{% if r.level != "red" %} checked{% endif %} aria-label="Pagar a {{ u.name }}">{% endif %}</td>
+        <td data-label="Clipper" class="m-t"><div class="who-cell">{{ av(u) }}<div><a class="link" href="{{ url_for('admin_clipper', uid=u.id) if admin_can('admin_clipper') else '#' }}"><b>{{ u.name }}</b></a><div class="small muted">{% if u.whop_username %}<span class="whop-ico" aria-hidden="true"></span> @{{ u.whop_username }}{% else %}Sin Whop{% endif %}</div>{% set ck = r.checks|first %}<span class="m-s">{% if r.last_error %}<span class="m-dot bad"></span>El último pago falló{% elif ck %}<span class="m-dot {{ 'bad' if ck[0] == 'red' else 'warn' if ck[0] == 'orange' else '' }}"></span>{{ ck[1] }}{% elif r.owed >= 0.01 %}<span class="m-dot ok"></span>Sin nada raro{% else %}{{ r.clips }} clips · {{ r.views|short }} vistas{% endif %}</span></div></div></td>
         <td data-label="Clips" class="r tnum">{{ r.clips }}</td>
         <td data-label="Vistas" class="r tnum">{{ r.views|short }}</td>
         <td data-label="Ganado" class="r tnum">{{ r.earned|money }}</td>
         <td data-label="Ya pagado" class="r tnum">{{ r.paid|money if r.paid else "—" }}</td>
-        <td data-label="Por pagar" class="r tnum"><b class="m-earn">{{ r.owed|money if r.owed >= 0.01 else "Pagado" }}</b></td>
+        <td data-label="Por pagar" class="r tnum m-v"><b class="m-earn">{{ r.owed|money if r.owed >= 0.01 else "Pagado" }}</b></td>
         <td data-label="Comprobaciones">
           {% for lv, txt in r.checks %}<div class="cpay-chk {{ lv }}">{{ txt }}</div>{% else %}{% if r.owed >= 0.01 %}<div class="cpay-chk ok">Sin nada raro</div>{% endif %}{% endfor %}
           {% if r.last_error %}<div class="cpay-chk red">El último pago falló{% if is_tech() and r.last_error.error %}: {{ r.last_error.error|truncate(90) }}{% endif %}. Puedes volver a pagarle.</div>{% endif %}

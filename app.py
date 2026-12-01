@@ -1685,6 +1685,7 @@ def clip_stage(sub):
 
 STAGE_LABELS = {"contando": "Contando vistas", "estadisticas": "Falta verificar vistas", "revisar": "En revisión",
                 "aprobado": "Aprobado", "rechazado": "Rechazado"}
+STAGE_DOTS = {"aprobado": "ok", "rechazado": "bad", "estadisticas": "warn"}   # punto de color de las listas en una línea (móvil)
 
 
 def earn_window_closed(sub, now=None):
@@ -4049,7 +4050,7 @@ def inject_globals():
             "FLAG_LABELS": FLAG_LABELS, "PAYOUT_DAYS": PAYOUT_DAYS, "YEAR": datetime.utcnow().year, "now_utc": datetime.utcnow(),
             "REFRESH_DAYS": REFRESH_DAYS, "REFRESH_HOURS": REFRESH_HOURS, "REFRESH_AT": REFRESH_AT, "next_scan_utc": next_scan_utc, "admin_counts": admin_counts, "unread_messages": unread_messages, "notice_data": notice_data, "new_leads": new_leads,
             "REJECT_REASONS": REJECT_REASONS, "COUNTRIES": COUNTRIES, "LANGUAGES": LANGUAGES, "CAMPAIGN_KINDS": CAMPAIGN_KINDS,
-            "clip_stage": clip_stage, "STAGE_LABELS": STAGE_LABELS, "stats_embed": stats_embed, "stats_due": stats_due, "staff_can": staff_can, "perm_ok": perm_ok, "clip_deletable": clip_deletable, "clip_thumb": clip_thumb, "pop_undo": pop_undo, "api_ready": api_ready, "api_mode": api_mode, "OFFICIAL": official, "BASE_URL": BASE_URL, "my_available": my_available, "when_madrid": when_madrid, "RESOURCE_ICONS": RESOURCE_ICONS, "is_mod": is_mod, "mod_can": mod_can, "mod_home": mod_home,
+            "clip_stage": clip_stage, "STAGE_LABELS": STAGE_LABELS, "STAGE_DOTS": STAGE_DOTS, "stats_embed": stats_embed, "stats_due": stats_due, "staff_can": staff_can, "perm_ok": perm_ok, "clip_deletable": clip_deletable, "clip_thumb": clip_thumb, "pop_undo": pop_undo, "api_ready": api_ready, "api_mode": api_mode, "OFFICIAL": official, "BASE_URL": BASE_URL, "my_available": my_available, "when_madrid": when_madrid, "RESOURCE_ICONS": RESOURCE_ICONS, "is_mod": is_mod, "mod_can": mod_can, "mod_home": mod_home,
             "mod_campaigns": mod_campaigns, "acting_as_mod": acting_as_mod,
             "STATS_HOURS": STATS_HOURS, "bunny_ready": bunny_ready, "reached_min": reached_min,
             "raw_earning_of": lambda s_: raw_earning(s_, s_.campaign),
@@ -7231,7 +7232,7 @@ def bot_check(sub):
     if v >= 5000 and sub.comments is not None and sub.comments == 0:
         return "aviso", "Ningún comentario con muchas vistas: no confirmado como bots, pero conviene mirarlo."
     if v and sub.likes is not None:
-        return "ok", f"Interacción normal ({(sub.likes + (sub.comments or 0) + (sub.shares or 0)) / v * 100:.1f} %): sin señales de bots."
+        return "ok", f"Interacción normal ({f'{(sub.likes + (sub.comments or 0) + (sub.shares or 0)) / v * 100:.1f}'.replace('.', ',')} %): sin señales de bots."
     return "ok", "Aún sin datos suficientes para analizarlo."
 
 

@@ -3497,10 +3497,10 @@ def test_design_phase1_hooks():
     c = client_for("pulido@test.com", tiktok="pulido")
     post(c, f"/campana/{cid}", url=tt("pulido", 77))
     page = c.get("/mis-clips").get_data(as_text=True)
-    assert 'class="rt mc-table mc-mine"' in page                                   # tarjeta compacta de cada clip en móvil
+    assert 'class="rt mc-table mc-mine m-line"' in page                                   # tarjeta compacta de cada clip en móvil
     assert '<span class="lbl-l">Visualizaciones</span><span class="lbl-s">Vistas</span>' in page   # pestaña corta en móvil
     css = open(os.path.join(os.path.dirname(A.__file__), "static", "style.css"), encoding="utf-8").read()
-    assert "table.rt.mc-mine tr:not(.mc-more)" in css and "#f7f9ff" not in css     # sin el recuadro azulado
+    assert "table.rt.m-line tbody tr:not(.mc-more)" in css and "#f7f9ff" not in css     # sin el recuadro azulado
     js = open(os.path.join(os.path.dirname(A.__file__), "static", "app.js"), encoding="utf-8").read()
     assert "display:flex;align-items:" in js                                       # el texto de la pastilla, centrado como la pestaña
     admin = client_for("admin@test.com")
@@ -3531,7 +3531,7 @@ def test_secondary_screens_follow_the_style():
         A.db.session.commit()
         uid = u.id
     page = admin.get(f"/admin/campana/{cid}/solicitudes").get_data(as_text=True)
-    assert 'class="btn sm accent"' in page and 'class="btn sm soft btn-pair">Rechazar<' in page
+    assert 'class="btn sm accent m-ic"' in page and 'class="btn sm soft btn-pair m-ic"' in page and "<span>Rechazar</span>" in page
     page = admin.get(f"/admin/clipper/{uid}").get_data(as_text=True)
     assert 'btn-pair">Rechazar<' in page and 'class="btn sm accent">Aceptar<' in page
     assert '<span class="lbl-s">Vistas</span>' in admin.get(f"/admin/campana/{cid}").get_data(as_text=True)
@@ -4895,3 +4895,14 @@ def test_mobile_compact_markup():
     assert 'class="an-nt"' in page
     page = admin.get("/admin/errores").get_data(as_text=True)
     assert page.count("<!doctype") <= 1
+
+
+def test_lists_are_one_line_on_mobile():
+    """Listas en una línea en el móvil (1 dic): cada fila marca nombre (m-t), cifra (m-v) y línea pequeña (m-s)."""
+    cid = make_campaign()
+    admin = client_for("admin@test.com")
+    for url in ("/admin/clippers", "/admin/campanas"):
+        page = admin.get(url).get_data(as_text=True)
+        assert "m-line" in page, url
+    page = admin.get("/admin/campanas").get_data(as_text=True)
+    assert 'class="m-t"' in page and "m-v" in page and 'class="m-s"' in page

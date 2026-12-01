@@ -10,16 +10,16 @@
   <div class="section-head"><h2>Campañas por pagar ({{ to_pay|length }})</h2></div>
   <div class="table-card">
   {% if to_pay %}
-    <div class="table-scroll"><table class="rt">
+    <div class="table-scroll"><table class="rt m-line">
       <thead><tr><th>Campaña</th><th>Terminó</th><th class="r">Clippers</th><th class="r">Por pagar</th><th></th></tr></thead>
       <tbody>
       {% for c, amount, n in to_pay %}
       <tr>
-        <td data-label="Campaña"><b>{{ c.song }}</b><div class="small muted">{{ c.artist }}</div></td>
+        <td data-label="Campaña" class="m-t"><b>{{ c.song }}</b><div class="small muted">{{ c.artist }}</div><span class="m-s">Terminó {{ c.ended_at|ago if c.ended_at else "—" }} · {{ n }} clipper{{ 's' if n != 1 }}</span></td>
         <td data-label="Terminó">{{ c.ended_at|ago if c.ended_at else "—" }}</td>
         <td data-label="Clippers" class="r tnum">{{ n }}</td>
-        <td data-label="Por pagar" class="r tnum"><b class="m-earn">{{ amount|money }}</b></td>
-        <td data-label=""><a class="btn sm" href="{{ url_for('admin_campaign_pay', cid=c.id) }}">Revisar y pagar</a></td>
+        <td data-label="Por pagar" class="r tnum m-v"><b class="m-earn">{{ amount|money }}</b></td>
+        <td data-label="" class="m-a"><a class="btn sm" href="{{ url_for('admin_campaign_pay', cid=c.id) }}"><span class="m-h">Revisar y pagar</span><span class="m-only">Pagar</span></a></td>
       </tr>
       {% endfor %}
       </tbody>
@@ -72,12 +72,12 @@
 {% if failed and is_tech() %}
 <section>
   <div class="section-head"><h2>Últimos pagos que Whop no pudo enviar</h2><p class="muted">Se cancelaron solos y el dinero volvió al saldo de cada clipper. Aquí tienes el motivo que dio Whop.</p></div>
-  <div class="table-card"><div class="table-scroll"><table class="rt">
+  <div class="table-card"><div class="table-scroll"><table class="rt m-line">
     <thead><tr><th>Clipper</th><th class="r">Monto</th><th>Motivo de Whop</th></tr></thead>
     <tbody>
     {% for p in failed %}
-    <tr><td data-label="Clipper">{{ av(p.user) }} <b>{{ p.user.name }}</b><div class="small muted">{{ p.created_at|ago }}</div></td>
-      <td data-label="Monto" class="r tnum">{{ p.amount|money }}</td>
+    <tr><td data-label="Clipper" class="m-t">{{ av(p.user) }} <b>{{ p.user.name }}</b><div class="small muted">{{ p.created_at|ago }}</div><span class="m-s">{{ p.created_at|ago }} · {{ p.error }}</span></td>
+      <td data-label="Monto" class="r tnum m-v">{{ p.amount|money }}</td>
       <td data-label="Motivo" class="small selectable" style="word-break:break-word">{{ p.error }}</td></tr>
     {% endfor %}
     </tbody></table></div></div>
@@ -89,15 +89,15 @@
   {% if history|length > 8 %}<div class="mc-tools"><label class="cr-q mc-q">{{ icon("search") }}<input type="search" placeholder="Buscar por clipper, correo o método" aria-label="Buscar pago" data-live-search="#pay-hist"></label></div>{% endif %}
   <div class="table-card">
   {% if history %}
-    <div class="table-scroll"><table class="rt">
+    <div class="table-scroll"><table class="rt m-line">
       <thead><tr><th>Clipper</th><th>Método</th><th>Pagado</th><th class="r">Monto</th></tr></thead>
       <tbody id="pay-hist">
       {% for p in history %}
       <tr data-search="{{ p.user.name }} {{ p.user.email }} {{ p.method }}">
-        <td data-label="Clipper">{{ av(p.user) }} <a class="link" href="{{ url_for('admin_clipper', uid=p.user_id) }}"><b>{{ p.user.name }}</b></a><div class="small muted">{{ p.user.email }}</div></td>
+        <td data-label="Clipper" class="m-t">{{ av(p.user) }} <a class="link" href="{{ url_for('admin_clipper', uid=p.user_id) }}"><b>{{ p.user.name }}</b></a><div class="small muted">{{ p.user.email }}</div><span class="m-s">{{ p.method }} · {{ p.paid_at|date }}</span></td>
         <td data-label="Método">{{ p.method }}{% if p.ext_id and is_tech() %}<div class="small muted selectable">{{ p.ext_id }}</div>{% endif %}</td>
         <td data-label="Pagado" class="small muted"><time datetime="{{ p.paid_at|iso }}" data-local data-local-show>{{ p.paid_at|datetime }}</time></td>
-        <td data-label="Monto" class="r tnum"><b>{{ p.amount|money }}</b></td>
+        <td data-label="Monto" class="r tnum m-v"><b>{{ p.amount|money }}</b></td>
       </tr>
       {% endfor %}
       </tbody>

@@ -44,8 +44,8 @@
         <div class="an-tg mc-sub" role="group" aria-label="Métrica">
           <button type="button" data-chart-metric="views" class="on"><span class="lbl-l">Visualizaciones</span><span class="lbl-s">Vistas</span></button>
           <button type="button" data-chart-metric="likes">Me gusta</button>
-          <button type="button" data-chart-metric="comments">Comentarios</button>
-          <button type="button" data-chart-metric="shares">Compartidos</button>
+          <button type="button" data-chart-metric="comments"><span class="lbl-l2">Comentarios</span><span class="lbl-s2" aria-hidden="true">Coment.</span></button>
+          <button type="button" data-chart-metric="shares"><span class="lbl-l2">Compartidos</span><span class="lbl-s2" aria-hidden="true">Compart.</span></button>
         </div>
         <div class="an-tg" role="group" aria-label="Forma de ver">
           <button type="button" data-chart-mode="cumulative" class="on">Acumulado</button>
@@ -76,7 +76,7 @@
   </form>
   <div class="table-card">
     {% if subs %}
-    <div class="table-scroll"><table class="rt mc-table mc-mine">
+    <div class="table-scroll"><table class="rt mc-table mc-mine m-line">
       <thead><tr><th>Clip</th><th>Estado</th><th class="r">Vistas</th><th class="r">Ganado</th><th>Avisos</th><th>Actualizado</th><th></th></tr></thead>
       <tbody>
       {% for s in subs %}
@@ -84,9 +84,10 @@
       {% set can_del = clip_deletable(s) %}{% set can_appeal = s.status == 'rechazado' and not s.appeal_status and s.reject_code != 'caducado' %}
       {% set more = s.reject_reason or can_appeal or s.appeal_status or stg == 'estadisticas' %}
       <tr>
-        <td data-label="Clip"><div class="mc-clip">{{ clip_cover(s) }}<div class="mc-ct"><b title="{{ clip_title(s) }}">{{ clip_title(s) }}</b><small>#{{ s.id }} · {% if s.caption %}{{ s.campaign.song }} · {% endif %}{% if s.author %}@{{ s.author }} · {% endif %}{{ (s.posted_at or s.created_at)|ago }}{% if s.source == 'auto' %} · detectado solo{% endif %}</small></div></div></td>
+        <td data-label="Clip" class="m-t"><div class="mc-clip">{{ clip_cover(s) }}<div class="mc-ct"><b title="{{ clip_title(s) }}">{{ clip_title(s) }}</b><small>#{{ s.id }} · {% if s.caption %}{{ s.campaign.song }} · {% endif %}{% if s.author %}@{{ s.author }} · {% endif %}{{ (s.posted_at or s.created_at)|ago }}{% if s.source == 'auto' %} · detectado solo{% endif %}</small>
+          <span class="m-s"><span class="m-dot {{ STAGE_DOTS.get(stg, '') }}"></span>{% if stg == 'contando' and mv %}Faltan {{ [mv - (s.views or 0), 0]|max|num }} vistas{% elif stg == 'estadisticas' %}<a class="m-warn" href="{{ url_for('my_clips', tab='estadisticas') }}#st{{ s.id }}">Sube la verificación</a>{% elif s.status == 'aprobado' %}{{ "Cobrando" if s.campaign.status != 'finalizada' else "Listo para retirar" if CLIPPER_WITHDRAW else "Por cobrar" }}{% elif s.status == 'rechazado' %}Rechazado{% if more %} · <button type="button" class="m-link" data-row-toggle="mr{{ s.id }}" aria-controls="mr{{ s.id }}">ver el motivo</button>{% endif %}{% else %}{{ STAGE_LABELS[stg] }}{% endif %} · {{ (s.posted_at or s.created_at)|ago }}</span></div></div></td>
         <td data-label="Estado"><span class="status {{ stg }}">{{ STAGE_LABELS[stg] }}</span></td>
-        <td data-label="Vistas" class="r tnum"><b>{{ s.views|num }}</b></td>
+        <td data-label="Vistas" class="r tnum m-v"><b>{{ s.views|num }}</b><span class="m-s">{{ (s.earned if s.status == 'aprobado' else 0)|earn }}</span></td>
         <td data-label="Ganado" class="r tnum">{{ (s.earned if s.status == 'aprobado' else 0)|earn }}</td>
         <td data-label="Avisos" class="small">
           {% if stg == 'contando' and mv %}<span class="mc-av wait">⏳ Faltan {{ [mv - (s.views or 0), 0]|max|num }}</span>
@@ -97,8 +98,8 @@
           {% else %}<span class="muted">—</span>{% endif %}
         </td>
         <td data-label="Actualizado" class="small muted nowrap">{{ (s.views_updated_at or s.created_at)|ago }}</td>
-        <td class="r mc-acts">
-          {% if stg == 'estadisticas' %}<a class="btn sm warn" href="{{ url_for('my_clips', tab='estadisticas') }}#st{{ s.id }}">Subir verificación</a>{% endif %}
+        <td class="r mc-acts m-a">
+          {% if stg == 'estadisticas' %}<a class="btn sm warn m-h" href="{{ url_for('my_clips', tab='estadisticas') }}#st{{ s.id }}">Subir verificación</a>{% endif %}
           <details class="rowmenu">
             <summary class="mc-btn" aria-label="Más opciones" title="Más opciones">⋯</summary>
             <div class="rowmenu-list" role="menu">

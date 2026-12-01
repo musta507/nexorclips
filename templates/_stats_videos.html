@@ -87,13 +87,13 @@
 
 {% if stats_sent %}
 <h3 class="stats-h">Enviados</h3>
-<div class="table-card"><div class="table-scroll"><table class="rt">
+<div class="table-card"><div class="table-scroll"><table class="rt m-line">
   <thead><tr><th>Clip</th><th class="r">Vistas</th><th>Estado del clip</th><th>Enviado</th></tr></thead>
   <tbody>
   {% for s in stats_sent %}{% set stg = clip_stage(s) %}
   <tr>
-    <td data-label="Clip"><div class="mc-clip">{{ clip_cover(s) }}<div class="mc-ct"><a class="link" href="{{ s.url }}" target="_blank" rel="noopener"><b title="{{ clip_title(s) }}">{{ clip_title(s) }}</b></a><small>#{{ s.id }} · {{ s.campaign.song }}{% if s.author %} · @{{ s.author }}{% endif %}</small></div></div></td>
-    <td data-label="Vistas" class="r tnum"><b>{{ s.views|num }}</b></td>
+    <td data-label="Clip" class="m-t"><div class="mc-clip">{{ clip_cover(s) }}<div class="mc-ct"><a class="link" href="{{ s.url }}" target="_blank" rel="noopener"><b title="{{ clip_title(s) }}">{{ clip_title(s) }}</b></a><small>#{{ s.id }} · {{ s.campaign.song }}{% if s.author %} · @{{ s.author }}{% endif %}</small><span class="m-s">{{ STAGE_LABELS[stg] }} · enviado {{ (s.stats_at or s.created_at)|date }}</span></div></div></td>
+    <td data-label="Vistas" class="r tnum m-v"><b>{{ s.views|num }}</b></td>
     <td data-label="Estado del clip"><span class="status {{ stg }}">{{ STAGE_LABELS[stg] }}</span>{% if s.reject_reason %}<div class="small muted">{{ s.reject_reason }}</div>{% endif %}</td>
     <td data-label="Enviado" class="small muted">{{ (s.stats_at or s.created_at)|date }}</td>
   </tr>

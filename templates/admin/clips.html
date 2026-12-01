@@ -36,7 +36,7 @@
         {{ clip_cover(s) }}
         <span class="ct-main">
           <b class="ct-t">{% if s.author %}@{{ s.author }}{% else %}{{ s.user.name }}{% endif %} <span class="muted">· {{ s.campaign.song }}</span></b>
-          <span class="small muted ct-cap">{{ s.caption or s.url }}</span>
+          <span class="small muted ct-cap">{{ s.caption or (PLATFORMS[s.platform] ~ " · " ~ (s.posted_at or s.created_at)|date) }}</span>
         </span>
         <span class="ct-prog">
           <span class="small tnum"><b>{{ s.views|num }}</b>{% if need %} / {{ need|num }} vistas{% else %} vistas{% endif %}</span>
@@ -133,7 +133,7 @@
               <div class="cr-tile"><span class="cr-tl">{{ icon("arrow") }} Compartidos</span><b class="tnum">{{ (s.shares or 0)|short }}</b>{% if g.shares %}<span class="cr-delta up">+{{ g.shares|short }}</span>{% endif %}</div>
             </div>
             <dl class="cr-facts">
-              <div><dt>Interacción</dt><dd class="tnum">{% if s.views %}{{ '%.1f'|format(((s.likes or 0) + (s.comments or 0) + (s.shares or 0)) / s.views * 100) }} %{% else %}—{% endif %}</dd></div>
+              <div><dt>Interacción</dt><dd class="tnum">{% if s.views %}{{ ('%.1f'|format(((s.likes or 0) + (s.comments or 0) + (s.shares or 0)) / s.views * 100))|replace('.', ',') }} %{% else %}—{% endif %}</dd></div>
               <div><dt>Pago si se aprueba</dt><dd class="tnum money-txt">{{ [s.campaign.remaining, raw_earning_of(s)]|min|money }}</dd></div>
               <div><dt>Red</dt><dd>{{ icon(s.platform) }} {{ PLATFORMS[s.platform] }}</dd></div>
               <div><dt>Publicado</dt><dd>{% if s.posted_at %}{{ s.posted_at|date }}{% else %}<span class="muted">—</span>{% endif %}</dd></div>

@@ -11,16 +11,16 @@
 </form>
 <div class="table-card">
   {% if rows %}
-  <div class="table-scroll"><table class="rt">
+  <div class="table-scroll"><table class="rt m-line">
     <thead><tr><th>Curso</th><th>Estado</th><th class="r">Lecciones</th><th class="r">Alumnos</th><th class="r">Progreso medio</th><th></th></tr></thead>
     <tbody>
     {% for r in rows %}
-    <tr><td data-label="Curso"><b>{{ r.c.title }}</b></td>
+    <tr><td data-label="Curso" class="m-t"><b>{{ r.c.title }}</b><span class="m-s"><span class="m-dot {{ 'ok' if r.c.published else '' }}"></span>{{ "Publicado" if r.c.published else "Borrador" }} · {{ r.lessons }} lecci{{ "ón" if r.lessons == 1 else "ones" }} · {{ r.learners }} alumno{{ 's' if r.learners != 1 }} · {{ r.avg }} %</span></td>
       <td data-label="Estado"><span class="status {{ 'aprobado' if r.c.published else 'pendiente' }}">{{ "Publicado" if r.c.published else "Borrador" }}</span></td>
       <td data-label="Lecciones" class="r tnum">{{ r.lessons }}</td>
       <td data-label="Alumnos" class="r tnum">{{ r.learners }}</td>
       <td data-label="Progreso medio" class="r tnum">{{ r.avg }} %</td>
-      <td><a class="btn sm soft" href="{{ url_for('admin_course', cid=r.c.id) }}">Editar</a></td></tr>
+      <td class="m-a"><a class="btn sm soft" href="{{ url_for('admin_course', cid=r.c.id) }}">Editar</a></td></tr>
     {% endfor %}
     </tbody>
   </table></div>

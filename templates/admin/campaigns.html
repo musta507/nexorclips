@@ -14,19 +14,19 @@
 </nav>
 {% if cards|length > 6 %}<div class="mc-tools"><label class="cr-q mc-q">{{ icon("search") }}<input type="search" placeholder="Buscar campaña o creador" aria-label="Buscar campaña" data-live-search="#camp-rows"></label></div>{% endif %}
 <div class="table-card">
-  <div class="table-scroll"><table class="rt adm-camps-t">
+  <div class="table-scroll"><table class="rt adm-camps-t m-line">
     <thead><tr><th>Campaña</th><th>Estado</th><th class="r">Pago / 1.000</th><th>Repartido</th><th class="r">Vistas</th><th class="r">Clips</th><th></th></tr></thead>
     <tbody id="camp-rows">
     {% for c, st in cards %}
     <tr data-search="{{ c.song }} {{ c.artist }}" data-f="{{ c.status }}"{% if filt and c.status != filt %} class="f-out"{% endif %}>
-      <td data-label="Campaña"><a class="adm-camp-cell" href="{{ url_for('admin_campaign', cid=c.id) }}">{% set _t, lqip = cover_meta(c) %}<span class="dthumb sm"{% if lqip %} style="background-image:url({{ lqip }})"{% endif %}>{% if cover_src(c) %}<img src="{{ cover_src(c, 160) }}" alt="" width="44" height="44" loading="lazy">{% endif %}</span><span><b>{{ c.song }}</b>{% if c.featured %} <span class="admin-tag" style="font-size:12px">Destacada</span>{% endif %}<span class="small muted" style="display:block">{{ c.artist }}</span></span></a></td>
+      <td data-label="Campaña" class="m-t"><a class="adm-camp-cell" href="{{ url_for('admin_campaign', cid=c.id) }}">{% set _t, lqip = cover_meta(c) %}<span class="dthumb sm"{% if lqip %} style="background-image:url({{ lqip }})"{% endif %}>{% if cover_src(c) %}<img src="{{ cover_src(c, 160) }}" alt="" width="44" height="44" loading="lazy">{% endif %}</span><span><b>{{ c.song }}</b>{% if c.featured %} <span class="admin-tag" style="font-size:12px">Destacada</span>{% endif %}<span class="small muted" style="display:block">{{ c.artist }}</span>{% set pd = pend.get(c.id, {}) %}<span class="m-s"><span class="m-dot {{ {'activa': 'ok', 'pausada': 'warn'}.get(c.status, '') }}"></span>{{ c.status|capitalize }}{% if pd.get("clips") %} · <b class="m-pend">{{ pd.clips }} por revisar</b>{% elif pd.get("requests") or pd.get("accounts") %} · <b class="m-pend">{{ pd.get("requests", 0) + pd.get("accounts", 0) }} {{ "solicitud" if pd.get("requests", 0) + pd.get("accounts", 0) == 1 else "solicitudes" }}</b>{% else %} · {{ st.views|short }} vistas{% endif %}</span></span></a></td>
       <td data-label="Estado"><span class="status {{ c.status }}">{{ c.status|capitalize }}</span>{% if c.full %} <span class="small muted">· Plazas completas</span>{% endif %}
         {% set pd = pend.get(c.id, {}) %}{% if pd.get("clips") or pd.get("requests") or pd.get("accounts") %}<div class="cn-pend">
           {% if pd.get("clips") %}<a href="{{ url_for('admin_campaign_review', cid=c.id) }}"><b>{{ pd.clips }}</b> por revisar</a>{% endif %}
           {% if pd.get("requests") or pd.get("accounts") %}<a href="{{ url_for('admin_campaign_requests', cid=c.id) }}"><b>{{ pd.get("requests", 0) + pd.get("accounts", 0) }}</b> {{ "solicitud" if pd.get("requests", 0) + pd.get("accounts", 0) == 1 else "solicitudes" }}</a>{% endif %}
         </div>{% endif %}</td>
       <td data-label="Pago / 1.000" class="r tnum">{% if c.rates_vary %}<span class="small muted">hasta </span>{% endif %}{{ c.rate|rate_k }}</td>
-      <td data-label="Repartido" class="tnum camp-rep"><div class="rep-top"><b>{{ st.spent|money(0) }}</b><span class="muted"> de {{ c.budget|money(0) }}</span></div><div class="rep-bar" role="img" aria-label="{{ st.pct }} % repartido"><span style="width:{{ st.pct }}%"></span></div></td>
+      <td data-label="Repartido" class="tnum camp-rep m-v"><b class="m-only">{{ st.spent|money(0) }}</b><span class="m-s">{{ st.pct }} %</span><div class="rep-top m-h"><b>{{ st.spent|money(0) }}</b><span class="muted"> de {{ c.budget|money(0) }}</span></div><div class="rep-bar m-h" role="img" aria-label="{{ st.pct }} % repartido"><span style="width:{{ st.pct }}%"></span></div></td>
       <td data-label="Vistas" class="r tnum">{{ st.views|short }}</td>
       <td data-label="Clips" class="r tnum">{{ st.clips }}</td>
       <td data-label="" class="r"><a class="btn sm soft" href="{{ url_for('admin_campaign', cid=c.id) }}">Abrir</a></td>
