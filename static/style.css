@@ -4976,3 +4976,33 @@ body.page-hub .page{padding-block:0;gap:0}
   .netv-img{width:56px;height:32px}
   .netv-x{display:none}
 }
+
+/* Añadir un clip por enlace y «Subida automática» (Mis clips y la campaña): plegado, poco a la vista */
+.cadd{margin:0}
+.cadd > summary{list-style:none;display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+.cadd > summary::-webkit-details-marker{display:none}
+.cadd-dot{width:7px;height:7px;border-radius:50%;background:var(--money);animation:eb-live 2.4s ease-out infinite;flex:none}
+.cadd-dot.off{background:var(--muted);animation:none}
+@media (prefers-reduced-motion:reduce){.cadd-dot{animation:none}}
+.cadd-go{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+.cadd-go::before{content:"·";color:var(--muted);font-weight:400;margin-right:8px;text-decoration:none;display:inline-block}
+.cadd[open] .cadd-go{text-decoration-color:var(--ink)}
+.cadd-box{margin-top:10px;padding:14px;border:1px solid var(--line);border-radius:20px;background:var(--card);display:flex;flex-direction:column;gap:12px;max-width:640px}
+.cadd-f{display:flex;gap:8px;flex-wrap:wrap}
+.cadd-f select{flex:0 1 200px;min-width:0}
+.cadd-f input[type=url]{flex:1 1 220px;min-width:0}
+.cadd-auto{display:flex;flex-direction:column;gap:2px;padding-top:12px;border-top:1px solid var(--line)}
+.cadd-auto label{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer}
+.cadd-wrap{padding-top:0}
+@media (max-width:640px){
+  .cadd-f select,.cadd-f input[type=url]{flex:1 1 100%}
+  .cadd-f .btn{flex:1}
+}
+.cadd-auto label{justify-content:flex-start;text-align:left;width:auto}
+.cadd-auto input[type=checkbox]{width:18px;height:18px;min-height:0;flex:none;margin:0;padding:0}
+@media (max-width:640px){
+  .cadd > summary{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+  .cadd > summary .cadd-dot{position:absolute;left:0;top:6px}
+  .cadd > summary{position:relative;padding-left:15px}
+  .cadd-go::before{display:none}
+}

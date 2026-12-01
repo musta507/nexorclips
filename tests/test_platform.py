@@ -4987,3 +4987,30 @@ def test_connected_account_shows_its_videos_and_audience(monkeypatch):
     assert "España 70 %" in page and "Mujeres 55 %" in page and "18–24 60 %" in page
     b = client_for("b@test.com", verify=False)
     assert b.get(f"/cuenta/red/{tid}/videos").status_code == 404
+
+
+def test_clip_by_link_and_automatic_upload_switch(monkeypatch):
+    """Mis clips y la campaña (1 dic, Mustapha): «Añadir por enlace» plegado y la casilla «Subida automática todos los
+    días a las 3 AM», marcada de serie. Apagada, la búsqueda de la noche se salta sus cuentas; encendida, vuelve."""
+    cid = make_campaign()
+    a = client_for("a@test.com", tiktok="clipsdeana")
+    _auto_accept()
+    page = a.get("/mis-clips").get_data(as_text=True)
+    assert 'class="cadd"' in page and 'name="auto" value="1" checked' in page and "Añadir por enlace" in page
+    assert 'class="cadd"' in a.get(f"/campana/{cid}").get_data(as_text=True)
+    seen = []
+    monkeypatch.setattr(A, "search_engine", lambda: "apify")
+    monkeypatch.setattr(A.viewcounter, "fetch_profile_videos", lambda p, hs: seen.extend(hs) or [])
+    post(a, "/mis-clips/automatico", next="/mis-clips")                       # sin «auto»: apagada
+    with A.app.app_context():
+        assert A.User.query.filter_by(email="a@test.com").one().clips_manual
+        A.discover_clips()
+    assert "clipsdeana" not in seen
+    assert "Subida automática apagada" in a.get("/mis-clips").get_data(as_text=True)
+    post(a, "/mis-clips/automatico", auto="1", next="/mis-clips")
+    with A.app.app_context():
+        assert not A.User.query.filter_by(email="a@test.com").one().clips_manual
+        A.CampaignAccount.query.update({"last_scan_at": None})
+        A.db.session.commit()
+        A.discover_clips()
+    assert "clipsdeana" in seen

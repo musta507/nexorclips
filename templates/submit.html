@@ -6,7 +6,7 @@
 <h1 class="sr-only">Mis clips</h1>
 
 {% if camps %}
-<p class="auto-line"><i aria-hidden="true"></i>Tus clips se añaden solos cada día</p>
+{% from "_clip_add.html" import clip_add with context %}{{ clip_add(camps, url_for('my_clips'), url_for('my_clips')) }}
 {% else %}
 <div class="card auto-scan">
   <span class="auto-ico" aria-hidden="true">{{ icon("pulse") }}</span>

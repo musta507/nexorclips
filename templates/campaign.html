@@ -64,6 +64,7 @@
     {% else %}
       <div class="box-head st-ok">{{ icon("ok") }} Solicitud aprobada</div>
       <p class="box-body muted">{% if accepted %}Ya puedes publicar clips para esta campaña.{% else %}Añade la cuenta con la que vas a publicar (puede ser una nueva solo para esta campaña) y verifícala: conectándola o con un código en su bio.{% endif %}</p>
+      {% if accepted and camp.status == 'activa' %}{% from "_clip_add.html" import clip_add with context %}<div class="box-body cadd-wrap">{{ clip_add([camp], url_for('campaign', cid=camp.id), url_for('campaign', cid=camp.id), cid=camp.id) }}</div>{% endif %}
       {% if accounts %}
       <ul class="acc-rows">
         {% for a in accounts %}

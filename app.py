@@ -228,6 +228,7 @@ class User(UserMixin, db.Model):
     admin_seen_at = db.Column(db.DateTime, nullable=True)       # última vez que abrió el panel (Panel técnico → Salud)
     email_verified_at = db.Column(db.DateTime, nullable=True)   # confirmó su correo (Google ya lo confirma)
     email_off = db.Column(db.Boolean, default=False)           # no quiere avisos por correo (los de su cuenta sí le llegan)
+    clips_manual = db.Column(db.Boolean, default=False)        # apagó la «subida automática» de las 3:00: solo cuentan los clips que añade por enlace
     admin_seen_ua = db.Column(db.String(200), default="")      # con qué dispositivo
     staff_perms = db.Column(db.String(300), default="")        # funciones generales de un mod (STAFF_PERMS, separadas por comas)
     is_banned = db.Column(db.Boolean, default=False)
@@ -2924,6 +2925,9 @@ def discover_clips(now=None):
     accs = [a for a in accs if a.platform != "facebook" or (api_mode() != "off" and api_token_for(a.platform, a.handle))]
     accs = [a for a in accs if not is_fake(a) and (a.campaign.status == DIST_STATUS
             or (not a.campaign.exhausted and a.platform in a.campaign.platform_list))]
+    # quien apagó la «subida automática» solo suma los clips que añade por enlace (las vistas de esos se siguen leyendo)
+    manual = {uid for (uid,) in db.session.query(User.id).filter(User.clips_manual.is_(True))}
+    accs = [a for a in accs if a.campaign.status == DIST_STATUS or a.user_id not in manual]
     skipped = len(accs)
     accs = [a for a in accs if scan_today(a, now)]
     skipped -= len(accs)
@@ -5072,6 +5076,18 @@ def submit_clip(camp, raw_url):
     if any(camp.min_for(p) for p in camp.platform_list):
         return True, "¡Clip enviado! Ya está contando vistas. Lo revisaremos cuando llegue al pago mínimo."
     return True, "¡Clip enviado! Lo revisaremos y empezará a sumar vistas."
+
+
+@app.route("/mis-clips/automatico", methods=["POST"])
+@login_required
+def clips_auto():
+    """Casilla «Subida automática todos los días a las 3 AM» (Mis clips y cada campaña). Marcada (de serie): la web busca
+    sola sus clips nuevos cada noche. Desmarcada: solo cuentan los que el clipper añade por enlace."""
+    current_user.clips_manual = not request.form.get("auto")
+    db.session.commit()
+    flash("Subida automática encendida: buscaremos tus clips nuevos cada noche a las 3:00." if not current_user.clips_manual
+          else "Subida automática apagada: solo contarán los clips que añadas por enlace.", "ok")
+    return redirect(safe_next(request.form.get("next")))
 
 
 @app.route("/campana/<int:cid>", methods=["GET", "POST"])
