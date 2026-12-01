@@ -4777,7 +4777,7 @@ LEGAL_DEFAULT = {"owner": "Daxia Normativas, S.L.", "trade_name": "ClipProfit Hi
                  "registry": "Registro Mercantil de Zaragoza, tomo 3772, libro 0, folio 116, hoja Z-50025"}
 # Versión de los Términos que acepta cada cuenta nueva con la casilla (se guarda en User.terms_version).
 TERMS_VERSION = "2026-11-29"
-LEGAL_UPDATED = "29 de noviembre de 2026"
+LEGAL_UPDATED = "1 de diciembre de 2026"
 
 
 def legal_info():
