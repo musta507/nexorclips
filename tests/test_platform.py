@@ -5130,3 +5130,26 @@ def test_distribution_plan_can_count_videos_from_days_before(monkeypatch):
     with A.app.app_context():
         assert A.db.session.get(A.Campaign, did).backfill_days == 0
     assert "Solo los nuevos" in admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
+
+
+def test_distribution_plan_demo_audience(monkeypatch):
+    """Audiencia de demostración de un plan (2 dic): España 89 %, sale con la etiqueta y se quita; solo el técnico."""
+    admin = client_for("admin@test.com")
+    post(admin, "/admin/distribucion", client="Asesores Demo", name="Plan aud", accounts="tiktok @asesor.uno")
+    with A.app.app_context():
+        camp = A.Campaign.query.filter_by(artist="Asesores Demo").one()
+        did = camp.id
+        u = A.User.query.filter_by(email="admin@test.com").one()
+        A.db.session.add(A.Submission(user_id=u.id, campaign_id=did, url="https://www.tiktok.com/@asesor.uno/video/7300000000000000099",
+                                      platform="tiktok", video_key="tiktok:7300000000000000099", author="asesor.uno",
+                                      status="aprobado", views=1000))
+        A.db.session.commit()
+    post(admin, f"/admin/distribucion/{did}", act="aud_demo", pct="89")
+    with A.app.app_context():
+        aud = A.audience_for(list(A.db.session.get(A.Campaign, did).submissions))
+        assert aud["demo"] is True and aud["country"]["ES"] == 89.0
+    page = admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
+    assert "Datos de demostración" in page
+    post(admin, f"/admin/distribucion/{did}", act="aud_demo_off")
+    with A.app.app_context():
+        assert A.audience_for(list(A.db.session.get(A.Campaign, did).submissions)) == {}

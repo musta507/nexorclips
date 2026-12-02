@@ -43,6 +43,17 @@
 
 {% include "_analytics.html" %}
 {% include "_audience.html" %}
+{% if is_tech() %}
+<details class="ds-add ds-demo-aud">
+  <summary class="small link">Audiencia de demostración (solo tú lo ves)</summary>
+  <div class="inline" style="gap:8px;margin-top:10px;flex-wrap:wrap">
+    <form method="post" class="inline" style="gap:8px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="aud_demo">
+      <label class="small" for="aud-pct">España %</label><input id="aud-pct" name="pct" type="number" min="1" max="99" step="1" value="89" style="width:84px">
+      <button class="btn sm soft">Poner</button></form>
+    <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="aud_demo_off"><button class="btn sm red">Quitar</button></form>
+  </div>
+</details>
+{% endif %}
 
 <section>
   <div class="section-head"><h2>Últimos vídeos</h2><p class="muted">Se añaden solos cada día a las {{ REFRESH_AT or "03:00" }} (hora de España).</p></div>

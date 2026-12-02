@@ -2786,13 +2786,23 @@ def audience_for(subs):
     per_sub = {r.submission_id: json.loads(r.data or "{}") for r in aud_rows}
     demo_only = bool(aud_rows) and all(r.demo for r in aud_rows)      # todo lo que hay es inventado (datos de demostración)
     handles = {(s.platform, (s.author or "").lower()) for s in subs}
-    per_acc = {(r.platform, r.handle.lower()): json.loads(r.data or "{}") for r in
-               AudienceStat.query.filter(AudienceStat.submission_id.is_(None)).all() if (r.platform, r.handle.lower()) in handles}
+    acc_rows = [r for r in AudienceStat.query.filter(AudienceStat.submission_id.is_(None)).all()
+                if (r.platform, r.handle.lower()) in handles]
+    per_acc = {(r.platform, r.handle.lower()): json.loads(r.data or "{}") for r in acc_rows}
+    acc_demo = {(r.platform, r.handle.lower()): bool(r.demo) for r in acc_rows}
+    sub_demo = {r.submission_id: bool(r.demo) for r in aud_rows}
     acc = {"country": {}, "age": {}, "gender": {}}
     weight = {"country": 0, "age": 0, "gender": 0}
-    sources = 0
+    sources, demo_flags = 0, []
     for s in subs:
-        d = per_sub.get(s.id) or per_acc.get((s.platform, (s.author or "").lower()))
+        key = (s.platform, (s.author or "").lower())
+        d = per_sub.get(s.id)
+        if d:
+            demo_flags.append(sub_demo.get(s.id, False))
+        else:
+            d = per_acc.get(key)
+            if d:
+                demo_flags.append(acc_demo.get(key, False))
         if not d:
             continue
         sources += 1
@@ -2806,7 +2816,7 @@ def audience_for(subs):
            for k in acc if weight[k]}
     if out:
         out["clips"] = sources
-        out["demo"] = demo_only
+        out["demo"] = bool(demo_flags) and all(demo_flags) if demo_flags else demo_only
     return out
 
 
@@ -6854,6 +6864,34 @@ def dist_summary(camp, days=30):
             "posting": sum(1 for r in rows if r["recent"]), "n_accounts": len(accs)}
 
 
+DIST_DEMO_OTHERS = [("MX", 30), ("AR", 18), ("CO", 17), ("CL", 10), ("US", 10), ("PE", 8), ("VE", 7)]
+DIST_DEMO_AGES = {"18-24": 9.0, "25-34": 31.0, "35-44": 32.0, "45-54": 19.0, "55-64": 7.0, "65-": 2.0}
+DIST_DEMO_GENDER = {"male": 57.0, "female": 43.0}
+
+
+def dist_demo_audience(camp, main_pct=89.0, main="ES"):
+    """Audiencia de demostración de un plan (2 dic, pedido de Fixcal Asesores: 89 % España): una fila inventada por cuenta,
+    marcada como demo, así sale con la etiqueta «Datos de demostración». Si luego llega la de verdad (API), la sustituye."""
+    main_pct = max(1.0, min(99.0, float(main_pct)))
+    rest = 100 - main_pct
+    country = {main: round(main_pct, 1)}
+    for k, w in DIST_DEMO_OTHERS:
+        if k != main:
+            country[k] = round(rest * w / 100, 1)
+    data = json.dumps({"country": country, "age": DIST_DEMO_AGES, "gender": DIST_DEMO_GENDER})
+    accs = CampaignAccount.query.filter_by(campaign_id=camp.id).all()
+    for a in accs:
+        AudienceStat.query.filter_by(platform=a.platform, handle=a.handle, submission_id=None, demo=True).delete()
+        if not AudienceStat.query.filter_by(platform=a.platform, handle=a.handle, submission_id=None).first():   # la real, si hay, manda
+            db.session.add(AudienceStat(platform=a.platform, handle=a.handle, data=data, demo=True))
+    return len(accs)
+
+
+def dist_demo_audience_off(camp):
+    for a in CampaignAccount.query.filter_by(campaign_id=camp.id).all():
+        AudienceStat.query.filter_by(platform=a.platform, handle=a.handle, submission_id=None, demo=True).delete()
+
+
 @app.route("/admin/distribucion", methods=["GET", "POST"])
 @admin_required
 def admin_dists():
@@ -6899,6 +6937,17 @@ def admin_dist(did):
                 abort(404)
             db.session.delete(acc)
             flash(f"@{acc.handle} quitada del plan. Sus vídeos ya contados se quedan.", "ok")
+        elif act in ("aud_demo", "aud_demo_off"):
+            if not is_tech():
+                abort(403)
+            if act == "aud_demo":
+                pct = request.form.get("pct", type=float) or 89.0
+                dist_demo_audience(camp, pct)
+                audit("distribucion_audiencia_demo", f"«{camp.song}» · {camp.artist} · España {pct:g} %")
+                flash(f"Audiencia de demostración puesta (España {pct:g} %). Sale con la etiqueta «Datos de demostración».", "ok")
+            else:
+                dist_demo_audience_off(camp)
+                flash("Audiencia de demostración quitada.", "ok")
         elif act == "atras":
             back = request.form.get("backfill", type=int) or 0
             camp.backfill_days = back if back in DIST_BACKFILL else 0
