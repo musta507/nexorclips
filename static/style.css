@@ -5062,3 +5062,8 @@ body.page-hub .page{padding-block:0;gap:0}
 @media (max-width:640px){.ps{padding:14px;gap:10px}.ps-tot b{font-size:18px}.ps-leg{gap:8px 10px;font-size:13px}}
 .ps-p{display:flex;flex-direction:column;gap:14px}
 .ps-p[hidden]{display:none}
+/* Por plataforma con color por red (2 dic, Mustapha: «no me gusta gris, lo que mejor quede»): colores de la propia web */
+.ps-k-tiktok{background:#14b8a6}
+.ps-k-instagram{background:#8b6cf0}
+.ps-k-youtube{background:#f08a24}
+.ps-k-facebook{background:#e8577a}
