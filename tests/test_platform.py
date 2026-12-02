@@ -5219,3 +5219,20 @@ def test_chart_puts_old_videos_on_their_publish_day():
         assert len(ser["labels"]) >= 7
         cum = ser["cumulative"]["views"]
         assert cum[-1] == 1500 and cum[-4] >= 1000 and cum[-6] == 0
+
+
+def test_platform_split_shows_facebook_when_there_is_facebook():
+    """Por plataforma (2 dic): si el plan tiene Facebook (aunque se creara antes de que existiera), sale también."""
+    admin = client_for("admin@test.com")
+    post(admin, "/admin/distribucion", client="FB Split", name="Plan fb", accounts="tiktok @fb.split")
+    with A.app.app_context():
+        c = A.Campaign.query.filter_by(artist="FB Split").one()
+        c.platforms = "tiktok,instagram,youtube"                       # como los planes de antes
+        A.db.session.commit()
+        did = c.id
+    post(admin, f"/admin/distribucion/{did}", act="cuentas", accounts="facebook @fb.split.page")
+    with A.app.app_context():
+        c = A.db.session.get(A.Campaign, did)
+        assert "facebook" in c.platform_list
+        assert "facebook" in [r["key"] for r in A.campaign_analytics(c)["by_platform"]]
+    assert "Facebook Reels" in admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)

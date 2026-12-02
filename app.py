@@ -1876,7 +1876,11 @@ def campaign_analytics(camp, max_days=180):
     spent = cents(camp.spent)
     by_platform = [{"key": p, "name": PLATFORMS[p],
                     "views": sum(s.views or 0 for s in subs if s.platform == p),
-                    "posts": sum(1 for s in subs if s.platform == p)} for p in camp.platform_list]
+                    "posts": sum(1 for s in subs if s.platform == p)}
+                   for p in camp.platform_list + sorted(({s.platform for s in subs} | (
+                       {pl for (pl,) in db.session.query(CampaignAccount.platform).filter_by(campaign_id=camp.id).distinct()}
+                       if camp.status == DIST_STATUS else set())) - set(camp.platform_list))
+                   if p in PLATFORMS]                 # también la red de un clip aunque no esté en la lista (Facebook en un plan)
     out = {"totals": totals, "spent": spent, "posts": len(subs),
            "ecpm": spent / totals["views"] * 1000 if totals["views"] else 0,
            "cpm": (camp.rate or 0) / 1000,
@@ -6842,6 +6846,8 @@ def parse_dist_accounts(text_):
 def dist_add_accounts(camp, pairs):
     n = 0
     for p, h in pairs:
+        if p not in camp.platform_list:                # planes creados antes de que hubiera Facebook
+            camp.platforms = ",".join(camp.platform_list + [p])
         if CampaignAccount.query.filter_by(campaign_id=camp.id, platform=p, handle=h).first():
             continue
         db.session.add(CampaignAccount(user_id=current_user.id, campaign_id=camp.id, platform=p, handle=h, status="aceptada",
