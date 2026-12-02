@@ -2756,14 +2756,25 @@ def test_distribution_plan_auto_detect_and_hidden_from_clippers(monkeypatch):
     monkeypatch.setattr(A, "AUTO_PLATFORMS", ("tiktok", "instagram", "youtube"))
     vid = {"url": "https://www.tiktok.com/@marca.uno/video/7300000000000000001", "vid": "7300000000000000001",
            "author": "marca.uno", "views": 5000, "likes": 100, "posted_at": datetime.utcnow() - timedelta(hours=3)}
-    monkeypatch.setattr(A.viewcounter, "fetch_profile_videos", lambda p, hs, per=12: [vid] if p == "tiktok" else [])
+    reel = {"url": "https://www.facebook.com/reel/1234567890", "vid": "1234567890", "author": "Marca Tres",
+            "views": 700, "likes": 5, "posted_at": datetime.utcnow() - timedelta(hours=2)}
+    calls = []
+
+    def fake_fetch(p, hs, per=12):
+        calls.append((p, list(hs)))
+        return [vid] if p == "tiktok" else [reel] if p == "facebook" and hs == ["marcatres"] else []
+    monkeypatch.setattr(A.viewcounter, "fetch_profile_videos", fake_fetch)
     with A.app.app_context():
         A.discover_clips()
-        s = A.Submission.query.filter_by(campaign_id=did).one()
+        s = A.Submission.query.filter_by(campaign_id=did, platform="tiktok").one()
         assert s.status == "aprobado" and float(s.earned or 0) == 0 and s.views == 5000
+        fb = A.Submission.query.filter_by(campaign_id=did, platform="facebook").one()   # Facebook con Apify, página a página
+        assert fb.author == "marcatres" and fb.views == 700 and fb.status == "aprobado"
+        assert [c for c in calls if c[0] == "facebook"] == [("facebook", ["10001"]), ("facebook", ["marcatres"])] or \
+            sorted(c[1][0] for c in calls if c[0] == "facebook") == ["10001", "marcatres"]
     page = admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
     assert "@marca.uno" in page and "Marca X" in page
-    assert "@marcatres" in page and "sin conectar" in page          # Facebook: se lee cuando la página está conectada
+    assert "@marcatres" in page and "sin conectar" not in page      # Facebook se lee con Apify (sin conectar nada)
     assert "Marca X" in admin.get("/admin/distribucion").get_data(as_text=True)
     assert "Plan diario" not in admin.get("/admin/campanas").get_data(as_text=True)
     a = client_for("a@test.com")
@@ -5049,3 +5060,23 @@ def test_connecting_from_settings_comes_back_to_settings_with_videos_open(monkey
     assert r.status_code == 302 and "/cuenta?abrir=" in r.headers["Location"] and r.headers["Location"].endswith("#redes")
     page = a.get(r.headers["Location"].split("#")[0]).get_data(as_text=True)
     assert '<details class="netv" open>' in page
+
+
+def test_facebook_reels_from_apify_profile(monkeypatch):
+    """Páginas de Facebook con Apify (2 dic): lector de reels, últimos días, y el reel sin enlace se monta con su número."""
+    V = A.viewcounter
+    seen = {}
+
+    def fake(actor, body, kind, platform, n, timeout=300):
+        seen.update(actor=actor, body=body)
+        return [{"url": "https://www.facebook.com/reel/111", "playCount": 900, "likes": 7, "timestamp": 1764600000},
+                {"id": "222", "videoViewCount": 50, "pageName": "Marca"},
+                {"text": "sin enlace ni número"}]
+    monkeypatch.setattr(V, "APIFY_TOKEN", "x")
+    monkeypatch.setattr(V, "_apify", fake)
+    out = V.fetch_profile_videos("facebook", ["marca"], per=10)
+    assert seen["actor"] == V.FACEBOOK_REELS_ACTOR
+    assert seen["body"]["startUrls"] == [{"url": "https://www.facebook.com/marca"}] and seen["body"]["resultsLimit"] == 10
+    assert "days" in seen["body"]["onlyPostsNewerThan"]
+    assert [(o["vid"], o["views"]) for o in out] == [("111", 900), ("222", 50)]
+    assert out[1]["url"] == "https://www.facebook.com/reel/222"

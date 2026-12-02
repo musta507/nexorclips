@@ -2921,8 +2921,7 @@ def discover_clips(now=None):
     accs = (CampaignAccount.query.join(Campaign)
             .filter(CampaignAccount.status == "aceptada", Campaign.status.in_(("activa", DIST_STATUS)),
                     CampaignAccount.platform.in_(AUTO_PLATFORMS + ("facebook",))).all())
-    # Facebook solo se busca solo si la página está conectada con la API oficial (no hay otra forma gratis de leerla)
-    accs = [a for a in accs if a.platform != "facebook" or (api_mode() != "off" and api_token_for(a.platform, a.handle))]
+    # Facebook: con la página conectada, por la API oficial; si no, con Apify (lector de reels), salvo en «Solo APIs»
     accs = [a for a in accs if not is_fake(a) and (a.campaign.status == DIST_STATUS
             or (not a.campaign.exhausted and a.platform in a.campaign.platform_list))]
     # quien apagó la «subida automática» solo suma los clips que añade por enlace (las vistas de esos se siguen leyendo)
@@ -2985,8 +2984,9 @@ def discover_clips(now=None):
             errors.append(f"yt-dlp falló en {len(failed)} cuentas: solo {len(room)} se buscan hoy con Apify (tope de gasto); "
                           f"las otras {len(failed) - len(room)}, mañana")
     for platform, group in by_platform.items():
-        for i in range(0, len(group), SCAN_CHUNK):
-            chunk = group[i:i + SCAN_CHUNK]
+        step = 1 if platform == "facebook" else SCAN_CHUNK    # Facebook de una en una: el lector no dice de qué página es cada reel
+        for i in range(0, len(group), step):
+            chunk = group[i:i + step]
             if apify_left() <= 0:
                 errors.append(f"{PLATFORMS[platform]}: tope diario de Apify alcanzado, {len(group) - i} cuentas sin mirar hoy")
                 break
@@ -3187,6 +3187,8 @@ def _ingest(platform, chunk, items, now, update_existing=False):
             acc = chunk[0]
         if not acc:
             continue
+        if platform == "facebook" and len(chunk) == 1:
+            it["author"] = acc.handle                         # Apify da el nombre de la página, no su dirección
         posted = it.get("posted_at")
         if posted and (not acc.last_post_at or posted > acc.last_post_at):
             acc.last_post_at = posted
@@ -6783,7 +6785,8 @@ def dist_summary(camp, days=30):
             r["recent"] += 1
     rows = [{"a": a_, **per.get((a_.platform, a_.handle.lower()), {"views": 0, "clips": 0, "recent": 0, "best": 0}),
              # Facebook solo se lee con la página conectada por la API oficial (no hay lectura con Apify ni yt-dlp)
-             "fb_off": a_.platform == "facebook" and not (api_mode() != "off" and api_token_for("facebook", a_.handle))}
+             "fb_off": a_.platform == "facebook" and api_mode() == "solo"
+                       and not api_token_for("facebook", a_.handle)}
             for a_ in accs]
     return {"accounts": rows, "views": sum(s.views or 0 for s in subs), "clips": len(subs),
             "recent_views": sum(s.views or 0 for s in recent), "recent_clips": len(recent),

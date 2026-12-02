@@ -18,6 +18,9 @@ ACTORS = {
     "youtube": os.environ.get("APIFY_ACTOR_YOUTUBE", "streamers~youtube-scraper"),
     "facebook": os.environ.get("APIFY_ACTOR_FACEBOOK", "apify~facebook-posts-scraper"),
 }
+# Reels de una página de Facebook (planes de distribución y campañas): unos 3,16 $ por 1.000 reels (dic 2026)
+FACEBOOK_REELS_ACTOR = os.environ.get("APIFY_ACTOR_FACEBOOK_REELS", "apify~facebook-reels-scraper")
+FACEBOOK_REELS_DAYS = int(os.environ.get("FACEBOOK_REELS_DAYS", "14"))    # solo los reels de los últimos N días (gasto)
 
 SHORT_TIKTOK = re.compile(r"^https?://(?:vm|vt)\.tiktok\.com/|^https?://(?:www\.)?tiktok\.com/t/"
                           r"|^https?://fb\.watch/|^https?://(?:www\.|m\.)?facebook\.com/share/", re.I)
@@ -146,19 +149,20 @@ VIEW_KEYS = {
     "tiktok": ["playCount", "plays", "viewCount", "stats.playCount"],
     "instagram": ["videoPlayCount", "videoViewCount", "playCount", "viewCount"],
     "youtube": ["viewCount", "views"],
-    "facebook": ["viewsCount", "videoViewCount", "playCount", "views", "video_view_count", "playsCount"],
+    "facebook": ["viewsCount", "videoViewCount", "playCount", "play_count", "plays", "views", "video_view_count",
+                 "playsCount", "videoPlayCount"],
 }
 LIKE_KEYS = {
     "tiktok": ["diggCount", "likes", "stats.diggCount"],
     "instagram": ["likesCount", "likes"],
     "youtube": ["likes", "likeCount"],
-    "facebook": ["likes", "likesCount", "reactionsCount", "reactions"],
+    "facebook": ["likes", "likesCount", "reactionsCount", "reactions", "reaction_count", "likeCount"],
 }
 COMMENT_KEYS = {
     "tiktok": ["commentCount", "comments", "stats.commentCount"],
     "instagram": ["commentsCount", "comments"],
     "youtube": ["commentsCount", "commentCount", "comments"],
-    "facebook": ["comments", "commentsCount"],
+    "facebook": ["comments", "commentsCount", "commentCount", "comment_count"],
 }
 SHARE_KEYS = {
     "tiktok": ["shareCount", "shares", "stats.shareCount"],
@@ -197,7 +201,7 @@ DATE_KEYS = {
     "tiktok": ["createTimeISO", "createTime", "create_time"],
     "instagram": ["timestamp", "takenAtTimestamp", "taken_at_timestamp"],
     "youtube": ["date", "uploadDate", "publishedAt"],
-    "facebook": ["time", "timestamp", "date", "creation_time"],
+    "facebook": ["time", "timestamp", "date", "creation_time", "publishTime", "createdAt", "created_time", "postedAt"],
 }
 
 
@@ -413,30 +417,38 @@ def _profile_input(platform, handles, per):
     if platform == "instagram":
         return {"directUrls": [f"https://www.instagram.com/{h}/" for h in handles], "resultsType": "posts",
                 "resultsLimit": per, "addParentData": False}
+    if platform == "facebook":
+        return {"startUrls": [{"url": f"https://www.facebook.com/{h}"} for h in handles], "resultsLimit": per,
+                "onlyPostsNewerThan": f"{FACEBOOK_REELS_DAYS} days"}
     return {"startUrls": [{"url": f"https://www.youtube.com/@{h}/shorts"} for h in handles], "maxResults": 0,
             "maxResultsShorts": per}
 
 
-PROFILE_URL_KEYS = {"tiktok": ["webVideoUrl", "url"], "instagram": ["url", "inputUrl"], "youtube": ["url"]}
+PROFILE_URL_KEYS = {"tiktok": ["webVideoUrl", "url"], "instagram": ["url", "inputUrl"], "youtube": ["url"],
+                    "facebook": ["url", "postUrl", "reelUrl", "shareUrl", "link", "permalink", "topLevelUrl"]}
+FB_ID_KEYS = ["videoId", "reelId", "video_id", "postId", "id"]
 
 
 def fetch_profile_videos(platform, handles, per=12):
     """Los últimos vídeos publicados por esas cuentas, con sus cifras: [{url, vid, author, views, ..., posted_at}]."""
-    if platform not in ("tiktok", "instagram", "youtube"):
+    if platform not in ("tiktok", "instagram", "youtube", "facebook"):
         return []
     if not APIFY_TOKEN:
         raise RuntimeError("Falta APIFY_TOKEN en las variables de entorno.")
     if not handles:
         return []
-    data = _apify(ACTORS[platform], _profile_input(platform, handles, per), "perfiles", platform, len(handles))
+    actor = FACEBOOK_REELS_ACTOR if platform == "facebook" else ACTORS[platform]
+    data = _apify(actor, _profile_input(platform, handles, per), "perfiles", platform, len(handles))
     out = []
     for item in data if isinstance(data, list) else []:
         if not isinstance(item, dict):
             continue
         url = _first(item, PROFILE_URL_KEYS[platform])
-        if not isinstance(url, str) or not url.startswith("http"):
-            continue
-        vid = video_id(url)
+        vid = video_id(url) if isinstance(url, str) and url.startswith("http") else None
+        if not vid and platform == "facebook":             # sin enlace con número: se monta con el identificador del reel
+            fid = _first(item, FB_ID_KEYS)
+            if isinstance(fid, (str, int)) and str(fid).isdigit():
+                vid, url = str(fid), f"https://www.facebook.com/reel/{fid}"
         if not vid:
             continue
         info = parse_item(platform, item)
