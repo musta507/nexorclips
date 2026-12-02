@@ -2,7 +2,7 @@
 {# Panel de estadísticas de una campaña: lo usan el informe del creador y el panel de admin. Necesita `an` = campaign_analytics(camp). #}
 {% from "_icons.html" import icon %}
 <section class="an" aria-label="Estadísticas de la campaña">
-  <div class="an-kpis">
+  {% if not hide_kpis %}<div class="an-kpis">
     <div class="an-kpi k-views"><span class="an-ico">{{ icon("eye") }}</span><div><b class="tnum">{{ an.totals.views|short }}</b><span>Visualizaciones</span></div></div>
     {% if dist %}
     <div class="an-kpi k-spent"><span class="an-ico">{{ icon("users") }}</span><div><b class="tnum">{{ an.by_platform|length }}</b><span>Redes</span></div></div>
@@ -15,7 +15,7 @@
     </div>
     {% endif %}
     <div class="an-kpi k-posts"><span class="an-ico">{{ icon("film") }}</span><div><b class="tnum">{{ an.posts|num }}</b><span>Publicaciones</span></div></div>
-  </div>
+  </div>{% endif %}
 
   <div class="card an-chart" data-chart>
     <div class="an-chart-head">

@@ -5067,3 +5067,12 @@ body.page-hub .page{padding-block:0;gap:0}
 .ps-k-instagram{background:#8b6cf0}
 .ps-k-youtube{background:#f08a24}
 .ps-k-facebook{background:#e8577a}
+
+/* Plan de distribución (2 dic): primero las estadísticas; de cuentas, solo la mejor de cada red y «Ver todas» */
+.ds-pd{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:6px;vertical-align:0}
+.ds-all{margin-top:8px}
+.ds-all>summary{list-style:none;cursor:pointer;display:inline-flex}
+.ds-all>summary::-webkit-details-marker{display:none}
+.ds-all[open]>summary{margin-bottom:6px}
+.ds-all-list{border-top:1px solid var(--line);margin-top:6px}
+.ds-more-b{display:flex;justify-content:center;padding:12px}

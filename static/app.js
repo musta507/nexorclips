@@ -2696,3 +2696,12 @@ document.addEventListener("keydown", function (e) {
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") document.querySelectorAll(".msel.open").forEach(cierra); });
   document.addEventListener("turbo:before-cache", function () { document.querySelectorAll(".msel.open").forEach(cierra); });
 })();
+
+// Plan de distribución: «Ver más vídeos» enseña el resto de la lista (2 dic)
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-show-more]");
+  if (!b) return;
+  var card = b.closest(".table-card");
+  if (card) card.querySelectorAll(".ds-more").forEach(function (t) { t.hidden = false; });
+  b.parentNode.remove();
+});

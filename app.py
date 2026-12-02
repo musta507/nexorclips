@@ -6874,7 +6874,13 @@ def dist_summary(camp, days=30):
              "fb_off": a_.platform == "facebook" and api_mode() == "solo"
                        and not api_token_for("facebook", a_.handle)}
             for a_ in accs]
-    return {"accounts": rows, "views": sum(s.views or 0 for s in subs), "clips": len(subs),
+    best = {}                                          # la mejor cuenta de cada red (2 dic: el plan enseña solo esas y «Ver todas»)
+    for r in rows:
+        k = r["a"].platform
+        if k not in best or (r["views"], r["clips"]) > (best[k]["views"], best[k]["clips"]):
+            best[k] = r
+    top = sorted(best.values(), key=lambda r: -r["views"])
+    return {"accounts": rows, "top": top, "views": sum(s.views or 0 for s in subs), "clips": len(subs),
             "recent_views": sum(s.views or 0 for s in recent), "recent_clips": len(recent),
             "posting": sum(1 for r in rows if r["recent"]), "n_accounts": len(accs)}
 

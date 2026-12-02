@@ -3,6 +3,16 @@
 {% from "_clip.html" import clip_cover, clip_title with context %}
 {% block title %}{{ camp.artist }} · Distribución{% endblock %}
 {% block content %}
+{% macro acc_row(r) %}{% set a = r.a %}
+  <div class="ds-arow">
+    <span class="ta-av">{% if a.avatar_url %}<img src="{{ url_for('account_photo', aid=a.id) }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-hide-broken>{% endif %}<span class="ta-ini">{{ a.handle[:1]|upper }}</span><span class="ta-pl">{{ icon(a.platform) }}</span></span>
+    <a class="ds-h" href="{{ profile_url(a.platform, a.handle) }}" target="_blank" rel="noopener"><b>@{{ a.handle }}</b><small class="muted"><i class="ds-pd ps-k-{{ a.platform }}"></i>{{ PLATFORMS[a.platform] }}{% if r.fb_off %} · <span class="ds-off">sin conectar: conecta la página en Ajustes → Redes conectadas</span>{% elif a.last_post_at %} · último vídeo {{ a.last_post_at|ago }}{% elif a.last_scan_at %} · sin vídeos nuevos{% else %} · aún sin leer{% endif %}</small></a>
+    <span class="cl-n tnum"><b>{{ r.clips }}</b><small>vídeos</small></span>
+    <span class="cl-n tnum"><b>{{ r.views|short }}</b><small>vistas</small></span>
+    <span class="cl-n tnum"><b>{{ r.best|short }}</b><small>mejor vídeo</small></span>
+    <form method="post" data-confirm="¿Quitar @{{ a.handle }} del plan?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="quitar"><input type="hidden" name="aid" value="{{ a.id }}"><button class="mc-btn" aria-label="Quitar cuenta" title="Quitar cuenta">{{ icon("trash") }}</button></form>
+  </div>
+{% endmacro %}
 <a class="back" href="{{ url_for('admin_dists') }}">← Distribución</a>
 <div class="cn-head">
   <span class="ds-ico lg{% if camp.cover_version %} ds-logo{% endif %}">{% if camp.cover_version %}<img src="{{ cover_src(camp, 160) }}" alt="Logo de {{ camp.artist }}">{% else %}{{ icon("stack") }}{% endif %}</span>
@@ -21,25 +31,23 @@
   <div class="ov-k"><span>Media por vídeo</span><b class="tnum">{{ ((sm.views / sm.clips) if sm.clips else 0)|int|short }}</b><small class="muted">vistas</small></div>
 </div>
 
+{% set hide_kpis = true %}{% include "_analytics.html" %}
+
 <section class="card ds-accs">
-  <div class="ov-h"><h3>Cuentas</h3></div>
-  {% for r in sm.accounts %}{% set a = r.a %}
-  <div class="ds-arow">
-    <span class="ta-av">{% if a.avatar_url %}<img src="{{ url_for('account_photo', aid=a.id) }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-hide-broken>{% endif %}<span class="ta-ini">{{ a.handle[:1]|upper }}</span><span class="ta-pl">{{ icon(a.platform) }}</span></span>
-    <a class="ds-h" href="{{ profile_url(a.platform, a.handle) }}" target="_blank" rel="noopener"><b>@{{ a.handle }}</b><small class="muted">{{ PLATFORMS[a.platform] }}{% if r.fb_off %} · <span class="ds-off">sin conectar: conecta la página en Ajustes → Redes conectadas</span>{% elif a.last_post_at %} · último vídeo {{ a.last_post_at|ago }}{% elif a.last_scan_at %} · sin vídeos nuevos{% else %} · aún sin leer{% endif %}</small></a>
-    <span class="cl-n tnum"><b>{{ r.clips }}</b><small>vídeos</small></span>
-    <span class="cl-n tnum"><b>{{ r.views|short }}</b><small>vistas</small></span>
-    <span class="cl-n tnum"><b>{{ r.best|short }}</b><small>mejor vídeo</small></span>
-    <form method="post" data-confirm="¿Quitar @{{ a.handle }} del plan?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="quitar"><input type="hidden" name="aid" value="{{ a.id }}"><button class="mc-btn" aria-label="Quitar cuenta" title="Quitar cuenta">{{ icon("trash") }}</button></form>
-  </div>
-  {% else %}<p class="small muted">Aún no hay cuentas. Añádelas abajo.</p>{% endfor %}
+  <div class="ov-h ds-acc-h"><h3>{{ "Mejor cuenta de cada red" if sm.accounts|length > sm.top|length else "Cuentas" }}</h3></div>
+  {% for r in sm.top %}{{ acc_row(r) }}{% else %}<p class="small muted">Aún no hay cuentas. Añádelas abajo.</p>{% endfor %}
+  {% if sm.accounts|length > sm.top|length %}
+  <details class="ds-all"><summary class="btn soft sm">Ver todas las cuentas ({{ sm.accounts|length }})</summary>
+    <div class="ds-all-list">{% for r in sm.accounts|sort(attribute="views", reverse=True) %}{{ acc_row(r) }}{% endfor %}</div>
+  </details>
+  {% endif %}
   <details class="ds-add"><summary class="small link">{{ icon("plus") }} Añadir cuentas</summary>
     <form method="post" class="form-stack" style="margin-top:10px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="cuentas">
       <div class="rows-in" data-rows="acc"><textarea name="accounts" rows="3" placeholder="tiktok @cuenta&#10;instagram @otra&#10;facebook @pagina" aria-label="Cuentas"></textarea></div><button class="btn sm" style="align-self:flex-start">Añadir</button></form>
   </details>
 </section>
 
-{% include "_analytics.html" %}
+
 {% include "_audience.html" %}
 
 <section>
@@ -48,7 +56,7 @@
     {% if clips %}
     <div class="table-scroll"><table class="rt mc-table m-line">
       <thead><tr><th>Vídeo</th><th class="r">Vistas</th><th class="r">Me gusta</th><th class="r">Comentarios</th><th>Publicado</th></tr></thead>
-      <tbody>{% for s in clips %}
+      <tbody>{% for s in clips %}{% if loop.index == 9 %}</tbody><tbody class="ds-more" hidden>{% endif %}
         <tr><td data-label="Vídeo" class="m-t"><div class="mc-clip">{{ clip_cover(s) }}<div class="mc-ct"><a class="link" href="{{ s.url }}" target="_blank" rel="noopener"><b title="{{ clip_title(s) }}">{{ s.caption or ('@' ~ s.author) }}</b></a><small>@{{ s.author }} · {{ PLATFORMS[s.platform] }}</small><span class="m-s">{{ (s.posted_at or s.created_at)|ago }} · {{ (s.likes or 0)|short }} me gusta</span></div></div></td>
           <td data-label="Vistas" class="r tnum m-v"><b>{{ s.views|short }}</b><span class="m-s">vistas</span></td>
           <td data-label="Me gusta" class="r tnum">{{ (s.likes or 0)|short }}</td>
@@ -56,6 +64,7 @@
           <td data-label="Publicado" class="small muted">{{ (s.posted_at or s.created_at)|ago }}</td></tr>
       {% endfor %}</tbody>
     </table></div>
+    {% if clips|length > 8 %}<div class="ds-more-b"><button type="button" class="btn soft sm" data-show-more>Ver más vídeos ({{ clips|length - 8 }})</button></div>{% endif %}
     {% else %}<div class="empty"><h3>Aún no hay vídeos</h3><p class="muted">Aparecerán tras la próxima lectura diaria.</p></div>{% endif %}
   </div>
 </section>
