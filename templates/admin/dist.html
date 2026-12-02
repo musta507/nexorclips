@@ -34,16 +34,16 @@
 {% set hide_kpis = true %}{% include "_analytics.html" %}
 
 <section class="card ds-accs">
-  <div class="ov-h ds-acc-h"><h3 data-title-top="Mejor cuenta de cada red" data-title-all="Todas las cuentas">{{ "Mejor cuenta de cada red" if sm.accounts|length > sm.top|length else "Cuentas" }}</h3></div>
-  <div class="ds-top-list">{% for r in sm.top %}{{ acc_row(r) }}{% else %}<p class="small muted">Aún no hay cuentas. Añádelas abajo.</p>{% endfor %}</div>
+  <div class="ov-h ds-acc-h"><h3>Top</h3><button type="button" class="btn soft sm ds-plus" data-add-acc aria-label="Añadir cuentas" title="Añadir cuentas" aria-expanded="false">{{ icon("plus") }}</button></div>
+  <div class="ds-addform" hidden>
+    <form method="post" class="form-stack"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="cuentas">
+      <div class="rows-in" data-rows="acc"><textarea name="accounts" rows="3" placeholder="tiktok @cuenta&#10;instagram @otra&#10;facebook @pagina" aria-label="Cuentas"></textarea></div><button class="btn sm" style="align-self:flex-start">Añadir</button></form>
+  </div>
+  <div class="ds-top-list">{% for r in sm.top %}{{ acc_row(r) }}{% else %}<p class="small muted">Aún no hay cuentas. Añádelas con el +.</p>{% endfor %}</div>
   {% if sm.accounts|length > sm.top|length %}
   <div class="ds-all-list" hidden>{% for r in sm.accounts|sort(attribute="views", reverse=True) %}{{ acc_row(r) }}{% endfor %}</div>
   <button type="button" class="btn soft sm ds-all-b" data-all-accounts data-more="Ver todas las cuentas ({{ sm.accounts|length }})" data-less="Ver menos">Ver todas las cuentas ({{ sm.accounts|length }})</button>
   {% endif %}
-  <details class="ds-add"><summary class="small link">{{ icon("plus") }} Añadir cuentas</summary>
-    <form method="post" class="form-stack" style="margin-top:10px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="cuentas">
-      <div class="rows-in" data-rows="acc"><textarea name="accounts" rows="3" placeholder="tiktok @cuenta&#10;instagram @otra&#10;facebook @pagina" aria-label="Cuentas"></textarea></div><button class="btn sm" style="align-self:flex-start">Añadir</button></form>
-  </details>
 </section>
 
 

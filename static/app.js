@@ -2710,10 +2710,20 @@ document.addEventListener("click", function (e) {
 document.addEventListener("click", function (e) {
   var b = e.target.closest("[data-all-accounts]");
   if (!b) return;
-  var box = b.closest(".ds-accs"), all = box.querySelector(".ds-all-list"), top = box.querySelector(".ds-top-list"), h = box.querySelector("[data-title-top]");
+  var box = b.closest(".ds-accs"), all = box.querySelector(".ds-all-list"), top = box.querySelector(".ds-top-list");
   var open = all.hidden;
   all.hidden = !open; top.hidden = open;
   b.textContent = open ? b.getAttribute("data-less") : b.getAttribute("data-more");
-  if (h) h.textContent = open ? h.getAttribute("data-title-all") : h.getAttribute("data-title-top");
   if (!open) box.scrollIntoView({block: "nearest"});
+});
+
+// Plan de distribución: el + de arriba a la derecha abre el formulario para añadir cuentas (2 dic)
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-add-acc]");
+  if (!b) return;
+  var f = b.closest(".ds-accs").querySelector(".ds-addform");
+  f.hidden = !f.hidden;
+  b.setAttribute("aria-expanded", f.hidden ? "false" : "true");
+  b.classList.toggle("on", !f.hidden);
+  if (!f.hidden) { var i = f.querySelector("input[type=text], textarea"); if (i) i.focus(); }
 });
