@@ -349,10 +349,52 @@ def fetch_views(platform, urls):
     return info_by_id(platform, fetch_items(platform, urls))
 
 
+def probe_facebook_page(url):
+    """Prueba el lector de reels con una página de Facebook (2 dic: las páginas no contaban vistas)."""
+    handle = clean_handle(url.split("?")[0].rstrip("/").split("/")[-1]) if "/" in url else clean_handle(url)
+    m = re.search(r"profile\.php\?id=(\d+)", url)
+    if m:
+        handle = m.group(1)
+    out = {"url": url, "platform": "facebook", "video_id": "", "items": 0, "views": None, "likes": None, "author": "",
+           "keys": [], "sample": "", "error": "", "actor": FACEBOOK_REELS_ACTOR, "page": handle, "found": []}
+    try:
+        data = _apify(FACEBOOK_REELS_ACTOR, _profile_input("facebook", [handle], 5, 30), "prueba", "facebook", 1)
+    except Exception as exc:  # noqa: BLE001
+        out["error"] = f"Apify falló: {exc}"
+        return out
+    items = [i for i in data if isinstance(i, dict)] if isinstance(data, list) else []
+    out["items"] = len(items)
+    if items:
+        out["keys"] = sorted(items[0].keys())
+        out["sample"] = json.dumps(items[:2], ensure_ascii=False, indent=2)[:6000]
+    found = []
+    for item in items:
+        u = _first(item, PROFILE_URL_KEYS["facebook"])
+        vid = video_id(u) if isinstance(u, str) and u.startswith("http") else None
+        if not vid:
+            fid = _first(item, FB_ID_KEYS)
+            vid = str(fid) if isinstance(fid, (str, int)) and str(fid).isdigit() else None
+        info = parse_item("facebook", item)
+        found.append({"vid": vid or "—", "views": info["views"], "posted": str(info["posted_at"] or "—")})
+    out["found"] = found
+    ok = [f for f in found if f["vid"] != "—" and f["views"] is not None]
+    if ok:
+        out["views"] = sum(f["views"] for f in ok)
+    elif items:
+        out["error"] = ("Apify devolvió reels, pero la web no entiende el enlace o las vistas. "
+                        "Pásale a Claude lo que devolvió (abajo) para ajustarlo.")
+    else:
+        out["error"] = ("Apify no devolvió ningún reel de esta página en los últimos 30 días. "
+                        "¿Es pública? ¿Ha subido reels (no solo publicaciones)?")
+    return out
+
+
 def probe(url):
     """Prueba un solo enlace y devuelve lo que entiende la web (para el botón de admin)."""
     url = normalize_url(url)
     platform, vid = detect_platform(url), video_id(url)
+    if platform == "facebook" and not vid:
+        return probe_facebook_page(url)
     out = {"url": url, "platform": platform, "video_id": vid, "items": 0, "views": None, "likes": None,
            "author": "", "keys": [], "sample": "", "error": "", "actor": ACTORS.get(platform, "")}
     if not platform or not vid:

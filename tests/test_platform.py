@@ -5236,3 +5236,16 @@ def test_platform_split_shows_facebook_when_there_is_facebook():
         assert "facebook" in c.platform_list
         assert "facebook" in [r["key"] for r in A.campaign_analytics(c)["by_platform"]]
     assert "Facebook Reels" in admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
+
+
+def test_probe_facebook_page_reels(monkeypatch):
+    """Probar Apify con una página de Facebook (2 dic): usa el lector de reels y dice cuántos entiende."""
+    V = A.viewcounter
+    monkeypatch.setattr(V, "_apify", lambda actor, body, kind, platform, n, timeout=300: [
+        {"url": "https://www.facebook.com/reel/555", "playCount": 1200, "timestamp": 1764600000}, {"text": "raro"}])
+    out = V.probe("https://www.facebook.com/fixcal.asesores/")
+    assert out["page"] == "fixcal.asesores" and out["items"] == 2 and out["views"] == 1200
+    assert out["found"][0]["vid"] == "555" and out["found"][1]["vid"] == "—"
+    admin = client_for("admin@test.com")
+    page = post(admin, "/admin/probar-apify", url="https://www.facebook.com/fixcal.asesores/")
+    assert "reels de esta página" in page.get_data(as_text=True)
