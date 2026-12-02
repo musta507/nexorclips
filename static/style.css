@@ -5076,3 +5076,5 @@ body.page-hub .page{padding-block:0;gap:0}
 .ds-all[open]>summary{margin-bottom:6px}
 .ds-all-list{border-top:1px solid var(--line);margin-top:6px}
 .ds-more-b{display:flex;justify-content:center;padding:12px}
+.ds-all-b{margin-top:10px}
+.ds-all-list{border-top:0;margin-top:0}

@@ -2705,3 +2705,15 @@ document.addEventListener("click", function (e) {
   if (card) card.querySelectorAll(".ds-more").forEach(function (t) { t.hidden = false; });
   b.parentNode.remove();
 });
+
+// Plan de distribución: «Ver todas las cuentas» cambia la lista corta por la completa; el botón se queda debajo (2 dic)
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-all-accounts]");
+  if (!b) return;
+  var box = b.closest(".ds-accs"), all = box.querySelector(".ds-all-list"), top = box.querySelector(".ds-top-list"), h = box.querySelector("[data-title-top]");
+  var open = all.hidden;
+  all.hidden = !open; top.hidden = open;
+  b.textContent = open ? b.getAttribute("data-less") : b.getAttribute("data-more");
+  if (h) h.textContent = open ? h.getAttribute("data-title-all") : h.getAttribute("data-title-top");
+  if (!open) box.scrollIntoView({block: "nearest"});
+});

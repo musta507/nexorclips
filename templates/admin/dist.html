@@ -34,12 +34,11 @@
 {% set hide_kpis = true %}{% include "_analytics.html" %}
 
 <section class="card ds-accs">
-  <div class="ov-h ds-acc-h"><h3>{{ "Mejor cuenta de cada red" if sm.accounts|length > sm.top|length else "Cuentas" }}</h3></div>
-  {% for r in sm.top %}{{ acc_row(r) }}{% else %}<p class="small muted">Aún no hay cuentas. Añádelas abajo.</p>{% endfor %}
+  <div class="ov-h ds-acc-h"><h3 data-title-top="Mejor cuenta de cada red" data-title-all="Todas las cuentas">{{ "Mejor cuenta de cada red" if sm.accounts|length > sm.top|length else "Cuentas" }}</h3></div>
+  <div class="ds-top-list">{% for r in sm.top %}{{ acc_row(r) }}{% else %}<p class="small muted">Aún no hay cuentas. Añádelas abajo.</p>{% endfor %}</div>
   {% if sm.accounts|length > sm.top|length %}
-  <details class="ds-all"><summary class="btn soft sm">Ver todas las cuentas ({{ sm.accounts|length }})</summary>
-    <div class="ds-all-list">{% for r in sm.accounts|sort(attribute="views", reverse=True) %}{{ acc_row(r) }}{% endfor %}</div>
-  </details>
+  <div class="ds-all-list" hidden>{% for r in sm.accounts|sort(attribute="views", reverse=True) %}{{ acc_row(r) }}{% endfor %}</div>
+  <button type="button" class="btn soft sm ds-all-b" data-all-accounts data-more="Ver todas las cuentas ({{ sm.accounts|length }})" data-less="Ver menos">Ver todas las cuentas ({{ sm.accounts|length }})</button>
   {% endif %}
   <details class="ds-add"><summary class="small link">{{ icon("plus") }} Añadir cuentas</summary>
     <form method="post" class="form-stack" style="margin-top:10px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="cuentas">
