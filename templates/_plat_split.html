@@ -5,7 +5,7 @@
 {% macro plat_split(rows, uid="ps", posts=True, title="Por plataforma") %}
 <div class="card ps">
   <div class="ps-h"><span class="ps-t">{{ title }}</span>
-    {% if posts %}<nav class="seg ps-seg" data-tabs aria-label="Qué repartir"><a href="#{{ uid }}-v" data-tab="{{ uid }}-v" class="on">Visualizaciones</a><a href="#{{ uid }}-p" data-tab="{{ uid }}-p">Publicaciones</a></nav>{% endif %}</div>
+    {% if posts %}<div class="an-tg ps-seg" data-tabs role="group" aria-label="Qué repartir"><button type="button" data-tab="{{ uid }}-v" class="on">Visualizaciones</button><button type="button" data-tab="{{ uid }}-p">Publicaciones</button></div>{% endif %}</div>
   {% for key, label, fmt in ([("views", "visualizaciones", "short"), ("posts", "publicaciones", "num")] if posts else [("views", "visualizaciones", "short")]) %}
   {% set tot = rows|map(attribute=key)|sum %}
   {% set sorted_rows = rows|sort(attribute=key, reverse=True) %}
