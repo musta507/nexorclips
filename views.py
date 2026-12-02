@@ -409,6 +409,46 @@ def fetch_bio(platform, handle):
     return None
 
 
+# ---------------------------------------------------------------- foto de perfil (Instagram y Facebook)
+PIC_KEYS = {
+    "instagram": ["profilePicUrlHD", "profilePicUrl", "profile_pic_url_hd", "profile_pic_url"],
+    "facebook": ["profilePictureUrl", "profilePhoto", "profilePicture", "profilePic", "picture.data.url", "imageUrl"],
+}
+
+
+def fetch_avatars(platform, handles):
+    """Foto de perfil de esas cuentas: {cuenta: enlace}. Las listas de vídeos de Instagram y Facebook no la traen,
+    así que se pide aparte, una vez por cuenta (1 resultado de Apify por cuenta)."""
+    if platform not in PIC_KEYS or not handles:
+        return {}
+    if not APIFY_TOKEN:
+        raise RuntimeError("Falta APIFY_TOKEN en las variables de entorno.")
+    out = {}
+    if platform == "instagram":
+        data = _apify(ACTORS["instagram"], {"directUrls": [f"https://www.instagram.com/{h}/" for h in handles],
+                                            "resultsType": "details", "resultsLimit": 1}, "fotos", platform, len(handles))
+        wanted = {clean_handle(h): h for h in handles}
+        for item in data if isinstance(data, list) else []:
+            if not isinstance(item, dict):
+                continue
+            h = wanted.get(clean_handle(str(item.get("username") or "")))
+            if not h and len(handles) == 1:
+                h = handles[0]
+            pic = _first(item, PIC_KEYS[platform])
+            if h and isinstance(pic, str) and pic.startswith("https://"):
+                out[h] = pic
+        return out
+    actor = os.environ.get("APIFY_ACTOR_FACEBOOK_PAGE", "apify~facebook-pages-scraper")
+    for h in handles:                                   # de una en una: así se sabe de qué página es cada foto
+        data = _apify(actor, {"startUrls": [{"url": f"https://www.facebook.com/{h}"}]}, "fotos", platform, 1, timeout=120)
+        for item in data if isinstance(data, list) else []:
+            pic = _first(item, PIC_KEYS[platform]) if isinstance(item, dict) else None
+            if isinstance(pic, str) and pic.startswith("https://"):
+                out[h] = pic
+                break
+    return out
+
+
 # ---------------------------------------------------------------- perfiles: vídeos nuevos de una cuenta
 def _profile_input(platform, handles, per):
     if platform == "tiktok":

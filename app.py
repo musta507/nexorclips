@@ -3000,11 +3000,64 @@ def discover_clips(now=None):
                 a.last_scan_at = now
             added += _ingest(platform, chunk, items, now, update_existing=True)   # el perfil ya trae las cifras: no se piden otra vez
     db.session.commit()
+    try:
+        fill_avatars(now)
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        log.exception("No se pudieron traer las fotos de perfil")
     set_setting("scan_info", json.dumps({"at": now.isoformat(timespec="seconds"), "scanned": len(accs), "dormant": skipped,
                                          "ytdlp_failed": len(failed), "added": added}))
     if added:
         log.info("Clips detectados solos: %s", added)
     return added, errors
+
+
+AVATAR_DAY_MAX = int(os.environ.get("AVATAR_DAY_MAX", "30"))      # fotos de Instagram/Facebook que se piden a Apify al día
+
+
+def fill_avatars(now=None):
+    """Instagram y Facebook no traen la foto de la cuenta al listar sus vídeos: se pide aparte, una vez por cuenta,
+    para las cuentas aceptadas (campañas activas y planes de distribución) que aún no tienen foto. Si falla, se vuelve
+    a probar a la semana. Como mucho AVATAR_DAY_MAX al día y siempre dentro del tope de Apify."""
+    now = now or datetime.utcnow()
+    if api_mode() == "solo" or not viewcounter.APIFY_TOKEN:
+        return 0
+    try:
+        tried = json.loads(get_setting("avatar_tried", "{}") or "{}")
+    except ValueError:
+        tried = {}
+    week = (now - timedelta(days=7)).isoformat()
+    tried = {k: v for k, v in tried.items() if v >= week}
+    accs = (CampaignAccount.query.join(Campaign)
+            .filter(CampaignAccount.status == "aceptada", Campaign.status.in_(("activa", DIST_STATUS)),
+                    CampaignAccount.platform.in_(("instagram", "facebook")),
+                    db.or_(CampaignAccount.avatar_ok.is_(False), CampaignAccount.avatar_ok.is_(None)))
+            .order_by(CampaignAccount.id).all())
+    accs = [a for a in accs if not is_fake(a) and str(a.id) not in tried][:max(0, AVATAR_DAY_MAX)]
+    got = 0
+    for platform in ("instagram", "facebook"):
+        group = [a for a in accs if a.platform == platform]
+        step = SCAN_CHUNK if platform == "instagram" else 1
+        for i in range(0, len(group), step):
+            chunk = group[i:i + step]
+            if apify_left() < len(chunk):
+                break
+            for a in chunk:
+                tried[str(a.id)] = now.isoformat()
+            try:
+                pics = viewcounter.fetch_avatars(platform, list({a.handle for a in chunk}))
+            except Exception as e:  # noqa: BLE001
+                log.warning("No se pudieron leer las fotos de %s: %s", platform, e)
+                continue
+            for a in chunk:
+                pic = pics.get(a.handle)
+                if pic:
+                    a.avatar_url = pic[:1000]
+                    keep_image(a, "avatar", a.avatar_url, (96, 96))
+                    got += 1
+    set_setting("avatar_tried", json.dumps(tried))
+    db.session.commit()
+    return got
 
 
 SEARCH_ENGINES = {"ytdlp": "yt-dlp busca los clips de TikTok y YouTube (gratis) · Apify si falla",

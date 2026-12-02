@@ -5080,3 +5080,26 @@ def test_facebook_reels_from_apify_profile(monkeypatch):
     assert "days" in seen["body"]["onlyPostsNewerThan"]
     assert [(o["vid"], o["views"]) for o in out] == [("111", 900), ("222", 50)]
     assert out[1]["url"] == "https://www.facebook.com/reel/222"
+
+
+def test_instagram_and_facebook_profile_photos_are_fetched_once(monkeypatch):
+    """Fotos de perfil (2 dic): Instagram y Facebook no las traen con los vídeos; se piden aparte, una vez por cuenta,
+    y si fallan no se vuelven a pedir hasta la semana siguiente."""
+    admin = client_for("admin@test.com")
+    post(admin, "/admin/distribucion", client="Marca F", name="Plan fotos",
+         accounts="instagram @marca.ig\nhttps://www.facebook.com/marcafb/\ntiktok @marca.tk")
+    asked = []
+
+    def fake(platform, handles):
+        asked.append((platform, sorted(handles)))
+        return {"marca.ig": "https://scontent.cdninstagram.com/p.jpg"} if platform == "instagram" else {}
+    monkeypatch.setattr(A.viewcounter, "APIFY_TOKEN", "x")
+    monkeypatch.setattr(A.viewcounter, "fetch_avatars", fake)
+    monkeypatch.setattr(A, "keep_image", lambda obj, kind, url, size: setattr(obj, "avatar_ok", True) or True)
+    with A.app.app_context():
+        assert A.fill_avatars() == 1
+        assert sorted(asked) == [("facebook", ["marcafb"]), ("instagram", ["marca.ig"])]   # TikTok no: ya la trae
+        ig = A.CampaignAccount.query.filter_by(platform="instagram", handle="marca.ig").one()
+        assert ig.avatar_ok and ig.avatar_url.endswith("p.jpg")
+        asked.clear()
+        assert A.fill_avatars() == 0 and asked == []          # la de Facebook falló: no se repite hasta dentro de una semana
