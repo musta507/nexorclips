@@ -5024,3 +5024,7 @@ body.page-hub .page{padding-block:0;gap:0}
 
 /* Plan de distribución: página de Facebook aún sin conectar */
 .ds-off{color:#b54708}
+
+/* Plan de distribución: «Vídeos que cuentan» junto al título de Cuentas */
+.ds-accs .ov-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ds-back select{min-height:32px;padding:4px 30px 4px 12px;font-size:13px;border-radius:999px}

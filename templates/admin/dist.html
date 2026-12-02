@@ -22,7 +22,9 @@
 </div>
 
 <section class="card ds-accs">
-  <div class="ov-h"><h3>Cuentas</h3></div>
+  <div class="ov-h"><h3>Cuentas</h3>
+    <form method="post" class="ds-back" data-autosubmit><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="atras">
+      <select name="backfill" aria-label="Vídeos que cuentan">{% set cur = camp.backfill_days or 0 %}{% for d in backfills %}<option value="{{ d }}"{% if d == cur %} selected{% endif %}>{{ "Solo los nuevos" if not d else "También los de los " ~ d ~ " días de antes" }}</option>{% endfor %}</select></form></div>
   {% for r in sm.accounts %}{% set a = r.a %}
   <div class="ds-arow">
     <span class="ta-av">{% if a.avatar_url %}<img src="{{ url_for('account_photo', aid=a.id) }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-hide-broken>{% endif %}<span class="ta-ini">{{ a.handle[:1]|upper }}</span><span class="ta-pl">{{ icon(a.platform) }}</span></span>

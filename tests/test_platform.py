@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 DB = os.path.join(tempfile.mkdtemp(), "test.db")
 os.environ.setdefault("SEARCH_ENGINE", "apify")
 os.environ.update(DATABASE_URL=os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{DB}", ADMIN_EMAIL="admin@test.com", APIFY_TOKEN="test",
+                  AVATAR_DAY_MAX="0",
                   CRON_SECRET="cron-key", DEV_LOGIN="1", GOOGLE_CLIENT_ID="cid", GOOGLE_CLIENT_SECRET="sec",
                   SUPPORT_EMAIL="soporte@test.com", CLIPPER_WITHDRAW="1")      # los retiros de antes; los pagos por campaña, en su prueba
 os.environ.pop("RAILWAY_ENVIRONMENT", None)
@@ -2760,7 +2761,7 @@ def test_distribution_plan_auto_detect_and_hidden_from_clippers(monkeypatch):
             "views": 700, "likes": 5, "posted_at": datetime.utcnow() - timedelta(hours=2)}
     calls = []
 
-    def fake_fetch(p, hs, per=12):
+    def fake_fetch(p, hs, per=12, days=None):
         calls.append((p, list(hs)))
         return [vid] if p == "tiktok" else [reel] if p == "facebook" and hs == ["marcatres"] else []
     monkeypatch.setattr(A.viewcounter, "fetch_profile_videos", fake_fetch)
@@ -5096,6 +5097,7 @@ def test_instagram_and_facebook_profile_photos_are_fetched_once(monkeypatch):
     monkeypatch.setattr(A.viewcounter, "APIFY_TOKEN", "x")
     monkeypatch.setattr(A.viewcounter, "fetch_avatars", fake)
     monkeypatch.setattr(A, "keep_image", lambda obj, kind, url, size: setattr(obj, "avatar_ok", True) or True)
+    monkeypatch.setattr(A, "AVATAR_DAY_MAX", 30)
     with A.app.app_context():
         assert A.fill_avatars() == 1
         assert sorted(asked) == [("facebook", ["marcafb"]), ("instagram", ["marca.ig"])]   # TikTok no: ya la trae
@@ -5103,3 +5105,28 @@ def test_instagram_and_facebook_profile_photos_are_fetched_once(monkeypatch):
         assert ig.avatar_ok and ig.avatar_url.endswith("p.jpg")
         asked.clear()
         assert A.fill_avatars() == 0 and asked == []          # la de Facebook falló: no se repite hasta dentro de una semana
+
+
+def test_distribution_plan_can_count_videos_from_days_before(monkeypatch):
+    """«Vídeos que cuentan» de un plan (2 dic): además de los nuevos, los de N días antes de añadir cada cuenta."""
+    from datetime import datetime, timedelta
+    admin = client_for("admin@test.com")
+    post(admin, "/admin/distribucion", client="Marca B", name="Plan atrás", backfill="5", accounts="tiktok @marca.b")
+    with A.app.app_context():
+        camp = A.Campaign.query.filter_by(artist="Marca B").one()
+        did = camp.id
+        assert camp.backfill_days == 5
+    old = {"url": "https://www.tiktok.com/@marca.b/video/7300000000000000011", "vid": "7300000000000000011",
+           "author": "marca.b", "views": 300, "posted_at": datetime.utcnow() - timedelta(days=4)}
+    older = {"url": "https://www.tiktok.com/@marca.b/video/7300000000000000012", "vid": "7300000000000000012",
+             "author": "marca.b", "views": 100, "posted_at": datetime.utcnow() - timedelta(days=9)}
+    monkeypatch.setattr(A, "AUTO_PLATFORMS", ("tiktok", "instagram", "youtube"))
+    monkeypatch.setattr(A, "search_engine", lambda: "apify")
+    monkeypatch.setattr(A.viewcounter, "fetch_profile_videos", lambda p, hs, per=12, days=None: [old, older] if p == "tiktok" else [])
+    with A.app.app_context():
+        A.discover_clips()
+        assert [s.views for s in A.Submission.query.filter_by(campaign_id=did).all()] == [300]   # 4 días sí, 9 días no
+    post(admin, f"/admin/distribucion/{did}", act="atras", backfill="0")
+    with A.app.app_context():
+        assert A.db.session.get(A.Campaign, did).backfill_days == 0
+    assert "Solo los nuevos" in admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)

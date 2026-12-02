@@ -328,6 +328,7 @@ class Campaign(db.Model):
     cover_mime = db.Column(db.String(40), default="")
     cover_version = db.Column(db.Integer, default=0)       # 0 = sin imagen subida
     cover_tint = db.Column(db.String(200), default="")     # color de la tarjeta destacada, sacado de la portada
+    backfill_days = db.Column(db.Integer, default=0)       # plan de distribución: cuenta también los vídeos de N días antes de añadir la cuenta
     cover_lqip = db.Column(db.Text, default="")            # versión diminuta de la portada (se ve mientras carga la buena)
     cover_meta_v = db.Column(db.Integer, default=0)        # de qué versión de la portada son el color y la miniatura
     sound_url = db.Column(db.String(500), default="")
@@ -2991,7 +2992,11 @@ def discover_clips(now=None):
                 errors.append(f"{PLATFORMS[platform]}: tope diario de Apify alcanzado, {len(group) - i} cuentas sin mirar hoy")
                 break
             try:
-                items = viewcounter.fetch_profile_videos(platform, [a.handle for a in chunk])
+                back = max((a.campaign.backfill_days or 0) for a in chunk if a.campaign.status == DIST_STATUS) \
+                    if any(a.campaign.status == DIST_STATUS for a in chunk) else 0
+                items = (viewcounter.fetch_profile_videos(platform, [a.handle for a in chunk],
+                                                          days=max(viewcounter.FACEBOOK_REELS_DAYS, back + 2))
+                         if platform == "facebook" else viewcounter.fetch_profile_videos(platform, [a.handle for a in chunk]))
             except Exception as e:  # noqa: BLE001
                 errors.append(f"{PLATFORMS[platform]}: {e}")
                 log.warning("No se pudieron leer perfiles de %s: %s", platform, e)
@@ -3256,6 +3261,8 @@ def _ingest(platform, chunk, items, now, update_existing=False):
                 _api_fresh.add(old.id)
             continue
         since = (acc.decided_at or acc.created_at or now) - timedelta(hours=1)
+        if acc.campaign.status == DIST_STATUS and acc.campaign.backfill_days:
+            since -= timedelta(days=acc.campaign.backfill_days)   # plan: también los vídeos de los días de antes
         if not posted or posted < since:
             continue                                          # solo cuentan los vídeos publicados después de entrar
         if IgnoredClip.query.filter_by(video_key=key).first():
@@ -6792,6 +6799,7 @@ def set_staff_perms(user, keys):
 
 
 DIST_PLATFORMS = ("tiktok", "instagram", "youtube", "facebook")
+DIST_BACKFILL = (0, 3, 5, 7, 14, 30)       # «Vídeos de antes» de un plan: días antes de añadir cada cuenta que también cuentan
 
 
 def parse_dist_accounts(text_):
@@ -6857,8 +6865,10 @@ def admin_dists():
         if not client:
             flash("Escribe el nombre del cliente.", "error")
             return redirect(url_for("admin_dists"))
+        back = request.form.get("backfill", type=int) or 0
         camp = Campaign(song=name, artist=client, status=DIST_STATUS, budget=0, rate=0, kind="clipping",
-                        platforms=",".join(DIST_PLATFORMS), report_token=secrets.token_urlsafe(18))
+                        platforms=",".join(DIST_PLATFORMS), report_token=secrets.token_urlsafe(18),
+                        backfill_days=back if back in DIST_BACKFILL else 0)
         db.session.add(camp)
         db.session.flush()
         n = dist_add_accounts(camp, pairs)
@@ -6868,7 +6878,7 @@ def admin_dists():
         return redirect(url_for("admin_dist", did=camp.id))
     plans = (Campaign.query.filter_by(status=DIST_STATUS).options(selectinload(Campaign.submissions))
              .order_by(Campaign.created_at.desc()).all())
-    return render_template("admin/dists.html", plans=[(p, dist_summary(p)) for p in plans])
+    return render_template("admin/dists.html", plans=[(p, dist_summary(p)) for p in plans], backfills=DIST_BACKFILL)
 
 
 @app.route("/admin/distribucion/<int:did>", methods=["GET", "POST"])
@@ -6889,6 +6899,11 @@ def admin_dist(did):
                 abort(404)
             db.session.delete(acc)
             flash(f"@{acc.handle} quitada del plan. Sus vídeos ya contados se quedan.", "ok")
+        elif act == "atras":
+            back = request.form.get("backfill", type=int) or 0
+            camp.backfill_days = back if back in DIST_BACKFILL else 0
+            flash((f"Se contarán también los vídeos de los {camp.backfill_days} días antes de añadir cada cuenta. "
+                   "Aparecerán en la próxima lectura.") if camp.backfill_days else "Solo se contarán los vídeos nuevos.", "ok")
         elif act == "nombre":
             camp.song = " ".join((request.form.get("name") or "").split())[:200] or camp.song
             camp.artist = " ".join((request.form.get("client") or "").split())[:200] or camp.artist
@@ -6917,7 +6932,7 @@ def admin_dist(did):
     clips = sorted(camp.submissions, key=lambda s: s.posted_at or s.created_at, reverse=True)[:60]
     return render_template("admin/dist.html", camp=camp, sm=dist_summary(camp), an=campaign_analytics(camp), clips=clips,
                            aud=audience_for(list(camp.submissions)),
-                           report_url=report_url, dist=True)
+                           report_url=report_url, dist=True, backfills=DIST_BACKFILL)
 
 
 @app.route("/conectar/<platform>")

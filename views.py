@@ -450,7 +450,7 @@ def fetch_avatars(platform, handles):
 
 
 # ---------------------------------------------------------------- perfiles: vídeos nuevos de una cuenta
-def _profile_input(platform, handles, per):
+def _profile_input(platform, handles, per, days=None):
     if platform == "tiktok":
         return {"profiles": handles, "resultsPerPage": per, "shouldDownloadVideos": False,
                 "shouldDownloadCovers": False, "shouldDownloadSubtitles": False}
@@ -459,7 +459,7 @@ def _profile_input(platform, handles, per):
                 "resultsLimit": per, "addParentData": False}
     if platform == "facebook":
         return {"startUrls": [{"url": f"https://www.facebook.com/{h}"} for h in handles], "resultsLimit": per,
-                "onlyPostsNewerThan": f"{FACEBOOK_REELS_DAYS} days"}
+                "onlyPostsNewerThan": f"{days or FACEBOOK_REELS_DAYS} days"}
     return {"startUrls": [{"url": f"https://www.youtube.com/@{h}/shorts"} for h in handles], "maxResults": 0,
             "maxResultsShorts": per}
 
@@ -469,7 +469,7 @@ PROFILE_URL_KEYS = {"tiktok": ["webVideoUrl", "url"], "instagram": ["url", "inpu
 FB_ID_KEYS = ["videoId", "reelId", "video_id", "postId", "id"]
 
 
-def fetch_profile_videos(platform, handles, per=12):
+def fetch_profile_videos(platform, handles, per=12, days=None):
     """Los últimos vídeos publicados por esas cuentas, con sus cifras: [{url, vid, author, views, ..., posted_at}]."""
     if platform not in ("tiktok", "instagram", "youtube", "facebook"):
         return []
@@ -478,7 +478,7 @@ def fetch_profile_videos(platform, handles, per=12):
     if not handles:
         return []
     actor = FACEBOOK_REELS_ACTOR if platform == "facebook" else ACTORS[platform]
-    data = _apify(actor, _profile_input(platform, handles, per), "perfiles", platform, len(handles))
+    data = _apify(actor, _profile_input(platform, handles, per, days), "perfiles", platform, len(handles))
     out = []
     for item in data if isinstance(data, list) else []:
         if not isinstance(item, dict):
