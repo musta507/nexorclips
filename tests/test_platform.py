@@ -2095,7 +2095,7 @@ def test_earnings_grouped_by_campaign_and_review_lives_in_my_clips():
     assert "Por campaña" in page and "Neón" in page and "4,00" in page
     r = a.get("/ganancias?tab=pendiente")
     assert r.status_code == 302 and "/mis-clips" in r.headers["Location"]
-    assert "Visualizaciones por plataforma" in a.get("/mis-clips").get_data(as_text=True)
+    assert 'class="card ps"' in a.get("/mis-clips").get_data(as_text=True)
 
 
 def test_stats_video_required_blocks_approval_and_expires(monkeypatch):
@@ -2532,7 +2532,7 @@ def test_my_clips_panel_filters_and_series():
         assert len(an["series"]["labels"]) == 7 and an["series"]["cumulative"]["sent"][-1] == 2
         assert an["series"]["cumulative"]["views"][-1] == 9000 and an["by_platform"][0]["key"] == "tiktok"
     page = a.get("/mis-clips?dias=7&orden=vistas").get_data(as_text=True)
-    assert "Visualizaciones por plataforma" in page and "Cobrando" in page and "data-chart-smooth" in page
+    assert 'class="card ps"' in page and "Por plataforma" in page and "Cobrando" in page and "data-chart-smooth" in page
     sid = subs_id = None
     with A.app.app_context():
         sid = A.Submission.query.filter_by(status="aprobado").one().id
@@ -4908,7 +4908,7 @@ def test_mobile_compact_markup():
     page = admin.get(f"/admin/campana/{cid}/canales").get_data(as_text=True)
     assert "data-xb-fold" in page and '<aside class="xb-side"' in page          # con un canal abierto, la estructura va plegada
     page = admin.get(f"/admin/campana/{cid}").get_data(as_text=True)
-    assert 'class="an-nt"' in page
+    assert 'class="ps-n"' in page
     page = admin.get("/admin/errores").get_data(as_text=True)
     assert page.count("<!doctype") <= 1
 
@@ -4933,7 +4933,7 @@ def test_mobile_admin_harmony_markup():
     req = admin.get(f"/admin/campana/{cid}/solicitudes").get_data(as_text=True)
     assert '<details class="qh">' in req and 'class="qh-pop"' in req
     css = open(os.path.join(os.path.dirname(__file__), "..", "static", "style.css"), encoding="utf-8").read()
-    for s in (".an-plat-m", '[data-aud-show="1"]', ".qh-pop", '[data-chart-metric="shares"]{display:none}', ".v2-act{display:none}"[1:]):
+    for s in (".ps-bar", '[data-aud-show="1"]', ".qh-pop", '[data-chart-metric="shares"]{display:none}', ".v2-act{display:none}"[1:]):
         assert s in css, s
     tpl = open(os.path.join(os.path.dirname(__file__), "..", "templates", "_audience.html"), encoding="utf-8").read()
     assert "data-aud-tab" in tpl and "data-aud-show" in tpl

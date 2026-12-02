@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_plat_split.html" import plat_split %}
 {% from "_icons.html" import icon %}
 {% from "_clip.html" import clip_cover, clip_title with context %}
 {% block title %}Mis clips · {{ APP_NAME }}{% endblock %}
@@ -143,13 +144,7 @@
 <section class="mc mc-after">
 
   {% if an.by_platform %}
-  <div class="card mc-plat-list">
-    <span class="small muted">Visualizaciones por plataforma</span>
-    {% set totv = an.by_platform|map(attribute="views")|sum %}{# la barra es su parte del total y como mucho llega al 60 % de la línea (Mustapha no quiere barras casi llenas) #}
-    {% for p in an.by_platform %}
-    <div class="mc-prow p-{{ p.key }}"><span class="mc-pfill" style="width:{{ (p.views / totv * 60)|round(1) if totv else 0 }}%"></span><span class="mc-pname">{{ icon(p.key) }} {{ p.name }}</span><span class="mc-pnum"><span class="muted">{{ p.posts }} clip{{ 's' if p.posts != 1 }} ·</span> <b class="tnum">{{ p.views|short }}</b></span></div>
-    {% endfor %}
-  </div>
+  {{ plat_split(an.by_platform, "mc") }}
   {% endif %}
 </section>
 {% endblock %}

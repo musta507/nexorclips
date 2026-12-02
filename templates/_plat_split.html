@@ -1,0 +1,28 @@
+{# Reparto por plataforma (2 dic, Mustapha eligió la opción A «Barra partida», en grises y negro como el resto de la web):
+   una tarjeta con «Visualizaciones / Publicaciones», una barra dividida por redes y cada red con su % y su cifra.
+   Sustituye a las barras grises de las estadísticas de campaña, Distribución, el informe y Mis clips. #}
+{% from "_icons.html" import icon %}
+{% macro plat_split(rows, uid="ps", posts=True, title="Por plataforma") %}
+<div class="card ps">
+  <div class="ps-h"><span class="ps-t">{{ title }}</span>
+    {% if posts %}<nav class="seg ps-seg" data-tabs aria-label="Qué repartir"><a href="#{{ uid }}-v" data-tab="{{ uid }}-v" class="on">Visualizaciones</a><a href="#{{ uid }}-p" data-tab="{{ uid }}-p">Publicaciones</a></nav>{% endif %}</div>
+  {% for key, label, fmt in ([("views", "visualizaciones", "short"), ("posts", "publicaciones", "num")] if posts else [("views", "visualizaciones", "short")]) %}
+  {% set tot = rows|map(attribute=key)|sum %}
+  {% set sorted_rows = rows|sort(attribute=key, reverse=True) %}
+  <div class="ps-p" id="{{ uid }}-{{ key[0] }}"{% if not loop.first %} hidden{% endif %}>
+    <div class="ps-tot"><b class="tnum">{{ tot|short if fmt == "short" else tot|num }}</b> <span class="muted">{{ label }}</span></div>
+    <div class="ps-bar{% if not tot %} ps-empty{% endif %}" role="img" aria-label="Reparto de {{ label }} por red">
+      {% for r in sorted_rows %}{% if r[key] %}<i class="ps-c{{ loop.index0 }} ps-k-{{ r.key }}" style="flex:{{ r[key] }}"></i>{% endif %}{% endfor %}
+    </div>
+    <div class="ps-leg">
+      {% for r in sorted_rows %}{% set pct = (r[key] / tot * 100) if tot else 0 %}
+      <span class="ps-d ps-c{{ loop.index0 }} ps-k-{{ r.key }}"></span>
+      <span class="ps-n">{{ icon(r.key) }} {{ r.name }}</span>
+      <span class="ps-pct tnum">{{ ("<1" if 0 < pct < 1 else pct|round|int) }} %</span>
+      <b class="tnum ps-v">{{ r[key]|short if fmt == "short" else r[key]|num }}</b>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endmacro %}
