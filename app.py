@@ -6965,7 +6965,7 @@ def net_videos(tid):
     tok = db.session.get(ApiToken, tid)
     if not tok or tok.user_id != current_user.id:
         abort(404)
-    vids, aud, error = [], {}, ""
+    vids, aud, info, error = [], {}, {}, ""
     if tok.status != "ok":
         error = "Hay que volver a conectar esta cuenta."
     else:
@@ -6974,13 +6974,16 @@ def net_videos(tid):
             vids = sorted(official.videos(tok.platform, access, tok.handle, limit=6),
                           key=lambda v: v.get("posted_at") or datetime.min, reverse=True)[:6]
             aud = official.audience(tok.platform, access, ()).get("account") or {}
+            info = official.account_info(tok.platform, access)
         except official.ApiError as e:
             api_failed(tok, e)
             error = f"No hemos podido leer tu {official.LABELS[tok.platform]} ahora mismo. Prueba en un rato."
     countries = [(COUNTRIES.get(k, k), v) for k, v in list((aud.get("country") or {}).items())[:4]]
     gender = [({"female": "Mujeres", "male": "Hombres"}.get(k, "Otro"), v) for k, v in (aud.get("gender") or {}).items() if v]
     ages = [(k.replace("-", "–"), v) for k, v in (aud.get("age") or {}).items() if v]
-    return render_template("_net_videos.html", tok=tok, vids=vids, error=error, countries=countries, gender=gender, ages=ages,
+    if not (info.get("link") or "").startswith("https://"):
+        info["link"] = ""
+    return render_template("_net_videos.html", tok=tok, vids=vids, info=info, error=error, countries=countries, gender=gender, ages=ages,
                            label=official.LABELS[tok.platform])
 
 

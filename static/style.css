@@ -5012,3 +5012,12 @@ body.page-hub .page{padding-block:0;gap:0}
 .cadd-bare .cadd-go::before{display:none}
 .auto-ico.off{filter:grayscale(1);opacity:.6}
 .auto-note:has(.cadd[open]){align-items:flex-start}
+
+/* «Ver tus vídeos»: perfil y cifras de la cuenta (TikTok) */
+.netv-prof{display:flex;align-items:center;gap:12px;padding:10px 12px;margin:0 0 8px;border-radius:12px;background:var(--soft)}
+.netv-av{width:40px;height:40px;border-radius:999px;object-fit:cover;flex:none}
+.netv-pn{display:flex;flex-direction:column;min-width:0;flex:1}
+.netv-pn b,.netv-pn .small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.netv-ps{display:flex;gap:16px}
+.netv-ps>span{display:flex;flex-direction:column;align-items:flex-end}
+@media (max-width:640px){.netv-prof{flex-wrap:wrap}.netv-ps{width:100%;justify-content:space-between}.netv-ps>span{align-items:flex-start}}

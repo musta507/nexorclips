@@ -4,6 +4,18 @@
   <p class="small netv-err">{{ error }}</p>
   {% else %}
   <p class="small muted netv-src">Leído ahora de {{ label }} con su API oficial. Solo leemos: nunca publicamos ni cambiamos nada.</p>
+  {% if info %}
+  <div class="netv-prof">
+    {% if info.avatar %}<img class="netv-av" src="{{ info.avatar }}" alt="" referrerpolicy="no-referrer">{% endif %}
+    <span class="netv-pn"><b>{{ info.name or ("@" ~ info.handle) }}{% if info.verified %} <span class="small muted">· verificada</span>{% endif %}</b>
+      <span class="small muted">@{{ info.handle }}{% if info.link %} · <a href="{{ info.link }}" target="_blank" rel="noopener">Ver perfil</a>{% endif %}</span></span>
+    <span class="netv-ps">
+      <span><b class="tnum">{{ (info.followers or 0)|short }}</b><span class="small muted">seguidores</span></span>
+      <span><b class="tnum">{{ (info.likes or 0)|short }}</b><span class="small muted">me gusta</span></span>
+      <span><b class="tnum">{{ (info.videos or 0)|short }}</b><span class="small muted">vídeos</span></span>
+    </span>
+  </div>
+  {% endif %}
   {% if vids %}
   <div class="netv-list">
     {% for v in vids %}

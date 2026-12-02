@@ -210,6 +210,21 @@ def profile(platform, access):
     raise ApiError("Red no soportada")
 
 
+def account_info(platform, access):
+    """Perfil y cifras de la cuenta para «Ver tus vídeos» (por ahora TikTok: usa user.info.profile y user.info.stats)."""
+    if platform != "tiktok":
+        return {}
+    d = _check(requests.get("https://open.tiktokapis.com/v2/user/info/", params={
+        "fields": "open_id,username,display_name,avatar_url,profile_web_link,is_verified,"
+                  "follower_count,following_count,likes_count,video_count"},
+        headers={"Authorization": f"Bearer {access}"}, timeout=TIMEOUT), "TikTok")
+    u = (d.get("data") or {}).get("user") or {}
+    return {"handle": u.get("username", ""), "name": u.get("display_name", ""), "avatar": u.get("avatar_url", ""),
+            "link": u.get("profile_web_link", ""), "verified": bool(u.get("is_verified")),
+            "followers": u.get("follower_count"), "following": u.get("following_count"),
+            "likes": u.get("likes_count"), "videos": u.get("video_count")}
+
+
 # ---------------------------------------------------------------- 3) sus vídeos con cifras (sustituye a Apify)
 def videos(platform, access, handle="", limit=30):
     """Últimos vídeos de la cuenta con vistas, me gusta, comentarios, compartidos, portada y texto."""

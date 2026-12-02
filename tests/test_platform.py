@@ -4996,8 +4996,11 @@ def test_connected_account_shows_its_videos_and_audience(monkeypatch):
         A.db.session.add(t2)
         A.db.session.commit()
         tid2 = t2.id
+    monkeypatch.setattr(A.official, "account_info", lambda p, acc: {"handle": "mitk", "name": "Mi TikTok", "avatar": "",
+        "link": "https://www.tiktok.com/@mitk", "verified": False, "followers": 1500, "likes": 20000, "videos": 12})
     page = a.get(f"/cuenta/red/{tid2}/videos").get_data(as_text=True)
     assert "Mi short" in page and "Audiencia de la cuenta" not in page
+    assert "Mi TikTok" in page and "seguidores" in page and "https://www.tiktok.com/@mitk" in page
 
 
 def test_clip_by_link_and_automatic_upload_switch(monkeypatch):
