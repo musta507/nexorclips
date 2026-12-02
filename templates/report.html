@@ -23,12 +23,14 @@
 <section>
   <div class="section-head"><h2>Lo mejor de la campaña</h2><p class="muted">Los {{ best|length }} clips con más vistas.</p></div>
   <div class="best-grid">
-    {% for s, emb in best %}
+    {% for s, cov in best %}
     <figure class="card tight best">
-      {% if emb %}<div class="best-video no-print"><iframe src="{{ emb }}" title="Clip de @{{ s.author or PLATFORMS[s.platform] }}" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div>{% endif %}
+      <a class="best-cover" href="{{ s.url }}" target="_blank" rel="noopener" aria-label="Ver el clip de @{{ s.author or PLATFORMS[s.platform] }}">
+        {% if cov %}<img src="{{ cov }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-hide-broken>{% endif %}
+        <span class="best-play" aria-hidden="true">{{ icon("play") }}</span><span class="best-pl ps-k-{{ s.platform }}" aria-hidden="true">{{ icon(s.platform) }}</span></a>
       <figcaption><b>#{{ loop.index }} · {% if s.author %}@{{ s.author }}{% else %}{{ PLATFORMS[s.platform] }}{% endif %}</b>
         <span class="tnum">{{ s.views|num }} vistas{% if s.likes is not none %} · {{ s.likes|short }} me gusta{% endif %}</span>
-        <a class="link small" href="{{ s.url }}" target="_blank" rel="noopener">{{ s.url }}</a></figcaption>
+        </figcaption>
     </figure>
     {% endfor %}
   </div>

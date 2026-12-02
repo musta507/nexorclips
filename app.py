@@ -4909,7 +4909,7 @@ def report(token):
     for s in approved:
         by_platform[s.platform]["clips"] += 1
         by_platform[s.platform]["views"] += s.views or 0
-    best = [(s, viewcounter.embed_url(s.platform, s.url)) for s in approved[:3] if (s.views or 0) > 0]
+    best = [(s, public_clip_cover(s)) for s in approved[:3] if (s.views or 0) > 0]   # solo la portada (2 dic, Mustapha)
     resp = Response(render_template("report.html", camp=camp, st=st, top=approved[:20], by_platform=by_platform, best=best,
                                     creators=len({s.user_id for s in approved}), an=campaign_analytics(camp),
                                     dist=camp.status == DIST_STATUS, aud=audience_for(approved)))
@@ -11328,6 +11328,19 @@ def my_available():
 def pop_undo():
     """«Deshacer» del último borrado (canales): solo se enseña una vez, en el aviso flotante."""
     return session.pop("undo", None) if has_request_context() else None
+
+
+def public_clip_cover(s):
+    """Portada de un clip para páginas sin sesión (informe del creador): copia de Bunny, la de YouTube o la guardada."""
+    if s.video_guid and BUNNY_CDN_HOST and s.video_status == "listo":
+        return f"https://{BUNNY_CDN_HOST}/{s.video_guid}/thumbnail.jpg"
+    if s.platform == "youtube":
+        vid = (s.video_key or "").split(":", 1)[-1]
+        if vid:
+            return f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+    if s.thumb_ok:
+        return url_for("landing_cover", sid=s.id)
+    return cover_src(s.campaign, 720) or ""
 
 
 def clip_thumb(s):

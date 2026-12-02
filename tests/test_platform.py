@@ -1761,7 +1761,8 @@ def test_report_has_best_clips_and_print():
         sid, tok = s.id, get(A.Campaign, cid).report_token
     post(admin, f"/admin/envio/{sid}/aprobar")
     page = A.app.test_client().get(f"/informe/{tok}").get_data(as_text=True)
-    assert "Lo mejor de la campaña" in page and "data-print" in page and "tiktok.com/embed/v2/" in page
+    assert "Lo mejor de la campaña" in page and "data-print" in page and 'class="best-cover"' in page
+    assert "tiktok.com/embed/v2/" not in page                            # solo la portada, sin el reproductor de la red (2 dic)
 
 
 def test_campaign_hub_channels_for_members():
