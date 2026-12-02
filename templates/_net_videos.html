@@ -19,6 +19,7 @@
   {% else %}
   <p class="small muted">Aún no hay vídeos en esta cuenta.</p>
   {% endif %}
+  {% if tok.platform != "tiktok" %}{# la API de TikTok (Login Kit) no da audiencia: no se enseña la caja #}
   <div class="netv-aud">
     <b class="small">Audiencia de la cuenta</b>
     {% if countries or ages or gender %}
@@ -29,5 +30,6 @@
       <p class="small muted">Aún no hay datos de audiencia: {{ label }} los da cuando la cuenta tiene suficientes visitas.</p>
     {% endif %}
   </div>
+  {% endif %}
   {% endif %}
 </turbo-frame>

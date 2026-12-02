@@ -4989,6 +4989,15 @@ def test_connected_account_shows_its_videos_and_audience(monkeypatch):
     assert "España 70 %" in page and "Mujeres 55 %" in page and "18–24 60 %" in page
     b = client_for("b@test.com", verify=False)
     assert b.get(f"/cuenta/red/{tid}/videos").status_code == 404
+    with A.app.app_context():                                        # TikTok: su API no da audiencia, la caja no sale
+        u = A.User.query.filter_by(email="a@test.com").one()
+        t2 = A.ApiToken(user_id=u.id, platform="tiktok", ext_id="TT1", handle="mitk", status="ok",
+                        access_enc=A.enc("AT"), expires_at=datetime.utcnow() + timedelta(hours=2))
+        A.db.session.add(t2)
+        A.db.session.commit()
+        tid2 = t2.id
+    page = a.get(f"/cuenta/red/{tid2}/videos").get_data(as_text=True)
+    assert "Mi short" in page and "Audiencia de la cuenta" not in page
 
 
 def test_clip_by_link_and_automatic_upload_switch(monkeypatch):
