@@ -5034,3 +5034,7 @@ body.page-hub .page{padding-block:0;gap:0}
 .tq-aud{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .tq-aud input{min-height:32px}
 @media (max-width:760px){.tq-row{grid-template-columns:1fr}.tq-aud{justify-content:flex-start}}
+
+/* Plan de distribución: logo del cliente en lugar del icono */
+.ds-ico.ds-logo{overflow:hidden;background:var(--card);border:1px solid var(--line)}
+.ds-ico.ds-logo img{width:100%;height:100%;object-fit:cover;display:block}

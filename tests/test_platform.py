@@ -5176,3 +5176,46 @@ def test_tech_panel_per_campaign_backfill_and_demo_audience():
     assert a.post(f"/admin/campana/{did}/tecnico", data={"act": "atras", "backfill": "3"}).status_code in (302, 400, 403)
     with A.app.app_context():
         assert A.db.session.get(A.Campaign, did).backfill_days == 7
+
+
+def test_distribution_plan_logo():
+    """Logo del cliente en el plan de distribución (2 dic): sale en el plan, en la lista y en el informe; se quita."""
+    from PIL import Image
+    admin = client_for("admin@test.com")
+    post(admin, "/admin/distribucion", client="Logo SL", name="Plan logo", accounts="tiktok @logo.sl")
+    with A.app.app_context():
+        c = A.Campaign.query.filter_by(artist="Logo SL").one()
+        did, token = c.id, c.report_token
+    img = io.BytesIO(); Image.new("RGB", (400, 400), (20, 20, 20)).save(img, "PNG"); img.seek(0)
+    admin.post(f"/admin/distribucion/{did}", data={"_csrf": "t", "act": "logo", "logo": (img, "l.png", "image/png")},
+               content_type="multipart/form-data")
+    with A.app.app_context():
+        v = A.db.session.get(A.Campaign, did).cover_version
+        assert v
+    assert f"/portada/{did}?v={v}" in admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
+    assert f"/portada/{did}?v={v}" in admin.get("/admin/distribucion").get_data(as_text=True)
+    assert f"/portada/{did}?v={v}" in A.app.test_client().get(f"/informe/{token}").get_data(as_text=True)
+    post(admin, f"/admin/distribucion/{did}", act="logo", quitar="1")
+    with A.app.app_context():
+        assert not A.db.session.get(A.Campaign, did).cover_version
+
+
+def test_chart_puts_old_videos_on_their_publish_day():
+    """Gráfica (2 dic): un vídeo leído por primera vez días después de publicarse (vídeos de antes de un plan) suma sus
+    vistas en su día de publicación, no todas de golpe hoy; y la gráfica enseña como poco 7 días."""
+    from datetime import datetime, timedelta
+    admin = client_for("admin@test.com")
+    post(admin, "/admin/distribucion", client="Grafica SL", name="Plan g", accounts="tiktok @graf.sl")
+    now = datetime.utcnow()
+    with A.app.app_context():
+        c = A.Campaign.query.filter_by(artist="Grafica SL").one()
+        u = A.User.query.filter_by(email="admin@test.com").one()
+        for i, (days, views) in enumerate(((4, 1000), (2, 500))):
+            A.db.session.add(A.Submission(user_id=u.id, campaign_id=c.id, url=f"https://www.tiktok.com/@graf.sl/video/73000000000000001{i}",
+                                          platform="tiktok", video_key=f"tiktok:73000000000000001{i}", author="graf.sl",
+                                          status="aprobado", views=views, created_at=now, posted_at=now - timedelta(days=days)))
+        A.db.session.commit()
+        ser = A.campaign_analytics(c)["series"]
+        assert len(ser["labels"]) >= 7
+        cum = ser["cumulative"]["views"]
+        assert cum[-1] == 1500 and cum[-4] >= 1000 and cum[-6] == 0

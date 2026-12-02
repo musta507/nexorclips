@@ -22,7 +22,7 @@
 <div class="ds-grid">
   {% for p, sm in plans %}
   <a class="card ds-card" href="{{ url_for('admin_dist', did=p.id) }}">
-    <div class="ds-top"><span class="ds-ico">{{ icon("stack") }}</span><div><b>{{ p.artist }}</b><small class="muted">{{ p.song }}</small></div></div>
+    <div class="ds-top"><span class="ds-ico{% if p.cover_version %} ds-logo{% endif %}">{% if p.cover_version %}<img src="{{ cover_src(p, 160) }}" alt="" loading="lazy">{% else %}{{ icon("stack") }}{% endif %}</span><div><b>{{ p.artist }}</b><small class="muted">{{ p.song }}</small></div></div>
     <div class="ds-nums">
       <div><b class="tnum">{{ sm.n_accounts }}</b><small>cuentas</small></div>
       <div><b class="tnum">{{ sm.recent_clips }}</b><small>vídeos · 30 d</small></div>

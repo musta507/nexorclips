@@ -1869,7 +1869,7 @@ def campaign_analytics(camp, max_days=180):
     compartidos (se empezaron a guardar después), se estiman en proporción a sus vistas de ese momento.
     Solo se leen las columnas necesarias y cada lectura suma su diferencia en su día (no se recorre clip × día)."""
     subs = (db.session.query(Submission.id, Submission.created_at, Submission.platform, Submission.views,
-                             Submission.likes, Submission.comments, Submission.shares)
+                             Submission.likes, Submission.comments, Submission.shares, Submission.posted_at)
             .filter(Submission.campaign_id == camp.id, Submission.status == "aprobado").all())
     cur = {s.id: (s.views or 0, s.likes or 0, s.comments or 0, s.shares or 0) for s in subs}
     totals = {m: sum(v[k] for v in cur.values()) for k, m in enumerate(METRICS)}
@@ -1890,12 +1890,22 @@ def campaign_analytics(camp, max_days=180):
         return out
     now = datetime.utcnow()
     today = now.date()
-    start = max(min(s.created_at.date() for s in subs), today - timedelta(days=max_days - 1))
+    # Un clip que se lee por primera vez días después de publicarse (vídeos de antes en un plan, o enviado tarde): lo
+    # que ya tenía se pone en su día de publicación, no todo de golpe en el día de la primera lectura (2 dic, Fixcal).
+    posted = {s.id: s.posted_at for s in subs if s.posted_at and s.posted_at < s.created_at - timedelta(days=1)}
+    first_day = min(min(s.created_at.date(), posted[s.id].date() if s.id in posted else s.created_at.date()) for s in subs)
+    start = max(min(first_day, today - timedelta(days=6)), today - timedelta(days=max_days - 1))   # como poco 7 días
     n = (today - start).days + 1
     diff = [[0] * n for _ in METRICS]
     last = {s.id: [0, 0, 0, 0] for s in subs}
+    seen = set()
 
     def put(sid, when, vals):
+        if sid not in seen:
+            seen.add(sid)
+            p = posted.get(sid)
+            if p and p.date() < when.date():
+                when = p
         i = (when.date() - start).days
         if i >= n:                                   # una lectura «del futuro»: no entra en ningún día
             return
@@ -7003,6 +7013,26 @@ def admin_dist(did):
             camp.backfill_days = back if back in DIST_BACKFILL else 0
             flash((f"Se contarán también los vídeos de los {camp.backfill_days} días antes de añadir cada cuenta. "
                    "Aparecerán en la próxima lectura.") if camp.backfill_days else "Solo se contarán los vídeos nuevos.", "ok")
+        elif act == "logo":                               # logo del cliente: sale en el plan y en su informe
+            file = request.files.get("logo")
+            if request.form.get("quitar"):
+                camp.cover_data, camp.cover_version = None, 0
+                flash("Logo quitado.", "ok")
+            elif file and file.filename:
+                data = process_cover(file)
+                if not data:
+                    flash("El logo tiene que ser una imagen válida (JPG, PNG o WEBP).", "error")
+                    return redirect(url_for("admin_dist", did=did))
+                camp.cover_data, camp.cover_mime = data, "image/webp"
+                camp.cover_version = (camp.cover_version or 0) + 1
+                try:
+                    camp.cover_tint, camp.cover_lqip = _cover_meta(data)
+                    camp.cover_meta_v = camp.cover_version
+                except Exception:  # noqa: BLE001
+                    log.exception("No se pudo preparar la miniatura del logo")
+                flash("Logo guardado.", "ok")
+            else:
+                flash("Elige una imagen.", "error")
         elif act == "nombre":
             camp.song = " ".join((request.form.get("name") or "").split())[:200] or camp.song
             camp.artist = " ".join((request.form.get("client") or "").split())[:200] or camp.artist
