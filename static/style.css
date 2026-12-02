@@ -5025,6 +5025,12 @@ body.page-hub .page{padding-block:0;gap:0}
 /* Plan de distribución: página de Facebook aún sin conectar */
 .ds-off{color:#b54708}
 
-/* Plan de distribución: «Vídeos que cuentan» junto al título de Cuentas */
-.ds-accs .ov-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.ds-back select{min-height:32px;padding:4px 30px 4px 12px;font-size:13px;border-radius:999px}
+/* Panel técnico → Datos → «Por campaña» */
+.tq-list{display:flex;flex-direction:column}
+.tq-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.tq-n{display:flex;flex-direction:column;min-width:0}
+.tq-n b,.tq-n small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tq-row select{min-height:32px;font-size:13px}
+.tq-aud{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tq-aud input{min-height:32px}
+@media (max-width:760px){.tq-row{grid-template-columns:1fr}.tq-aud{justify-content:flex-start}}

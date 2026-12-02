@@ -15,9 +15,6 @@
     <div class="field"><label>Cuentas</label>
       <div class="rows-in" data-rows="acc"><textarea name="accounts" rows="6" aria-label="Cuentas" placeholder="tiktok @cuenta1&#10;instagram @cuenta2"></textarea></div>
       <span class="hint">Elige la red y escribe el @. Puedes añadir más luego. Las páginas de Facebook se leen con Apify (unos 3 $ por 1.000 reels).</span></div>
-    <div class="field"><label for="backfill">Vídeos que cuentan</label>
-      <select id="backfill" name="backfill">{% set cur = 0 %}{% for d in backfills %}<option value="{{ d }}"{% if d == cur %} selected{% endif %}>{{ "Solo los nuevos" if not d else "También los de los " ~ d ~ " días de antes" }}</option>{% endfor %}</select>
-      <span class="hint">Por defecto solo los que se publiquen desde que añades cada cuenta. Puedes incluir también los de unos días antes.</span></div>
     <button class="btn accent" style="align-self:flex-start">Crear plan</button>
   </form>
 </details>

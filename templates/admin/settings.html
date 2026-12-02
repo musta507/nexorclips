@@ -179,6 +179,28 @@
 </div>
 
 <div class="tp" id="datos" hidden>
+<div class="card tight" id="por-campana">
+  <h3>Por campaña</h3>
+  <p class="small muted" style="margin:6px 0 12px"><b>Vídeos que cuentan:</b> por defecto solo lo publicado desde que entra cada cuenta; puedes incluir los de unos días antes. En una campaña de pago esos vídeos también cobran. <b>Audiencia de demostración:</b> cifras inventadas (país principal España con el % que pongas) que salen siempre con la etiqueta «Datos de demostración», también en el informe del creador; la de verdad (API) la sustituye.</p>
+  {% if camp_tech %}
+  <div class="tq-list">
+    {% for r in camp_tech %}{% set c = r.c %}
+    <div class="tq-row">
+      <span class="tq-n"><b>{{ c.artist }}</b><small class="muted">{% if not (r.dist and c.song == "Plan de distribución") %}{{ c.song }} · {% endif %}{{ "Plan de distribución" if r.dist else ("Activa" if c.status == "activa" else "Pausada") }}</small></span>
+      <form method="post" action="{{ url_for('admin_camp_tech', cid=c.id) }}" data-autosubmit data-turbo="false"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="atras">
+        <select name="backfill" aria-label="Vídeos que cuentan de {{ c.artist }}">{% for d in backfills %}<option value="{{ d }}"{% if d == (c.backfill_days or 0) %} selected{% endif %}>{{ "Solo los nuevos" if not d else "También los de los " ~ d ~ " días de antes" }}</option>{% endfor %}</select></form>
+      <span class="tq-aud">
+        <form method="post" action="{{ url_for('admin_camp_tech', cid=c.id) }}" class="inline" style="gap:6px" data-turbo="false"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="aud_demo">
+          <input name="pct" type="number" min="1" max="99" step="1" value="89" aria-label="España %" style="width:72px"><span class="small muted">% España</span>
+          <button class="btn sm soft">{{ "Cambiar" if r.demo else "Poner audiencia" }}</button></form>
+        {% if r.demo %}<form method="post" action="{{ url_for('admin_camp_tech', cid=c.id) }}" data-turbo="false"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="aud_demo_off"><button class="btn sm red">Quitar</button></form>{% endif %}
+      </span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<p class="small muted">No hay campañas activas ni planes de distribución.</p>{% endif %}
+</div>
+
 <div class="card tight form-stack" id="legal">
   <h3>Datos del aviso legal</h3>
   <p class="small muted">En España la web tiene que decir quién es su titular. Salen en <a class="link" href="{{ url_for('legal_notice') }}" target="_blank">Aviso legal</a> y en la política de privacidad. Si es Felipe como autónomo, su nombre, su NIF y su domicilio fiscal.</p>

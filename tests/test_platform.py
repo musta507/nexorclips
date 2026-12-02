@@ -5129,7 +5129,7 @@ def test_distribution_plan_can_count_videos_from_days_before(monkeypatch):
     post(admin, f"/admin/distribucion/{did}", act="atras", backfill="0")
     with A.app.app_context():
         assert A.db.session.get(A.Campaign, did).backfill_days == 0
-    assert "Solo los nuevos" in admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
+    assert "Solo los nuevos" in admin.get("/admin/ajustes").get_data(as_text=True)
 
 
 def test_distribution_plan_demo_audience(monkeypatch):
@@ -5153,3 +5153,26 @@ def test_distribution_plan_demo_audience(monkeypatch):
     post(admin, f"/admin/distribucion/{did}", act="aud_demo_off")
     with A.app.app_context():
         assert A.audience_for(list(A.db.session.get(A.Campaign, did).submissions)) == {}
+
+
+def test_tech_panel_per_campaign_backfill_and_demo_audience():
+    """Panel técnico → Datos → «Por campaña» (2 dic): «Vídeos que cuentan» y audiencia de demostración para cualquier campaña."""
+    admin = client_for("admin@test.com")
+    post(admin, "/admin/distribucion", client="Plan Técnico", name="Plan T", accounts="instagram @plan.t")
+    with A.app.app_context():
+        did = A.Campaign.query.filter_by(artist="Plan Técnico").one().id
+    page = admin.get("/admin/ajustes").get_data(as_text=True)
+    assert "Por campaña" in page and "Plan Técnico" in page and f"/admin/campana/{did}/tecnico" in page
+    assert "Vídeos que cuentan" not in admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)   # ya no en el plan
+    post(admin, f"/admin/campana/{did}/tecnico", act="atras", backfill="7")
+    post(admin, f"/admin/campana/{did}/tecnico", act="aud_demo", pct="80")
+    with A.app.app_context():
+        camp = A.db.session.get(A.Campaign, did)
+        assert camp.backfill_days == 7 and A.camp_demo_audience_on(camp)
+    post(admin, f"/admin/campana/{did}/tecnico", act="aud_demo_off")
+    with A.app.app_context():
+        assert not A.camp_demo_audience_on(A.db.session.get(A.Campaign, did))
+    a = client_for("a@test.com")
+    assert a.post(f"/admin/campana/{did}/tecnico", data={"act": "atras", "backfill": "3"}).status_code in (302, 400, 403)
+    with A.app.app_context():
+        assert A.db.session.get(A.Campaign, did).backfill_days == 7

@@ -3002,8 +3002,7 @@ def discover_clips(now=None):
                 errors.append(f"{PLATFORMS[platform]}: tope diario de Apify alcanzado, {len(group) - i} cuentas sin mirar hoy")
                 break
             try:
-                back = max((a.campaign.backfill_days or 0) for a in chunk if a.campaign.status == DIST_STATUS) \
-                    if any(a.campaign.status == DIST_STATUS for a in chunk) else 0
+                back = max((a.campaign.backfill_days or 0) for a in chunk)
                 items = (viewcounter.fetch_profile_videos(platform, [a.handle for a in chunk],
                                                           days=max(viewcounter.FACEBOOK_REELS_DAYS, back + 2))
                          if platform == "facebook" else viewcounter.fetch_profile_videos(platform, [a.handle for a in chunk]))
@@ -3271,8 +3270,8 @@ def _ingest(platform, chunk, items, now, update_existing=False):
                 _api_fresh.add(old.id)
             continue
         since = (acc.decided_at or acc.created_at or now) - timedelta(hours=1)
-        if acc.campaign.status == DIST_STATUS and acc.campaign.backfill_days:
-            since -= timedelta(days=acc.campaign.backfill_days)   # plan: también los vídeos de los días de antes
+        if acc.campaign.backfill_days:
+            since -= timedelta(days=acc.campaign.backfill_days)   # «Vídeos que cuentan» (Panel técnico): también los de días antes
         if not posted or posted < since:
             continue                                          # solo cuentan los vídeos publicados después de entrar
         if IgnoredClip.query.filter_by(video_key=key).first():
@@ -6870,7 +6869,8 @@ DIST_DEMO_GENDER = {"male": 57.0, "female": 43.0}
 
 
 def dist_demo_audience(camp, main_pct=89.0, main="ES"):
-    """Audiencia de demostración de un plan (2 dic, pedido de Fixcal Asesores: 89 % España): una fila inventada por cuenta,
+    """Audiencia de demostración de un plan o una campaña (2 dic, pedido de Fixcal Asesores: 89 % España; se pone desde
+    Panel técnico → Datos → «Por campaña»): una fila inventada por cuenta,
     marcada como demo, así sale con la etiqueta «Datos de demostración». Si luego llega la de verdad (API), la sustituye."""
     main_pct = max(1.0, min(99.0, float(main_pct)))
     rest = 100 - main_pct
@@ -6890,6 +6890,56 @@ def dist_demo_audience(camp, main_pct=89.0, main="ES"):
 def dist_demo_audience_off(camp):
     for a in CampaignAccount.query.filter_by(campaign_id=camp.id).all():
         AudienceStat.query.filter_by(platform=a.platform, handle=a.handle, submission_id=None, demo=True).delete()
+
+
+def camp_demo_audience_on(camp):
+    """¿Tiene puesta la audiencia de demostración (alguna de sus cuentas)?"""
+    pairs = {(a.platform, a.handle) for a in CampaignAccount.query.filter_by(campaign_id=camp.id).all()}
+    if not pairs:
+        return False
+    rows = AudienceStat.query.filter(AudienceStat.submission_id.is_(None), AudienceStat.demo.is_(True),
+                                     AudienceStat.handle.in_([h for _p, h in pairs])).all()
+    return any((r.platform, r.handle) in pairs for r in rows)
+
+
+def tech_campaign_rows():
+    """Panel técnico → Datos → «Por campaña»: campañas activas, pausadas y planes de distribución."""
+    camps = (Campaign.query.filter(Campaign.status.in_(("activa", "pausada", DIST_STATUS)))
+             .order_by(Campaign.status != DIST_STATUS, Campaign.created_at.desc()).limit(60).all())
+    return [{"c": c, "dist": c.status == DIST_STATUS, "demo": camp_demo_audience_on(c)} for c in camps]
+
+
+@app.route("/admin/campana/<int:cid>/tecnico", methods=["POST"])
+@admin_required
+def admin_camp_tech(cid):
+    """Ajustes que solo toca el técnico por campaña: «Vídeos que cuentan» y audiencia de demostración."""
+    if not is_tech():
+        abort(403)
+    camp = db.session.get(Campaign, cid)
+    if not camp:
+        abort(404)
+    act = request.form.get("act", "")
+    name = f"«{camp.song}» · {camp.artist}"
+    if act == "atras":
+        back = request.form.get("backfill", type=int) or 0
+        camp.backfill_days = back if back in DIST_BACKFILL else 0
+        audit("campana_videos_antes", f"{name} · {camp.backfill_days} días")
+        flash((f"{name}: se cuentan también los vídeos de los {camp.backfill_days} días antes de entrar cada cuenta. "
+               "Aparecerán en la próxima lectura.") if camp.backfill_days else f"{name}: solo cuentan los vídeos nuevos.", "ok")
+    elif act == "aud_demo":
+        pct = request.form.get("pct", type=float) or 89.0
+        n = dist_demo_audience(camp, pct)
+        audit("campana_audiencia_demo", f"{name} · España {pct:g} %")
+        flash(f"{name}: audiencia de demostración puesta (España {pct:g} %, {n} cuentas). Sale con la etiqueta «Datos de demostración»."
+              if n else f"{name}: aún no tiene cuentas; añádelas y vuelve a ponerla.", "ok" if n else "error")
+    elif act == "aud_demo_off":
+        dist_demo_audience_off(camp)
+        audit("campana_audiencia_demo_quitada", name)
+        flash(f"{name}: audiencia de demostración quitada.", "ok")
+    else:
+        abort(400)
+    db.session.commit()
+    return redirect(url_for("admin_settings", _anchor="datos"))
 
 
 @app.route("/admin/distribucion", methods=["GET", "POST"])
@@ -8002,6 +8052,7 @@ def admin_settings(app_test=None):
                                         for u in User.query.filter_by(is_admin=True).order_by(User.name).limit(30)],
                            demo_skip=my_demo_skip(), my_demo_on=get_setting("my_demo_all") == "1",
                            notes=TechNote.query.order_by(TechNote.done, TechNote.created_at.desc()).limit(300).all(),
+                           camp_tech=tech_campaign_rows(), backfills=DIST_BACKFILL,
                            H=health_data())
 
 
