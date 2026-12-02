@@ -6736,7 +6736,7 @@ def set_staff_perms(user, keys):
                     f"Puedes entrar desde tu menú → «Panel del equipo». Tienes: {names}.", staff_home_url(user))
 
 
-DIST_PLATFORMS = ("tiktok", "instagram", "youtube")
+DIST_PLATFORMS = ("tiktok", "instagram", "youtube", "facebook")
 
 
 def parse_dist_accounts(text_):
@@ -6747,8 +6747,10 @@ def parse_dist_accounts(text_):
         if not line:
             continue
         low = line.lower()
-        plat = next((p for p in DIST_PLATFORMS if p in low or (p == "youtube" and "youtu" in low)), None)
-        handle = line.rstrip("/").split("/")[-1] if "/" in line else line.split()[-1]
+        plat = next((p for p in DIST_PLATFORMS if p in low or (p == "youtube" and "youtu" in low)
+                     or (p == "facebook" and ("fb.com" in low or "fb.watch" in low))), None)
+        m = re.search(r"profile\.php\?id=(\d+)", line)          # página de Facebook sin nombre: facebook.com/profile.php?id=…
+        handle = m.group(1) if m else (line.split("?")[0].rstrip("/").split("/")[-1] if "/" in line else line.split()[-1])
         handle = viewcounter.clean_handle(handle)
         if plat and handle and handle not in DIST_PLATFORMS and (plat, handle) not in out:
             out.append((plat, handle))
@@ -6779,7 +6781,10 @@ def dist_summary(camp, days=30):
         r["best"] = max(r["best"], s.views or 0)
         if s in recent:
             r["recent"] += 1
-    rows = [{"a": a_, **per.get((a_.platform, a_.handle.lower()), {"views": 0, "clips": 0, "recent": 0, "best": 0})} for a_ in accs]
+    rows = [{"a": a_, **per.get((a_.platform, a_.handle.lower()), {"views": 0, "clips": 0, "recent": 0, "best": 0}),
+             # Facebook solo se lee con la página conectada por la API oficial (no hay lectura con Apify ni yt-dlp)
+             "fb_off": a_.platform == "facebook" and not (api_mode() != "off" and api_token_for("facebook", a_.handle))}
+            for a_ in accs]
     return {"accounts": rows, "views": sum(s.views or 0 for s in subs), "clips": len(subs),
             "recent_views": sum(s.views or 0 for s in recent), "recent_clips": len(recent),
             "posting": sum(1 for r in rows if r["recent"]), "n_accounts": len(accs)}

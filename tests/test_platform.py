@@ -2743,12 +2743,13 @@ def test_distribution_plan_auto_detect_and_hidden_from_clippers(monkeypatch):
     from datetime import datetime, timedelta
     admin = client_for("admin@test.com")
     post(admin, "/admin/distribucion", client="Marca X", name="Plan diario",
-         accounts="tiktok @marca.uno\nhttps://www.instagram.com/marca.dos/\nnada")
+         accounts="tiktok @marca.uno\nhttps://www.instagram.com/marca.dos/\nnada\nhttps://www.facebook.com/marcatres/\nhttps://www.facebook.com/profile.php?id=10001")
     with A.app.app_context():
         camp = A.Campaign.query.filter_by(status=A.DIST_STATUS).one()
         did = camp.id
         accs = A.CampaignAccount.query.filter_by(campaign_id=did).all()
-        assert sorted((a.platform, a.handle) for a in accs) == [("instagram", "marca.dos"), ("tiktok", "marca.uno")]
+        assert sorted((a.platform, a.handle) for a in accs) == [("facebook", "10001"), ("facebook", "marcatres"),
+                                                                ("instagram", "marca.dos"), ("tiktok", "marca.uno")]
         for a in accs:
             a.decided_at = datetime.utcnow() - timedelta(days=2)
         A.db.session.commit()
@@ -2762,6 +2763,7 @@ def test_distribution_plan_auto_detect_and_hidden_from_clippers(monkeypatch):
         assert s.status == "aprobado" and float(s.earned or 0) == 0 and s.views == 5000
     page = admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
     assert "@marca.uno" in page and "Marca X" in page
+    assert "@marcatres" in page and "sin conectar" in page          # Facebook: se lee cuando la página está conectada
     assert "Marca X" in admin.get("/admin/distribucion").get_data(as_text=True)
     assert "Plan diario" not in admin.get("/admin/campanas").get_data(as_text=True)
     a = client_for("a@test.com")

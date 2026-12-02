@@ -2013,7 +2013,7 @@ document.addEventListener("turbo:before-cache", function () {
 // =============================================================== Listas cómodas en vez de «una por línea»
 // Cuentas: elegir la red y escribir el @ (si pegas un enlace de perfil, se queda solo la cuenta y se elige la red).
 // Preguntas: una casilla por pregunta. Por debajo se sigue mandando el mismo texto de siempre, línea a línea.
-var REDES = [["tiktok", "TikTok"], ["instagram", "Instagram"], ["youtube", "YouTube"]];
+var REDES = [["tiktok", "TikTok"], ["instagram", "Instagram"], ["youtube", "YouTube"], ["facebook", "Facebook"]];
 function listas() {
   document.querySelectorAll("[data-rows]").forEach(function (box) {
     if (box.dataset.ready) return;
@@ -2030,7 +2030,10 @@ function listas() {
       if (/tiktok\.com/.test(low)) sel.value = "tiktok";
       else if (/instagram\.com/.test(low)) sel.value = "instagram";
       else if (/youtu\.?be/.test(low)) sel.value = "youtube";
-      if (v.indexOf("/") > -1) v = v.replace(/[?#].*$/, "").replace(/\/+$/, "").split("/").pop();
+      else if (/facebook\.com|fb\.(com|watch)/.test(low)) sel.value = "facebook";
+      var fbId = v.match(/profile\.php\?id=(\d+)/);
+      if (fbId) v = fbId[1];
+      else if (v.indexOf("/") > -1) v = v.replace(/[?#].*$/, "").replace(/\/+$/, "").split("/").pop();
       return v.replace(/^@+/, "").replace(/\s+/g, "");
     }
     function guardar() {

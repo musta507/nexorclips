@@ -5021,3 +5021,6 @@ body.page-hub .page{padding-block:0;gap:0}
 .netv-ps{display:flex;gap:16px}
 .netv-ps>span{display:flex;flex-direction:column;align-items:flex-end}
 @media (max-width:640px){.netv-prof{flex-wrap:wrap}.netv-ps{width:100%;justify-content:space-between}.netv-ps>span{align-items:flex-start}}
+
+/* Plan de distribución: página de Facebook aún sin conectar */
+.ds-off{color:#b54708}
