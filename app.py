@@ -8061,8 +8061,14 @@ def admin_site_verify():
     return redirect(url_for("admin_settings", _anchor="apis"))
 
 
+# Archivos de verificación de TikTok fijos (además del que se guarda en el Panel técnico).
+TIKTOK_VERIFY_FIXED = {"VEEbIr4SflrzrQPTjuQO1ON8zVUi9Wt7": "tiktok-developers-site-verification=VEEbIr4SflrzrQPTjuQO1ON8zVUi9Wt7"}
+
+
 @app.route("/tiktok<code>.txt")
 def tiktok_verify_file(code):
+    if code in TIKTOK_VERIFY_FIXED:
+        return Response(TIKTOK_VERIFY_FIXED[code], mimetype="text/plain")
     v = site_verify()
     if not v.get("tiktok_file") or v["tiktok_file"] != "tiktok" + code:
         abort(404)

@@ -3325,6 +3325,8 @@ def test_domain_verification_for_api_reviews():
     r = A.app.test_client().get("/tiktokAbC12345.txt")
     assert r.status_code == 200 and r.get_data(as_text=True) == "tiktok-developers-site-verification=AbC12345"
     assert A.app.test_client().get("/tiktokOtro9999.txt").status_code == 404
+    r = A.app.test_client().get("/tiktokVEEbIr4SflrzrQPTjuQO1ON8zVUi9Wt7.txt")   # el de la app real, fijo
+    assert r.status_code == 200 and r.get_data(as_text=True) == "tiktok-developers-site-verification=VEEbIr4SflrzrQPTjuQO1ON8zVUi9Wt7"
     r = A.app.test_client().get("/google1a2b3c4d5e6f7a8b.html")
     assert r.status_code == 200 and r.get_data(as_text=True) == "google-site-verification: google1a2b3c4d5e6f7a8b.html"
     post(admin, "/admin/ajustes/verificacion", google='"><script>alert(1)</script>', meta="", tiktok_file="../../etc/passwd", tiktok_body="x")
