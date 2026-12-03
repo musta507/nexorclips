@@ -5133,7 +5133,7 @@ body.page-hub .page{padding-block:0;gap:0}
 .rg-list{display:flex;flex-direction:column;padding:8px;min-width:190px}
 .rg-list button{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 12px;border:0;background:none;border-radius:10px;font:14px var(--font);color:var(--muted);text-align:left;cursor:pointer;white-space:nowrap}
 .rg-list button:hover{background:var(--soft);color:var(--ink)}
-.rg-list button.on{background:var(--soft);color:var(--ink);font-weight:600}
+.rg-list button.on{background:var(--soft);color:var(--ink)}
 .rg-list button.on::after{content:"✓";color:var(--money-ink)}
 @media (max-width:640px){
   .an-chart-head .rg{position:relative;top:auto;right:auto;grid-column:1 / -1;grid-row:1;justify-self:start}
@@ -5147,3 +5147,11 @@ body.page-hub .page{padding-block:0;gap:0}
 :where(html[data-theme=dark]) .rg-btn{border:1px solid var(--line)}
 :where(html[data-theme=dark]) .rg-btn:hover{border-color:var(--muted)}
 :where(html[data-theme=dark]) .rg-d:disabled{color:var(--line)}
+
+/* Desplegables de toda la web (3 dic, Mustapha): las opciones sin marcar en gris y la marcada en negro, sin negrita
+   (el fondo gris y el ✓ ya dicen cuál es). */
+.dd-list li{color:var(--muted)}
+.dd-list li.hi,.dd-list li:hover,.dd-list li.on{color:var(--ink)}
+.dd-list li:hover{background:var(--soft)}
+.dd-list li.on{font-weight:400}
+.mc-bar .dd-list li.on,.mc-tools .dd-list li.on,.cr-search .dd-list li.on{font-weight:500}
