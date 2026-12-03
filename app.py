@@ -2236,18 +2236,21 @@ def apply_reading(sub, info, now):
                                     comments=sub.comments, shares=sub.shares, taken_at=now))
 
 
-def refresh_views():
-    """Pide a Apify las vistas de los clips recientes de campañas activas y reparte el dinero."""
+def refresh_views(only=None):
+    """Pide a Apify las vistas de los clips recientes de campañas activas y reparte el dinero.
+    `only`: una sola red («Actualizar» de esa red en el Panel técnico, 3 dic); por defecto, todas."""
     if not _refresh_lock.acquire():
         return "Ya hay una actualización en marcha."
     try:
         try:                                      # primero, los clips nuevos que haya en los perfiles de los clippers
-            discover_clips()
+            discover_clips(only=only)
         except Exception:  # noqa: BLE001
             db.session.rollback()
             log.exception("Fallo buscando clips nuevos en los perfiles")
         q = (Submission.query.join(Campaign)
              .filter(Campaign.status.in_(("activa", DIST_STATUS)), Submission.status != "rechazado"))
+        if only:
+            q = q.filter(Submission.platform == only)
         if REFRESH_DAYS > 0:
             q = q.filter(Submission.created_at >= datetime.utcnow() - timedelta(days=REFRESH_DAYS))
         # Con decenas de miles de clips no se cargan todos a la vez: primero solo sus números, luego por tandas
@@ -2629,11 +2632,11 @@ def clip_player(sub):
     return viewcounter.embed_url(sub.platform, sub.url), False
 
 
-def refresh_in_background():
+def refresh_in_background(only=None):
     def run():
         with app.app_context():
             try:
-                refresh_views()
+                refresh_views(only=only)
             except Exception:  # noqa: BLE001
                 pass
     threading.Thread(target=run, daemon=True).start()
@@ -2936,7 +2939,7 @@ def ytdlp_stats_on():
     return get_setting("ytdlp_stats", "on") != "off"
 
 
-def discover_clips(now=None):
+def discover_clips(now=None, only=None):
     """Mira el perfil de cada cuenta aceptada en una campaña activa y añade solos los vídeos nuevos.
     Cada cuenta es de una sola campaña, así que todo lo que publica después de entrar es un clip de esa campaña.
     Orden: API oficial si la cuenta está conectada; si no, yt-dlp (gratis, varias cuentas a la vez); si falla, Apify
@@ -2948,7 +2951,7 @@ def discover_clips(now=None):
                     CampaignAccount.platform.in_(AUTO_PLATFORMS + ("facebook",))).all())
     # Facebook: con la página conectada, por la API oficial; si no, con Apify (lector de reels), salvo en «Solo APIs»
     accs = [a for a in accs if not is_fake(a) and (a.campaign.status == DIST_STATUS
-            or (not a.campaign.exhausted and a.platform in a.campaign.platform_list))]
+            or (not a.campaign.exhausted and a.platform in a.campaign.platform_list)) and (not only or a.platform == only)]
     # quien apagó la «subida automática» solo suma los clips que añade por enlace (las vistas de esos se siguen leyendo)
     manual = {uid for (uid,) in db.session.query(User.id).filter(User.clips_manual.is_(True))}
     accs = [a for a in accs if a.campaign.status == DIST_STATUS or a.user_id not in manual]
@@ -10059,8 +10062,12 @@ def appeal_clip(sid):
 @app.route("/admin/actualizar-visitas", methods=["POST"])
 @admin_required
 def admin_refresh():
-    refresh_in_background()
-    flash("Actualizando vistas en segundo plano. Recarga en unos minutos.", "ok")
+    only = request.form.get("red") or None
+    if only and only not in PLATFORMS:
+        abort(400)
+    refresh_in_background(only)
+    flash(f"Actualizando {PLATFORMS[only]} en segundo plano. Recarga en unos minutos." if only
+          else "Actualizando vistas en segundo plano. Recarga en unos minutos.", "ok")
     return redirect(url_for("admin_settings", _anchor="lectura"))
 
 

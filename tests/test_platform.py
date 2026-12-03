@@ -5269,3 +5269,23 @@ def test_facebook_reels_real_apify_format(monkeypatch):
     assert out[0]["posted_at"].year == 2024
     assert V.info_by_id("facebook", [item])["3292750537522330"]["views"] == 32000     # y la lectura diaria del reel
     assert V._to_int("32K") == 32000 and V._to_int("1,2M") == 1200000 and V._to_int("12.345") == 12345
+
+
+def test_refresh_only_one_network(monkeypatch):
+    """Panel técnico (3 dic): «Actualizar» de una sola red lee solo los perfiles y clips de esa red."""
+    seen = []
+    monkeypatch.setattr(A, "refresh_in_background", lambda only=None: seen.append(only))
+    admin = client_for("admin@test.com")
+    page = admin.get("/admin/ajustes").get_data(as_text=True)
+    assert 'name="red" value="facebook"' in page and 'name="red" value="tiktok"' in page
+    post(admin, "/admin/actualizar-visitas", red="facebook")
+    post(admin, "/admin/actualizar-visitas")
+    assert seen == ["facebook", None]
+    asked = []
+    monkeypatch.setattr(A, "AUTO_PLATFORMS", ("tiktok", "instagram", "youtube"))
+    monkeypatch.setattr(A, "search_engine", lambda: "apify")
+    monkeypatch.setattr(A.viewcounter, "fetch_profile_videos", lambda p, hs, per=12, days=None: asked.append(p) or [])
+    post(admin, "/admin/distribucion", client="Solo FB", name="P", accounts="tiktok @solo.tt\nfacebook @solo.fb")
+    with A.app.app_context():
+        A.discover_clips(only="facebook")
+    assert asked and set(asked) == {"facebook"}

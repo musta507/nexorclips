@@ -50,6 +50,12 @@
     <a class="btn soft" href="{{ url_for('admin_probe') }}">Probar Apify con un enlace</a>
     <a class="btn soft" href="{{ url_for('admin_probe_covers') }}">Probar portadas y fotos</a>
   </div>
+  <div class="rf-nets">
+    <span class="small muted">Solo una red:</span>
+    {% for key in ("tiktok", "instagram", "youtube", "facebook") %}
+    <form method="post" action="{{ url_for('admin_refresh') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="red" value="{{ key }}"><button class="btn sm soft rf-net"><i class="ds-pd ps-k-{{ key }}"></i>{{ icon(key) }} {{ PLATFORMS[key].split(" ")[0] }}</button></form>
+    {% endfor %}
+  </div>
 </div>
 
 <div class="card tight form-stack">
