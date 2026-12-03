@@ -5150,7 +5150,7 @@ def test_distribution_plan_demo_audience(monkeypatch):
         aud = A.audience_for(list(A.db.session.get(A.Campaign, did).submissions))
         assert aud["demo"] is True and aud["country"]["ES"] == 89.0
     page = admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
-    assert "Datos de demostración" in page
+    assert "Estimación" in page and "Datos de demostración" not in page
     post(admin, f"/admin/distribucion/{did}", act="aud_demo_off")
     with A.app.app_context():
         assert A.audience_for(list(A.db.session.get(A.Campaign, did).submissions)) == {}
