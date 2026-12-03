@@ -5250,3 +5250,22 @@ def test_probe_facebook_page_reels(monkeypatch):
     admin = client_for("admin@test.com")
     page = post(admin, "/admin/probar-apify", url="https://www.facebook.com/fixcal.asesores/")
     assert "reels de esta página" in page.get_data(as_text=True)
+
+
+def test_facebook_reels_real_apify_format(monkeypatch):
+    """3 dic: Facebook no contaba vistas. El lector de reels de Apify da el enlace en «shareable_url»/«topLevelReelUrl»,
+    el número en «video.id» y las vistas en «playCountRounded»: ahora se entienden (ejemplo de su documentación)."""
+    V = A.viewcounter
+    item = {"facebookUrl": "https://www.facebook.com/9GAGCute", "inputUrl": "https://www.facebook.com/9GAGCute",
+            "topLevelUrl": "https://facebook.com/100077223652881/posts/540800875170696/",
+            "topLevelReelUrl": "https://facebook.com/reel/3292750537522330/", "text": "You're safe here buddy",
+            "time": "2024-09-16T03:12:46.000Z", "playCountRounded": 32000, "play_count_reduced": "32K",
+            "post_id": "540800875170696", "creation_time": 1726456366,
+            "shareable_url": "https://www.facebook.com/reel/3292750537522330", "video": {"id": "3292750537522330"}}
+    monkeypatch.setattr(V, "APIFY_TOKEN", "x")
+    monkeypatch.setattr(V, "_apify", lambda *a, **k: [item])
+    out = V.fetch_profile_videos("facebook", ["9GAGCute"])
+    assert len(out) == 1 and out[0]["vid"] == "3292750537522330" and out[0]["views"] == 32000
+    assert out[0]["posted_at"].year == 2024
+    assert V.info_by_id("facebook", [item])["3292750537522330"]["views"] == 32000     # y la lectura diaria del reel
+    assert V._to_int("32K") == 32000 and V._to_int("1,2M") == 1200000 and V._to_int("12.345") == 12345

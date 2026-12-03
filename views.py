@@ -128,9 +128,16 @@ def _to_int(v):
         return None
     if isinstance(v, (int, float)):
         return int(v)
-    s = str(v).strip().replace(",", "").replace(" ", "")
+    s = str(v).strip().replace(",", ".").replace(" ", "").upper()
+    mult = 1
+    if s[-1:] in ("K", "M"):                         # «32K», «1,2M» (Facebook da a veces la cifra así)
+        mult, s = (1000 if s[-1] == "K" else 1000000), s[:-1]
+    elif s.count(".") == 1 and len(s.split(".")[1]) == 3:
+        s = s.replace(".", "")                        # «1.234» como separador de miles
+    else:
+        s = s.replace(".", "") if s.count(".") > 1 else s
     try:
-        return int(float(s))
+        return int(float(s) * mult)
     except ValueError:
         return None
 
@@ -149,20 +156,21 @@ VIEW_KEYS = {
     "tiktok": ["playCount", "plays", "viewCount", "stats.playCount"],
     "instagram": ["videoPlayCount", "videoViewCount", "playCount", "viewCount"],
     "youtube": ["viewCount", "views"],
-    "facebook": ["viewsCount", "videoViewCount", "playCount", "play_count", "plays", "views", "video_view_count",
-                 "playsCount", "videoPlayCount"],
+    "facebook": ["viewsCount", "videoViewCount", "playCount", "playCountRounded", "play_count", "plays", "views",
+                 "video_view_count", "playsCount", "videoPlayCount", "play_count_reduced"],
 }
 LIKE_KEYS = {
     "tiktok": ["diggCount", "likes", "stats.diggCount"],
     "instagram": ["likesCount", "likes"],
     "youtube": ["likes", "likeCount"],
-    "facebook": ["likes", "likesCount", "reactionsCount", "reactions", "reaction_count", "likeCount"],
+    "facebook": ["likes", "likesCount", "reactionsCount", "reactions", "reaction_count", "likeCount",
+                 "reactionCount", "feedback.reaction_count.count"],
 }
 COMMENT_KEYS = {
     "tiktok": ["commentCount", "comments", "stats.commentCount"],
     "instagram": ["commentsCount", "comments"],
     "youtube": ["commentsCount", "commentCount", "comments"],
-    "facebook": ["comments", "commentsCount", "commentCount", "comment_count"],
+    "facebook": ["comments", "commentsCount", "commentCount", "comment_count", "feedback.comment_count.total_count"],
 }
 SHARE_KEYS = {
     "tiktok": ["shareCount", "shares", "stats.shareCount"],
@@ -226,7 +234,9 @@ def _ids_from_item(item):
     for k in ("id", "shortCode", "shortcode", "videoId"):
         if item.get(k):
             ids.add(str(item[k]))
-    for k in ("webVideoUrl", "url", "inputUrl", "postUrl", "submittedVideoUrl"):
+    if isinstance(item.get("video"), dict) and item["video"].get("id"):     # reels de Facebook
+        ids.add(str(item["video"]["id"]))
+    for k in ("webVideoUrl", "url", "inputUrl", "postUrl", "submittedVideoUrl", "shareable_url", "topLevelReelUrl"):
         if item.get(k):
             vid = video_id(str(item[k]))
             if vid:
@@ -294,7 +304,10 @@ def fetch_items(platform, urls):
         raise RuntimeError("Falta APIFY_TOKEN en las variables de entorno.")
     if not urls:
         return []
-    return _apify(ACTORS[platform], _build_input(platform, urls), "vistas", platform, len(urls))
+    actor = ACTORS[platform]
+    if platform == "facebook" and not os.environ.get("APIFY_ACTOR_FACEBOOK"):
+        actor = FACEBOOK_REELS_ACTOR                  # el lector de reels también acepta enlaces de reels sueltos
+    return _apify(actor, _build_input(platform, urls), "vistas", platform, len(urls))
 
 
 def info_by_id(platform, items):
@@ -507,8 +520,9 @@ def _profile_input(platform, handles, per, days=None):
 
 
 PROFILE_URL_KEYS = {"tiktok": ["webVideoUrl", "url"], "instagram": ["url", "inputUrl"], "youtube": ["url"],
-                    "facebook": ["url", "postUrl", "reelUrl", "shareUrl", "link", "permalink", "topLevelUrl"]}
-FB_ID_KEYS = ["videoId", "reelId", "video_id", "postId", "id"]
+                    "facebook": ["shareable_url", "topLevelReelUrl", "url", "postUrl", "reelUrl", "shareUrl", "link",
+                                 "permalink", "topLevelUrl"]}
+FB_ID_KEYS = ["video.id", "videoId", "reelId", "video_id", "postId", "post_id", "id"]   # 3 dic: el lector da «video.id»
 
 
 def fetch_profile_videos(platform, handles, per=12, days=None):
