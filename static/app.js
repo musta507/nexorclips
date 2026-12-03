@@ -397,6 +397,83 @@ document.addEventListener("click", function (e) {      // paso «Únete al Whats
   if (a) setTimeout(function () { location.reload(); }, 1200);
 });
 
+// =============================================================== selector de fechas de la gráfica (como Content Rewards, 3 dic)
+// Calendario a la izquierda y periodos a la derecha. Por defecto «Últimos 30 días»: si la campaña tiene menos, empieza
+// donde empiezan sus datos. `cambio(i0, i1)` recibe las posiciones (en labels) del primer y último día elegidos.
+var MESES_L = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+var RANGOS = { 7: "Últimos 7 días", 14: "Últimos 14 días", 30: "Últimos 30 días", 90: "Últimos 3 meses", 180: "Últimos 6 meses", 0: "Todo el tiempo" };
+function selectorFechas(rg, labels, cambio) {
+  var btn = rg.querySelector(".rg-btn"), pop = rg.querySelector(".rg-pop"), grid = rg.querySelector("[data-cal-grid]"),
+      title = rg.querySelector("[data-cal-title]"), prev = rg.querySelector("[data-cal-prev]"), next = rg.querySelector("[data-cal-next]");
+  var n = labels.length, first = labels[0], last = labels[n - 1], sel = null, pick = null, mes = last.slice(0, 7);
+  var ms = function (d) { return Date.parse(d + "T00:00:00Z"); };
+  var mas = function (d, k) { return new Date(ms(d) + k * 864e5).toISOString().slice(0, 10); };
+  var pos = function (d) { return Math.round((ms(d) - ms(first)) / 864e5); };
+  function periodo(dias) { var f = dias ? mas(last, 1 - dias) : first; return { from: f < first ? first : f, to: last, days: dias }; }
+  function lista() {
+    rg.querySelectorAll("[data-days]").forEach(function (b) {
+      var d = b.getAttribute("data-days"), on = d === "custom" ? sel.days === null : sel.days === +d;
+      b.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false");
+    });
+  }
+  function cal() {
+    var y = +mes.slice(0, 4), m = +mes.slice(5, 7) - 1, dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    var off = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7, filas = Math.ceil((off + dim) / 7);
+    title.textContent = MESES_L[m].charAt(0).toUpperCase() + MESES_L[m].slice(1) + " " + y;
+    prev.disabled = mes <= first.slice(0, 7); next.disabled = mes >= last.slice(0, 7);
+    var a = pick || sel.from, b = pick || sel.to, d = mas(mes + "-01", -off), h = "";
+    ["L", "M", "X", "J", "V", "S", "D"].forEach(function (w) { h += '<span class="rg-wd">' + w + "</span>"; });
+    for (var i = 0; i < filas * 7; i++, d = mas(d, 1)) {
+      var c = "rg-d", fuera = d < first || d > last;
+      if (d.slice(0, 7) !== mes) c += " rg-o";
+      if (d >= a && d <= b) c += " rg-in" + (d === a ? " rg-a" : "") + (d === b ? " rg-b" : "");
+      h += '<button type="button" class="' + c + '" data-day="' + d + '"' + (fuera ? " disabled" : "") + ' aria-label="' + fechaCorta(d) + '"><span>' + parseInt(d.slice(8), 10) + "</span></button>";
+    }
+    grid.innerHTML = h;
+  }
+  function aplicar(s, avisar) {
+    sel = s; pick = null; mes = s.to.slice(0, 7);
+    btn.querySelector("span").textContent = s.days === null ? (s.from === s.to ? fechaCorta(s.from) : fechaCorta(s.from) + " – " + fechaCorta(s.to)) : RANGOS[s.days];
+    lista(); cal();
+    if (avisar !== false) cambio(Math.max(0, pos(s.from)), Math.min(n - 1, pos(s.to)));
+  }
+  function abrir() {
+    document.querySelectorAll(".rg.open").forEach(function (o) { if (o !== rg && o.rgCerrar) o.rgCerrar(); });
+    pick = null; mes = sel.to.slice(0, 7); cal(); pop.hidden = false; rg.classList.add("open"); btn.setAttribute("aria-expanded", "true");
+    pop.style.left = ""; pop.style.width = "";
+    if (window.innerWidth < 640) {                         // móvil: de lado a lado de la pantalla
+      var r = rg.getBoundingClientRect(); pop.style.left = (16 - r.left) + "px"; pop.style.width = (window.innerWidth - 32) + "px";
+    }
+  }
+  function cerrar() { pop.hidden = true; rg.classList.remove("open", "rg-custom"); btn.setAttribute("aria-expanded", "false"); }
+  rg.rgCerrar = cerrar;
+  btn.addEventListener("click", function () { pop.hidden ? abrir() : cerrar(); });
+  prev.addEventListener("click", function () { mes = mas(mes + "-01", -1).slice(0, 7); cal(); });
+  next.addEventListener("click", function () { mes = mas(mes + "-01", 32).slice(0, 7); cal(); });
+  pop.addEventListener("click", function (e) {
+    var p = e.target.closest("[data-days]"), d = e.target.closest("[data-day]");
+    if (p) {
+      if (p.getAttribute("data-days") === "custom") {      // marca la opción y espera a que toque dos días
+        rg.classList.add("rg-custom"); pick = null;
+        rg.querySelectorAll("[data-days]").forEach(function (b) { b.classList.toggle("on", b === p); b.setAttribute("aria-checked", b === p ? "true" : "false"); });
+        return;
+      }
+      aplicar(periodo(+p.getAttribute("data-days"))); cerrar(); btn.focus();
+    } else if (d && !d.disabled) {
+      var v = d.getAttribute("data-day");
+      if (!pick) { pick = v; cal(); return; }            // primer clic: el día de inicio
+      aplicar({ from: v < pick ? v : pick, to: v < pick ? pick : v, days: null }); cerrar(); btn.focus();
+    }
+  });
+  rg.addEventListener("keydown", function (e) { if (e.key === "Escape" && !pop.hidden) { cerrar(); btn.focus(); } });
+  document.addEventListener("click", function fuera(e) {
+    if (!rg.isConnected) { document.removeEventListener("click", fuera); return; }
+    if (!pop.hidden && e.composedPath().indexOf(rg) < 0) cerrar();   // (el día tocado ya no está: el calendario se repinta)
+  });
+  aplicar(periodo(30), false);
+  return [Math.max(0, pos(sel.from)), n - 1];
+}
+
 function graficas() {
   document.querySelectorAll("[data-chart]").forEach(function (box) {
     if (box.dataset.ready) return;
@@ -405,6 +482,11 @@ function graficas() {
     box.dataset.ready = "1";
     var data = JSON.parse(src.textContent), state = { mode: box.getAttribute("data-chart-mode-start") || "cumulative", metric: box.getAttribute("data-chart-start") || "views" };
     var suave = box.hasAttribute("data-chart-smooth");        // Mis clips: también el diario va en línea suave
+    var rg = box.querySelector("[data-range]");
+    if (rg && data.series.labels.length) state.r = selectorFechas(rg, data.series.labels, function (i0, i1) {
+      state.r = [i0, i1];
+      var go = draw(true); requestAnimationFrame(function () { requestAnimationFrame(go); });
+    });
     var NS = "http://www.w3.org/2000/svg";
     function el(tag, attrs, parent) {
       var e = document.createElementNS(NS, tag);
@@ -415,7 +497,8 @@ function graficas() {
     var uid = "an" + Math.random().toString(36).slice(2, 8), transicion = null, geo = null;
     var calma = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     function draw(anim, morph) {                           // anim: devuelve la animación de entrada · morph: viene de otra métrica
-      var labels = data.series.labels, vals = data.series[state.mode][state.metric];
+      var todo = data.series[state.mode][state.metric], r0 = state.r ? state.r[0] : 0, r1 = state.r ? state.r[1] : todo.length - 1;
+      var labels = data.series.labels.slice(r0, r1 + 1), vals = todo.slice(r0, r1 + 1);   // el periodo elegido
       var W = plot.clientWidth || 600, H = W < 560 ? 220 : 300, L = 44, R = 12, T = 12, B = 30;
       var iw = W - L - R, ih = H - T - B, n = vals.length, eje = ejeY(Math.max.apply(null, vals.concat([0]))), max = eje.top;
       var x = function (i) { return L + (n > 1 ? i / (n - 1) : 0.5) * iw; };
@@ -521,7 +604,9 @@ function graficas() {
       function leave() { box.classList.remove("an-hover"); shown = false; cur = -1; }
       svg.addEventListener("mousemove", move); svg.addEventListener("touchmove", move, { passive: true });
       svg.addEventListener("mouseleave", leave); svg.addEventListener("touchend", leave);
-      var tot = data.totals[state.metric] || 0;
+      var tot = data.totals[state.metric] || 0;              // el número de arriba es lo que enseña la gráfica en ese periodo
+      if (state.r && state.mode === "daily" && (r0 > 0 || r1 < todo.length - 1)) tot = vals.reduce(function (a, b) { return a + b; }, 0);
+      else if (state.r && state.mode !== "daily" && r1 < todo.length - 1) tot = vals[vals.length - 1] || 0;
       box.querySelector("[data-chart-total]").textContent = suave && ["earned", "spent", "paid"].indexOf(state.metric) < 0 && tot >= 10000 ? corto(tot) : cifra(state.metric, tot);
       box.setAttribute("data-metric", state.metric);
       box.querySelector("[data-chart-label]").textContent = METRICA[state.metric];

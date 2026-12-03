@@ -20,6 +20,20 @@
   <div class="card an-chart" data-chart>
     <div class="an-chart-head">
       <div class="an-total"><b class="tnum" data-chart-total>{{ an.totals.views|num }}</b> <span data-chart-label>Visualizaciones</span></div>
+      {% if an.series %}<div class="rg" data-range>
+        <button type="button" class="rg-btn" data-ico="cal" aria-haspopup="dialog" aria-expanded="false" aria-label="Periodo"><span>Últimos 30 días</span></button>
+        <div class="rg-pop" role="dialog" aria-label="Elegir periodo" hidden>
+          <div class="rg-cal">
+            <div class="rg-mh"><button type="button" data-cal-prev aria-label="Mes anterior">‹</button><b data-cal-title></b><button type="button" data-cal-next aria-label="Mes siguiente">›</button></div>
+            <div class="rg-grid" data-cal-grid></div>
+          </div>
+          <div class="rg-list" role="radiogroup" aria-label="Periodo">
+            {% for d, label in [(7, "Últimos 7 días"), (14, "Últimos 14 días"), (30, "Últimos 30 días"), (90, "Últimos 3 meses"), (180, "Últimos 6 meses"), ("custom", "Rango personalizado"), (0, "Todo el tiempo")] %}
+            <button type="button" role="radio" data-days="{{ d }}">{{ label }}</button>
+            {% endfor %}
+          </div>
+        </div>
+      </div>{% endif %}
       <div class="an-toggles">
         <div class="an-tg mc-sub" role="group" aria-label="Métrica">
           <button type="button" data-chart-metric="views" class="on"><span class="lbl-l">Visualizaciones</span><span class="lbl-s">Vistas</span></button>

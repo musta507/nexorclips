@@ -5098,3 +5098,52 @@ body.page-hub .page{padding-block:0;gap:0}
 .rf-net{gap:6px}
 .rf-net svg{width:14px;height:14px}
 .rf-net .ds-pd{margin-right:0}
+
+/* Selector de fechas de la gráfica (3 dic, como Content Rewards): botón con calendario arriba a la derecha;
+   al abrirlo, el calendario a la izquierda y los periodos a la derecha. */
+.an-chart{position:relative}
+.an-chart-head .rg{position:absolute;top:22px;right:22px}
+.rg{display:inline-block}
+.rg-btn{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px 0 14px;background:var(--card);border:1px solid #e3e4e8;border-radius:999px;box-shadow:var(--sh-1);font:500 14px var(--font);color:var(--ink);cursor:pointer;white-space:nowrap}
+.rg-btn::before{content:"";width:15px;height:15px;flex:none;background:var(--ico) center/15px no-repeat}
+.rg-btn::after{content:"";width:14px;height:14px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%238a8b93%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%209l6%206%206-6%22/%3E%3C/svg%3E") center/14px no-repeat;transition:transform .15s}
+.rg-btn:hover{border-color:#d4d5db}
+.rg.open .rg-btn,.rg-btn:focus-visible{outline:none;border-color:var(--ink)}
+.rg.open .rg-btn::after{transform:rotate(180deg)}
+.rg-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:45;display:flex;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh-3);overflow:hidden}
+.rg-pop[hidden]{display:none}
+.rg-cal{padding:14px 14px 12px;width:292px;border-right:1px solid var(--line)}
+.rg-mh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.rg-mh b{font-size:14px;font-weight:600}
+.rg-mh button{width:30px;height:30px;border:0;background:none;border-radius:8px;font-size:20px;line-height:1;color:var(--muted);cursor:pointer}
+.rg-mh button:hover:not(:disabled){background:var(--soft);color:var(--ink)}
+.rg-mh button:disabled{opacity:.3;cursor:default}
+.rg-grid{display:grid;grid-template-columns:repeat(7,1fr);row-gap:4px}
+.rg-wd{text-align:center;font-size:11px;font-weight:600;color:var(--muted);padding:4px 0 6px}
+.rg-d{height:36px;border:0;background:none;padding:0;cursor:pointer;font:500 13px var(--font);color:var(--ink);display:flex;align-items:center;justify-content:center}
+.rg-d span{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:50%;transition:background .12s}
+@media (hover:hover){.rg-d:hover:not(:disabled):not(.rg-a):not(.rg-b) span{background:var(--soft)}}
+.rg-d.rg-o{color:var(--muted)}
+.rg-d:disabled{color:#c4c5cc;cursor:default}
+.rg-d.rg-in{background:var(--soft)}
+.rg-grid .rg-d.rg-in:nth-child(7n+1),.rg-d.rg-a{border-radius:999px 0 0 999px}
+.rg-grid .rg-d.rg-in:nth-child(7n),.rg-d.rg-b{border-radius:0 999px 999px 0}
+.rg-d.rg-a.rg-b,.rg-grid .rg-d.rg-a:nth-child(7n),.rg-grid .rg-d.rg-b:nth-child(7n+1){border-radius:999px}
+.rg-grid .rg-d.rg-a span,.rg-grid .rg-d.rg-b span{background:var(--ink);color:var(--card);font-weight:600}
+.rg-list{display:flex;flex-direction:column;padding:8px;min-width:190px}
+.rg-list button{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 12px;border:0;background:none;border-radius:10px;font:14px var(--font);color:var(--muted);text-align:left;cursor:pointer;white-space:nowrap}
+.rg-list button:hover{background:var(--soft);color:var(--ink)}
+.rg-list button.on{background:var(--soft);color:var(--ink);font-weight:600}
+.rg-list button.on::after{content:"✓";color:var(--money-ink)}
+@media (max-width:640px){
+  .an-chart-head .rg{position:relative;top:auto;right:auto;grid-column:1 / -1;grid-row:1;justify-self:start}
+  .an-chart-head .an-tg.mc-sub{grid-row:2}
+  .an-chart-head .an-total,.an-chart-head .an-tg:not(.mc-sub){grid-row:3}
+  .rg-pop{flex-direction:column-reverse;right:auto}
+  .rg-cal{width:auto;border-right:0;border-top:1px solid var(--line);display:none}
+  .rg.rg-custom .rg-cal{display:block}
+  .rg-list{min-width:0}
+}
+:where(html[data-theme=dark]) .rg-btn{border:1px solid var(--line)}
+:where(html[data-theme=dark]) .rg-btn:hover{border-color:var(--muted)}
+:where(html[data-theme=dark]) .rg-d:disabled{color:var(--line)}

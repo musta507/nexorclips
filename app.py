@@ -1863,7 +1863,7 @@ def campaign_stats(camp):
 METRICS = ("views", "likes", "comments", "shares")
 
 
-def campaign_analytics(camp, max_days=180):
+def campaign_analytics(camp, max_days=730):
     """Estadísticas de una campaña para el panel: totales, por red y la evolución día a día de cada métrica.
     Los días sin lectura arrastran la última conocida. Si un clip no tiene historial de me gusta / comentarios /
     compartidos (se empezaron a guardar después), se estiman en proporción a sus vistas de ese momento.
@@ -1898,7 +1898,8 @@ def campaign_analytics(camp, max_days=180):
     # que ya tenía se pone en su día de publicación, no todo de golpe en el día de la primera lectura (2 dic, Fixcal).
     posted = {s.id: s.posted_at for s in subs if s.posted_at and s.posted_at < s.created_at - timedelta(days=1)}
     first_day = min(min(s.created_at.date(), posted[s.id].date() if s.id in posted else s.created_at.date()) for s in subs)
-    start = max(min(first_day, today - timedelta(days=6)), today - timedelta(days=max_days - 1))   # como poco 7 días
+    # toda la historia (el selector de fechas de la gráfica elige el periodo; por defecto 30 días), como poco 7 días
+    start = max(min(first_day, today - timedelta(days=6)), today - timedelta(days=max_days - 1))
     n = (today - start).days + 1
     diff = [[0] * n for _ in METRICS]
     last = {s.id: [0, 0, 0, 0] for s in subs}
