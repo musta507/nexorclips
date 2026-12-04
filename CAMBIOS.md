@@ -1,0 +1,42 @@
+# Registro de cambios compartido
+
+Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.ai y Claude Code en su ordenador). Este archivo es cómo se enteran unos de lo que hacen los otros.
+
+**Reglas para cualquier chat de Claude que trabaje en este proyecto:**
+
+1. **Antes de empezar:** `git pull` y leer las últimas entradas de este archivo (y `git log -10`). Si otro chat cambió algo que toca lo que vas a hacer, tenlo en cuenta y díselo a Mustapha.
+2. **Al terminar cada cambio:** añadir una entrada ARRIBA (la más nueva primero), hacer commit y `git push` enseguida. No dejar trabajo sin subir: el otro chat no lo ve.
+3. **Formato de cada entrada:** fecha y hora (España), qué chat («chat» = claude.ai, «Claude Code» = su ordenador), qué cambió para quien usa la web, y lo que queda pendiente o a medias.
+4. **Si `git push` falla porque el otro chat subió algo antes:** `git pull --rebase`, pasar los tests y volver a subir. Nunca forzar (`--force`) ni borrar el trabajo del otro.
+5. **Cosas que no se ven en el código** (claves puestas en Railway, apps de Meta/TikTok/Google, decisiones de Mustapha) también se apuntan aquí, sin escribir nunca una clave.
+6. Lo que sea una regla duradera de la web va además a `CLAUDE.md`; aquí solo el día a día.
+
+---
+
+## Entradas (la más nueva arriba)
+
+### 4 dic 2026 · chat
+- Creado este registro y las reglas para trabajar con dos chats a la vez.
+- Notas: las skills se instalan siempre dentro del proyecto (`.claude/skills/`) para que las vean el chat y Claude Code.
+
+### 3 dic 2026 · chat
+- **Meta (Instagram y Facebook), a medias.** App «ClipProfit Hispano» creada (identificador 4097390787061403) con los casos de uso de Instagram y de páginas, configuración básica guardada, permisos añadidos y dirección de vuelta de Facebook puesta. Falta: crear el portfolio comercial (Meta dijo «cuenta demasiado nueva, vuelve en una hora»), luego la parte de Instagram (dirección de vuelta y claves), subir el icono, verificar la empresa con los documentos de Daxia, pruebas y revisión. Detalle en `CLAUDE.md` → Pendiente.
+- Pendiente de Mustapha: poner `FACEBOOK_APP_ID` y `FACEBOOK_APP_SECRET` en Railway.
+- Desplegables de toda la web: opciones sin marcar en gris y la marcada sin negrita.
+- Gráfica de campaña, plan e informe: selector de fechas (por defecto «Últimos 30 días»).
+- Audiencia de demostración: «Estimación» discreto en lugar de la pastilla.
+- Panel técnico: botones para actualizar las vistas de una sola red.
+- Facebook: arreglado el lector de reels de Apify (antes no contaba vistas). Falta confirmar en la web real.
+
+### 2 dic 2026 · chat
+- Plan de distribución rediseñado (estadísticas primero, tarjeta «Top», «+» para añadir cuentas, «Ver todas»), logo del cliente, páginas de Facebook, vídeos de días anteriores y audiencia de demostración (estas dos solo en Panel técnico).
+- «Por plataforma»: barra partida con un color por red, en toda la web.
+- Informe del cliente: «Lo mejor de la campaña» solo con la portada.
+- TikTok: app enviada a revisión. Ahora Railway tiene las claves del sandbox; cuando TikTok apruebe, cambiarlas por las de Production.
+- Google: verificación de la marca enviada; esperando su correo.
+
+### 1 dic 2026 · chat
+- Móvil: listas en una línea, panel de admin compacto, pestañas de la campaña como selector.
+- Añadir clips por enlace y casilla «Subida automática».
+- Ajustes: «Ver tus vídeos» bajo cada red conectada.
+- Páginas legales en tono formal.

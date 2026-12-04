@@ -3,6 +3,10 @@
 Plataforma de clipping (pago por vistas) que Mustapha desarrolla para un cliente, Felipe.
 Repositorio `musta507/nexorclips`, rama `main`. Cada push a `main` se despliega solo en Railway.
 
+## Varios chats a la vez (leer primero)
+
+Mustapha trabaja esta web con más de un chat de Claude a la vez (el chat de claude.ai y Claude Code en su ordenador). Los chats no se ven entre sí: lo único compartido es este repositorio. Por eso, en cada chat: **`git pull` antes de empezar y leer `CAMBIOS.md`**; al terminar cada cambio, **entrada nueva arriba en `CAMBIOS.md`, commit y `git push` enseguida**. Si el push falla, `git pull --rebase`, tests y volver a subir; nunca `--force`. Las reglas completas están al principio de `CAMBIOS.md`.
+
 ## Cómo trabajar con Mustapha
 
 - Responde en español, corto y sin jerga. No programa: explica qué cambia para quien usa la web, no cómo está hecho.
