@@ -130,6 +130,7 @@ TEST_DATABASE_URL=postgresql://... python -m pytest tests -q   # los mismos en P
 - `design-audit` (Bencium, licencia MIT): revisa la web pantalla a pantalla y propone un plan por fases (crítico, refinamiento, pulido) sin tocar el funcionamiento. Sus «DESIGN_SYSTEM», «APP_FLOW» y demás documentos son, aquí, este `CLAUDE.md`. Presenta el plan y espera el visto bueno, como ya pide Mustapha.
 - `web-design-guidelines` (Vercel): repasa un archivo contra las reglas de interfaz de Vercel (accesibilidad, foco, textos de botones, formularios) y da los fallos por archivo y línea. Necesita poder abrir la web de las reglas.
 - Lo que le gusta a Mustapha (sección de arriba) manda sobre lo que diga cualquier skill.
+- Dónde instalar una skill (4 dic, Mustapha trabaja a la vez en Claude Code y en el chat de claude.ai y quiere las mismas skills en los dos): siempre dentro del repositorio, en `.claude/skills/<nombre>/SKILL.md`, y subirla con un commit. Así la cargan Claude Code (web, escritorio y terminal) y el chat. Nunca solo en `~/.claude/skills/` del ordenador: ahí no llega a las sesiones en la nube ni al chat. Un plugin de un marketplace que deba servir en la nube se declara en `.claude/settings.json` del repositorio (`extraKnownMarketplaces` y `enabledPlugins`), no solo en los ajustes del usuario.
 
 ## Pendiente
 
