@@ -3136,6 +3136,35 @@ def _known_vids(acc):
     return {k.split(":", 1)[1] for (k,) in rows if k and ":" in k}
 
 
+def ytdlp_test_rows(platform, handle, items, secs):
+    """Prueba de yt-dlp del Panel técnico (5 dic, Mustapha: «testear si da bien las visitas»): por cada vídeo,
+    las cifras que trae yt-dlp y, si la web ya tiene ese clip, las vistas que tiene guardadas (de Apify o de la API)
+    para compararlas. No gasta nada. Filas compactas (van en la sesión):
+    [url, fecha, vistas yt, me gusta yt, comentarios yt, vistas guardadas, hace cuánto se leyeron]."""
+    keys = {f"{platform}:{it['vid']}": it for it in items}
+    saved = {s.video_key: s for s in Submission.query.filter(Submission.video_key.in_(list(keys)))} if keys else {}
+    now = datetime.utcnow()
+    rows, with_views, compared, close = [], 0, 0, 0
+    for k, it in keys.items():
+        sub = saved.get(k)
+        yv = it.get("yt_views")
+        sv = sub.views if sub is not None and sub.views_updated_at else None
+        ago = ""
+        if sv is not None:
+            h = int((now - sub.views_updated_at).total_seconds() // 3600)
+            ago = f"hace {h} h" if h < 48 else f"hace {h // 24} días"
+        if yv is not None:
+            with_views += 1
+            if sv is not None:
+                compared += 1
+                if sv == 0 or abs(yv - sv) <= max(50, sv * 0.1) or yv >= sv:   # igual o más (las vistas solo suben)
+                    close += 1
+        rows.append([it["url"], it["posted_at"].strftime("%d/%m/%Y") if it.get("posted_at") else "—",
+                     yv, it.get("likes"), it.get("comments"), sv, ago])
+    return {"handle": handle, "platform": platform, "secs": secs, "rows": rows,
+            "with_views": with_views, "compared": compared, "close": close}
+
+
 def ytdlp_note(ok, err=""):
     """Lleva la cuenta de los fallos de yt-dlp de hoy (para el aviso del panel técnico)."""
     day = _local().strftime("%Y-%m-%d")
@@ -8173,10 +8202,7 @@ def admin_search(accion):
             t0 = time.time()
             try:
                 items = viewcounter.ytdlp_profile_videos(platform, handle)
-                session["ytdlp_test"] = {"handle": handle, "platform": platform, "secs": round(time.time() - t0, 1),
-                                         "items": [[it["url"], (it["posted_at"].strftime("%d/%m/%Y %H:%M") if it.get("posted_at") else "—")
-                                                    + (f" · {it['yt_views']:,} vistas".replace(",", ".") if it.get("yt_views") is not None else " · sin cifras")]
-                                                   for it in items]}
+                session["ytdlp_test"] = ytdlp_test_rows(platform, handle, items, round(time.time() - t0, 1))
                 flash(f"yt-dlp encontró {len(items)} vídeos de @{handle} en {round(time.time() - t0, 1)} s.", "ok")
             except Exception as e:  # noqa: BLE001
                 session["ytdlp_test"] = {"handle": handle, "platform": platform, "error": str(e)[:400]}

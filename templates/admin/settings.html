@@ -81,8 +81,20 @@
     <button class="btn sm soft">Probar yt-dlp con una cuenta</button></form>
   {% if search.test %}<div class="small" style="display:grid;gap:3px">
     {% if search.test.error %}<span style="color:var(--red-ink)"><b>@{{ search.test.handle }}:</b> {{ search.test.error }}</span>
-    {% else %}<b>@{{ search.test.handle }} · {{ search.test['items']|length }} vídeos en {{ search.test.secs }} s</b>
-      {% for u, d in search.test['items'] %}<span>{{ d }} · <a class="link" href="{{ u }}" target="_blank" rel="noopener">{{ u }}</a></span>{% endfor %}{% endif %}
+    {% elif search.test.rows is defined %}{% set t = search.test %}
+      <b>@{{ t.handle }} · {{ t.rows|length }} vídeos en {{ t.secs }} s · {{ t.with_views }} de {{ t.rows|length }} traen visitas</b>
+      {% if t.with_views == 0 and t.rows %}<span style="color:var(--red-ink)">yt-dlp no trae las visitas de esta cuenta: esas lecturas las hará Apify.</span>
+      {% elif t.compared %}<span{% if t.close < t.compared %} style="color:var(--red-ink)"{% endif %}>Comparado con lo que la web ya tenía guardado: {{ t.close }} de {{ t.compared }} cuadran (igual, algo más o menos de un 10 % de diferencia).</span>
+      {% else %}<span class="muted">Ninguno de estos vídeos está aún en la web, así que no hay con qué comparar. Prueba con una cuenta de un clipper que ya tenga clips leídos.</span>{% endif %}
+      <table class="ytt"><thead><tr><th>Vídeo</th><th class="r">Vistas yt-dlp</th><th class="r">Me gusta</th><th class="r">Coment.</th><th class="r">Guardadas en la web</th></tr></thead><tbody>
+      {% for u, d, yv, lk, cm, sv, ago in t.rows %}<tr>
+        <td><a class="link" href="{{ u }}" target="_blank" rel="noopener">{{ d }}</a></td>
+        <td class="r tnum">{{ yv|num if yv is not none else "—" }}</td>
+        <td class="r tnum">{{ lk|num if lk is not none else "—" }}</td>
+        <td class="r tnum">{{ cm|num if cm is not none else "—" }}</td>
+        <td class="r tnum">{% if sv is not none %}{{ sv|num }} <span class="muted">{{ ago }}</span>{% else %}<span class="muted">no está</span>{% endif %}</td>
+      </tr>{% endfor %}</tbody></table>
+    {% endif %}
   </div>{% endif %}
 
   <div class="inline" style="flex-wrap:wrap;gap:8px;align-items:center">

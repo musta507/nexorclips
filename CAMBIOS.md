@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 5 dic 2026, 01:00 · chat
+- **Panel técnico → Vistas y clips → «Probar yt-dlp con una cuenta»:** ahora enseña una tabla con las vistas, me gusta y comentarios que trae yt-dlp de cada vídeo, cuántos vídeos traen visitas y, si la web ya tenía ese clip, sus vistas guardadas (de Apify o de la API) para compararlas («N de M cuadran»). No gasta Apify. Pendiente: que Mustapha lo pruebe en la web real con una cuenta de TikTok y una de YouTube.
+- Meta: la cuenta de desarrollador se bloqueó por «actividad inusual» y Mustapha la confirmó; ya vuelve a entrar. Decidido: a partir de ahora en Meta los clics los hace Mustapha (Claude solo mira y guía) y pocos cambios al día. La cuenta de Facebook se llama «Felipe Sánchez»: si Meta pide documento, tiene que coincidir.
+
 ### 4 dic 2026, 12:35 · Claude Code
 - **Taste y Playwright, instalados** en el proyecto (Mustapha: «mete todas las que hay en la imagen»). Taste, como plugin (`.claude/settings.json`); Playwright, como servidor MCP (`.mcp.json`): la primera vez, Claude Code pide permiso para usarlo. La web no cambia.
 - **En marcha:** repaso de diseño de Mis clips con estas skills, en una copia local. No se publica nada hasta que Mustapha elija. Mejor no tocar Mis clips en el otro chat mientras tanto.

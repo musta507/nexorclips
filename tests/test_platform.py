@@ -5322,3 +5322,27 @@ def test_refresh_only_one_network(monkeypatch):
     with A.app.app_context():
         A.discover_clips(only="facebook")
     assert asked and set(asked) == {"facebook"}
+
+
+def test_ytdlp_probe_compares_views_with_saved(monkeypatch):
+    """Probar yt-dlp (5 dic, Mustapha: «testear si da bien las visitas»): enseña las vistas de cada vídeo y las compara
+    con las que la web ya tenía guardadas de ese clip, sin gastar Apify."""
+    camp_id = make_campaign(budget=500)
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    admin = client_for("admin@test.com")
+    with A.app.app_context():
+        uid = A.User.query.filter_by(email="admin@test.com").one().id
+        A.db.session.add(A.Submission(user_id=uid, campaign_id=camp_id, url="https://www.tiktok.com/@prueba/video/111",
+                                      platform="tiktok", video_key="tiktok:111", views=10000,
+                                      views_updated_at=datetime.utcnow() - timedelta(hours=5)))
+        A.db.session.commit()
+    vids = [{"url": "https://www.tiktok.com/@prueba/video/111", "vid": "111", "posted_at": datetime(2026, 12, 1),
+             "yt_views": 10400, "likes": 300, "comments": 12},
+            {"url": "https://www.tiktok.com/@prueba/video/222", "vid": "222", "posted_at": datetime(2026, 12, 2),
+             "yt_views": 800, "likes": None, "comments": None}]
+    monkeypatch.setattr(A.viewcounter, "ytdlp_available", lambda: True)
+    monkeypatch.setattr(A.viewcounter, "ytdlp_profile_videos", lambda p, h, per=12, known=(): [dict(v) for v in vids])
+    page = post(admin, "/admin/busqueda/probar", platform="tiktok", handle="@prueba").get_data(as_text=True)
+    assert "2 de 2 traen visitas" in page
+    assert "1 de 1 cuadran" in page
+    assert "10.400" in page and "10.000" in page and "hace 5 h" in page and "no está" in page

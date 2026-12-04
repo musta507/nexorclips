@@ -5161,3 +5161,9 @@ body.page-hub .page{padding-block:0;gap:0}
 .dd-list li:hover{background:var(--soft)}
 .dd-list li.on{font-weight:400}
 .mc-bar .dd-list li.on,.mc-tools .dd-list li.on,.cr-search .dd-list li.on{font-weight:500}
+
+/* Prueba de yt-dlp del Panel técnico (5 dic): tabla compacta de cifras */
+.ytt{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px}
+.ytt th,.ytt td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.ytt th{color:var(--muted);font-weight:500}
+.ytt .r{text-align:right}
