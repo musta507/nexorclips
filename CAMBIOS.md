@@ -16,6 +16,8 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 ## Entradas (la más nueva arriba)
 
 ### 4 dic 2026 · chat
+- Mustapha instaló Claude Code en su ordenador (Windows, carpeta `Documents\nexorclips`). Los dos chats pueden cambiar código: seguir las reglas de arriba.
+- `HISTORIAL-CHAT.md`: copia de la conversación del chat de claude.ai (resumen hasta el 3 dic y mensajes desde el 3 dic), con correos y claves tapados. Solo contexto: mandan `CLAUDE.md` y este archivo.
 - Creado este registro y las reglas para trabajar con dos chats a la vez.
 - Notas: las skills se instalan siempre dentro del proyecto (`.claude/skills/`) para que las vean el chat y Claude Code.
 
