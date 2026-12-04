@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 4 dic 2026, 11:40 · Claude Code
+- **Mis clips: selector de fechas con calendario**, el mismo de las gráficas de campaña. Sustituye al desplegable de periodo que había encima de las cifras: 7, 14 y 30 días, 3 y 6 meses, rango personalizado y todo el tiempo. Cambia la gráfica, las cuatro cifras y «Por plataforma»; la lista de clips de abajo no. Como antes, cuenta los clips enviados en esas fechas.
+- Arreglado: al volver con «atrás» a una página con gráfica, sus botones no respondían (Mis clips, campañas e informe).
+- Los tests ya se pueden pasar en el ordenador de Mustapha (en SQLite). Nada pendiente de este cambio.
+
 ### 4 dic 2026 · chat
 - Mustapha instaló Claude Code en su ordenador (Windows, carpeta `Documents\nexorclips`). Los dos chats pueden cambiar código: seguir las reglas de arriba.
 - `HISTORIAL-CHAT.md`: copia de la conversación del chat de claude.ai (resumen hasta el 3 dic y mensajes desde el 3 dic), con correos y claves tapados. Solo contexto: mandan `CLAUDE.md` y este archivo.

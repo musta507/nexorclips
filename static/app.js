@@ -399,10 +399,11 @@ document.addEventListener("click", function (e) {      // paso «Únete al Whats
 
 // =============================================================== selector de fechas de la gráfica (como Content Rewards, 3 dic)
 // Calendario a la izquierda y periodos a la derecha. Por defecto «Últimos 30 días»: si la campaña tiene menos, empieza
-// donde empiezan sus datos. `cambio(i0, i1)` recibe las posiciones (en labels) del primer y último día elegidos.
+// donde empiezan sus datos. `cambio(i0, i1, sel)` recibe las posiciones (en labels) del primer y último día elegidos y la
+// elección; `ini`, la elección con la que se abre.
 var MESES_L = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 var RANGOS = { 7: "Últimos 7 días", 14: "Últimos 14 días", 30: "Últimos 30 días", 90: "Últimos 3 meses", 180: "Últimos 6 meses", 0: "Todo el tiempo" };
-function selectorFechas(rg, labels, cambio) {
+function selectorFechas(rg, labels, cambio, ini) {
   var btn = rg.querySelector(".rg-btn"), pop = rg.querySelector(".rg-pop"), grid = rg.querySelector("[data-cal-grid]"),
       title = rg.querySelector("[data-cal-title]"), prev = rg.querySelector("[data-cal-prev]"), next = rg.querySelector("[data-cal-next]");
   var n = labels.length, first = labels[0], last = labels[n - 1], sel = null, pick = null, mes = last.slice(0, 7);
@@ -435,7 +436,7 @@ function selectorFechas(rg, labels, cambio) {
     sel = s; pick = null; mes = s.to.slice(0, 7);
     btn.querySelector("span").textContent = s.days === null ? (s.from === s.to ? fechaCorta(s.from) : fechaCorta(s.from) + " – " + fechaCorta(s.to)) : RANGOS[s.days];
     lista(); cal();
-    if (avisar !== false) cambio(Math.max(0, pos(s.from)), Math.min(n - 1, pos(s.to)));
+    if (avisar !== false) cambio(Math.max(0, pos(s.from)), Math.min(n - 1, pos(s.to)), s);
   }
   function abrir() {
     document.querySelectorAll(".rg.open").forEach(function (o) { if (o !== rg && o.rgCerrar) o.rgCerrar(); });
@@ -443,6 +444,9 @@ function selectorFechas(rg, labels, cambio) {
     pop.style.left = ""; pop.style.width = "";
     if (window.innerWidth < 640) {                         // móvil: de lado a lado de la pantalla
       var r = rg.getBoundingClientRect(); pop.style.left = (16 - r.left) + "px"; pop.style.width = (window.innerWidth - 32) + "px";
+    } else {                                               // si se sale por la derecha, se corre hacia dentro
+      var sobra = pop.getBoundingClientRect().right - (document.documentElement.clientWidth - 16);
+      if (sobra > 0) pop.style.left = (pop.offsetLeft - sobra) + "px";
     }
   }
   function cerrar() { pop.hidden = true; rg.classList.remove("open", "rg-custom"); btn.setAttribute("aria-expanded", "false"); }
@@ -470,23 +474,34 @@ function selectorFechas(rg, labels, cambio) {
     if (!rg.isConnected) { document.removeEventListener("click", fuera); return; }
     if (!pop.hidden && e.composedPath().indexOf(rg) < 0) cerrar();   // (el día tocado ya no está: el calendario se repinta)
   });
-  aplicar(periodo(30), false);
+  aplicar(ini || periodo(30), false);
   return [Math.max(0, pos(sel.from)), n - 1];
 }
 
 function graficas() {
   document.querySelectorAll("[data-chart]").forEach(function (box) {
-    if (box.dataset.ready) return;
+    if (box.graficaLista) return;                            // propiedad, no atributo: al volver con «atrás» la página es una copia y hay que arrancarla otra vez
     var src = box.querySelector("[data-chart-data]"), plot = box.querySelector("[data-chart-plot]");
     if (!src || !plot) return;
-    box.dataset.ready = "1";
-    var data = JSON.parse(src.textContent), state = { mode: box.getAttribute("data-chart-mode-start") || "cumulative", metric: box.getAttribute("data-chart-start") || "views" };
+    box.graficaLista = true;
+    var modo = box.querySelector("[data-chart-mode].on");    // en esa copia sigue la métrica y la forma de ver que se dejó
+    var data = JSON.parse(src.textContent), state = { mode: modo ? modo.getAttribute("data-chart-mode") : box.getAttribute("data-chart-mode-start") || "cumulative",
+      metric: box.getAttribute("data-metric") || box.getAttribute("data-chart-start") || "views" };
     var suave = box.hasAttribute("data-chart-smooth");        // Mis clips: también el diario va en línea suave
     var rg = box.querySelector("[data-range]");
     if (rg && data.series.labels.length) state.r = selectorFechas(rg, data.series.labels, function (i0, i1) {
       state.r = [i0, i1];
       var go = draw(true); requestAnimationFrame(function () { requestAnimationFrame(go); });
     });
+    var nav = box.querySelector("[data-range-nav]");         // Mis clips: el periodo también cambia las cifras, así que se pide al servidor
+    if (nav) {
+      var inp = nav.querySelector("input[name=dias]"), dias = nav.getAttribute("data-dias");
+      inp.value = dias;                                      // (al volver con «atrás» el campo trae lo último que se eligió)
+      selectorFechas(nav, [nav.getAttribute("data-first"), nav.getAttribute("data-last")], function (i0, i1, s) {
+        inp.value = s.days === null ? s.from + "_" + s.to : s.days;
+        inp.form.requestSubmit ? inp.form.requestSubmit() : inp.form.submit();
+      }, { from: nav.getAttribute("data-from"), to: nav.getAttribute("data-to"), days: dias.indexOf("_") < 0 ? +dias : null });
+    }
     var NS = "http://www.w3.org/2000/svg";
     function el(tag, attrs, parent) {
       var e = document.createElementNS(NS, tag);

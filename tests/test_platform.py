@@ -2547,6 +2547,39 @@ def test_my_clips_panel_filters_and_series():
         assert len(A.clipper_analytics([], 0)["series"]["labels"]) == 30          # «Todo» sin clips: 30 días a cero
 
 
+def test_my_clips_date_range():
+    """Selector de fechas de Mis clips: periodos de la lista o dos fechas; las cifras son las de esos días."""
+    cid = make_campaign()
+    a = client_for("a@test.com", tiktok="ana")
+    post(a, f"/campana/{cid}", url=tt("ana", 1))
+    post(a, f"/campana/{cid}", url=tt("ana", 2))
+    now = datetime.utcnow()
+    day = lambda n: (now - timedelta(days=n)).date()  # noqa: E731
+    with A.app.app_context():
+        u = A.User.query.filter_by(email="a@test.com").one()
+        old, new = A.Submission.query.order_by(A.Submission.id).all()
+        A.ViewSnapshot.query.delete()
+        old.created_at, old.views, new.created_at, new.views = now - timedelta(days=20), 9000, now - timedelta(days=2), 500
+        A.db.session.add(A.ViewSnapshot(submission_id=old.id, views=1000, taken_at=now - timedelta(days=18)))
+        A.db.session.commit()
+        subs = list(u.submissions)
+        dias, p = A.clip_period(f"{day(15)}_{day(25)}", subs)                       # al revés: se ordena
+        assert dias == f"{day(25)}_{day(15)}" and (p["start"], p["end"]) == (day(25), day(15))
+        an = A.clipper_analytics(subs, start=p["start"], end=p["end"])
+        assert an["series"]["labels"][0] == day(25).isoformat() and an["series"]["labels"][-1] == day(15).isoformat()
+        assert an["totals"]["sent"] == 1 and an["totals"]["views"] == 1000          # las vistas que tenía entonces, no las de hoy
+        assert an["by_platform"][0]["views"] == 1000
+        assert A.clip_period("2020-01-01_2099-01-01", subs)[1]["start"] == day(29)  # nunca fuera de lo que hay
+        assert A.clip_period("2020-01-01_2099-01-01", subs)[1]["end"] == day(0)
+        for malo in (None, "", "x", "5", "2026-13-40_2026-01-01", "2026-01-01", "a_b_c"):
+            assert A.clip_period(malo, subs)[0] == 30
+        assert A.clip_period("0", subs)[0] == 0 and A.clip_period("14", subs)[1]["start"] == day(13)
+    page = a.get(f"/mis-clips?dias={day(25)}_{day(15)}").get_data(as_text=True)
+    assert "data-range-nav" in page and f'name="dias" value="{day(25)}_{day(15)}"' in page
+    assert f"dias={day(25)}_{day(15)}" in page.split('class="mc-plats"')[1].split("</div>")[0]     # las redes conservan el periodo
+    assert "Últimos 30 días</span>" in a.get("/mis-clips").get_data(as_text=True)
+
+
 def test_clipper_deletes_clip_and_it_is_not_rediscovered(monkeypatch):
     cid = make_campaign()
     a = client_for("a@test.com", tiktok="ana")

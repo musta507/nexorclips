@@ -1,0 +1,16 @@
+{# Selector de fechas de las gráficas: botón, calendario y periodos. Lo mueve selectorFechas() en app.js; va dentro de un
+   .rg con data-range (la gráfica recorta sus datos) o data-range-nav (Mis clips: recarga la página con ese periodo). #}
+{% macro range_ui(label="Últimos 30 días") %}
+<button type="button" class="rg-btn" data-ico="cal" aria-haspopup="dialog" aria-expanded="false" aria-label="Periodo"><span>{{ label }}</span></button>
+<div class="rg-pop" role="dialog" aria-label="Elegir periodo" hidden>
+  <div class="rg-cal">
+    <div class="rg-mh"><button type="button" data-cal-prev aria-label="Mes anterior">‹</button><b data-cal-title></b><button type="button" data-cal-next aria-label="Mes siguiente">›</button></div>
+    <div class="rg-grid" data-cal-grid></div>
+  </div>
+  <div class="rg-list" role="radiogroup" aria-label="Periodo">
+    {% for d, label in [(7, "Últimos 7 días"), (14, "Últimos 14 días"), (30, "Últimos 30 días"), (90, "Últimos 3 meses"), (180, "Últimos 6 meses"), ("custom", "Rango personalizado"), (0, "Todo el tiempo")] %}
+    <button type="button" role="radio" data-days="{{ d }}">{{ label }}</button>
+    {% endfor %}
+  </div>
+</div>
+{% endmacro %}

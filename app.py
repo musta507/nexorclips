@@ -1952,19 +1952,39 @@ def campaign_analytics(camp, max_days=730):
     return out
 
 
-CLIP_RANGES = {7: "Últimos 7 días", 30: "Últimos 30 días", 90: "Últimos 90 días", 0: "Todo"}
+CLIP_RANGES = {7: "Últimos 7 días", 14: "Últimos 14 días", 30: "Últimos 30 días", 90: "Últimos 3 meses", 180: "Últimos 6 meses",
+               0: "Todo el tiempo"}
 CLIP_METRICS = ("views", "likes", "comments", "shares", "earned", "sent", "approved")
 
 
-def clipper_analytics(subs, days=30):
-    """Panel de Mis clips: totales, evolución día a día de cada métrica y vistas por red de los clips del periodo."""
+def clip_period(raw, subs):
+    """Periodo elegido en Mis clips (`?dias=`): un número de CLIP_RANGES o dos fechas, «2026-11-18_2026-12-02».
+    Nunca empieza antes del primer clip (como poco se pueden elegir los últimos 30 días, como mucho un año)."""
     today = datetime.utcnow().date()
-    if days:
+    first = max(min([s.created_at.date() for s in subs] + [today - timedelta(days=29)]), today - timedelta(days=364))
+    out = {"first": first, "last": today, "end": today}
+    try:
+        a, b = sorted(datetime.strptime(x, "%Y-%m-%d").date() for x in (raw or "").split("_"))
+        a, b = (min(max(d, first), today) for d in (a, b))
+        return f"{a}_{b}", {**out, "start": a, "end": b}
+    except ValueError:                                  # no son dos fechas: uno de los periodos de la lista
+        dias = next((d for d in CLIP_RANGES if str(d) == raw), 30)
+        return dias, {**out, "start": max(first, today - timedelta(days=dias - 1)) if dias else first}
+
+
+def clipper_analytics(subs, days=30, start=None, end=None):
+    """Panel de Mis clips: totales, evolución día a día de cada métrica y vistas por red de los clips del periodo.
+    Con `end` en el pasado, las cifras son las que tenían esos clips ese día (lo mismo que enseña la gráfica)."""
+    today = datetime.utcnow().date()
+    past = bool(end and end < today)
+    if start:
+        pass
+    elif days:
         start = today - timedelta(days=days - 1)
     else:
         # sin clips, «Todo» enseña los últimos 30 días (la gráfica a cero necesita fechas)
         start = max(min((s.created_at.date() for s in subs), default=today - timedelta(days=29)), today - timedelta(days=364))
-    subs = [s for s in subs if s.created_at.date() >= start]
+    subs = [s for s in subs if s.created_at.date() >= start and not (past and s.created_at.date() > end)]
     live = [s for s in subs if s.status != "rechazado"]
     approved = [s for s in subs if s.status == "aprobado"]
     totals = {m: sum(getattr(s, m) or 0 for s in live) for m in METRICS}
@@ -1972,11 +1992,12 @@ def clipper_analytics(subs, days=30):
     by_platform = sorted(({"key": p, "name": PLATFORMS[p], "posts": sum(1 for s in subs if s.platform == p),
                            "views": sum(s.views or 0 for s in live if s.platform == p)} for p in PLATFORMS
                           if any(s.platform == p for s in subs)), key=lambda r: -r["views"])
-    dates = [start + timedelta(days=i) for i in range((today - start).days + 1)]
+    dates = [start + timedelta(days=i) for i in range(((end if past else today) - start).days + 1)]
     cum = {m: [0] * len(dates) for m in CLIP_METRICS}
     idx = {d: i for i, d in enumerate(dates)}
     now = datetime.utcnow()
     n = len(dates)
+    last = {}
     if live:                                            # vistas, me gusta…: la última lectura de cada día (se arrastra)
         cur = {s.id: (s.views or 0, s.likes or 0, s.comments or 0, s.shares or 0) for s in live}
         last = {sid: [0, 0, 0, 0] for sid in cur}
@@ -2027,6 +2048,11 @@ def clipper_analytics(subs, days=30):
         add_from(when, "earned", float(s.earned or 0))
     cum["earned"] = [round(v, 2) for v in cum["earned"]]
     daily = {m: [max(0, round(cum[m][i] - (cum[m][i - 1] if i else 0), 2)) for i in range(len(dates))] for m in CLIP_METRICS}
+    if past:
+        totals = {m: cum[m][-1] for m in CLIP_METRICS}
+        for r in by_platform:
+            r["views"] = sum(last[s.id][0] for s in live if s.platform == r["key"])
+        by_platform.sort(key=lambda r: -r["views"])
     return {"totals": totals, "by_platform": by_platform,
             "series": {"labels": [d.isoformat() for d in dates], "cumulative": cum, "daily": daily}}
 
@@ -5630,13 +5656,12 @@ def my_clips():
     fc = request.args.get("campana", type=int)
     fp = request.args.get("red", "")
     fp = fp if fp in PLATFORMS else ""
-    dias = request.args.get("dias", 30, type=int)
-    dias = dias if dias in CLIP_RANGES else 30
+    dias, period = clip_period(request.args.get("dias"), allsubs)
     q = " ".join((request.args.get("q") or "").split())[:80]
     orden = request.args.get("orden", "recientes")
     orden = orden if orden in ("recientes", "vistas", "ganado") else "recientes"
     scoped = [s for s in allsubs if (not fc or s.campaign_id == fc) and (not fp or s.platform == fp)]
-    an = clipper_analytics(scoped, dias)
+    an = clipper_analytics(scoped, start=period["start"], end=period["end"])
     ql = q.lower().lstrip("#@")
     subs = [s for s in scoped if (tab == "todos" or clip_stage(s) == tab)
             and (not ql or ql in f"{s.id} {s.url} {s.author or ''} {s.campaign.song} {s.campaign.artist}".lower())]
@@ -5659,7 +5684,7 @@ def my_clips():
     return render_template("submit.html", total=total, more=total > len(subs), page=page, camps=camps, subs=subs, selected=request.args.get("c", type=int), aud=aud,
                            tab=tab, counts=counts, stats=clipper_stats(allsubs), my_camps=my_camps, fc=fc, fp=fp,
                            stats_sent=stats_sent, show_stats=show_stats, now=datetime.utcnow(), an=an, dias=dias,
-                           q=q, orden=orden, ranges=CLIP_RANGES)
+                           q=q, orden=orden, ranges=CLIP_RANGES, period=period)
 
 
 def clip_deletable(s):

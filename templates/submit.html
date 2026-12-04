@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_plat_split.html" import plat_split %}
 {% from "_icons.html" import icon %}
+{% from "_range.html" import range_ui %}
 {% from "_clip.html" import clip_cover, clip_title with context %}
 {% block title %}Mis clips · {{ APP_NAME }}{% endblock %}
 {% block content %}
@@ -27,7 +28,10 @@
       {% endfor %}
     </div>
     {% if my_camps %}<select name="campana" aria-label="Campaña" data-ico="flag"><option value="">Todas las campañas</option>{% for c in my_camps %}<option value="{{ c.id }}"{% if fc == c.id %} selected{% endif %}>{{ c.song }}</option>{% endfor %}</select>{% endif %}
-    <select name="dias" aria-label="Periodo" data-ico="cal">{% for d, label in ranges.items() %}<option value="{{ d }}"{% if dias == d %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <div class="rg" data-range-nav data-dias="{{ dias }}" data-first="{{ period.first }}" data-last="{{ period.last }}" data-from="{{ period.start }}" data-to="{{ period.end }}">
+      <input type="hidden" name="dias" value="{{ dias }}">
+      {{ range_ui(ranges.get(dias, "Rango personalizado")) }}
+    </div>
     <noscript><button class="btn sm soft">Filtrar</button></noscript>
   </form>
 

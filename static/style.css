@@ -4448,7 +4448,9 @@ body.page-hub .page{padding-block:0;gap:0}
   /* Mis clips: las redes y el periodo en una fila, la campaña debajo */
   .mc-bar{flex-wrap:wrap}
   .mc-bar .mc-plats{flex:none}
-  .mc-bar select[name=dias]{flex:1 1 130px;min-width:0}
+  .mc-bar .rg{flex:1 1 130px;min-width:0}
+  .mc-bar .rg .rg-btn{width:100%;gap:6px;padding:0 10px 0 12px}
+  .mc-bar .rg-btn span{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis}
   .mc-bar select[name=campana]{flex:1 1 100%;order:3}
 }
 @media (max-width:640px){
@@ -5104,6 +5106,8 @@ body.page-hub .page{padding-block:0;gap:0}
 .an-chart{position:relative}
 .an-chart-head .rg{position:absolute;top:22px;right:22px}
 .rg{display:inline-block}
+.mc-bar .rg{position:relative}              /* Mis clips: en la fila de filtros, encima de las cifras */
+.mc-bar .rg-pop{right:auto;left:0}
 .rg-btn{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px 0 14px;background:var(--card);border:1px solid #e3e4e8;border-radius:999px;box-shadow:var(--sh-1);font:500 14px var(--font);color:var(--ink);cursor:pointer;white-space:nowrap}
 .rg-btn::before{content:"";width:15px;height:15px;flex:none;background:var(--ico) center/15px no-repeat}
 .rg-btn::after{content:"";width:14px;height:14px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%238a8b93%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%209l6%206%206-6%22/%3E%3C/svg%3E") center/14px no-repeat;transition:transform .15s}
@@ -5147,6 +5151,8 @@ body.page-hub .page{padding-block:0;gap:0}
 :where(html[data-theme=dark]) .rg-btn{border:1px solid var(--line)}
 :where(html[data-theme=dark]) .rg-btn:hover{border-color:var(--muted)}
 :where(html[data-theme=dark]) .rg-d:disabled{color:var(--line)}
+
+@media (max-width:374px){.mc-bar .rg-btn::before{display:none}}   /* Mis clips: sin icono para que quepa «Últimos 30 días» */
 
 /* Desplegables de toda la web (3 dic, Mustapha): las opciones sin marcar en gris y la marcada en negro, sin negrita
    (el fondo gris y el ✓ ya dicen cuál es). */
