@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 4 dic 2026, 12:10 · Claude Code
+- **Skills de diseño nuevas** en `.claude/skills/` (Mustapha las vio en un vídeo): 13 de Emil Kowalski (animaciones y detalles de interfaz) e Impeccable (repasar y pulir el diseño). La web no cambia. Cómo usarlas: `CLAUDE.md` → Skills de diseño.
+- **Taste, sin instalar:** 39 MB, ejecuta un programa al terminar cada respuesta y es para hacer páginas de empresa desde cero. Pendiente de que Mustapha decida.
+
 ### 4 dic 2026, 11:40 · Claude Code
 - **Mis clips: selector de fechas con calendario**, el mismo de las gráficas de campaña. Sustituye al desplegable de periodo que había encima de las cifras: 7, 14 y 30 días, 3 y 6 meses, rango personalizado y todo el tiempo. Cambia la gráfica, las cuatro cifras y «Por plataforma»; la lista de clips de abajo no. Como antes, cuenta los clips enviados en esas fechas.
 - Arreglado: al volver con «atrás» a una página con gráfica, sus botones no respondían (Mis clips, campañas e informe).
