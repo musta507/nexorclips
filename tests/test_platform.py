@@ -5346,3 +5346,47 @@ def test_ytdlp_probe_compares_views_with_saved(monkeypatch):
     assert "2 de 2 traen visitas" in page
     assert "1 de 1 cuadran" in page
     assert "10.400" in page and "10.000" in page and "hace 5 h" in page and "no está" in page
+
+
+def test_whop_change_warns_before_paying(monkeypatch):
+    """Si un clipper cambia su Whop por otro, Pagos de la campaña lo avisa en naranja durante WHOP_CHANGE_DAYS días
+    (cuenta robada: el ladrón pondría su Whop para cobrar él). Conectarlo por primera vez o repetir el mismo no avisa."""
+    monkeypatch.setattr(A, "CLIPPER_WITHDRAW", False)
+    cid = make_campaign(rate=100, budget=1000)
+    admin = client_for("admin@test.com")
+    a, b = client_for("wa@test.com", tiktok="waa"), client_for("wb@test.com", tiktok="wbb")
+    post(a, f"/campana/{cid}", url=tt("waa", 21))
+    post(b, f"/campana/{cid}", url=tt("wbb", 22))
+    approve_all(admin)
+    set_views(monkeypatch, {str(7300000000000000021): 100_000, str(7300000000000000022): 100_000})
+    with A.app.app_context():
+        A.refresh_views()
+    _whop_fake(monkeypatch)
+    monkeypatch.setattr(A, "whop_balance", lambda cr: (1000.0, ""))
+    for c_, name in ((a, "ana"), (b, "bea"), (b, "bea"), (a, "otra")):               # a lo cambia; b lo conecta y lo repite
+        post(c_, "/cuenta", section="cobro", payout_method=A.WHOP_METHOD, whop_username=name)
+
+    def checks():
+        rows = {r["user"].email: r for r in A.campaign_pay_rows(A.db.session.get(A.Campaign, cid))}
+        return {e: [t for lv, t in r["checks"] if lv == "orange" and "Cambió su Whop" in t] for e, r in rows.items()}
+    with A.app.app_context():
+        for u_ in A.User.query.filter(A.User.email.in_(("wa@test.com", "wb@test.com"))):
+            u_.created_at = A.datetime.utcnow() - A.timedelta(days=30)
+        A.db.session.commit()
+        ua = A.User.query.filter_by(email="wa@test.com").one()
+        assert ua.whop_username == "otra" and ua.whop_changed_at and ua.payout_method == A.WHOP_METHOD
+        assert A.User.query.filter_by(email="wb@test.com").one().whop_changed_at is None
+        log_ = A.AuditLog.query.filter_by(action="whop_cambiado").one()
+        assert "@ana" in log_.detail and "@otra" in log_.detail
+        got = checks()
+        assert got["wa@test.com"] == ["Cambió su Whop hoy: confirma con él que sigue siendo su cuenta"] and not got["wb@test.com"]
+    post(admin, f"/admin/campana/{cid}/cerrar")
+    assert "Cambió su Whop hoy" in admin.get(f"/admin/campana/{cid}/pagar").get_data(as_text=True)
+    with A.app.app_context():
+        ua = A.User.query.filter_by(email="wa@test.com").one()
+        ua.whop_changed_at = A.datetime.utcnow() - A.timedelta(days=3)
+        A.db.session.commit()
+        assert "hace 3 días" in checks()["wa@test.com"][0]
+        ua.whop_changed_at = A.datetime.utcnow() - A.timedelta(days=A.WHOP_CHANGE_DAYS + 1)
+        A.db.session.commit()
+        assert not checks()["wa@test.com"]                                          # pasado el plazo, ya no avisa

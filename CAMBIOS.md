@@ -15,6 +15,13 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 8 dic 2026, 18:10 · Claude Code
+- **Pagos de la campaña: aviso «Cambió su Whop»** (Mustapha: «haz todos los que tú digas que sí o sí»; pendiente de `AUDITORIA.md`). Si un clipper cambia su Whop por otro, durante 14 días sale en naranja en «Comprobaciones» («Cambió su Whop hoy / hace 3 días: confirma con él que sigue siendo su cuenta») y queda apuntado en Actividad con el Whop de antes y el de ahora. Sigue marcado para pagar: es un aviso, no un bloqueo. Conectarlo por primera vez no avisa. Para los clippers no cambia nada.
+- Quitados los 2 bloques apagados (`if False`) de opciones que ya no existen (fecha de inicio y «solo cuentas nuevas»). La web no cambia.
+- **Repaso de seguridad y del código** (solo mirar): las 11 librerías con versión fija, sin fallos conocidos (OSV.dev); ninguna clave en el código ni en el historial; las 4 rutas nuevas desde el 24 nov comprueban bien quién entra. 256 pruebas en verde.
+- **Pendiente, lo decide Mustapha:** cifrar la copia de cada noche (necesita una clave nueva en Railway que él guarde aparte), confirmación extra en pagos grandes, límites de intentos compartidos entre procesos, fijar la versión de yt-dlp, cerrar sesión con botón, `datetime.utcnow()` y partir `app.py`.
+- Mis clips (repaso de diseño): la copia local hay que rehacerla sobre los cambios de móvil de hoy antes de que Mustapha elija. Sigue sin publicarse nada de eso.
+
 ### 8 dic 2026, 18:00 · chat
 - **Móvil (solo ≤640 px):** Mis clips: la gráfica con la cifra y «Acumulado / Diario» en la misma línea y las métricas debajo, todo del mismo tamaño (como Whop); las pestañas de estado (Todos, Contando vistas…) pasan a un selector de pastilla blanca como los filtros (`#pn-misclips` en el selector `.msel`). Ganancias: textos de las tarjetas en pocas palabras («Se paga al cerrar», «Ver clips», «Desde siempre», «A tu Whop @…») y botón de Whop más pequeño. Formación: la línea del curso sin «capítulos» y sin partir «1 min». En el ordenador no cambia nada.
 

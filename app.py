@@ -237,6 +237,7 @@ class User(UserMixin, db.Model):
     payout_details = db.Column(db.String(255), default="")
     whop_user_id = db.Column(db.String(40), default="")
     whop_username = db.Column(db.String(80), default="")
+    whop_changed_at = db.Column(db.DateTime, nullable=True)   # cuándo cambió su Whop por otro (aviso en Pagos, WHOP_CHANGE_DAYS)
     tiktok_handles = db.Column(db.String(400), default="")
     instagram_handles = db.Column(db.String(400), default="")
     youtube_handles = db.Column(db.String(400), default="")
@@ -1540,6 +1541,21 @@ def rename_beginner_course():
 
 
 # ---------------------------------------------------------------- utilidades generales
+WHOP_CHANGE_DAYS = 14          # días que Pagos avisa de que un clipper cambió su Whop por otro
+
+
+def set_whop(user, uid, uname):
+    """Guarda el Whop de un clipper. Si ya tenía otro distinto, apunta cuándo lo cambió: durante WHOP_CHANGE_DAYS días
+    Pagos lo avisa antes de enviarle dinero (si le roban la cuenta, el ladrón pondría su Whop para cobrar él)."""
+    old_id, old_name = user.whop_user_id or "", user.whop_username or ""
+    if old_id and old_id != uid:
+        user.whop_changed_at = datetime.utcnow()
+        db.session.add(AuditLog(admin_id=None, action="whop_cambiado",
+                                detail=f"{user.name} · antes @{old_name} ({old_id}) · ahora @{uname} ({uid})"[:500]))
+    user.whop_user_id, user.whop_username = uid, uname[:80]
+    user.payout_method = WHOP_METHOD
+
+
 def audit(action, detail=""):
     db.session.add(AuditLog(admin_id=current_user.id if getattr(current_user, "is_authenticated", False) else None,
                             action=action, detail=str(detail)[:500]))
@@ -5180,8 +5196,6 @@ def submit_clip(camp, raw_url):
     """Valida y guarda un clip. Devuelve (ok, mensaje)."""
     if camp.status != "activa" or camp.exhausted:
         return False, "Esta campaña ya no acepta clips."
-    if False and camp.not_started:                     # (opción de fecha de inicio quitada)
-        return False, f"La campaña empieza el {camp.starts_at.strftime('%d/%m/%Y a las %H:%M')} (hora UTC). Podrás subir clips desde entonces."
     today = datetime.utcnow() - timedelta(hours=24)
     if MAX_CLIPS_DAY > 0 and Submission.query.filter(Submission.user_id == current_user.id, Submission.created_at >= today).count() >= MAX_CLIPS_DAY:
         return False, f"Has llegado al límite de {MAX_CLIPS_DAY} clips en 24 horas. Vuelve a intentarlo mañana."
@@ -5492,13 +5506,6 @@ def campaign_account_problem(camp, platform, handle):
         return "Escribe el usuario de la cuenta con la que vas a publicar."
     if handle_owner(platform, handle, exclude_user_id=current_user.id):
         return f"La cuenta @{handle} ya está vinculada a otro clipper."
-    if False and camp.new_accounts_only:               # (opción quitada)
-        used = (CampaignAccount.query.filter(CampaignAccount.platform == platform, CampaignAccount.handle == handle,
-                                             CampaignAccount.campaign_id != cid).first()
-                or Submission.query.filter(Submission.platform == platform, Submission.author == handle,
-                                           Submission.campaign_id != cid).first())
-        if used:
-            return f"Esta campaña pide una cuenta nueva, solo para ella. @{handle} ya se usó en otra campaña."
     other = (CampaignAccount.query.filter(CampaignAccount.platform == platform, CampaignAccount.handle == handle,
                                           CampaignAccount.campaign_id != cid, CampaignAccount.status != "rechazada")
              .join(Campaign).filter(Campaign.status != "finalizada").first())
@@ -6181,8 +6188,7 @@ def account():
                     flash(f"No encontramos el usuario @{username} en Whop. Revisa que esté bien escrito: "
                           "lo ves en tu perfil de whop.com.", "error")
                 else:
-                    current_user.whop_user_id, current_user.whop_username = uid, uname[:80]
-                    current_user.payout_method = WHOP_METHOD
+                    set_whop(current_user, uid, uname)
                     db.session.commit()
                     flash(f"Whop conectado: @{uname}. Cuando retires, el dinero llegará al momento a tu saldo de Whop.", "ok")
             return redirect(url_for("account", _anchor="cobro"))
@@ -9150,8 +9156,7 @@ def whop_callback():
                           kind="aviso")
         _flask_flash(f"No se pudo conectar con Whop. Inténtalo otra vez. (Código {code})", "error")
         return back
-    current_user.whop_user_id, current_user.whop_username = uid, (uname or uid)[:80]
-    current_user.payout_method = WHOP_METHOD
+    set_whop(current_user, uid, uname or uid)
     db.session.commit()
     audit("whop_conectado", f"@{current_user.whop_username} ({uid})")
     _flask_flash(f"Whop conectado: @{current_user.whop_username}. Cuando retires, el dinero te llegará al momento.", "ok")
@@ -10381,6 +10386,10 @@ def campaign_pay_rows(camp):
             checks.append(("red", f"Su Whop también lo usa: {names}"))
         if u.is_banned:
             checks.append(("red", "Está bloqueado"))
+        if u.whop_changed_at and datetime.utcnow() - u.whop_changed_at < timedelta(days=WHOP_CHANGE_DAYS):
+            d = (datetime.utcnow() - u.whop_changed_at).days
+            checks.append(("orange", f"Cambió su Whop {'hoy' if d == 0 else 'ayer' if d == 1 else f'hace {d} días'}: "
+                                     "confirma con él que sigue siendo su cuenta"))
         drop = [x for x in us if peaks.get(x.id) and (x.views or 0) < peaks[x.id] * 0.7 and peaks[x.id] - (x.views or 0) >= 1000]
         if drop:
             checks.append(("orange", f"Las vistas bajaron en {len(drop)} {'clip' if len(drop) == 1 else 'clips'} "
