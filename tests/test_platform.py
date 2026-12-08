@@ -3447,12 +3447,12 @@ def test_legal_pages_complete():
         assert href in home
     assert "remember_token" in c.get("/cookies").get_data(as_text=True)
     assert "LSSI" in c.get("/aviso-legal").get_data(as_text=True)
-    # de serie, los datos del titular (29 nov): Daxia Normativas, S.L., con NIF, domicilio, correo y Registro Mercantil
+    # de serie, los datos del titular (8 dic): Daxia Formación y Desarrollo, S.L., con NIF, domicilio, correo y Registro Mercantil
     notice = c.get("/aviso-legal").get_data(as_text=True)
-    for txt in ("Daxia Normativas, S.L.", "B99277154", "Calle Pedro María Ric, 21", "marketing@daxia.es", "hoja Z-50025", "ClipProfit Hispano"):
+    for txt in ("Daxia Formación y Desarrollo, S.L.", "B99353054", "Calle Pedro María Ric, 21", "marketing@daxia.es", "hoja Z-53746", "ClipProfit Hispano"):
         assert txt in notice, txt
     privacy = c.get("/privacidad").get_data(as_text=True)
-    assert "Daxia Normativas, S.L." in privacy and "Agencia Española de Protección de Datos" in privacy and "Railway" in privacy
+    assert "Daxia Formación y Desarrollo, S.L." in privacy and "Agencia Española de Protección de Datos" in privacy and "Railway" in privacy
     terms = c.get("/terminos").get_data(as_text=True)
     assert "Términos y condiciones para clippers" in terms and "Impuestos" in terms and "fraude" in terms
     admin = client_for("admin@test.com")

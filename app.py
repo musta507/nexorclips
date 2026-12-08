@@ -4916,12 +4916,13 @@ def privacy():
 LEGAL_FIELDS = {"owner": "Titular (nombre y apellidos o empresa)", "trade_name": "Nombre comercial", "nif": "NIF",
                 "address": "Domicilio", "email": "Correo de contacto legal", "registry": "Datos registrales (solo si es empresa)"}
 # Titular de la plataforma (29 nov, Mustapha). Se pueden cambiar en Panel técnico → Datos; si un campo se deja vacío, vale este.
-LEGAL_DEFAULT = {"owner": "Daxia Normativas, S.L.", "trade_name": "ClipProfit Hispano", "nif": "B99277154",
-                 "address": "Calle Pedro María Ric, 21, bajo dcha., 50008 Zaragoza", "email": "marketing@daxia.es",
-                 "registry": "Registro Mercantil de Zaragoza, tomo 3772, libro 0, folio 116, hoja Z-50025"}
+# 8 dic: el titular es Daxia Formación y Desarrollo, S.L. (antes Ready Formación; es la empresa verificada en Meta).
+LEGAL_DEFAULT = {"owner": "Daxia Formación y Desarrollo, S.L.", "trade_name": "ClipProfit Hispano", "nif": "B99353054",
+                 "address": "Calle Pedro María Ric, 21, local interior derecha, 50008 Zaragoza", "email": "marketing@daxia.es",
+                 "registry": "Registro Mercantil de Zaragoza, tomo 3927, folio 194, hoja Z-53746"}
 # Versión de los Términos que acepta cada cuenta nueva con la casilla (se guarda en User.terms_version).
 TERMS_VERSION = "2026-11-29"
-LEGAL_UPDATED = "1 de diciembre de 2026"
+LEGAL_UPDATED = "8 de diciembre de 2026"
 
 
 def legal_info():

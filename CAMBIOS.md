@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 8 dic 2026, 01:30 · chat
+- **Titular de la web cambiado a Daxia Formación y Desarrollo, S.L.** (CIF B99353054, Registro Mercantil de Zaragoza tomo 3927, folio 194, hoja Z-53746; antes Ready Formación). Antes ponía Daxia Normativas, S.L., pero el documento que tiene Mustapha y la empresa que Meta encontró en los registros es esta. Cambia el aviso legal, la privacidad, las cookies y los términos (fecha de actualización 8 dic). No se vuelve a pedir la casilla de los términos. Si en Panel técnico → Datos hay datos del titular escritos a mano, mandan esos: revisarlos.
+- Meta: verificación de la empresa en marcha con Daxia Formación y Desarrollo (Meta la encontró en los registros públicos), web https://app.clipprofit.es.
+
 ### 8 dic 2026, 01:15 · chat
 - Meta: portfolio comercial «ClipProfit Hispano» creado (lo hizo Mustapha, desde la app → Instagram → «API setup with Unified login»). Sin comprobar aún que quedó conectado a la app. No se empezó la verificación de la empresa: hace falta antes la razón social exacta de Daxia, dirección, teléfono, web y un documento oficial (CIF, escritura o factura a su nombre). Siguiente día: comprobar la conexión portfolio-app, URI de vuelta de Instagram y sus claves; otro día, la verificación.
 
