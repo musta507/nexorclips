@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 8 dic 2026, 01:15 · chat
+- Meta: portfolio comercial «ClipProfit Hispano» creado (lo hizo Mustapha, desde la app → Instagram → «API setup with Unified login»). Sin comprobar aún que quedó conectado a la app. No se empezó la verificación de la empresa: hace falta antes la razón social exacta de Daxia, dirección, teléfono, web y un documento oficial (CIF, escritura o factura a su nombre). Siguiente día: comprobar la conexión portfolio-app, URI de vuelta de Instagram y sus claves; otro día, la verificación.
+
 ### 5 dic 2026, 01:00 · chat
 - **Panel técnico → Vistas y clips → «Probar yt-dlp con una cuenta»:** ahora enseña una tabla con las vistas, me gusta y comentarios que trae yt-dlp de cada vídeo, cuántos vídeos traen visitas y, si la web ya tenía ese clip, sus vistas guardadas (de Apify o de la API) para compararlas («N de M cuadran»). No gasta Apify. Pendiente: que Mustapha lo pruebe en la web real con una cuenta de TikTok y una de YouTube.
 - Meta: la cuenta de desarrollador se bloqueó por «actividad inusual» y Mustapha la confirmó; ya vuelve a entrar. Decidido: a partir de ahora en Meta los clics los hace Mustapha (Claude solo mira y guía) y pocos cambios al día. La cuenta de Facebook se llama «Felipe Sánchez»: si Meta pide documento, tiene que coincidir.
