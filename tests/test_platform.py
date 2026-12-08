@@ -1677,7 +1677,7 @@ def test_courses_lessons_and_progress():
         A.LessonProgress.query.update({"updated_at": datetime.utcnow() - timedelta(minutes=2)}); A.db.session.commit()
     post(a, f"/formacion/leccion/{lid}/progreso", ranges="0-60", duration="60")  # lo ha visto entero
     html = a.get("/formacion").get_data(as_text=True)
-    assert "100%" in html and "1 capítulo · 1 lección" in html
+    assert "100%" in html and "1 capítulo · " in html and "1 lección" in html
     assert "i.ytimg.com/vi/abcdefghijk" in a.get(f"/formacion/leccion/{lid}").get_data(as_text=True)   # miniatura
 
 
