@@ -2789,7 +2789,7 @@ document.addEventListener("keydown", function (e) {
     if (window.MutationObserver) new MutationObserver(function () { sync(bar); })
       .observe(bar, { subtree: true, attributes: true, attributeFilter: ["class", "aria-current"], childList: true });
   }
-  function todas() { document.querySelectorAll(".cn-tabs, .adm-main nav.seg").forEach(monta); }
+  function todas() { document.querySelectorAll(".cn-tabs, .adm-main nav.seg, #pn-misclips").forEach(monta); }   // Mis clips: 8 dic
   document.addEventListener("turbo:load", todas);
   document.addEventListener("turbo:frame-load", todas);
   if (document.readyState !== "loading") todas(); else document.addEventListener("DOMContentLoaded", todas);

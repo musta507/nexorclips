@@ -15,7 +15,7 @@
       <b class="cx-title">{{ c.title }}</b>
       {% if c.description %}<span class="cx-desc">{{ c.description }}</span>{% endif %}
       <span class="cx-prog"><span class="cx-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pr.pct }}" aria-label="Progreso del curso"><span style="width:{{ pr.pct }}%"></span></span><b class="tnum">{{ pr.pct }}%</b></span>
-      <span class="cx-meta">{{ pr.chapters }} capítulo{{ 's' if pr.chapters != 1 }} · {{ pr.total }} lecci{{ 'ones' if pr.total != 1 else 'ón' }}{% if pr.duration %} · {{ pr.duration }}{% endif %}</span>
+      <span class="cx-meta"><span class="cx-ch">{{ pr.chapters }} capítulo{{ 's' if pr.chapters != 1 }} · </span><span>{{ pr.total }} lecci{{ 'ones' if pr.total != 1 else 'ón' }}</span>{% if pr.duration %}<span> · {{ pr.duration }}</span>{% endif %}</span>
     </span>
   </a>
   {% endfor %}

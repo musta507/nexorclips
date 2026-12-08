@@ -5198,3 +5198,39 @@ body.page-hub .page{padding-block:0;gap:0}
   .msel-i.on{color:var(--ink);font-weight:500}
 }
 .dd.rt .dd-list{left:auto;right:0}
+/* Gráfica de Mis clips en el móvil (8 dic, Mustapha: «como en Whop»): cifra a la izquierda y «Acumulado / Diario» a su derecha
+   en la misma línea; debajo las cuatro métricas a todo el ancho. Los dos selectores con el mismo tamaño (32 px, letra 13). */
+@media (max-width:640px){
+  .mc-chart .mc-chart-head{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}
+  .mc-chart .mc-chart-head .an-toggles{display:contents}
+  .mc-chart .mc-chart-head .an-total{grid-row:1;grid-column:1;min-width:0}
+  .mc-chart .mc-chart-head .an-tg:not(.mc-sub){grid-row:1;grid-column:2;justify-self:end}
+  .mc-chart .mc-chart-head .an-tg.mc-sub{grid-row:2;grid-column:1 / -1;width:100%}
+  .mc-chart .mc-chart-head .an-tg button{font-size:13px;height:32px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center}
+  .mc-chart .mc-chart-head .an-tg.mc-sub button{flex:1 1 auto;padding:0 4px}
+  .mc-chart .mc-total b{font-size:22px}
+  .mc-chart .mc-total span{font-size:13px}
+}
+
+/* Pestañas de Mis clips en el móvil (8 dic): selector con el aspecto de los filtros de arriba (pastilla blanca) */
+@media (max-width:640px){
+  #pn-misclips .msel-b{min-height:40px;border-radius:999px;background:var(--card);border:1px solid #e3e4e8;box-shadow:var(--sh-1);font:500 14px/1.2 var(--font);padding:0 14px}
+  #pn-misclips .msel-t .seg-n,#pn-misclips .msel-i .seg-n{margin-left:6px;color:var(--muted);font-weight:500}
+  #pn-misclips .msel-i > .seg-n:last-child{margin-left:auto}
+  #pn-misclips .msel-m{border-radius:12px;border:0;box-shadow:0 0 0 1px #e9eaee,0 12px 32px -8px rgba(16,24,40,.18)}
+  #pn-misclips .msel-i{border-radius:10px}
+}
+
+/* Ganancias en el móvil (8 dic, Mustapha: «mucha explicación en las tarjetas… en unas pocas palabras», «arregla el botón de Whop») */
+.ern-s{display:none}
+@media (max-width:640px){
+  .ern-l{display:none}
+  .ern-s{display:block}
+  .stats.four .stat.hero .row{flex-wrap:wrap;gap:8px}
+  .stats.four .stat.hero .row .btn{height:32px;padding:0 12px;font-size:13px;gap:6px;white-space:nowrap}
+}
+
+/* Formación: cada dato de la línea del curso en una pieza («1 min» no se parte); en el móvil sin los capítulos, en una línea (8 dic) */
+.cx-meta > span{white-space:nowrap}
+@media (max-width:640px){.cx-meta .cx-ch{display:none}}
+@media (max-width:640px){.mc-chart .mc-chart-head .an-total{white-space:nowrap}}

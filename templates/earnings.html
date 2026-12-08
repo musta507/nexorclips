@@ -26,7 +26,8 @@
     </div>
     {% endif %}
     {% if not CLIPPER_WITHDRAW %}
-    <span class="small muted">{% if current_user.payout_ready %}Cuando termina cada campaña la revisamos y te lo enviamos a tu Whop <b>@{{ current_user.whop_username }}</b> · <a href="{{ url_for('account') }}#cobro" style="text-decoration:underline">cambiar</a>{% else %}Conecta tu Whop para que te lleguen los pagos{% endif %}</span>
+    <span class="small muted ern-l">{% if current_user.payout_ready %}Cuando termina cada campaña la revisamos y te lo enviamos a tu Whop <b>@{{ current_user.whop_username }}</b> · <a href="{{ url_for('account') }}#cobro" style="text-decoration:underline">cambiar</a>{% else %}Conecta tu Whop para que te lleguen los pagos{% endif %}</span>
+    {% if current_user.payout_ready %}<span class="small muted ern-s">A tu Whop <b>@{{ current_user.whop_username }}</b></span>{% endif %}
     {% else %}
     <span class="small muted">{% if current_user.payout_ready %}Cobras por {{ current_user.payout_label }}{% if current_user.payout_method == WHOP_METHOD %} (al instante){% endif %} · <a href="{{ url_for('account') }}#cobro" style="text-decoration:underline">cambiar</a>{% if MIN_WITHDRAW %} · Retiro mínimo {{ MIN_WITHDRAW|money(0) }}{% endif %}{% else %}Conecta tu Whop para retirar{% endif %}</span>
     {% endif %}
@@ -34,17 +35,17 @@
   <div class="card stat">
     <span class="l">En campañas abiertas</span>
     <span class="v">{{ m.live|money }}</span>
-    <span class="small muted">Ya ganado. {{ "Podrás retirarlo" if CLIPPER_WITHDRAW else "Te lo enviamos" }} cuando termine cada campaña</span>
+    <span class="small muted ern-l">Ya ganado. {{ "Podrás retirarlo" if CLIPPER_WITHDRAW else "Te lo enviamos" }} cuando termine cada campaña</span><span class="small muted ern-s">Se paga al cerrar</span>
   </div>
   <a class="card stat stat-link" href="{{ url_for('my_clips', tab='revisar') }}">
     <span class="l">En revisión</span>
     <span class="v">{{ m.pending|money }}</span>
-    <span class="small muted">Estimación de clips que aún revisamos · <u>ver clips</u></span>
+    <span class="small muted ern-l">Estimación de clips que aún revisamos · <u>ver clips</u></span><span class="small muted ern-s"><u>Ver clips</u></span>
   </a>
   <div class="card stat">
     <span class="l">Ganancias totales</span>
     <span class="v">{{ m.earned|money }}</span>
-    <span class="small muted">Todo lo que has ganado ({{ CUR_CODE }})</span>
+    <span class="small muted ern-l">Todo lo que has ganado ({{ CUR_CODE }})</span><span class="small muted ern-s">Desde siempre</span>
   </div>
 </div>
 

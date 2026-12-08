@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 8 dic 2026, 18:00 · chat
+- **Móvil (solo ≤640 px):** Mis clips: la gráfica con la cifra y «Acumulado / Diario» en la misma línea y las métricas debajo, todo del mismo tamaño (como Whop); las pestañas de estado (Todos, Contando vistas…) pasan a un selector de pastilla blanca como los filtros (`#pn-misclips` en el selector `.msel`). Ganancias: textos de las tarjetas en pocas palabras («Se paga al cerrar», «Ver clips», «Desde siempre», «A tu Whop @…») y botón de Whop más pequeño. Formación: la línea del curso sin «capítulos» y sin partir «1 min». En el ordenador no cambia nada.
+
 ### 8 dic 2026, 17:40 · chat
 - **Desplegables:** en el móvil ya no sale la lista del teléfono; sale la de la web (blanca, opciones en gris, la marcada con ✓), y si se sale por la derecha se alinea al borde. También en el Panel técnico (antes nativos). El selector de pestañas del móvil (`.msel`) sigue el mismo criterio de colores. Revisadas: Mis clips, Ajustes, Revisar clips, Avisos, Lanzar campaña.
 
