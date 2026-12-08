@@ -5191,3 +5191,10 @@ body.page-hub .page{padding-block:0;gap:0}
   .fcar{display:none}
 }
 @media (max-width:640px){.hm-week .hm-wn small *{color:inherit;font-weight:inherit}}
+
+/* Selector de pestañas del móvil (.msel) con el mismo criterio que los desplegables (8 dic): sin marcar en gris, la marcada en negro sin negrita */
+@media (max-width:640px){
+  .msel-i{color:var(--muted)}
+  .msel-i.on{color:var(--ink);font-weight:500}
+}
+.dd.rt .dd-list{left:auto;right:0}

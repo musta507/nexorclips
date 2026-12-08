@@ -98,7 +98,7 @@
         <div class="xb-inline"><input id="xb-name" name="name" value="{{ chan.name }}" maxlength="60" required><button class="btn sm soft">Guardar</button></div></form>
       <form method="post" class="xb-field">{{ hid("canal_mover") }}<input type="hidden" name="channel" value="{{ chan.id }}"><input type="hidden" name="canal" value="{{ chan.id }}">
         <label for="xb-sec"><b>Sección</b><small>También puedes arrastrarlo en la estructura de la izquierda.</small></label>
-        <div class="xb-inline"><select id="xb-sec" name="section" data-native>{% for s_ in sections %}<option value="{{ s_.id }}"{% if s_.id == chan.section_id %} selected{% endif %}>{{ s_.title }}</option>{% endfor %}</select><button class="btn sm soft">Mover</button></div></form>
+        <div class="xb-inline"><select id="xb-sec" name="section">{% for s_ in sections %}<option value="{{ s_.id }}"{% if s_.id == chan.section_id %} selected{% endif %}>{{ s_.title }}</option>{% endfor %}</select><button class="btn sm soft">Mover</button></div></form>
       <div class="xb-field"><label><b>Orden</b><small>Sube o baja el canal dentro de su sección.</small></label>
         <div class="xb-inline">{% for act, lbl, ic in [("canal_subir", "Subir", "up"), ("canal_bajar", "Bajar", "down")] %}<form method="post">{{ hid(act) }}<input type="hidden" name="channel" value="{{ chan.id }}"><input type="hidden" name="canal" value="{{ chan.id }}"><button class="btn sm soft">{{ icon(ic) }} {{ lbl }}</button></form>{% endfor %}</div></div>
       <div class="xb-field"><label><b>Tipo</b><small>{{ ki[2] }}</small></label><span class="xb-kind{% if ki[1] %} k-{{ ki[1] }}{% endif %}">{{ ki[0] }}</span></div>

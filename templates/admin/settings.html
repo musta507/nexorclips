@@ -62,7 +62,7 @@
   <h3>Búsqueda de clips (yt-dlp + Apify)</h3>
   <p class="small muted">yt-dlp (gratis) busca los vídeos nuevos de las cuentas de TikTok y YouTube; Apify solo lee las cifras (vistas, likes…). Instagram se busca con Apify. Si yt-dlp falla con una cuenta, ese día la busca Apify.{% if not search.installed %} <b style="color:var(--red-ink)">yt-dlp no está instalado en el servidor.</b>{% endif %}</p>
   <form method="post" action="{{ url_for('admin_search', accion='motor') }}" class="inline" style="flex-wrap:wrap;gap:8px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <select name="engine" aria-label="Motor de búsqueda" data-native>{% for k, label in search.engines.items() %}<option value="{{ k }}"{% if search.engine == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <select name="engine" aria-label="Motor de búsqueda">{% for k, label in search.engines.items() %}<option value="{{ k }}"{% if search.engine == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     <button class="btn sm soft">Guardar</button></form>
   {% if search.stats.day %}<span class="small">Hoy: <b>{{ search.stats.ok }}</b> cuentas leídas con yt-dlp{% if search.stats.fail %} · <b style="color:var(--red-ink)">{{ search.stats.fail }} fallaron</b> (se usó Apify){% endif %}</span>
   {% for e in search.stats.errors[:3] %}<span class="small muted">· {{ e }}</span>{% endfor %}{% endif %}
@@ -76,7 +76,7 @@
   </form>
 
   <form method="post" action="{{ url_for('admin_search', accion='probar') }}" class="inline" style="flex-wrap:wrap;gap:8px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <select name="platform" aria-label="Red" data-native><option value="tiktok">TikTok</option><option value="youtube">YouTube</option><option value="instagram">Instagram (prueba)</option></select>
+    <select name="platform" aria-label="Red"><option value="tiktok">TikTok</option><option value="youtube">YouTube</option><option value="instagram">Instagram (prueba)</option></select>
     <input name="handle" placeholder="@cuenta" aria-label="Cuenta" style="width:180px" required>
     <button class="btn sm soft">Probar yt-dlp con una cuenta</button></form>
   {% if search.test %}<div class="small" style="display:grid;gap:3px">
@@ -143,7 +143,7 @@
   <h3>APIs oficiales (TikTok, Instagram, YouTube)</h3>
   <p class="small muted">Cuando un clipper conecta su cuenta, sus vídeos y vistas se leen de la red (gratis) y se guarda su audiencia (país, edad, sexo). Las cuentas sin conectar se siguen leyendo con Apify.</p>
   <form method="post" action="{{ url_for('admin_api_mode') }}" class="inline" style="flex-wrap:wrap;gap:8px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <select name="mode" aria-label="Modo de las APIs" data-native>{% for k, label in api_info.modes.items() %}<option value="{{ k }}"{% if api_info.mode == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <select name="mode" aria-label="Modo de las APIs">{% for k, label in api_info.modes.items() %}<option value="{{ k }}"{% if api_info.mode == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     <button class="btn sm soft">Guardar</button></form>
   <div class="api-grid">
     {% for p in api_info.apis %}

@@ -1624,10 +1624,9 @@ document.addEventListener("turbo:load", function () {         // páginas guarda
 
 // =============================================================== desplegables con el diseño de la web
 // Cada <select> se queda (escondido) para que el formulario funcione igual; encima va un botón y una lista propia.
-// En el móvil se usa el selector del teléfono, que es más cómodo con el dedo.
+// También en el móvil (8 dic, Mustapha: la lista del teléfono no tiene el diseño de la web).
 function desplegables() {
   desplegablesCopia();
-  if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) return;
   document.querySelectorAll("select:not([multiple]):not([data-native])").forEach(function (sel) {
     if (sel.closest(".dd")) return;
     var box = document.createElement("div");
@@ -1670,6 +1669,8 @@ function desplegables() {
       paint(); list.hidden = false; box.classList.add("open"); btn.setAttribute("aria-expanded", "true");
       var r = box.getBoundingClientRect();
       box.classList.toggle("up", window.innerHeight - r.bottom < Math.min(280, list.scrollHeight + 16) && r.top > 300);
+      box.classList.remove("rt");                                  // si se sale por la derecha (móvil), se alinea al borde derecho
+      if (list.getBoundingClientRect().right > window.innerWidth - 8) box.classList.add("rt");
       var cur = list.querySelector("li.on");
       mark(cur ? Array.prototype.indexOf.call(list.children, cur) : 0);
     }

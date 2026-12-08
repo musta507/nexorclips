@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 8 dic 2026, 17:40 · chat
+- **Desplegables:** en el móvil ya no sale la lista del teléfono; sale la de la web (blanca, opciones en gris, la marcada con ✓), y si se sale por la derecha se alinea al borde. También en el Panel técnico (antes nativos). El selector de pestañas del móvil (`.msel`) sigue el mismo criterio de colores. Revisadas: Mis clips, Ajustes, Revisar clips, Avisos, Lanzar campaña.
+
 ### 8 dic 2026, 17:20 · chat
 - **Móvil (solo ≤640 px):** Inicio con las dos tarjetas de arriba más bajas (solo etiqueta, título y botón); «Clips de la semana» con el mismo aspecto que «Clasificación» (foto, nombre, «ganado · vistas» y el puesto a la derecha, sin tabla); en Campañas ya no sale el carrusel de destacadas (ni se arranca). En el ordenador no cambia nada.
 
