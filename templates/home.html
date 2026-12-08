@@ -91,7 +91,7 @@
         {% for s in week_clips %}{% set _t, lqip = cover_meta(s.campaign) %}
         <tr>
           <td><span class="hm-pos p{{ loop.index }}">{{ loop.index }}</span></td>
-          <td><div class="hm-who">{{ av(s.user) }}<b>{{ "Tú" if s.user_id == current_user.id else masked(s.user.name) }}</b></div></td>
+          <td><div class="hm-who">{{ av(s.user) }}<div class="hm-wn"><b>{{ "Tú" if s.user_id == current_user.id else masked(s.user.name) }}</b><small class="m-only tnum">{{ s.earned|earn }} · {{ s.views|short }} vistas</small></div><span class="hm-rp p{{ loop.index }} m-only">#{{ loop.index }}</span></div></td>
           <td><a class="hm-camp" href="{{ url_for('campaign', cid=s.campaign_id) }}"><span class="hm-cov"{% if lqip %} style="background-image:url({{ lqip }})"{% endif %}>{% if cover_src(s.campaign) %}<img src="{{ cover_src(s.campaign, 160) }}" alt="" loading="lazy" width="28" height="28">{% else %}{{ s.campaign.artist[:1] }}{% endif %}</span><span class="hm-camp-n">{{ s.campaign.artist }}</span></a></td>
           <td class="c"><a class="hm-net" href="{{ s.url }}" target="_blank" rel="noopener" title="Ver el clip en {{ PLATFORMS[s.platform] }}" aria-label="Ver el clip en {{ PLATFORMS[s.platform] }}">{{ icon(s.platform) }}</a></td>
           <td class="r tnum muted">{{ s.views|short }}</td>

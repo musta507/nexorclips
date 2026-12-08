@@ -5167,3 +5167,27 @@ body.page-hub .page{padding-block:0;gap:0}
 .ytt th,.ytt td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 .ytt th{color:var(--muted);font-weight:500}
 .ytt .r{text-align:right}
+
+/* Inicio y Campañas en el móvil (8 dic, Mustapha: «menos alto», «que se sienta el mismo diseño», sin carrusel). Solo ≤640 px. */
+@media (max-width:640px){
+  /* Las dos tarjetas de arriba, más bajas: solo la etiqueta, el título y el botón */
+  .hm-hero{min-height:0;padding:18px;gap:12px}
+  .hm-hero p,.hm-hero .hm-learn,.hm-hero .hm-learn-pr{display:none}
+  .hm-hero h1,.hm-hero h2,.hm-hero.welcome h1,.hm-hero.light h2{font-size:22px;margin:6px 0 0}
+  .hm-hero.light{padding-right:18px}
+  .hm-hero.welcome.has-covers{padding-right:18px}
+  /* Clips de la semana con el mismo aspecto que la lista de Clasificación: foto, nombre, «ganado · vistas» y el puesto a la derecha */
+  .hm-week,.hm-week tbody{display:block}
+  .hm-week tbody{padding:6px 8px}
+  .hm-week tr{display:block}
+  .hm-week td{display:none;padding:0;border:0}
+  .hm-week td:nth-child(2){display:block;padding:9px 10px;width:auto}
+  .hm-week .hm-who{gap:10px}
+  .hm-week .hm-wn{display:flex;flex-direction:column;flex:1;min-width:0}
+  .hm-week .hm-wn b{max-width:none;overflow:hidden;text-overflow:ellipsis}
+  .hm-week .hm-wn small{display:block;color:var(--muted);font-size:12px}
+  .hm-week .hm-rp.m-only{display:inline;margin-left:auto}
+  /* Campañas: sin el carrusel de destacadas */
+  .fcar{display:none}
+}
+@media (max-width:640px){.hm-week .hm-wn small *{color:inherit;font-weight:inherit}}

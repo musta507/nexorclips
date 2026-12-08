@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 8 dic 2026, 17:20 · chat
+- **Móvil (solo ≤640 px):** Inicio con las dos tarjetas de arriba más bajas (solo etiqueta, título y botón); «Clips de la semana» con el mismo aspecto que «Clasificación» (foto, nombre, «ganado · vistas» y el puesto a la derecha, sin tabla); en Campañas ya no sale el carrusel de destacadas (ni se arranca). En el ordenador no cambia nada.
+
 ### 8 dic 2026, 01:15 · chat
 - Meta: portfolio comercial «ClipProfit Hispano» creado (lo hizo Mustapha, desde la app → Instagram → «API setup with Unified login»). Sin comprobar aún que quedó conectado a la app. No se empezó la verificación de la empresa: hace falta antes la razón social exacta de Daxia, dirección, teléfono, web y un documento oficial (CIF, escritura o factura a su nombre). Siguiente día: comprobar la conexión portfolio-app, URI de vuelta de Instagram y sus claves; otro día, la verificación.
 

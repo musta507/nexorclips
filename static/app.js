@@ -1944,6 +1944,7 @@ function avisosPanel() {
 var CAR_MS = 6000;
 function carruseles() {
   document.querySelectorAll("[data-carousel]").forEach(function (box) {
+    if (window.matchMedia("(max-width:640px)").matches) return;   // en el móvil no hay carrusel (8 dic): ni se arranca
     if (box.dataset.ready) return;
     box.dataset.ready = "1";
     var track = box.querySelector("[data-car-track]"), dots = box.querySelectorAll("[data-car-dot]");
