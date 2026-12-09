@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 DB = os.path.join(tempfile.mkdtemp(), "test.db")
 os.environ.setdefault("SEARCH_ENGINE", "apify")
 os.environ.update(DATABASE_URL=os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{DB}", ADMIN_EMAIL="admin@test.com", APIFY_TOKEN="test",
-                  AVATAR_DAY_MAX="0",
+                  AVATAR_DAY_MAX="0", YTDLP_SINGLE_MAX="0",
                   CRON_SECRET="cron-key", DEV_LOGIN="1", GOOGLE_CLIENT_ID="cid", GOOGLE_CLIENT_SECRET="sec",
                   SUPPORT_EMAIL="soporte@test.com", CLIPPER_WITHDRAW="1")      # los retiros de antes; los pagos por campaña, en su prueba
 os.environ.pop("RAILWAY_ENVIRONMENT", None)
@@ -3230,7 +3230,7 @@ def test_apify_daily_cap_defers_reads_and_ytdlp_figures_are_used(monkeypatch):
         subs = A.Submission.query.order_by(A.Submission.id).all()
         assert [s.views for s in subs] == [4000, 4001, 4002] and not asked       # cifras de yt-dlp: Apify no se usa
         # sin las cifras de yt-dlp, se piden a Apify… hasta el tope diario
-        A.set_setting("ytdlp_stats", "off")
+        A.set_setting("ytdlp_use_stats", "off")
         A.set_setting("apify_daily_max", "2")
         A.db.session.commit()
         A.refresh_views()
@@ -5390,3 +5390,32 @@ def test_whop_change_warns_before_paying(monkeypatch):
         ua.whop_changed_at = A.datetime.utcnow() - A.timedelta(days=A.WHOP_CHANGE_DAYS + 1)
         A.db.session.commit()
         assert not checks()["wa@test.com"]                                          # pasado el plazo, ya no avisa
+
+
+def test_daily_reading_uses_ytdlp_per_clip_before_apify(monkeypatch):
+    """Lectura diaria (9 dic): los clips de TikTok/YouTube se leen uno a uno con yt-dlp (gratis); solo los que fallan
+    van a Apify. El interruptor «usar cifras de yt-dlp» ya no se pisa con el contador de fallos."""
+    camp_id = make_campaign(budget=500)
+    with A.app.app_context():
+        u = A.User(email="ytc@test.com", name="Y"); A.db.session.add(u); A.db.session.flush()
+        for vid in ("111", "222"):
+            A.db.session.add(A.Submission(user_id=u.id, campaign_id=camp_id, url=f"https://www.tiktok.com/@y/video/{vid}",
+                                          platform="tiktok", video_key=f"tiktok:{vid}", status="pendiente"))
+        A.db.session.commit()
+    monkeypatch.setattr(A, "YTDLP_SINGLE_MAX", 100)
+    monkeypatch.setattr(A.viewcounter, "ytdlp_available", lambda: True)
+
+    def stats(url):
+        if url.endswith("111"):
+            return {"views": 5000, "likes": 40, "comments": 3, "shares": None, "author": "y", "posted_at": None}
+        raise ValueError("bloqueado")
+    monkeypatch.setattr(A.viewcounter, "ytdlp_video_stats", stats)
+    asked = []
+    monkeypatch.setattr(A.viewcounter, "fetch_views", lambda p, urls: asked.extend(urls) or {"222": {"views": 700, "likes": 1}})
+    with A.app.app_context():
+        A.refresh_views()
+        subs = {s.video_key: s for s in A.Submission.query.all()}
+        assert subs["tiktok:111"].views == 5000 and subs["tiktok:222"].views == 700
+        assert asked == ["https://www.tiktok.com/@y/video/222"]          # a Apify solo va el que falló
+        A.ytdlp_note(False, "prueba")                                     # el contador de fallos no apaga el interruptor
+        assert A.ytdlp_stats_on()

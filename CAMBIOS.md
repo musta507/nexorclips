@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 9 dic 2026, 22:00 · chat
+- **Lectura de vistas con yt-dlp antes que Apify (TikTok y YouTube):** además del listado del perfil (30 últimos vídeos), los clips que no salen en él se leen uno a uno con yt-dlp (`ytdlp_read_clips`, `viewcounter.ytdlp_video_stats`, hasta `YTDLP_SINGLE_MAX` = 1.500 al día, 6 a la vez). Solo los que yt-dlp no puede leer van a Apify. Si los 12 primeros fallan todos (yt-dlp bloqueado), para y el resto va a Apify como antes. Instagram y Facebook siguen con Apify.
+- **Arreglado:** el interruptor «usar las cifras de yt-dlp» y el contador de fallos de yt-dlp compartían el mismo ajuste (`ytdlp_stats`) y se pisaban; el interruptor va ahora en `ytdlp_use_stats` (encendido por defecto).
+- Sin probar en la web real (desde el chat no se llega a TikTok ni a YouTube). Probar con «Probar yt-dlp con una cuenta» y mirar al día siguiente en Panel técnico cuántas lecturas hizo Apify.
+
 ### 8 dic 2026, 18:10 · Claude Code
 - **Pagos de la campaña: aviso «Cambió su Whop»** (Mustapha: «haz todos los que tú digas que sí o sí»; pendiente de `AUDITORIA.md`). Si un clipper cambia su Whop por otro, durante 14 días sale en naranja en «Comprobaciones» («Cambió su Whop hoy / hace 3 días: confirma con él que sigue siendo su cuenta») y queda apuntado en Actividad con el Whop de antes y el de ahora. Sigue marcado para pagar: es un aviso, no un bloqueo. Conectarlo por primera vez no avisa. Para los clippers no cambia nada.
 - Quitados los 2 bloques apagados (`if False`) de opciones que ya no existen (fecha de inicio y «solo cuentas nuevas»). La web no cambia.

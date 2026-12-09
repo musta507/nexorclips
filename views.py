@@ -711,6 +711,23 @@ def ytdlp_video_cover(url):
             "views": int(views) if isinstance(views, (int, float)) else None}
 
 
+def ytdlp_video_stats(url):
+    """Cifras de UN vídeo con yt-dlp (gratis): {"views", "likes", "comments", "shares", "author", "posted_at"}.
+    Para la lectura diaria de TikTok y YouTube (9 dic, Mustapha: «si yt-dlp saca las visitas, Apify no sirve de nada»).
+    Lanza si falla o si no trae las vistas."""
+    url = normalize_url(url)
+    with _ydl({"noplaylist": True}) as y:
+        info = y.extract_info(url, download=False) or {}
+    num = lambda k: int(info[k]) if isinstance(info.get(k), (int, float)) else None   # noqa: E731
+    views = num("view_count")
+    if views is None:
+        raise ValueError("yt-dlp no trae las vistas de este vídeo")
+    ts = info.get("timestamp")
+    return {"views": views, "likes": num("like_count"), "comments": num("comment_count"), "shares": num("repost_count"),
+            "author": info.get("uploader_id") or info.get("channel_id") or info.get("uploader") or "",
+            "posted_at": datetime.utcfromtimestamp(ts) if isinstance(ts, (int, float)) else None}
+
+
 def ytdlp_download(url, max_mb=300):
     """Descarga el vídeo con yt-dlp y devuelve sus bytes."""
     import glob

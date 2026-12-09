@@ -2329,6 +2329,9 @@ def refresh_views(only=None):
                     _drop(objs)
                 keep = set(rest)
                 ids = [i for i in ids if i in keep]
+            if ids and platform in viewcounter.YTDLP_PLATFORMS:   # TikTok y YouTube: primero gratis con yt-dlp, vídeo a vídeo
+                ids, n_yt = ytdlp_read_clips(platform, ids)
+                read += n_yt
             if api_mode() == "solo":
                 ids = []                                  # modo «solo APIs»: no se gasta nada en Apify
             for a in range(0, len(ids), 50):
@@ -2979,7 +2982,7 @@ def scan_today(acc, now):
 
 def ytdlp_stats_on():
     """¿Se usan las cifras que trae el listado de yt-dlp (gratis) en vez de pedirlas a Apify? Por defecto, sí."""
-    return get_setting("ytdlp_stats", "on") != "off"
+    return get_setting("ytdlp_use_stats", "on") != "off"   # 9 dic: antes compartía «ytdlp_stats» con el contador de fallos
 
 
 def discover_clips(now=None, only=None):
@@ -3150,6 +3153,48 @@ def _known_vids(acc):
             .filter(Submission.campaign_id == acc.campaign_id, Submission.platform == acc.platform,
                     Submission.user_id == acc.user_id).all())
     return {k.split(":", 1)[1] for (k,) in rows if k and ":" in k}
+
+
+YTDLP_SINGLE_MAX = int(os.environ.get("YTDLP_SINGLE_MAX", "1500"))   # clips que se leen al día con yt-dlp uno a uno
+
+
+def ytdlp_read_clips(platform, ids):
+    """Lectura diaria (9 dic): los clips de TikTok y YouTube que no salieron en el listado del perfil se leen uno a uno con
+    yt-dlp (gratis). Devuelve (ids que quedan para Apify, cuántos se leyeron). Si las 12 primeras fallan todas
+    (yt-dlp bloqueado), para enseguida y el resto va a Apify como antes."""
+    if not (ytdlp_stats_on() and viewcounter.ytdlp_available()):
+        return ids, 0
+    take, rest = ids[:max(0, YTDLP_SINGLE_MAX)], ids[max(0, YTDLP_SINGLE_MAX):]
+    left, read, tried, ok_any = [], 0, 0, False
+
+    def one(item):
+        sid, url = item
+        try:
+            return sid, viewcounter.ytdlp_video_stats(url), None
+        except Exception as e:  # noqa: BLE001
+            return sid, None, e
+    for a in range(0, len(take), 50):
+        chunk = Submission.query.filter(Submission.id.in_(take[a:a + 50])).all()
+        by_id = {s.id: s for s in chunk}
+        with ThreadPoolExecutor(max_workers=max(1, YTDLP_PARALLEL)) as pool:
+            results = list(pool.map(one, [(s.id, s.url) for s in chunk]))
+        now = datetime.utcnow()
+        for sid, info, err in results:
+            tried += 1
+            if info is None:
+                left.append(sid)
+                continue
+            ok_any = True
+            apply_reading(by_id[sid], info, now)
+            _api_fresh.add(sid)
+            read += 1
+        db.session.commit()
+        _drop(chunk)
+        ytdlp_note(read > 0 or not results, "" if ok_any else f"{PLATFORMS[platform]}: yt-dlp no leyó ningún vídeo")
+        if not ok_any and tried >= 12:                   # bloqueado: no se pierde el tiempo con el resto
+            left += take[a + 50:]
+            break
+    return left + rest, read
 
 
 def ytdlp_test_rows(platform, handle, items, secs):
@@ -8214,7 +8259,7 @@ def admin_search(accion):
                 session["ytdlp_test"] = {"handle": handle, "platform": platform, "error": str(e)[:400]}
                 flash(f"yt-dlp falló con @{handle}.", "error")
     elif accion == "ahorro":
-        set_setting("ytdlp_stats", "on" if request.form.get("ytdlp_stats") else "off")
+        set_setting("ytdlp_use_stats", "on" if request.form.get("ytdlp_stats") else "off")
         try:
             top = max(0, int(request.form.get("apify_daily_max", "") or APIFY_DAILY_MAX))
         except ValueError:
