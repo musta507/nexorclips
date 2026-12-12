@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 12 dic 2026, 17:45 · chat
+- Mustapha confirma en la web real que YouTube ya cuenta las vistas con yt-dlp (gratis). Falta comprobar TikTok.
+
 ### 12 dic 2026 · chat
 - **Lectura de vistas más espaciada para gastar menos Apify.**
 - Clips: menos de 3 días, en cada lectura; de 3 a 7 días, cada 2; hasta 30, cada 4; más de 30, una vez por semana. Si en la última lectura no subió nada, el doble de espera (máximo 14 días). Antes: a diario hasta los 14 días y luego cada 3.
