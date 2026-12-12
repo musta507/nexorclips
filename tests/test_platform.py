@@ -3190,21 +3190,60 @@ def test_clipper_analytics_matches_previous_version():
 def test_old_clips_are_read_every_few_days_and_dormant_accounts_weekly():
     now = datetime.utcnow()
     S = type("S", (), {})
-    new, old = S(), S()
-    new.posted_at, new.created_at, new.checked_at = now - timedelta(days=3), now - timedelta(days=3), now - timedelta(hours=20)
-    old.posted_at, old.created_at, old.checked_at = now - timedelta(days=40), now - timedelta(days=40), now - timedelta(hours=20)
-    assert A.read_due(new, now) and not A.read_due(old, now)
-    old.checked_at = now - timedelta(days=3)
-    assert A.read_due(old, now)
-    old.checked_at = None
-    assert A.read_due(old, now)                               # nunca leído: siempre toca
+
+    def clip(age_days, read_ago, grew=True):
+        c = S()
+        c.posted_at = c.created_at = now - timedelta(days=age_days)
+        c.checked_at = now - read_ago if read_ago is not None else None
+        c.views_updated_at = c.checked_at if grew else (c.checked_at or now) - timedelta(days=5)
+        return c
+    h20 = timedelta(hours=20)
+    assert A.read_due(clip(1, h20), now)                                   # menos de 3 días: cada día
+    assert not A.read_due(clip(5, h20), now) and A.read_due(clip(5, timedelta(days=2)), now)      # 3–7 días: cada 2
+    assert not A.read_due(clip(20, timedelta(days=3)), now) and A.read_due(clip(20, timedelta(days=4)), now)  # hasta 30: cada 4
+    assert not A.read_due(clip(40, timedelta(days=5)), now) and A.read_due(clip(40, timedelta(days=7)), now)  # más: semanal
+    assert not A.read_due(clip(20, timedelta(days=5), grew=False), now)    # parado: el doble de espera
+    assert A.read_due(clip(20, timedelta(days=8), grew=False), now)
+    assert A.read_every(clip(90, h20, grew=False), now) == 14              # como mucho 14 días
+    assert A.read_due(clip(40, None), now)                                 # nunca leído: siempre toca
     acc = S()
     acc.id, acc.decided_at, acc.created_at, acc.last_post_at = 7, now - timedelta(days=5), now - timedelta(days=5), None
+    acc.platform = "tiktok"
     assert A.scan_today(acc, now)                             # recién aceptada: a diario
     acc.decided_at = now - timedelta(days=60)
     assert sum(A.scan_today(acc, now + timedelta(days=d)) for d in range(14)) == 2      # parada: un día a la semana
     acc.last_post_at = now - timedelta(days=2)
     assert A.scan_today(acc, now)                             # ha publicado hace poco: a diario
+    acc.last_post_at = now - timedelta(days=5)
+    assert all(A.scan_today(acc, now + timedelta(days=d)) for d in range(4))           # TikTok (gratis): a diario
+    acc.platform = "instagram"
+    assert sum(A.scan_today(acc, now + timedelta(days=d)) for d in range(4)) == 2       # Instagram callado: un día sí y otro no
+    acc.last_post_at = now - timedelta(days=1)
+    assert A.scan_today(acc, now)
+
+
+def test_apify_profile_scan_asks_only_for_what_the_account_posts(monkeypatch):
+    cid = make_campaign(song="Bali", platforms="instagram")
+    client_for("a@test.com", instagram="clipsdepablo")
+    client_for("b@test.com", instagram="otrapersona")
+    _auto_accept()
+    asked = []
+    monkeypatch.setattr(A.viewcounter, "fetch_profile_videos",
+                        lambda p, hs, per=12, days=None: asked.append((sorted(hs), per)) or [])
+    with A.app.app_context():
+        A.set_setting("search_engine", "apify")
+        a = A.CampaignAccount.query.filter_by(handle="clipsdepablo").first()
+        now = datetime.utcnow()
+        for i in range(6):
+            A.db.session.add(A.Submission(user_id=a.user_id, campaign_id=cid, platform="instagram", status="pendiente",
+                                          url=f"https://www.instagram.com/reel/x{i}/", video_key=f"instagram:x{i}",
+                                          posted_at=now - timedelta(days=1), created_at=now - timedelta(days=1)))
+        A.db.session.commit()
+        sizes = A.scan_sizes(A.CampaignAccount.query.filter_by(campaign_id=cid).all(), now)
+        assert sizes[a.id] == 9                                   # 6 clips esta semana + 3
+        assert min(sizes.values()) == A.SCAN_PER_MIN              # quien no ha subido nada: 4
+        A.discover_clips(now)
+    assert asked and all(per <= 9 for _, per in asked)
 
 
 def test_apify_daily_cap_defers_reads_and_ytdlp_figures_are_used(monkeypatch):
@@ -5062,7 +5101,7 @@ def test_clip_by_link_and_automatic_upload_switch(monkeypatch):
     assert 'class="cadd"' in a.get(f"/campana/{cid}").get_data(as_text=True)
     seen = []
     monkeypatch.setattr(A, "search_engine", lambda: "apify")
-    monkeypatch.setattr(A.viewcounter, "fetch_profile_videos", lambda p, hs: seen.extend(hs) or [])
+    monkeypatch.setattr(A.viewcounter, "fetch_profile_videos", lambda p, hs, per=12, days=None: seen.extend(hs) or [])
     post(a, "/mis-clips/automatico", next="/mis-clips")                       # sin «auto»: apagada
     with A.app.app_context():
         assert A.User.query.filter_by(email="a@test.com").one().clips_manual

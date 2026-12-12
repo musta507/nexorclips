@@ -2184,8 +2184,11 @@ def is_demo(user):
     return bool(user and (user.email or "").endswith(DEMO_DOMAIN))
 
 
-READ_DAILY_DAYS = int(os.environ.get("READ_DAILY_DAYS", "14"))     # clips más nuevos que esto: lectura diaria
-READ_OLD_EVERY = float(os.environ.get("READ_OLD_EVERY", "3"))       # los más antiguos: cada tantos días
+# Cada cuánto se leen las vistas de un clip según su edad (12 dic, Mustapha: «gasta mucho»): (edad hasta N días, cada M días).
+# Casi todas las vistas llegan los primeros días; luego el clip apenas crece y leerlo a diario es tirar dinero.
+READ_TIERS = ((3, 0), (7, 2), (30, 4))   # 0: siempre (también al pulsar «Actualizar vistas ahora»)
+READ_OLDEST_EVERY = 7                     # más de 30 días: una vez por semana
+READ_STALLED_MAX = 14                     # si en la última lectura no subió nada, el doble de espera (como mucho 14 días)
 APIFY_DAILY_MAX = int(os.environ.get("APIFY_DAILY_MAX", "800"))     # resultados de Apify al día como mucho (0 = sin tope)
 
 
@@ -2198,12 +2201,25 @@ def _drop(objs):
             pass
 
 
-def read_due(sub, now):
-    """¿Toca leer hoy las vistas de este clip? Los nuevos, cada día; los antiguos (que ya casi no crecen), cada 3 días."""
+def read_every(sub, now):
+    """Días entre lecturas de un clip: los nuevos cada día y cuanto más viejo, más espaciado; parado, el doble."""
     age = now - (sub.posted_at or sub.created_at or now)
-    if age < timedelta(days=READ_DAILY_DAYS) or not sub.checked_at:
+    every = READ_OLDEST_EVERY
+    for upto, n in READ_TIERS:
+        if age < timedelta(days=upto):
+            every = n
+            break
+    upd, chk = getattr(sub, "views_updated_at", None), sub.checked_at
+    if every > 1 and chk and (upd is None or upd < chk - timedelta(hours=1)):   # la última lectura no subió las vistas
+        every = min(every * 2, READ_STALLED_MAX)
+    return every
+
+
+def read_due(sub, now):
+    """¿Toca leer hoy las vistas de este clip? Nunca leído, siempre; si no, según `read_every`."""
+    if not sub.checked_at:
         return True
-    return now - sub.checked_at >= timedelta(days=READ_OLD_EVERY) - timedelta(hours=6)
+    return now - sub.checked_at >= timedelta(days=read_every(sub, now)) - timedelta(hours=6)
 
 
 def apify_daily_max():
@@ -2967,17 +2983,40 @@ YTDLP_PARALLEL = int(os.environ.get("YTDLP_PARALLEL", "6"))            # perfile
 YTDLP_PER = int(os.environ.get("YTDLP_PER", "30"))                     # últimos vídeos que se miran de cada cuenta
 APIFY_FALLBACK_MAX = int(os.environ.get("APIFY_FALLBACK_MAX", "40"))   # cuentas al día que pueden pasar a Apify si yt-dlp falla
 DORMANT_AFTER = 21                                                      # días sin publicar para tratar una cuenta como parada
+QUIET_AFTER = 3                            # Instagram/Facebook: sin publicar en 3 días, el perfil se mira un día sí y otro no
+APIFY_SCAN_PLATFORMS = ("instagram", "facebook")
 
 
 def scan_today(acc, now):
     """Las cuentas paradas (aceptadas hace tiempo y sin publicar en 3 semanas) se miran un día a la semana, no cada día.
     Con miles de personas que entran, ponen su cuenta y no vuelven, mirarlas a diario no sirve de nada."""
     since = acc.decided_at or acc.created_at or now
+    if acc.last_post_at and now - acc.last_post_at < timedelta(days=DORMANT_AFTER):
+        if getattr(acc, "platform", "") in APIFY_SCAN_PLATFORMS and now - acc.last_post_at >= timedelta(days=QUIET_AFTER) \
+                and now - since >= timedelta(days=QUIET_AFTER):
+            return (acc.id + now.toordinal()) % 2 == 0        # Instagram/Facebook (Apify) sin publicar en 3 días: un día sí y otro no
+        return True
     if now - since < timedelta(days=DORMANT_AFTER):
         return True
-    if acc.last_post_at and now - acc.last_post_at < timedelta(days=DORMANT_AFTER):
-        return True
     return (acc.id + now.toordinal()) % 7 == 0
+
+
+SCAN_PER_MIN, SCAN_PER_MAX = 4, 12          # vídeos que se piden a Apify por perfil y día
+
+
+def scan_sizes(accs, now):
+    """Vídeos que se piden a Apify de cada perfil: los clips que subió esa cuenta en la última semana y 3 más
+    (entre 4 y 12). Antes siempre 12: quien sube un clip cada pocos días pagaba 12 resultados para 1 vídeo nuevo."""
+    if not accs:
+        return {}
+    since = now - timedelta(days=7)
+    rows = (db.session.query(Submission.campaign_id, Submission.user_id, Submission.platform, db.func.count(Submission.id))
+            .filter(Submission.campaign_id.in_({a.campaign_id for a in accs}),
+                    db.func.coalesce(Submission.posted_at, Submission.created_at) >= since)
+            .group_by(Submission.campaign_id, Submission.user_id, Submission.platform).all())
+    recent = {(c, u, p): n for c, u, p, n in rows}
+    return {a.id: max(SCAN_PER_MIN, min(SCAN_PER_MAX, recent.get((a.campaign_id, a.user_id, a.platform), 0) + 3))
+            for a in accs}
 
 
 def ytdlp_stats_on():
@@ -3059,16 +3098,19 @@ def discover_clips(now=None, only=None):
                           f"las otras {len(failed) - len(room)}, mañana")
     for platform, group in by_platform.items():
         step = 1 if platform == "facebook" else SCAN_CHUNK    # Facebook de una en una: el lector no dice de qué página es cada reel
+        need = scan_sizes(group, now)                     # cuántos vídeos pedir de cada perfil (cada uno se paga)
+        group = sorted(group, key=lambda a: need[a.id])   # juntos los que piden lo mismo: Apify usa un tope por llamada
         for i in range(0, len(group), step):
             chunk = group[i:i + step]
+            per = max(need[a.id] for a in chunk)
             if apify_left() <= 0:
                 errors.append(f"{PLATFORMS[platform]}: tope diario de Apify alcanzado, {len(group) - i} cuentas sin mirar hoy")
                 break
             try:
                 back = max((a.campaign.backfill_days or 0) for a in chunk)
-                items = (viewcounter.fetch_profile_videos(platform, [a.handle for a in chunk],
+                items = (viewcounter.fetch_profile_videos(platform, [a.handle for a in chunk], per=per,
                                                           days=max(viewcounter.FACEBOOK_REELS_DAYS, back + 2))
-                         if platform == "facebook" else viewcounter.fetch_profile_videos(platform, [a.handle for a in chunk]))
+                         if platform == "facebook" else viewcounter.fetch_profile_videos(platform, [a.handle for a in chunk], per=per))
             except Exception as e:  # noqa: BLE001
                 errors.append(f"{PLATFORMS[platform]}: {e}")
                 log.warning("No se pudieron leer perfiles de %s: %s", platform, e)
