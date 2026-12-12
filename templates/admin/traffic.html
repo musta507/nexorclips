@@ -13,9 +13,9 @@
 {% set NET_KEY = {"Instagram": "instagram", "TikTok": "tiktok", "YouTube": "youtube", "Facebook": "facebook"} %}
 {% set PALETTE = ["#14b8a6", "#8b6cf0", "#f08a24", "#e8577a", "#686971", "#b8b9c0"] %}
 
-{% macro sec(ic, title, sub="", right="") -%}
+{% macro sec(ic, title, sub="", right="", c="t") -%}
 <div class="tf-sh">
-  <span class="tf-si" aria-hidden="true">{{ icon(ic) }}</span>
+  <span class="tf-si c-{{ c }}" aria-hidden="true">{{ icon(ic) }}</span>
   <div class="tf-st"><h2>{{ title }}</h2>{% if sub %}<p>{{ sub }}</p>{% endif %}</div>
   {% if right %}<span class="tf-sr tnum">{{ right }}</span>{% endif %}
 </div>
@@ -42,7 +42,7 @@
   </div>
 
   <div class="card an-chart tf-chart">
-    {{ sec("pulse", "Visitas por día", "Cuánta gente entra cada día y cuántos reservan") }}
+    {{ sec("pulse", "Visitas por día", "Cuánta gente entra cada día y cuántos reservan", c="t") }}
     <div class="an-chart-head">
       <div class="an-total"><b class="tnum" data-chart-total>{{ st.visitors|num }}</b> <span data-chart-label>Visitantes</span></div>
       <div class="an-toggles">
@@ -63,7 +63,7 @@
 </section>
 
 <div class="card tf-card">
-  {{ sec("stack", "Por red", "De qué red llega cada visita", (st.visits|num) ~ " visitas") }}
+  {{ sec("stack", "Por red", "De qué red llega cada visita", (st.visits|num) ~ " visitas", c="m") }}
   {% if st.networks %}
   {% set nmax = (st.networks|map(attribute="visits")|max) or 1 %}
   <div class="table-scroll"><table class="rt m-line tf-nets">
@@ -93,7 +93,7 @@
 </div>
 
 <div class="card tf-card">
-  {{ sec("trend", "Del enlace a la reserva", "Cuánta gente sigue en cada paso") }}
+  {{ sec("trend", "Del enlace a la reserva", "Cuánta gente sigue en cada paso", c="o") }}
   {% set top = st.funnel[0][1] or 1 %}
   <ol class="tf-funnel">
     {% for name, n in st.funnel %}
@@ -112,7 +112,7 @@
 </div>
 
 <div class="card tf-card">
-  {{ sec("link", "Crea un enlace y mira cuántos clics recibe", "Uno por cada sitio donde compartís la web", (st.link_clicks|num) ~ " clics en total") }}
+  {{ sec("link", "Crea un enlace y mira cuántos clics recibe", "Uno por cada sitio donde compartís la web", (st.link_clicks|num) ~ " clics en total", c="t") }}
   <form method="post" class="tf-new">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <input name="name" placeholder="Dónde lo vais a poner (p. ej. Bio Instagram)" aria-label="Nombre del enlace" maxlength="60" required>
@@ -121,7 +121,7 @@
       {% for n in networks %}<option value="{{ n }}">{{ "Otra web" if n == "Otra" else n }}</option>{% endfor %}
     </select>
     <input name="slug" placeholder="Final de la dirección (opcional)" aria-label="Final de la dirección" maxlength="40" pattern="[A-Za-z0-9\-]*">
-    <button class="btn">{{ icon("plus") }} Crear enlace</button>
+    <button class="btn tf-btn">{{ icon("plus") }} Crear enlace</button>
   </form>
   {% if st.links %}
   <div class="table-scroll"><table class="rt m-line tf-links">
@@ -164,14 +164,14 @@
 </div>
 
 <div class="card tf-card">
-  {{ sec("search", "De dónde vienen, en detalle", "Cada web, app o enlace por separado") }}
+  {{ sec("search", "De dónde vienen, en detalle", "Cada web, app o enlace por separado", c="r") }}
   {% if st.sources %}
   <div class="table-scroll"><table class="rt m-line">
     <thead><tr><th>Procedencia</th><th>Tipo</th><th class="r">Visitas</th><th class="r">%</th><th class="r">Tiempo medio</th><th class="r">Reservas</th></tr></thead>
     <tbody>{% for r in st.sources %}
     <tr>
       <td data-label="Procedencia" class="m-t"><b>{{ r.name }}</b><span class="m-s">{{ r.kind }} · {{ r.avg|secs }}</span></td>
-      <td data-label="Tipo"><span class="tf-tag">{{ r.kind }}</span></td>
+      <td data-label="Tipo"><span class="tf-tag k-{{ {"Vuestro enlace": "t", "Buscador": "o", "Red social": "m", "Directo": "g", "Otra web": "r"}.get(r.kind, "g") }}">{{ r.kind }}</span></td>
       <td data-label="Visitas" class="r tnum m-v"><b>{{ r.visits|num }}</b><span class="m-s">{{ pc(r.pct, 0) }}</span></td>
       <td data-label="%" class="r tnum">{{ pc(r.pct) }}</td>
       <td data-label="Tiempo medio" class="r tnum">{{ r.avg|secs }}</td>
@@ -183,7 +183,7 @@
 
 <div class="tf-two">
   <div class="card tf-card">
-    {{ sec("ok", "Botones", "Qué pulsan y cuántos acaban reservando") }}
+    {{ sec("ok", "Botones", "Qué pulsan y cuántos acaban reservando", c="m") }}
     {% if st.buttons %}
     <div class="table-scroll"><table class="rt m-line">
       <thead><tr><th>Botón</th><th class="r">Clics</th><th class="r">Reservas</th><th class="r">Conversión</th></tr></thead>
@@ -198,7 +198,7 @@
     {% else %}{{ empty("Aún nadie ha pulsado ningún botón en estas fechas.") }}{% endif %}
   </div>
   <div class="card tf-card">
-    {{ sec("card", "Planes", "Qué plan miran y cuál reservan") }}
+    {{ sec("card", "Planes", "Qué plan miran y cuál reservan", c="o") }}
     {% if st.plans %}
     <div class="table-scroll"><table class="rt m-line">
       <thead><tr><th>Plan</th><th class="r">Lo miran</th><th class="r">Reservas</th></tr></thead>
@@ -215,13 +215,13 @@
 
 <div class="tf-two">
   <div class="card tf-card">
-    {{ sec("down", "Hasta dónde bajan", "Qué parte de la página llegan a ver") }}
+    {{ sec("down", "Hasta dónde bajan", "Qué parte de la página llegan a ver", c="t") }}
     <ul class="tf-bars">{% for k, n, pct in st.scroll %}
       <li><span>{{ "Hasta el final" if k == 100 else "El " ~ k ~ " % de la página" }}</span><div class="tf-track"><i style="width:{{ pct }}%"></i></div><b class="tnum">{{ pc(pct, 0) }}</b></li>
     {% endfor %}</ul>
   </div>
   <div class="card tf-card">
-    {{ sec("eye", "Secciones más vistas", "Qué partes de la página ve la gente") }}
+    {{ sec("eye", "Secciones más vistas", "Qué partes de la página ve la gente", c="r") }}
     {% if st.sections %}
     <ul class="tf-bars">{% for r in st.sections[:8] %}
       <li><span>{{ r.name }}</span><div class="tf-track"><i style="width:{{ r.pct }}%"></i></div><b class="tnum">{{ pc(r.pct, 0) }}</b></li>
@@ -232,7 +232,7 @@
 
 <div class="card tf-card">
   {% set top3 = [st.devices[0].name if st.devices else "", st.countries[0].name if st.countries else "", st.browsers[0].name if st.browsers else ""] %}
-  {{ sec("users", "Quién entra", ("Sobre todo desde " ~ top3[0]|lower ~ ", en " ~ top3[1] ~ " y con " ~ top3[2]) if st.devices else "Dispositivo, país y navegador de las visitas") }}
+  {{ sec("users", "Quién entra", ("Sobre todo desde " ~ top3[0]|lower ~ ", en " ~ top3[1] ~ " y con " ~ top3[2]) if st.devices else "Dispositivo, país y navegador de las visitas", c="t") }}
   <div class="tf-three">
     {% for title, ic, items in [("Dispositivo", "grid", st.devices), ("País", "pin", st.countries), ("Navegador", "search", st.browsers)] %}
     <div class="tf-who">
@@ -248,7 +248,7 @@
 </div>
 
 <div class="card tf-card">
-  {{ sec("clock", "Cuándo entran", "Visitas por día y hora, en hora de España. Más intenso, más visitas") }}
+  {{ sec("clock", "Cuándo entran", "Visitas por día y hora, en hora de España. Más intenso, más visitas", c="o") }}
   <div class="tf-heat" role="table" aria-label="Visitas por día y hora">
     <div class="tf-hh" role="row"><span></span>{% for h in range(24) %}<span>{{ h if h % 3 == 0 else "" }}</span>{% endfor %}</div>
     {% for d in range(7) %}

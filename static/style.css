@@ -5403,3 +5403,25 @@ body.page-hub .page{padding-block:0;gap:0}
 .tf-who .tf-list li{grid-template-columns:minmax(0,1fr) auto auto}
 .tf-who .tf-list b,.tf-wtop span,.tf-bars li b,.tf-fl b,.tf-fl small,.tf-pill,.tf-kpi b{white-space:nowrap}
 .tf-who .tf-list b{min-width:44px}
+/* Tráfico de la landing en color (12 dic, Mustapha: «no me gusta tanto el negro», solo en esta sección) */
+.tf-si{--k:#14b8a6;color:var(--k);background:color-mix(in srgb,var(--k) 13%,var(--card))}
+.tf-si.c-t{--k:#14b8a6}.tf-si.c-m{--k:#8b6cf0}.tf-si.c-o{--k:#f08a24}.tf-si.c-r{--k:#e8577a}
+.tf-card:has(.tf-si.c-r) .tf-track i{background:#e8577a}
+.tf-card:has(.tf-si.c-m) .tf-track i:not([class]){background:#8b6cf0}
+.tf-card:has(.tf-si.c-o) .tf-ftrack i{background:linear-gradient(90deg,#f08a24,#e8577a)}
+.btn.tf-btn{background:#14b8a6;color:#fff}
+.btn.tf-btn:hover{background:#0f9f8f}
+.tf-fn{background:color-mix(in srgb,#f08a24 14%,var(--card));color:#b45f0f}
+.tf-pill{background:color-mix(in srgb,#8b6cf0 13%,var(--card));color:#6a4be0}
+.tf-tag{background:var(--soft)}
+.tf-kpi b{color:var(--ink)}
+.tf-kpi.k-people{background:linear-gradient(180deg,color-mix(in srgb,#14b8a6 7%,var(--card)),var(--card) 70%)}
+.tf-kpi.k-book{background:linear-gradient(180deg,color-mix(in srgb,#8b6cf0 7%,var(--card)),var(--card) 70%)}
+.tf-kpi:not(.k-people):not(.k-book){--k:#f08a24;background:linear-gradient(180deg,color-mix(in srgb,#f08a24 6%,var(--card)),var(--card) 70%)}
+.tf-who{background:color-mix(in srgb,#14b8a6 5%,var(--soft))}
+.tf-tag.k-t{background:color-mix(in srgb,#14b8a6 13%,var(--card));color:#0f8a7c}
+.tf-tag.k-o{background:color-mix(in srgb,#f08a24 14%,var(--card));color:#b45f0f}
+.tf-tag.k-m{background:color-mix(in srgb,#8b6cf0 13%,var(--card));color:#6a4be0}
+.tf-tag.k-r{background:color-mix(in srgb,#e8577a 13%,var(--card));color:#c23a5d}
+.tf-new .btn.tf-btn{background:#14b8a6!important;color:#fff}
+.tf-new .btn.tf-btn:hover{background:#0f9f8f!important}
