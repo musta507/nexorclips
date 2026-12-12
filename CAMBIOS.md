@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 12 dic 2026, 20:40 · chat
+- Tráfico de la landing: «100 %» ya no se parte en dos líneas en «Quién entra» (ni en el resto de cifras de esa página).
+
 ### 12 dic 2026, 20:35 · chat
 - **Tráfico de la landing, diseño nuevo** (Mustapha: «se puede ver mucho más bonito», aprobado con capturas): cifras de arriba en tarjetas con icono (personas turquesa, reservas morado), «en la página ahora» en pastilla con punto que late, cada bloque con icono y frase, redes con su icono y color, embudo numerado con lo que se pierde en cada paso y aviso naranja de calendarios sin terminar, «Quién entra» en tres tarjetas (lo más usado en grande, barra de reparto y filas con visitas y %; frase resumen que se escribe sola) y mapa de horas en turquesa con leyenda. En el móvil, cifras de dos en dos con el icono al lado y «Quién entra» con 4 filas por tarjeta.
 

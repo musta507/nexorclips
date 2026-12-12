@@ -5399,3 +5399,7 @@ body.page-hub .page{padding-block:0;gap:0}
 .tf-who .tf-list b{text-align:right}
 @media (max-width:640px){.tf-who{padding:14px}}
 @media (max-width:640px){.tf-who .tf-list li:nth-child(n+5){display:none}.tf-wtop b,.tf-wtop span{font-size:16px}.tf-wh{margin-bottom:8px}}
+/* «100 %» nunca se parte en dos líneas */
+.tf-who .tf-list li{grid-template-columns:minmax(0,1fr) auto auto}
+.tf-who .tf-list b,.tf-wtop span,.tf-bars li b,.tf-fl b,.tf-fl small,.tf-pill,.tf-kpi b{white-space:nowrap}
+.tf-who .tf-list b{min-width:44px}
