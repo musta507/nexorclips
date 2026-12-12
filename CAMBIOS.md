@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 12 dic 2026, 20:50 · chat
+- Arreglado: en Tráfico de la landing el calendario de fechas se abría fuera de la pantalla (abajo a la derecha) y parecía que no hacía nada. Ahora sale debajo de su botón (`.tf-bar .rg`). Los colores nuevos de esa página están en la rama `color-trafico`, sin publicar hasta que Mustapha diga.
+
 ### 12 dic 2026, 20:40 · chat
 - Tráfico de la landing: «100 %» ya no se parte en dos líneas en «Quién entra» (ni en el resto de cifras de esa página).
 

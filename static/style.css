@@ -5403,3 +5403,6 @@ body.page-hub .page{padding-block:0;gap:0}
 .tf-who .tf-list li{grid-template-columns:minmax(0,1fr) auto auto}
 .tf-who .tf-list b,.tf-wtop span,.tf-bars li b,.tf-fl b,.tf-fl small,.tf-pill,.tf-kpi b{white-space:nowrap}
 .tf-who .tf-list b{min-width:44px}
+/* Tráfico de la landing: el calendario se abre debajo de su botón (antes salía fuera de la pantalla) */
+.tf-bar .rg{position:relative}
+.tf-bar .rg-pop{right:auto;left:0}
