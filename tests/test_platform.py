@@ -3201,10 +3201,10 @@ def test_old_clips_are_read_every_few_days_and_dormant_accounts_weekly():
     assert A.read_due(clip(1, h20), now)                                   # menos de 3 días: cada día
     assert not A.read_due(clip(5, h20), now) and A.read_due(clip(5, timedelta(days=2)), now)      # 3–7 días: cada 2
     assert not A.read_due(clip(20, timedelta(days=3)), now) and A.read_due(clip(20, timedelta(days=4)), now)  # hasta 30: cada 4
-    assert not A.read_due(clip(40, timedelta(days=5)), now) and A.read_due(clip(40, timedelta(days=7)), now)  # más: semanal
+    assert not A.read_due(clip(40, timedelta(days=60)), now)              # más de 30 días: ya no se lee
     assert not A.read_due(clip(20, timedelta(days=5), grew=False), now)    # parado: el doble de espera
     assert A.read_due(clip(20, timedelta(days=8), grew=False), now)
-    assert A.read_every(clip(90, h20, grew=False), now) == 14              # como mucho 14 días
+    assert A.read_every(clip(25, h20, grew=False), now) == 8               # parado: el doble
     assert A.read_due(clip(40, None), now)                                 # nunca leído: siempre toca
     acc = S()
     acc.id, acc.decided_at, acc.created_at, acc.last_post_at = 7, now - timedelta(days=5), now - timedelta(days=5), None

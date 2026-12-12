@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 12 dic 2026, 18:00 · chat
+- **Los clips de más de 30 días dejan de leerse** (Mustapha). Se quedan con las vistas que tenían. Vale para campañas y planes de distribución. Un clip viejo que nunca se ha leído se lee una vez. `READ_STOP_DAYS` en app.py.
+
 ### 12 dic 2026, 17:45 · chat
 - Mustapha confirma en la web real que YouTube ya cuenta las vistas con yt-dlp (gratis). Falta comprobar TikTok.
 

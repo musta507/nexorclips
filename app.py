@@ -2187,7 +2187,8 @@ def is_demo(user):
 # Cada cuánto se leen las vistas de un clip según su edad (12 dic, Mustapha: «gasta mucho»): (edad hasta N días, cada M días).
 # Casi todas las vistas llegan los primeros días; luego el clip apenas crece y leerlo a diario es tirar dinero.
 READ_TIERS = ((3, 0), (7, 2), (30, 4))   # 0: siempre (también al pulsar «Actualizar vistas ahora»)
-READ_OLDEST_EVERY = 7                     # más de 30 días: una vez por semana
+READ_STOP_DAYS = 30                       # 12 dic, Mustapha: los clips de más de 30 días dejan de leerse (se quedan con sus vistas)
+READ_OLDEST_EVERY = 7                     # (sin uso mientras READ_STOP_DAYS corte antes)
 READ_STALLED_MAX = 14                     # si en la última lectura no subió nada, el doble de espera (como mucho 14 días)
 APIFY_DAILY_MAX = int(os.environ.get("APIFY_DAILY_MAX", "800"))     # resultados de Apify al día como mucho (0 = sin tope)
 
@@ -2216,9 +2217,11 @@ def read_every(sub, now):
 
 
 def read_due(sub, now):
-    """¿Toca leer hoy las vistas de este clip? Nunca leído, siempre; si no, según `read_every`."""
+    """¿Toca leer hoy las vistas de este clip? Nunca leído, siempre; con más de 30 días, ya no; si no, según `read_every`."""
     if not sub.checked_at:
-        return True
+        return True                                   # nunca leído: una vez, aunque sea viejo
+    if READ_STOP_DAYS and now - (sub.posted_at or sub.created_at or now) >= timedelta(days=READ_STOP_DAYS):
+        return False
     return now - sub.checked_at >= timedelta(days=read_every(sub, now)) - timedelta(hours=6)
 
 
