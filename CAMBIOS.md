@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 12 dic 2026, 20:20 · chat
+- Tráfico de la landing: el bloque de enlaces se titula «Crea un enlace y mira cuántos clics recibe» (Mustapha). El contador ya funciona en la web real (primera visita apuntada).
+
 ### 12 dic 2026, 19:55 · chat
 - **Tráfico de la landing → «Por red»**: visitas exactas de cada red (Instagram, TikTok, YouTube, Facebook, Google, WhatsApp…, «Otras webs» y «Directo»), con %, tiempo medio, clics en botones, reservas y conversión. Los enlaces con contador llevan su red y suman en ella. «De dónde vienen» pasa a «De dónde vienen, en detalle».
 

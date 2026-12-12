@@ -83,7 +83,7 @@
 </div>
 
 <div class="card tf-card">
-  <div class="tf-hrow"><h2 class="tf-h">Vuestros enlaces</h2><span class="small muted tnum">{{ st.link_clicks|num }} clics en total</span></div>
+  <div class="tf-hrow"><h2 class="tf-h">Crea un enlace y mira cuántos clics recibe</h2><span class="small muted tnum">{{ st.link_clicks|num }} clics en total</span></div>
   <form method="post" class="tf-new">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <input name="name" placeholder="Dónde lo vais a poner (p. ej. Bio Instagram)" aria-label="Nombre del enlace" maxlength="60" required>
