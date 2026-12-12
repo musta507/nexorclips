@@ -354,7 +354,8 @@ function comprobarBio() {
 // =============================================================== gráfica de estadísticas (informe y panel)
 var MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 var METRICA = { views: "Visualizaciones", likes: "Me gusta", comments: "Comentarios", shares: "Compartidos",
-                earned: "Ganado", sent: "Envíos", approved: "Aprobados", spent: "Repartido", paid: "Pagado", users: "Clippers nuevos" };
+                earned: "Ganado", sent: "Envíos", approved: "Aprobados", spent: "Repartido", paid: "Pagado", users: "Clippers nuevos",
+                visitors: "Visitantes", visits: "Visitas", bookings: "Reservas" };
 function cifra(metric, v) {         // el dinero con decimales y su símbolo; el resto, número entero
   if (metric === "earned" || metric === "spent" || metric === "paid") return (Math.round(v * 100) / 100).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " $";
   return numES(v);

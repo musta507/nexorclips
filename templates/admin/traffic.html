@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Tráfico de la landing · Admin{% endblock %}
+{% import "admin/_ui.html" as ui %}
+{% from "_icons.html" import icon %}
+{% from "_range.html" import range_ui %}
+{% block content %}
+{% call ui.head("Tráfico de la landing") %}{% endcall %}
+{# Estadísticas de clipprofit.es (12 dic, Mustapha): página normal, un bloque debajo de otro. Datos de landing_stats(). #}
+<section class="tf" data-chart data-chart-mode-start="daily" data-metric="visitors">
+  <form method="get" class="tf-bar" data-autosubmit>
+    <div class="rg" data-range-nav data-dias="{{ dias }}" data-first="{{ period.first }}" data-last="{{ period.last }}" data-from="{{ period.start }}" data-to="{{ period.end }}">
+      <input type="hidden" name="dias" value="{{ dias }}">
+      {{ range_ui(ranges.get(dias, "Rango personalizado")) }}
+    </div>
+    <span class="tf-live"><span class="tf-dot{{ ' on' if st.live }}" aria-hidden="true"></span><b class="tnum">{{ st.live }}</b> {{ "persona" if st.live == 1 else "personas" }} en la página ahora</span>
+  </form>
+
+  <div class="card tf-kpis">
+    <div><span>Visitantes</span><b class="tnum">{{ st.visitors|num }}</b></div>
+    <div><span>Visitas</span><b class="tnum">{{ st.visits|num }}</b></div>
+    <div><span>Tiempo medio</span><b class="tnum">{{ st.avg_secs|secs }}</b></div>
+    <div><span>Se van sin hacer nada</span><b class="tnum">{{ "%.1f"|format(st.nothing_pct)|replace(".", ",") }} %</b></div>
+    <div><span>Llamadas reservadas</span><b class="tnum">{{ st.bookings|num }}</b></div>
+    <div><span>Conversión</span><b class="tnum">{{ "%.1f"|format(st.conv)|replace(".", ",") }} %</b><small class="muted">de cada 100 visitantes</small></div>
+  </div>
+
+  <div class="card an-chart">
+    <h2 class="tf-h">Visitas por día</h2>
+    <div class="an-chart-head">
+      <div class="an-total"><b class="tnum" data-chart-total>{{ st.visitors|num }}</b> <span data-chart-label>Visitantes</span></div>
+      <div class="an-toggles">
+        <div class="an-tg mc-sub" role="group" aria-label="Métrica">
+          <button type="button" data-chart-metric="visitors" class="on">Visitantes</button>
+          <button type="button" data-chart-metric="visits">Visitas</button>
+          <button type="button" data-chart-metric="bookings">Reservas</button>
+        </div>
+        <div class="an-tg" role="group" aria-label="Forma de ver">
+          <button type="button" data-chart-mode="daily" class="on">Diario</button>
+          <button type="button" data-chart-mode="cumulative">Acumulado</button>
+        </div>
+      </div>
+    </div>
+    <script type="application/json" data-chart-data>{{ {"series": st.series, "totals": st.totals}|tojson }}</script>
+    <div class="an-plot" data-chart-plot></div>
+  </div>
+</section>
+
+<div class="card tf-card">
+  <h2 class="tf-h">Del enlace a la reserva</h2>
+  {% set top = st.funnel[0][1] or 1 %}
+  <ol class="tf-funnel">
+    {% for name, n in st.funnel %}
+    <li>
+      <div class="tf-fl"><span>{{ name }}</span><b class="tnum">{{ n|num }}</b><small class="muted tnum">{{ "%.1f"|format(100 * n / top)|replace(".", ",") }} %</small></div>
+      <div class="tf-bar-bg"><div class="tf-bar-in" style="width:{{ (100 * n / top)|round(1) }}%"></div></div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% if st.abandoned %}<p class="small muted tf-note">{{ st.abandoned }} {{ "persona abrió" if st.abandoned == 1 else "personas abrieron" }} el calendario y no terminó de reservar.</p>{% endif %}
+</div>
+
+<div class="card tf-card">
+  <div class="tf-hrow"><h2 class="tf-h">Vuestros enlaces</h2><span class="small muted tnum">{{ st.link_clicks|num }} clics en total</span></div>
+  <form method="post" class="tf-new">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input name="name" placeholder="Dónde lo vais a poner (p. ej. Bio Instagram)" aria-label="Nombre del enlace" maxlength="60" required>
+    <input name="slug" placeholder="Final de la dirección (opcional)" aria-label="Final de la dirección" maxlength="40" pattern="[A-Za-z0-9\-]*">
+    <button class="btn sm">Crear enlace</button>
+  </form>
+  {% if st.links %}
+  <div class="table-scroll"><table class="rt m-line tf-links">
+    <thead><tr><th>Enlace</th><th class="r">Clics</th><th class="r">Visitas</th><th class="r">Tiempo medio</th><th class="r">Pulsaron un botón</th><th class="r">Reservas</th><th></th></tr></thead>
+    <tbody>
+    {% for l in st.links %}
+    <tr>
+      <td data-label="Enlace" class="m-t"><b>{{ l.name }}</b><button type="button" class="tf-url selectable" data-copy-text="{{ link_base }}{{ l.slug }}" title="Copiar">{{ link_base|replace("https://", "") }}{{ l.slug }} {{ icon("link") }}</button><span class="m-s">{{ l.visits|num }} visitas · {{ l.booked }} reservas</span></td>
+      <td data-label="Clics" class="r tnum m-v"><b>{{ l.clicks|num }}</b><span class="m-s">clics</span></td>
+      <td data-label="Visitas" class="r tnum">{{ l.visits|num }}</td>
+      <td data-label="Tiempo medio" class="r tnum">{{ l.avg|secs }}</td>
+      <td data-label="Pulsaron un botón" class="r tnum">{{ l.clicked|num }}</td>
+      <td data-label="Reservas" class="r tnum">{{ l.booked|num }}</td>
+      <td data-label="" class="r td-ic m-a">
+        <details class="rowmenu">
+          <summary class="mc-btn" aria-label="Más opciones" title="Más opciones">⋯</summary>
+          <div class="rowmenu-list" role="menu">
+            <button type="button" role="menuitem" data-copy-text="{{ link_base }}{{ l.slug }}">{{ icon("link") }} Copiar enlace</button>
+            <form method="post" data-confirm="¿Borrar el enlace «{{ l.name }}»? Dejará de funcionar donde esté puesto."><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="borrar"><input type="hidden" name="link_id" value="{{ l.id }}"><button role="menuitem" class="danger">{{ icon("trash") }} Borrar</button></form>
+          </div>
+        </details>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="small muted tf-note">Crea un enlace por cada sitio donde compartís la web (bio de Instagram, WhatsApp, TikTok…) y usadlo en vez de clipprofit.es: así se ve cuántos clics trae cada uno y cuántos acaban reservando.</p>
+  {% endif %}
+</div>
+
+<div class="card tf-card">
+  <h2 class="tf-h">De dónde vienen</h2>
+  {% if st.sources %}
+  <div class="table-scroll"><table class="rt m-line">
+    <thead><tr><th>Procedencia</th><th>Tipo</th><th class="r">Visitas</th><th class="r">%</th><th class="r">Tiempo medio</th><th class="r">Reservas</th></tr></thead>
+    <tbody>{% for r in st.sources %}
+    <tr>
+      <td data-label="Procedencia" class="m-t"><b>{{ r.name }}</b><span class="m-s">{{ r.kind }} · {{ r.avg|secs }}</span></td>
+      <td data-label="Tipo" class="muted">{{ r.kind }}</td>
+      <td data-label="Visitas" class="r tnum m-v"><b>{{ r.visits|num }}</b><span class="m-s">{{ "%.0f"|format(r.pct) }} %</span></td>
+      <td data-label="%" class="r tnum">{{ "%.1f"|format(r.pct)|replace(".", ",") }} %</td>
+      <td data-label="Tiempo medio" class="r tnum">{{ r.avg|secs }}</td>
+      <td data-label="Reservas" class="r tnum">{{ r.booked|num }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="small muted tf-note">Aún no hay visitas en estas fechas.</p>{% endif %}
+</div>
+
+<div class="tf-two">
+  <div class="card tf-card">
+    <h2 class="tf-h">Botones</h2>
+    {% if st.buttons %}
+    <div class="table-scroll"><table class="rt m-line">
+      <thead><tr><th>Botón</th><th class="r">Clics</th><th class="r">Reservas</th><th class="r">Conversión</th></tr></thead>
+      <tbody>{% for b in st.buttons[:15] %}
+      <tr>
+        <td data-label="Botón" class="m-t"><b>{{ b.name }}</b><span class="m-s">{{ b.bookings }} reservas · {{ "%.1f"|format(b.conv)|replace(".", ",") }} %</span></td>
+        <td data-label="Clics" class="r tnum m-v"><b>{{ b.clicks|num }}</b><span class="m-s">clics</span></td>
+        <td data-label="Reservas" class="r tnum">{{ b.bookings|num }}</td>
+        <td data-label="Conversión" class="r tnum">{{ "%.1f"|format(b.conv)|replace(".", ",") }} %</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="small muted tf-note">Aún nadie ha pulsado ningún botón en estas fechas.</p>{% endif %}
+  </div>
+  <div class="card tf-card">
+    <h2 class="tf-h">Planes</h2>
+    {% if st.plans %}
+    <div class="table-scroll"><table class="rt m-line">
+      <thead><tr><th>Plan</th><th class="r">Lo miran</th><th class="r">Reservas</th></tr></thead>
+      <tbody>{% for p in st.plans %}
+      <tr>
+        <td data-label="Plan" class="m-t"><b>{{ p.name }}</b><span class="m-s">{{ p.bookings }} reservas</span></td>
+        <td data-label="Lo miran" class="r tnum m-v"><b>{{ p.clicks|num }}</b><span class="m-s">clics</span></td>
+        <td data-label="Reservas" class="r tnum">{{ p.bookings|num }}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="small muted tf-note">Aún no hay clics ni reservas en ningún plan en estas fechas.</p>{% endif %}
+  </div>
+</div>
+
+<div class="tf-two">
+  <div class="card tf-card">
+    <h2 class="tf-h">Hasta dónde bajan</h2>
+    <ul class="tf-bars">{% for k, n, pct in st.scroll %}
+      <li><span>{{ "Hasta el final" if k == 100 else "El " ~ k ~ " % de la página" }}</span><div class="tf-bar-bg"><div class="tf-bar-in" style="width:{{ pct }}%"></div></div><b class="tnum">{{ "%.0f"|format(pct) }} %</b></li>
+    {% endfor %}</ul>
+  </div>
+  <div class="card tf-card">
+    <h2 class="tf-h">Secciones más vistas</h2>
+    {% if st.sections %}
+    <ul class="tf-bars">{% for r in st.sections[:8] %}
+      <li><span>{{ r.name }}</span><div class="tf-bar-bg"><div class="tf-bar-in" style="width:{{ r.pct }}%"></div></div><b class="tnum">{{ "%.0f"|format(r.pct) }} %</b></li>
+    {% endfor %}</ul>
+    {% else %}<p class="small muted tf-note">Aún no hay datos de secciones en estas fechas.</p>{% endif %}
+  </div>
+</div>
+
+<div class="card tf-card">
+  <h2 class="tf-h">Quién entra</h2>
+  <div class="tf-three">
+    {% for title, items in [("Dispositivo", st.devices), ("País", st.countries), ("Navegador", st.browsers)] %}
+    <div>
+      <span class="small muted">{{ title }}</span>
+      {% if items %}<ul class="tf-list">{% for r in items %}<li><span>{{ r.name }}</span><b class="tnum">{{ "%.0f"|format(r.pct) }} %</b></li>{% endfor %}</ul>
+      {% else %}<p class="small muted">Sin datos</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card tf-card">
+  <h2 class="tf-h">Cuándo entran</h2>
+  <p class="small muted tf-note">Visitas por día de la semana y hora (hora de España). Más oscuro, más visitas.</p>
+  <div class="tf-heat" role="table" aria-label="Visitas por día y hora">
+    <div class="tf-hh" role="row"><span></span>{% for h in range(24) %}<span>{{ h if h % 3 == 0 else "" }}</span>{% endfor %}</div>
+    {% for d in range(7) %}
+    <div class="tf-hr" role="row"><span>{{ weekdays[d][:3] }}</span>{% for h in range(24) %}{% set v = st.heat[d][h] %}<i style="--a:{{ (v / st.heat_max)|round(2) if st.heat_max else 0 }}" title="{{ weekdays[d] }} {{ h }}:00 · {{ v }} visitas"></i>{% endfor %}</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 12 dic 2026, 19:00 · chat
+- **Tráfico de la landing** (panel → Campañas → «Tráfico de la landing»): visitantes, visitas, tiempo medio, se van sin hacer nada, reservas y conversión; gráfica por día; embudo del enlace a la reserva; enlaces con contador (`/l/<slug>`); de dónde vienen; botones; planes; hasta dónde bajan; secciones; dispositivo, país y navegador; mapa de días y horas; en directo. Sin cookies ni IP. Para que cuente hay que pegar en la landing `<script src="https://app.clipprofit.es/cp.js" defer></script>`. Privacidad actualizada (12 dic).
+
 ### 12 dic 2026, 18:00 · chat
 - **Los clips de más de 30 días dejan de leerse** (Mustapha). Se quedan con las vistas que tenían. Vale para campañas y planes de distribución. Un clip viejo que nunca se ha leído se lee una vez. `READ_STOP_DAYS` en app.py.
 

@@ -5458,3 +5458,45 @@ def test_daily_reading_uses_ytdlp_per_clip_before_apify(monkeypatch):
         assert asked == ["https://www.tiktok.com/@y/video/222"]          # a Apify solo va el que falló
         A.ytdlp_note(False, "prueba")                                     # el contador de fallos no apaga el interruptor
         assert A.ytdlp_stats_on()
+
+
+# ---------------------------------------------------------------- tráfico de la landing (12 dic)
+def test_landing_traffic_counts_visits_links_buttons_and_bookings():
+    c = A.app.test_client()
+    o = {"Origin": "https://clipprofit.es", "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Mobile Safari/604.1"}
+    assert c.post("/api/landing", headers={"Origin": "https://otra.com"}, json={"t": "start", "v": "abcdefghij"}).status_code == 403
+    assert c.get("/cp.js").status_code == 200
+    admin = client_for("admin@test.com")
+    post(admin, "/admin/trafico", name="Bio Instagram")
+    with A.app.app_context():
+        link = A.LandingLink.query.filter_by(name="Bio Instagram").first()
+        assert link and link.slug == "bio-instagram"
+    r = c.get("/l/bio-instagram", headers={"User-Agent": "Mozilla/5.0"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/?ref=bio-instagram")
+    send = lambda **d: c.post("/api/landing", headers=o, data=__import__("json").dumps(d), content_type="text/plain")
+    assert send(t="start", v="visita0001", r="", u="https://clipprofit.es/?ref=bio-instagram", tz="America/Mexico_City", w=390).status_code == 204
+    send(t="ping", v="visita0001", s=95, d=80)
+    send(t="seccion", v="visita0001", k="Planes")
+    send(t="seccion", v="visita0001", k="Planes")                       # la misma sección cuenta una vez
+    send(t="clic", v="visita0001", k="Agendar llamada", p="Pro")
+    send(t="cal", v="visita0001")
+    send(t="reserva", v="visita0001")
+    send(t="start", v="visita0002", r="https://www.google.com/", u="https://clipprofit.es/", tz="Europe/Madrid", w=1400)
+    c.post("/api/landing", headers={**o, "User-Agent": "Googlebot/2.1"}, json={"t": "start", "v": "robot00001"})   # robots fuera
+    with A.app.app_context():
+        v = A.LandingVisit.query.filter_by(token="visita0001").first()
+        assert (v.source, v.link_id, v.device, v.country, v.seconds, v.scroll, v.clicks, v.booked) == \
+            ("Bio Instagram", link.id, "Móvil", "México", 95, 80, 1, True)
+        assert A.LandingVisit.query.count() == 2
+        assert A.LandingVisit.query.filter_by(token="visita0002").first().source == "Google"
+        today = A._local().date()
+        st = A.landing_stats(today - A.timedelta(days=6), today)
+        assert st["visits"] == 2 and st["avg_secs"] == 48
+        assert [n for _, n in st["funnel"]] == [2, 1, 1, 1, 1]
+        assert st["links"][0]["clicks"] == 1 and st["links"][0]["booked"] == 1
+        assert st["buttons"][0]["name"] == "Agendar llamada" and st["plans"][0]["name"] == "Pro"
+        assert st["sections"] == [{"name": "Planes", "visits": 1, "pct": 50.0}]
+        assert {s["name"]: s["kind"] for s in st["sources"]} == {"Bio Instagram": "Vuestro enlace", "Google": "Buscador"}
+        assert st["live"] == 2 and st["abandoned"] == 0
+    page = admin.get("/admin/trafico?dias=7").get_data(as_text=True)
+    assert "Del enlace a la reserva" in page and "Bio Instagram" in page and "Agendar llamada" in page

@@ -10,6 +10,7 @@ import math
 import os
 import re
 import secrets
+import unicodedata
 import sys
 import threading
 import time
@@ -20,7 +21,7 @@ from urllib.parse import quote, urlencode, urlparse
 
 import requests
 from flask import (Flask, Response, abort, flash as _flask_flash, has_request_context, jsonify, redirect, render_template,
-                   g, request, session, url_for)
+                   g, request, send_from_directory, session, url_for)
 from flask_login import (LoginManager, UserMixin, current_user, login_required,
                          login_user, logout_user)
 from flask_sqlalchemy import SQLAlchemy
@@ -814,6 +815,44 @@ class ErrorLog(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
 
 
+class LandingVisit(db.Model):
+    """Una visita a la landing (clipprofit.es), para «Tráfico de la landing» (12 dic, Mustapha). Sin cookies ni IP:
+    `visitor` es un resumen de IP + navegador con una clave que cambia cada día, así que no sirve para seguir a nadie."""
+    id = db.Column(db.Integer, primary_key=True)
+    token = db.Column(db.String(32), unique=True, index=True)     # lo inventa la página al cargar (no se guarda en el dispositivo)
+    visitor = db.Column(db.String(16), index=True)
+    started_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    last_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    seconds = db.Column(db.Integer, default=0)       # tiempo con la página delante
+    scroll = db.Column(db.Integer, default=0)        # hasta dónde bajó, en %
+    source = db.Column(db.String(60), default="Directo", index=True)
+    link_id = db.Column(db.Integer, nullable=True, index=True)
+    device = db.Column(db.String(10), default="")
+    country = db.Column(db.String(40), default="")
+    browser = db.Column(db.String(20), default="")
+    page = db.Column(db.String(120), default="/")
+    clicks = db.Column(db.Integer, default=0)
+    booking_opened = db.Column(db.Boolean, default=False)
+    booked = db.Column(db.Boolean, default=False)
+
+
+class LandingEvent(db.Model):
+    """Lo que pasa dentro de una visita: botón pulsado (clic), plan, sección vista; y los clics de un enlace (enlace)."""
+    id = db.Column(db.Integer, primary_key=True)
+    visit_id = db.Column(db.Integer, nullable=True, index=True)
+    kind = db.Column(db.String(12), index=True)
+    key = db.Column(db.String(80), default="")
+    at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+
+class LandingLink(db.Model):
+    """Enlace con contador (app.clipprofit.es/l/<slug> → clipprofit.es): uno por sitio donde se comparte."""
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(60))
+    slug = db.Column(db.String(40), unique=True, index=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
 class CampaignLead(db.Model):
     """Solicitudes de creadores que quieren lanzar una campaña (desde la portada)."""
     id = db.Column(db.Integer, primary_key=True)
@@ -1051,7 +1090,7 @@ STAFF_PERMS = {
     "destacado": ("Campaña destacada", "Elegir qué campaña sale destacada", {"admin_featured"}, (), ""),
     "distribucion": ("Distribución", "Los planes de distribución", {"admin_dists", "admin_dist"}, (), ""),
     "interesados": ("Creadores interesados", "Las reservas de llamada que llegan de la portada",
-                    {"admin_leads", "admin_lead_whatsapp", "admin_book_hours"}, (), ""),
+                    {"admin_leads", "admin_lead_whatsapp", "admin_book_hours", "admin_traffic"}, (), ""),
     "clippers": ("Clippers", "Buscar y ver la ficha de cualquier clipper", {"admin_clippers", "admin_clipper", "admin_find"},
                  ("clippers",), ""),
     "mensajes": ("Mensajes", "Leer y contestar el soporte general", {"admin_inbox", "admin_chat", "admin_chat_poll"}, (), ""),
@@ -3790,7 +3829,7 @@ def csrf_token():
     return session["_csrf"]
 
 
-CSRF_EXEMPT = {"meta_data_deletion", "landing_lead", "book_call", "browser_error", "mail_unsubscribe"}     # Meta (firmada) y el formulario de la landing de clipprofit.es (otra web)
+CSRF_EXEMPT = {"meta_data_deletion", "landing_lead", "book_call", "browser_error", "mail_unsubscribe", "traffic_event"}     # Meta (firmada) y el formulario de la landing de clipprofit.es (otra web)
 
 
 @app.before_request
@@ -5027,7 +5066,7 @@ LEGAL_DEFAULT = {"owner": "Daxia Normativas, S.L.", "trade_name": "ClipProfit Hi
                  "registry": "Registro Mercantil de Zaragoza, tomo 3772, libro 0, folio 116, hoja Z-50025"}
 # Versión de los Términos que acepta cada cuenta nueva con la casilla (se guarda en User.terms_version).
 TERMS_VERSION = "2026-11-29"
-LEGAL_UPDATED = "1 de diciembre de 2026"
+LEGAL_UPDATED = "12 de diciembre de 2026"
 
 
 def legal_info():
@@ -11090,6 +11129,12 @@ def purge_old_records(now=None):
                                AuditLog.created_at < now - timedelta(days=365 * PAYMENTS_KEEP_YEARS + 2)).delete(synchronize_session=False)
     n += AuditLog.query.filter(AuditLog.action != "pagos_conservados",          # registro de actividad del equipo: 2 años
                                AuditLog.created_at < now - timedelta(days=365 * AUDIT_KEEP_YEARS + 1)).delete(synchronize_session=False)
+    old = now - timedelta(days=LANDING_KEEP_DAYS)                              # visitas de la landing: 13 meses
+    ids = [i for (i,) in db.session.query(LandingVisit.id).filter(LandingVisit.started_at < old)]
+    for a in range(0, len(ids), 1000):
+        LandingEvent.query.filter(LandingEvent.visit_id.in_(ids[a:a + 1000])).delete(synchronize_session=False)
+    n += LandingEvent.query.filter(LandingEvent.at < old).delete(synchronize_session=False)
+    n += LandingVisit.query.filter(LandingVisit.started_at < old).delete(synchronize_session=False)
     db.session.commit()
     return n
 
@@ -12838,6 +12883,342 @@ def book_slots(now=None):
                 out.append(at.replace(tzinfo=None))
             m += cfg["slot"]
     return out
+
+
+# ---------------------------------------------------------------- Tráfico de la landing (12 dic, Mustapha)
+# La landing (clipprofit.es) carga /cp.js, que manda aquí lo que pasa en cada visita. Sin cookies y sin guardar la IP.
+LANDING_URL = os.environ.get("LANDING_URL", "https://clipprofit.es").rstrip("/")
+LANDING_KEEP_DAYS = 400                       # las visitas se borran a los 13 meses (privacidad)
+_BOT_UA = re.compile(r"bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|python|curl|wget", re.I)
+_traffic_hits = {}
+TRAFFIC_SOURCES = [                            # (trozo del dominio de procedencia, nombre que se enseña)
+    ("google.", "Google"), ("bing.", "Bing"), ("duckduckgo.", "DuckDuckGo"), ("yahoo.", "Yahoo"),
+    ("instagram.", "Instagram"), ("tiktok.", "TikTok"), ("facebook.", "Facebook"), ("fb.", "Facebook"),
+    ("youtube.", "YouTube"), ("youtu.be", "YouTube"), ("t.co", "X"), ("x.com", "X"), ("twitter.", "X"),
+    ("whatsapp.", "WhatsApp"), ("wa.me", "WhatsApp"), ("linkedin.", "LinkedIn"), ("lnkd.in", "LinkedIn"),
+    ("telegram.", "Telegram"), ("t.me", "Telegram"), ("linktr.ee", "Linktree"), ("chatgpt.", "ChatGPT")]
+SEARCH_SOURCES = {"Google", "Bing", "DuckDuckGo", "Yahoo"}
+
+
+def _traffic_allowed(ip):
+    """Como mucho 600 avisos por hora y dirección (una visita normal manda unos 20)."""
+    now = time.time()
+    hits = [t for t in _traffic_hits.get(ip, []) if now - t < 3600]
+    if len(_traffic_hits) > 5000:
+        _traffic_hits.clear()
+    _traffic_hits[ip] = hits + [now]
+    return len(hits) < 600
+
+
+def _visitor_hash(ip, ua):
+    """Mismo número para la misma persona durante un día; al día siguiente la clave cambia y ya no se puede relacionar."""
+    today = _local().strftime("%Y-%m-%d")
+    try:
+        st = json.loads(get_setting("traffic_salt", "") or "{}")
+    except ValueError:
+        st = {}
+    if st.get("day") != today:
+        st = {"day": today, "salt": secrets.token_hex(16)}
+        set_setting("traffic_salt", json.dumps(st))
+    return hashlib.sha256(f"{st['salt']}|{ip}|{ua}".encode()).hexdigest()[:16]
+
+
+def traffic_browser(ua):
+    ua = ua or ""
+    for needle, name in (("Instagram", "Instagram (app)"), ("FBAN", "Facebook (app)"), ("FBAV", "Facebook (app)"),
+                         ("musical_ly", "TikTok (app)"), ("Bytedance", "TikTok (app)"), ("WhatsApp", "WhatsApp"),
+                         ("Edg/", "Edge"), ("OPR/", "Opera"), ("SamsungBrowser", "Samsung"), ("Firefox", "Firefox"),
+                         ("CriOS", "Chrome"), ("Chrome", "Chrome"), ("Safari", "Safari")):
+        if needle in ua:
+            return name
+    return "Otro"
+
+
+def traffic_device(ua, width):
+    ua = ua or ""
+    if "iPad" in ua or "Tablet" in ua or (width and 600 <= width < 1024 and "Mobi" not in ua):
+        return "Tablet"
+    if "Mobi" in ua or "Android" in ua or "iPhone" in ua or (width and width < 600):
+        return "Móvil"
+    return "PC"
+
+
+def traffic_source(referrer, url, ua):
+    """De dónde viene la visita: enlace propio (?ref=), utm_source, la web de procedencia o «Directo»."""
+    from urllib.parse import urlparse, parse_qs
+    q = parse_qs(urlparse(url or "").query)
+    ref = (q.get("ref") or [""])[0].strip().lower()[:40]
+    if ref:
+        link = LandingLink.query.filter_by(slug=ref).first()
+        if link:
+            return link.name[:60], link.id
+    utm = (q.get("utm_source") or [""])[0].strip()[:60]
+    host = (urlparse(referrer or "").hostname or "").lower()
+    if host and not host.endswith("clipprofit.es"):
+        for needle, name in TRAFFIC_SOURCES:
+            if needle in host:
+                return name, None
+        return host.removeprefix("www.")[:60], None
+    if utm:
+        return utm.capitalize(), None
+    browser = traffic_browser(ua)
+    if browser.endswith("(app)"):
+        return browser.split(" ")[0], None          # el navegador de Instagram o TikTok no dice de dónde viene
+    return "Directo", None
+
+
+@app.route("/cp.js")
+def traffic_script():
+    """El trocito que la landing carga (<script src="https://app.clipprofit.es/cp.js" defer>)."""
+    resp = send_from_directory(app.static_folder, "cp-stats.js", mimetype="application/javascript", max_age=3600)
+    resp.headers["Access-Control-Allow-Origin"] = "*"
+    return resp
+
+
+@app.route("/api/landing", methods=["POST", "OPTIONS"])
+def traffic_event():
+    """Avisos de la landing: start (entra), ping (tiempo y hasta dónde bajó), clic, seccion, cal (abre el calendario),
+    reserva (termina de reservar). Solo desde LANDING_ORIGINS."""
+    origin = (request.headers.get("Origin") or "").rstrip("/")
+    allowed = origin in LANDING_ORIGINS
+
+    def answer(code=204):
+        resp = Response(status=code)
+        if allowed:
+            resp.headers["Access-Control-Allow-Origin"] = origin
+            resp.headers["Access-Control-Allow-Methods"] = "POST, OPTIONS"
+            resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+            resp.headers["Vary"] = "Origin"
+        return resp
+
+    if request.method == "OPTIONS":
+        return answer()
+    if not allowed:
+        return answer(403)
+    ua = request.headers.get("User-Agent", "")[:400]
+    ip = (request.headers.get("X-Forwarded-For", "").split(",")[0].strip() or request.remote_addr or "")[:64]
+    if _BOT_UA.search(ua) or not _traffic_allowed(ip):
+        return answer()
+    data = request.get_json(force=True, silent=True) or {}
+    kind, token = str(data.get("t") or ""), str(data.get("v") or "")[:32]
+    if not re.fullmatch(r"[A-Za-z0-9]{8,32}", token):
+        return answer(400)
+    now = datetime.utcnow()
+    visit = LandingVisit.query.filter_by(token=token).first()
+    try:
+        if kind == "start":
+            if visit:
+                return answer()
+            source, link_id = traffic_source(str(data.get("r") or "")[:500], str(data.get("u") or "")[:500], ua)
+            try:
+                width = int(data.get("w") or 0)
+            except (TypeError, ValueError):
+                width = 0
+            tz = clean_tz(str(data.get("tz") or ""))
+            from urllib.parse import urlparse
+            db.session.add(LandingVisit(
+                token=token, visitor=_visitor_hash(ip, ua), started_at=now, last_at=now, source=source, link_id=link_id,
+                device=traffic_device(ua, width), country=(tz_place(tz) or "Desconocido")[:40], browser=traffic_browser(ua),
+                page=(urlparse(str(data.get("u") or "")).path or "/")[:120]))
+            db.session.commit()
+            return answer()
+        if not visit or now - visit.started_at > timedelta(hours=12):
+            return answer()
+        visit.last_at = now
+        if kind == "ping":
+            try:
+                visit.seconds = max(visit.seconds or 0, min(int(data.get("s") or 0), 4 * 3600))
+                visit.scroll = max(visit.scroll or 0, min(int(data.get("d") or 0), 100))
+            except (TypeError, ValueError):
+                pass
+        elif kind in ("clic", "seccion") and LandingEvent.query.filter_by(visit_id=visit.id).count() < 300:
+            key = " ".join(str(data.get("k") or "").split())[:80]
+            if key and not (kind == "seccion" and LandingEvent.query.filter_by(visit_id=visit.id, kind="seccion", key=key).first()):
+                db.session.add(LandingEvent(visit_id=visit.id, kind=kind, key=key, at=now))
+                if kind == "clic":
+                    visit.clicks = (visit.clicks or 0) + 1
+                    plan = " ".join(str(data.get("p") or "").split())[:80]
+                    if plan:
+                        db.session.add(LandingEvent(visit_id=visit.id, kind="plan", key=plan, at=now))
+        elif kind == "cal":
+            visit.booking_opened = True
+        elif kind == "reserva":
+            visit.booking_opened = visit.booked = True
+        db.session.commit()
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        log.exception("No se pudo guardar un aviso de la landing")
+    return answer()
+
+
+@app.route("/l/<slug>")
+def traffic_link(slug):
+    """Enlace con contador: suma un clic y lleva a la landing con ?ref=<slug> (así la visita sabe de qué enlace viene)."""
+    link = LandingLink.query.filter_by(slug=slug.lower()[:40]).first()
+    if not link:
+        return redirect(LANDING_URL)
+    if not _BOT_UA.search(request.headers.get("User-Agent", "")):
+        db.session.add(LandingEvent(kind="enlace", key=link.slug))
+        db.session.commit()
+    return redirect(f"{LANDING_URL}/?ref={link.slug}")
+
+
+def _pct(a, b):
+    return round(100.0 * a / b, 1) if b else 0.0
+
+
+def landing_stats(start, end, now=None):
+    """Todo lo de «Tráfico de la landing» entre dos días (hora de España, ambos incluidos)."""
+    from collections import Counter, defaultdict
+    now = now or datetime.utcnow()
+    tz = ZoneInfo(APP_TZ)
+    local = lambda d: d.replace(tzinfo=timezone.utc).astimezone(tz)
+    a = datetime.combine(start, datetime.min.time()).replace(tzinfo=tz).astimezone(timezone.utc).replace(tzinfo=None)
+    b = datetime.combine(end + timedelta(days=1), datetime.min.time()).replace(tzinfo=tz).astimezone(timezone.utc).replace(tzinfo=None)
+    cols = (LandingVisit.id, LandingVisit.visitor, LandingVisit.started_at, LandingVisit.seconds, LandingVisit.scroll,
+            LandingVisit.source, LandingVisit.link_id, LandingVisit.device, LandingVisit.country, LandingVisit.browser,
+            LandingVisit.clicks, LandingVisit.booking_opened, LandingVisit.booked)
+    rows = (db.session.query(*cols).filter(LandingVisit.started_at >= a, LandingVisit.started_at < b).all())
+    days = [start + timedelta(days=i) for i in range((end - start).days + 1)]
+    idx = {d: i for i, d in enumerate(days)}
+    vis_day, visits_day, book_day = [set() for _ in days], [0] * len(days), [0] * len(days)
+    heat = [[0] * 24 for _ in range(7)]
+    by_source = defaultdict(lambda: {"visits": 0, "secs": 0, "clicked": 0, "booked": 0})
+    by_link = defaultdict(lambda: {"visits": 0, "secs": 0, "clicked": 0, "booked": 0})
+    dev, ctry, brw = Counter(), Counter(), Counter()
+    secs_total = nothing = deep = clicked = opened = booked_v = 0
+    scroll_b = {25: 0, 50: 0, 75: 0, 100: 0}
+    for r in rows:
+        t = local(r.started_at)
+        i = idx.get(t.date())
+        if i is None:
+            continue
+        vis_day[i].add(r.visitor)
+        visits_day[i] += 1
+        heat[t.weekday()][t.hour] += 1
+        secs_total += r.seconds or 0
+        sc = r.scroll or 0
+        for k in scroll_b:
+            if sc >= (95 if k == 100 else k):
+                scroll_b[k] += 1
+        if not r.clicks and sc < 25 and (r.seconds or 0) < 10:
+            nothing += 1
+        deep += sc >= 50
+        clicked += bool(r.clicks)
+        opened += bool(r.booking_opened or r.booked)
+        booked_v += bool(r.booked)
+        for bucket in [by_source[r.source or "Directo"]] + ([by_link[r.link_id]] if r.link_id else []):
+            bucket["visits"] += 1
+            bucket["secs"] += r.seconds or 0
+            bucket["clicked"] += bool(r.clicks)
+            bucket["booked"] += bool(r.booked)
+        dev[r.device or "PC"] += 1
+        ctry[r.country or "Desconocido"] += 1
+        brw[r.browser or "Otro"] += 1
+    n = sum(visits_day)
+    visitors = sum(len(x) for x in vis_day)
+    leads = (CampaignLead.query.with_entities(CampaignLead.created_at, CampaignLead.button, CampaignLead.plan)
+             .filter(CampaignLead.meet_at.isnot(None), CampaignLead.created_at >= a, CampaignLead.created_at < b).all())
+    for lc, _, _ in leads:
+        i = idx.get(local(lc).date())
+        if i is not None:
+            book_day[i] += 1
+    bookings = sum(book_day)
+    ev = (db.session.query(LandingEvent.kind, LandingEvent.key, db.func.count(LandingEvent.id))
+          .filter(LandingEvent.at >= a, LandingEvent.at < b).group_by(LandingEvent.kind, LandingEvent.key).all())
+    evc = defaultdict(Counter)
+    for kind, key, c in ev:
+        evc[kind][key] += c
+    lead_btn = Counter(l.button for l in leads if l.button)
+    lead_plan = Counter(l.plan for l in leads if l.plan)
+    buttons = [{"name": k, "clicks": evc["clic"][k], "bookings": lead_btn.get(k, 0), "conv": _pct(lead_btn.get(k, 0), evc["clic"][k])}
+               for k in set(evc["clic"]) | set(lead_btn)]
+    buttons.sort(key=lambda x: (-x["clicks"], -x["bookings"]))
+    plans = [{"name": k, "clicks": evc["plan"][k], "bookings": lead_plan.get(k, 0)} for k in set(evc["plan"]) | set(lead_plan)]
+    plans.sort(key=lambda x: (-x["clicks"], -x["bookings"]))
+    links = []
+    for link in LandingLink.query.order_by(LandingLink.created_at).all():
+        d = by_link.get(link.id, {"visits": 0, "secs": 0, "clicked": 0, "booked": 0})
+        links.append({"id": link.id, "name": link.name, "slug": link.slug, "clicks": evc["enlace"][link.slug],
+                      "visits": d["visits"], "avg": round(d["secs"] / d["visits"]) if d["visits"] else 0,
+                      "clicked": d["clicked"], "booked": d["booked"]})
+    link_names = {l["name"] for l in links}
+    sources = []
+    for name, d in by_source.items():
+        kind = ("Vuestro enlace" if name in link_names else "Buscador" if name in SEARCH_SOURCES
+                else "Directo" if name == "Directo" else "Red social" if name in {x for _, x in TRAFFIC_SOURCES} | {"Instagram", "TikTok"}
+                else "Otra web")
+        sources.append({"name": name, "kind": kind, "visits": d["visits"], "pct": _pct(d["visits"], n),
+                        "avg": round(d["secs"] / d["visits"]) if d["visits"] else 0, "booked": d["booked"]})
+    sources.sort(key=lambda x: -x["visits"])
+    sections = sorted(({"name": k, "visits": c, "pct": _pct(c, n)} for k, c in evc["seccion"].items()), key=lambda x: -x["visits"])
+    heat_max = max([max(r) for r in heat] + [0])
+    live = LandingVisit.query.filter(LandingVisit.last_at >= now - timedelta(seconds=45)).count()
+    cum = lambda xs: [sum(xs[:i + 1]) for i in range(len(xs))]
+    daily = {"visitors": [len(x) for x in vis_day], "visits": visits_day, "bookings": book_day}
+    top = lambda c: [{"name": k, "n": v, "pct": _pct(v, n)} for k, v in c.most_common(6)]
+    return {
+        "visitors": visitors, "visits": n, "avg_secs": round(secs_total / n) if n else 0, "nothing_pct": _pct(nothing, n),
+        "bookings": bookings, "conv": _pct(bookings, visitors), "live": live,
+        "series": {"labels": [d.isoformat() for d in days], "daily": daily, "cumulative": {k: cum(v) for k, v in daily.items()}},
+        "totals": {"visitors": visitors, "visits": n, "bookings": bookings},
+        "funnel": [("Entraron en la página", n), ("Bajaron hasta la mitad", deep), ("Pulsaron un botón", clicked),
+                   ("Abrieron el calendario", opened), ("Reservaron", booked_v)],
+        "abandoned": max(0, opened - booked_v),
+        "scroll": [(k, scroll_b[k], _pct(scroll_b[k], n)) for k in (25, 50, 75, 100)],
+        "links": links, "sources": sources, "buttons": buttons, "plans": plans, "sections": sections,
+        "devices": top(dev), "countries": top(ctry), "browsers": top(brw),
+        "heat": heat, "heat_max": heat_max, "link_clicks": sum(l["clicks"] for l in links),
+    }
+
+
+def fmt_secs(s):
+    s = int(s or 0)
+    return f"{s // 60} min {s % 60:02d} s" if s >= 60 else f"{s} s"
+
+
+app.jinja_env.filters["secs"] = fmt_secs
+
+
+@app.route("/admin/trafico", methods=["GET", "POST"])
+@admin_required
+def admin_traffic():
+    if request.method == "POST":
+        if request.form.get("accion") == "borrar":
+            link = db.session.get(LandingLink, request.form.get("link_id", type=int) or 0) or abort(404)
+            audit("enlace_borrado", link.name)
+            db.session.delete(link)
+            db.session.commit()
+            flash("Enlace borrado. Sus visitas siguen contando con su nombre.", "ok")
+            return redirect(url_for("admin_traffic"))
+        name = " ".join(request.form.get("name", "").split())[:60]
+        slug = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", request.form.get("slug") or name)
+                      .encode("ascii", "ignore").decode().lower()).strip("-")[:40]
+        if not name or not slug:
+            flash("Ponle un nombre al enlace.", "error")
+        elif LandingLink.query.filter_by(slug=slug).first():
+            flash("Ya hay un enlace con esa dirección. Elige otra.", "error")
+        else:
+            db.session.add(LandingLink(name=name, slug=slug))
+            audit("enlace_creado", f"{name} → /l/{slug}")
+            db.session.commit()
+            flash("Enlace creado. Cópialo y úsalo en vez de clipprofit.es.", "ok")
+        return redirect(url_for("admin_traffic"))
+    today = _local().date()
+    first = (db.session.query(db.func.min(LandingVisit.started_at)).scalar() or datetime.utcnow()).date()
+    raw = request.args.get("dias", "30")
+    first = max(min(first, today - timedelta(days=29)), today - timedelta(days=364))
+    try:
+        x, y = sorted(datetime.strptime(v, "%Y-%m-%d").date() for v in raw.split("_"))
+        start, end = (min(max(d, first), today) for d in (x, y))
+        dias = f"{start}_{end}"
+    except ValueError:
+        dias = next((d for d in CLIP_RANGES if str(d) == raw), 30)
+        start, end = (max(first, today - timedelta(days=dias - 1)) if dias else first), today
+    st = landing_stats(start, end)
+    return render_template("admin/traffic.html", st=st, dias=dias, ranges=CLIP_RANGES,
+                           period={"first": first, "last": today, "start": start, "end": end},
+                           link_base=public_url("/l/"), weekdays=WEEKDAYS)
 
 
 BOOK_FRAME_ORIGINS = LANDING_ORIGINS | {o.strip().rstrip("/") for o in os.environ.get(
