@@ -5304,3 +5304,8 @@ body.page-hub .page{padding-block:0;gap:0}
 .tf-hr i{aspect-ratio:auto;height:18px;max-height:none}
 @media (max-width:640px){.tf-hr i{height:14px}}
 @media (max-width:640px){.tf-bars li{grid-template-columns:minmax(0,1.2fr) 1fr 48px}.tf-bars li b{white-space:nowrap}}
+.tf-new{grid-template-columns:1.4fr 1fr 1fr auto}
+.tf-new select{height:40px}
+.tf-nbar{height:6px;margin-top:8px;max-width:320px}
+.tf-nets td.m-t small{font-weight:400}
+@media (max-width:640px){.tf-new{grid-template-columns:1fr}.tf-nbar{display:none}}

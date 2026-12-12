@@ -46,6 +46,29 @@
 </section>
 
 <div class="card tf-card">
+  <div class="tf-hrow"><h2 class="tf-h">Por red</h2><span class="small muted tnum">{{ st.visits|num }} visitas</span></div>
+  {% if st.networks %}
+  {% set nmax = (st.networks|map(attribute="visits")|max) or 1 %}
+  <div class="table-scroll"><table class="rt m-line tf-nets">
+    <thead><tr><th>Red</th><th class="r">Visitas</th><th class="r">%</th><th class="r">Tiempo medio</th><th class="r">Pulsaron un botón</th><th class="r">Reservas</th><th class="r">Conversión</th></tr></thead>
+    <tbody>{% for r in st.networks %}
+    <tr>
+      <td data-label="Red" class="m-t"><b>{{ r.name }}</b>{% if r.from_links %}<small class="muted"> · {{ r.from_links|num }} por vuestros enlaces</small>{% endif %}
+        <div class="tf-bar-bg tf-nbar"><div class="tf-bar-in" style="width:{{ (100 * r.visits / nmax)|round(1) }}%"></div></div>
+        <span class="m-s">{{ "%.1f"|format(r.pct)|replace(".", ",") }} % · {{ r.booked }} reservas</span></td>
+      <td data-label="Visitas" class="r tnum m-v"><b>{{ r.visits|num }}</b><span class="m-s">visitas</span></td>
+      <td data-label="%" class="r tnum">{{ "%.1f"|format(r.pct)|replace(".", ",") }} %</td>
+      <td data-label="Tiempo medio" class="r tnum">{{ r.avg|secs }}</td>
+      <td data-label="Pulsaron un botón" class="r tnum">{{ r.clicked|num }}</td>
+      <td data-label="Reservas" class="r tnum">{{ r.booked|num }}</td>
+      <td data-label="Conversión" class="r tnum">{{ "%.1f"|format(r.conv)|replace(".", ",") }} %</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="small muted tf-note">«Directo»: quien escribe la dirección a mano o llega desde una app que no dice de dónde viene (WhatsApp, correo…). Con vuestros enlaces esas visitas salen en su red.</p>
+  {% else %}<p class="small muted tf-note">Aún no hay visitas en estas fechas.</p>{% endif %}
+</div>
+
+<div class="card tf-card">
   <h2 class="tf-h">Del enlace a la reserva</h2>
   {% set top = st.funnel[0][1] or 1 %}
   <ol class="tf-funnel">
@@ -64,6 +87,10 @@
   <form method="post" class="tf-new">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <input name="name" placeholder="Dónde lo vais a poner (p. ej. Bio Instagram)" aria-label="Nombre del enlace" maxlength="60" required>
+    <select name="network" aria-label="Red">
+      <option value="">Red (se adivina por el nombre)</option>
+      {% for n in networks %}<option value="{{ n }}">{{ "Otra web" if n == "Otra" else n }}</option>{% endfor %}
+    </select>
     <input name="slug" placeholder="Final de la dirección (opcional)" aria-label="Final de la dirección" maxlength="40" pattern="[A-Za-z0-9\-]*">
     <button class="btn sm">Crear enlace</button>
   </form>
@@ -73,7 +100,7 @@
     <tbody>
     {% for l in st.links %}
     <tr>
-      <td data-label="Enlace" class="m-t"><b>{{ l.name }}</b><button type="button" class="tf-url selectable" data-copy-text="{{ link_base }}{{ l.slug }}" title="Copiar">{{ link_base|replace("https://", "") }}{{ l.slug }} {{ icon("link") }}</button><span class="m-s">{{ l.visits|num }} visitas · {{ l.booked }} reservas</span></td>
+      <td data-label="Enlace" class="m-t"><b>{{ l.name }} <small class="muted">· {{ "Otra web" if l.network == "Otra" else l.network }}</small></b><button type="button" class="tf-url selectable" data-copy-text="{{ link_base }}{{ l.slug }}" title="Copiar">{{ link_base|replace("https://", "") }}{{ l.slug }} {{ icon("link") }}</button><span class="m-s">{{ l.network }} · {{ l.visits|num }} visitas · {{ l.booked }} reservas</span></td>
       <td data-label="Clics" class="r tnum m-v"><b>{{ l.clicks|num }}</b><span class="m-s">clics</span></td>
       <td data-label="Visitas" class="r tnum">{{ l.visits|num }}</td>
       <td data-label="Tiempo medio" class="r tnum">{{ l.avg|secs }}</td>
@@ -98,7 +125,7 @@
 </div>
 
 <div class="card tf-card">
-  <h2 class="tf-h">De dónde vienen</h2>
+  <h2 class="tf-h">De dónde vienen, en detalle</h2>
   {% if st.sources %}
   <div class="table-scroll"><table class="rt m-line">
     <thead><tr><th>Procedencia</th><th>Tipo</th><th class="r">Visitas</th><th class="r">%</th><th class="r">Tiempo medio</th><th class="r">Reservas</th></tr></thead>

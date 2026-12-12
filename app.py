@@ -850,6 +850,7 @@ class LandingLink(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(60))
     slug = db.Column(db.String(40), unique=True, index=True)
+    network = db.Column(db.String(20), default="")    # red donde se pone (para sumarlo en «Por red»)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
@@ -12898,6 +12899,35 @@ TRAFFIC_SOURCES = [                            # (trozo del dominio de procedenc
     ("whatsapp.", "WhatsApp"), ("wa.me", "WhatsApp"), ("linkedin.", "LinkedIn"), ("lnkd.in", "LinkedIn"),
     ("telegram.", "Telegram"), ("t.me", "Telegram"), ("linktr.ee", "Linktree"), ("chatgpt.", "ChatGPT")]
 SEARCH_SOURCES = {"Google", "Bing", "DuckDuckGo", "Yahoo"}
+TRAFFIC_NETWORKS = ["Instagram", "TikTok", "YouTube", "Facebook", "WhatsApp", "X", "LinkedIn", "Telegram", "Correo", "Otra"]
+
+
+def guess_network(text):
+    """Red de un enlace por su nombre («Bio Instagram» → Instagram)."""
+    t = (text or "").lower()
+    for key, net in (("insta", "Instagram"), ("ig", "Instagram"), ("tiktok", "TikTok"), ("tik tok", "TikTok"),
+                     ("youtube", "YouTube"), ("yt", "YouTube"), ("facebook", "Facebook"), ("fb", "Facebook"),
+                     ("whatsapp", "WhatsApp"), ("wa", "WhatsApp"), ("twitter", "X"), ("linkedin", "LinkedIn"),
+                     ("telegram", "Telegram"), ("correo", "Correo"), ("mail", "Correo"), ("newsletter", "Correo")):
+        if re.search(rf"(^|[^a-z]){re.escape(key)}([^a-z]|$)", t) or (len(key) > 3 and key in t):
+            return net
+    return "Otra"
+
+
+def source_network(source, link_net=None):
+    """Red a la que se suma una visita en «Por red»."""
+    if link_net:
+        return "Otras webs" if link_net == "Otra" else link_net
+    name = (source or "Directo").replace(" (app)", "")
+    if name in {x for _, x in TRAFFIC_SOURCES} - SEARCH_SOURCES - {"Linktree", "ChatGPT"}:
+        return name
+    if name == "Google":
+        return "Google"
+    if name in SEARCH_SOURCES:
+        return "Otros buscadores"
+    if name == "Directo":
+        return "Directo"
+    return "Otras webs"
 
 
 def _traffic_allowed(ip):
@@ -13085,6 +13115,8 @@ def landing_stats(start, end, now=None):
     heat = [[0] * 24 for _ in range(7)]
     by_source = defaultdict(lambda: {"visits": 0, "secs": 0, "clicked": 0, "booked": 0})
     by_link = defaultdict(lambda: {"visits": 0, "secs": 0, "clicked": 0, "booked": 0})
+    by_net = defaultdict(lambda: {"visits": 0, "secs": 0, "clicked": 0, "booked": 0, "link": 0})
+    link_net = {i: n for i, n in db.session.query(LandingLink.id, LandingLink.network)}
     dev, ctry, brw = Counter(), Counter(), Counter()
     secs_total = nothing = deep = clicked = opened = booked_v = 0
     scroll_b = {25: 0, 50: 0, 75: 0, 100: 0}
@@ -13107,7 +13139,9 @@ def landing_stats(start, end, now=None):
         clicked += bool(r.clicks)
         opened += bool(r.booking_opened or r.booked)
         booked_v += bool(r.booked)
-        for bucket in [by_source[r.source or "Directo"]] + ([by_link[r.link_id]] if r.link_id else []):
+        net = source_network(r.source, (link_net.get(r.link_id) or "Otra") if r.link_id else None)
+        by_net[net]["link"] += bool(r.link_id)
+        for bucket in [by_source[r.source or "Directo"], by_net[net]] + ([by_link[r.link_id]] if r.link_id else []):
             bucket["visits"] += 1
             bucket["secs"] += r.seconds or 0
             bucket["clicked"] += bool(r.clicks)
@@ -13139,7 +13173,8 @@ def landing_stats(start, end, now=None):
     links = []
     for link in LandingLink.query.order_by(LandingLink.created_at).all():
         d = by_link.get(link.id, {"visits": 0, "secs": 0, "clicked": 0, "booked": 0})
-        links.append({"id": link.id, "name": link.name, "slug": link.slug, "clicks": evc["enlace"][link.slug],
+        links.append({"id": link.id, "name": link.name, "slug": link.slug, "network": link.network or "Otra",
+                      "clicks": evc["enlace"][link.slug],
                       "visits": d["visits"], "avg": round(d["secs"] / d["visits"]) if d["visits"] else 0,
                       "clicked": d["clicked"], "booked": d["booked"]})
     link_names = {l["name"] for l in links}
@@ -13151,6 +13186,10 @@ def landing_stats(start, end, now=None):
         sources.append({"name": name, "kind": kind, "visits": d["visits"], "pct": _pct(d["visits"], n),
                         "avg": round(d["secs"] / d["visits"]) if d["visits"] else 0, "booked": d["booked"]})
     sources.sort(key=lambda x: -x["visits"])
+    networks = sorted(({"name": k, "visits": d["visits"], "pct": _pct(d["visits"], n), "from_links": d["link"],
+                        "avg": round(d["secs"] / d["visits"]) if d["visits"] else 0, "clicked": d["clicked"],
+                        "booked": d["booked"], "conv": _pct(d["booked"], d["visits"])} for k, d in by_net.items()),
+                      key=lambda x: (x["name"] == "Directo", -x["visits"]))
     sections = sorted(({"name": k, "visits": c, "pct": _pct(c, n)} for k, c in evc["seccion"].items()), key=lambda x: -x["visits"])
     heat_max = max([max(r) for r in heat] + [0])
     live = LandingVisit.query.filter(LandingVisit.last_at >= now - timedelta(seconds=45)).count()
@@ -13166,7 +13205,7 @@ def landing_stats(start, end, now=None):
                    ("Abrieron el calendario", opened), ("Reservaron", booked_v)],
         "abandoned": max(0, opened - booked_v),
         "scroll": [(k, scroll_b[k], _pct(scroll_b[k], n)) for k in (25, 50, 75, 100)],
-        "links": links, "sources": sources, "buttons": buttons, "plans": plans, "sections": sections,
+        "links": links, "sources": sources, "networks": networks, "buttons": buttons, "plans": plans, "sections": sections,
         "devices": top(dev), "countries": top(ctry), "browsers": top(brw),
         "heat": heat, "heat_max": heat_max, "link_clicks": sum(l["clicks"] for l in links),
     }
@@ -13199,7 +13238,8 @@ def admin_traffic():
         elif LandingLink.query.filter_by(slug=slug).first():
             flash("Ya hay un enlace con esa dirección. Elige otra.", "error")
         else:
-            db.session.add(LandingLink(name=name, slug=slug))
+            net = request.form.get("network", "")
+            db.session.add(LandingLink(name=name, slug=slug, network=net if net in TRAFFIC_NETWORKS else guess_network(name)))
             audit("enlace_creado", f"{name} → /l/{slug}")
             db.session.commit()
             flash("Enlace creado. Cópialo y úsalo en vez de clipprofit.es.", "ok")
@@ -13218,7 +13258,7 @@ def admin_traffic():
     st = landing_stats(start, end)
     return render_template("admin/traffic.html", st=st, dias=dias, ranges=CLIP_RANGES,
                            period={"first": first, "last": today, "start": start, "end": end},
-                           link_base=public_url("/l/"), weekdays=WEEKDAYS)
+                           link_base=public_url("/l/"), weekdays=WEEKDAYS, networks=TRAFFIC_NETWORKS)
 
 
 BOOK_FRAME_ORIGINS = LANDING_ORIGINS | {o.strip().rstrip("/") for o in os.environ.get(

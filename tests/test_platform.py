@@ -5498,5 +5498,10 @@ def test_landing_traffic_counts_visits_links_buttons_and_bookings():
         assert st["sections"] == [{"name": "Planes", "visits": 1, "pct": 50.0}]
         assert {s["name"]: s["kind"] for s in st["sources"]} == {"Bio Instagram": "Vuestro enlace", "Google": "Buscador"}
         assert st["live"] == 2 and st["abandoned"] == 0
+        assert link.network == "Instagram"                                  # se adivina por el nombre
+        assert [(r["name"], r["visits"], r["from_links"]) for r in st["networks"]] == [("Google", 1, 0), ("Instagram", 1, 1)] \
+            or [(r["name"], r["visits"], r["from_links"]) for r in st["networks"]] == [("Instagram", 1, 1), ("Google", 1, 0)]
+        assert A.source_network("TikTok (app)") == "TikTok" and A.source_network("Directo") == "Directo"
+        assert A.source_network("blog.com") == "Otras webs" and A.guess_network("Vídeo YouTube marzo") == "YouTube"
     page = admin.get("/admin/trafico?dias=7").get_data(as_text=True)
-    assert "Del enlace a la reserva" in page and "Bio Instagram" in page and "Agendar llamada" in page
+    assert "Del enlace a la reserva" in page and "Por red" in page and "Bio Instagram" in page and "Agendar llamada" in page
