@@ -13,13 +13,14 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ---
 
-## 12 dic · Lectura de vistas más espaciada para gastar menos Apify (chat de claude.ai)
+## Entradas (la más nueva arriba)
+
+### 12 dic 2026 · chat
+- **Lectura de vistas más espaciada para gastar menos Apify.**
 - Clips: menos de 3 días, en cada lectura; de 3 a 7 días, cada 2; hasta 30, cada 4; más de 30, una vez por semana. Si en la última lectura no subió nada, el doble de espera (máximo 14 días). Antes: a diario hasta los 14 días y luego cada 3.
 - Perfiles de Instagram/Facebook (Apify): si la cuenta lleva 3 días sin publicar, se mira un día sí y otro no; y a cada perfil se le piden solo los clips que subió esa semana + 3 (entre 4 y 12; antes siempre 12).
 - TikTok y YouTube siguen a diario con yt-dlp (gratis). Nada se pierde: las vistas se leen más tarde y el dinero se reparte igual.
 - `read_every`, `READ_TIERS`, `scan_sizes`, `QUIET_AFTER` en app.py; tests nuevos.
-
-## Entradas (la más nueva arriba)
 
 ### 9 dic 2026, 22:00 · chat
 - **Lectura de vistas con yt-dlp antes que Apify (TikTok y YouTube):** además del listado del perfil (30 últimos vídeos), los clips que no salen en él se leen uno a uno con yt-dlp (`ytdlp_read_clips`, `viewcounter.ytdlp_video_stats`, hasta `YTDLP_SINGLE_MAX` = 1.500 al día, 6 a la vez). Solo los que yt-dlp no puede leer van a Apify. Si los 12 primeros fallan todos (yt-dlp bloqueado), para y el resto va a Apify como antes. Instagram y Facebook siguen con Apify.
