@@ -3282,6 +3282,67 @@ def ytdlp_read_clips(platform, ids):
     return left + rest, read
 
 
+YTDLP_TEST_NETS = ("tiktok", "youtube", "instagram", "facebook")
+
+
+def ytdlp_test_one(platform, handle):
+    """Prueba de una red para «Probar yt-dlp en cada red» (12 dic, Mustapha): lista sus últimos vídeos y, de los dos
+    primeros, lee las cifras vídeo a vídeo (como hace la lectura diaria). No gasta Apify."""
+    t0 = time.time()
+    out = {"platform": platform, "handle": handle}
+    try:
+        items = viewcounter.ytdlp_profile_videos(platform, handle, per=8)
+    except Exception as e:  # noqa: BLE001
+        out.update(error=str(e)[:300], secs=round(time.time() - t0, 1))
+        return out
+    single = []
+    for it in items[:2]:
+        try:
+            single.append(viewcounter.ytdlp_video_stats(it["url"])["views"])
+        except Exception:  # noqa: BLE001
+            single.append(None)
+    out.update(ytdlp_test_rows(platform, handle, items, 0))
+    out.update(single=single, secs=round(time.time() - t0, 1))
+    out["ok"] = bool(items) and (out["with_views"] > 0 or any(v is not None for v in single))
+    return out
+
+
+def run_ytdlp_tests(handles):
+    """Lanza las pruebas en segundo plano (pueden tardar más que una página) y guarda el resultado en `ytdlp_test_all`."""
+    def one(ph):
+        with app.app_context():                 # cada hilo necesita su propia conexión a la base de datos
+            try:
+                return ytdlp_test_one(*ph)
+            finally:
+                db.session.remove()
+
+    def work():
+        with app.app_context():
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                res = list(pool.map(one, handles))
+            set_setting("ytdlp_test_all", json.dumps({"at": datetime.utcnow().isoformat(timespec="seconds"),
+                                                      "running": False, "results": res}, default=str))
+            db.session.commit()
+    set_setting("ytdlp_test_all", json.dumps({"at": datetime.utcnow().isoformat(timespec="seconds"), "running": True,
+                                              "results": [{"platform": p, "handle": h} for p, h in handles]}))
+    db.session.commit()
+    ytdlp_test_start(work)
+
+
+def ytdlp_test_start(fn):
+    threading.Thread(target=fn, daemon=True).start()
+
+
+def ytdlp_test_state():
+    try:
+        st = json.loads(get_setting("ytdlp_test_all", "") or "{}")
+    except ValueError:
+        return {}
+    if st.get("running") and datetime.utcnow() - datetime.fromisoformat(st["at"]) > timedelta(minutes=5):
+        st["running"], st["stuck"] = False, True
+    return st
+
+
 def ytdlp_test_rows(platform, handle, items, secs):
     """Prueba de yt-dlp del Panel técnico (5 dic, Mustapha: «testear si da bien las visitas»): por cada vídeo,
     las cifras que trae yt-dlp y, si la web ya tiene ese clip, las vistas que tiene guardadas (de Apify o de la API)
@@ -7828,6 +7889,7 @@ def search_info():
     return {"engine": search_engine(), "engines": SEARCH_ENGINES, "installed": viewcounter.ytdlp_available(),
             "stats": load("ytdlp_stats", "{}"), "check": load("ytdlp_check", "{}"), "times": YTDLP_CHECK_AT,
             "test": session.pop("ytdlp_test", None), "apify": apify_summary(), "stats_on": ytdlp_stats_on(),
+            "test_all": ytdlp_test_state(),
             "daily_max": apify_daily_max(), "used_today": apify_used_today(), "scan": load("scan_info", "{}"),
             "deferred": load("apify_deferred", "{}")}
 
@@ -8343,6 +8405,16 @@ def admin_search(accion):
             except Exception as e:  # noqa: BLE001
                 session["ytdlp_test"] = {"handle": handle, "platform": platform, "error": str(e)[:400]}
                 flash(f"yt-dlp falló con @{handle}.", "error")
+    elif accion == "probar_redes":
+        handles = [(p, viewcounter.clean_handle(request.form.get(p, ""))) for p in YTDLP_TEST_NETS]
+        handles = [(p, h) for p, h in handles if h]
+        if not handles:
+            flash("Pon al menos una cuenta.", "error")
+        elif not viewcounter.ytdlp_available():
+            flash("yt-dlp no está instalado en el servidor.", "error")
+        else:
+            run_ytdlp_tests(handles)
+            flash("Probando yt-dlp… el resultado sale aquí en unos segundos.", "ok")
     elif accion == "ahorro":
         set_setting("ytdlp_use_stats", "on" if request.form.get("ytdlp_stats") else "off")
         try:

@@ -5406,3 +5406,10 @@ body.page-hub .page{padding-block:0;gap:0}
 /* Tráfico de la landing: el calendario se abre debajo de su botón (antes salía fuera de la pantalla) */
 .tf-bar .rg{position:relative}
 .tf-bar .rg-pop{right:auto;left:0}
+/* Panel técnico: probar yt-dlp en cada red (12 dic) */
+.ytn{display:grid;gap:8px;padding:14px;border-radius:12px;background:var(--soft)}
+.ytn-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:8px;align-items:end}
+.ytn-f{display:grid;gap:4px}
+.ytn-f input{height:40px;background:var(--card)}
+.ytn-t td,.ytn-t th{vertical-align:middle}
+@media (max-width:900px){.ytn-form{grid-template-columns:1fr 1fr}}

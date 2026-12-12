@@ -602,11 +602,11 @@ def _ts(e):
 def ytdlp_profile_videos(platform, handle, per=12, known=()):
     """Últimos vídeos de una cuenta con yt-dlp: [{url, vid, author, posted_at, views: None}].
     Las cifras no se toman de aquí (las lee Apify). `known`: IDs que ya tenemos (no hace falta su fecha)."""
-    if platform not in YTDLP_PLATFORMS + ("instagram",):
-        raise RuntimeError("yt-dlp solo se usa para TikTok, YouTube e Instagram (en pruebas)")
+    if platform not in YTDLP_PLATFORMS + ("instagram", "facebook"):
+        raise RuntimeError("yt-dlp solo se usa para TikTok y YouTube (Instagram y Facebook, solo en pruebas)")
     h = clean_handle(handle)
     url = {"tiktok": f"https://www.tiktok.com/@{h}", "youtube": f"https://www.youtube.com/@{h}/shorts",
-           "instagram": f"https://www.instagram.com/{h}/"}[platform]
+           "instagram": f"https://www.instagram.com/{h}/", "facebook": f"https://www.facebook.com/{h}/reels/"}[platform]
     out = []
     _ytdlp_keep_avatar()
     with _ydl({"extract_flat": "in_playlist", "playlistend": per}) as y:
@@ -620,6 +620,9 @@ def ytdlp_profile_videos(platform, handle, per=12, known=()):
                 posted = _ts(e) or tiktok_id_time(vid)
             elif platform == "instagram":
                 link = e.get("url") if str(e.get("url", "")).startswith("https://www.instagram.com/") else f"https://www.instagram.com/reel/{vid}/"
+                posted = _ts(e)
+            elif platform == "facebook":
+                link = e.get("url") if str(e.get("url", "")).startswith("https://www.facebook.com/") else f"https://www.facebook.com/reel/{vid}"
                 posted = _ts(e)
             else:
                 link = f"https://www.youtube.com/shorts/{vid}"

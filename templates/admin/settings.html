@@ -75,10 +75,41 @@
     <div><button class="btn sm soft">Guardar</button></div>
   </form>
 
-  <form method="post" action="{{ url_for('admin_search', accion='probar') }}" class="inline" style="flex-wrap:wrap;gap:8px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  {% set ta = search.test_all %}{% set NETN = {"tiktok": "TikTok", "youtube": "YouTube", "instagram": "Instagram", "facebook": "Facebook"} %}
+  <div class="ytn">
+    <b class="small">Probar yt-dlp en cada red</b>
+    <span class="small muted">Pon una cuenta en cada red que quieras probar (sin @). Mira sus últimos vídeos y, de los dos primeros, lee las cifras vídeo a vídeo, como la lectura de la noche. No gasta Apify.</span>
+    <form method="post" action="{{ url_for('admin_search', accion='probar_redes') }}" class="ytn-form" data-turbo="false"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      {% for k, n in NETN.items() %}<label class="ytn-f"><span class="small muted">{{ n }}</span><input name="{{ k }}" placeholder="cuenta de {{ n }}" aria-label="Cuenta de {{ n }}" value="{{ (ta.results|selectattr('platform', 'equalto', k)|map(attribute='handle')|first) if ta and ta.results else '' }}"></label>{% endfor %}
+      <button class="btn sm">Probar</button>
+    </form>
+    {% if ta and ta.running %}<meta http-equiv="refresh" content="5"><p class="small muted">Probando… esta parte se actualiza sola cada 5 segundos.</p>
+    {% elif ta and ta.stuck %}<p class="small" style="color:var(--red-ink)">La prueba no terminó (el servidor se reinició o tardó demasiado). Vuelve a probar.</p>
+    {% elif ta and ta.results %}
+    <table class="ytt ytn-t"><thead><tr><th>Red</th><th>Cuenta</th><th>¿Da visitas?</th><th class="r">Vídeos</th><th class="r">Con visitas en el listado</th><th class="r">Vídeo a vídeo</th><th class="r">Tiempo</th></tr></thead><tbody>
+      {% for r in ta.results %}<tr>
+        <td><b>{{ NETN.get(r.platform, r.platform) }}</b></td>
+        <td>@{{ r.handle }}</td>
+        <td>{% if r.error %}<span class="status rechazado">Error</span>{% elif r.ok %}<span class="status aprobado">Sí</span>{% else %}<span class="status rechazado">No</span>{% endif %}</td>
+        <td class="r tnum">{{ r.rows|length if r.rows is defined else "—" }}</td>
+        <td class="r tnum">{% if r.rows is defined %}{{ r.with_views }} de {{ r.rows|length }}{% else %}—{% endif %}</td>
+        <td class="r tnum">{% if r.single is defined and r.single %}{% for v in r.single %}{{ v|num if v is not none else "✗" }}{{ " · " if not loop.last }}{% endfor %}{% else %}—{% endif %}</td>
+        <td class="r tnum">{{ r.secs }} s</td>
+      </tr>
+      {% if r.error %}<tr><td colspan="7" class="small" style="color:var(--red-ink)">{{ r.error }}</td></tr>
+      {% elif r.rows %}<tr><td colspan="7"><details class="small"><summary>Ver vídeos{% if r.compared %} · {{ r.close }} de {{ r.compared }} cuadran con lo guardado{% endif %}</summary>
+        <table class="ytt"><thead><tr><th>Vídeo</th><th class="r">Vistas yt-dlp</th><th class="r">Me gusta</th><th class="r">Coment.</th><th class="r">Guardadas en la web</th></tr></thead><tbody>
+        {% for u, d, yv, lk, cm, sv, ago in r.rows %}<tr><td><a class="link" href="{{ u }}" target="_blank" rel="noopener">{{ d }}</a></td><td class="r tnum">{{ yv|num if yv is not none else "—" }}</td><td class="r tnum">{{ lk|num if lk is not none else "—" }}</td><td class="r tnum">{{ cm|num if cm is not none else "—" }}</td><td class="r tnum">{% if sv is not none %}{{ sv|num }} <span class="muted">{{ ago }}</span>{% else %}<span class="muted">no está</span>{% endif %}</td></tr>{% endfor %}
+        </tbody></table></details></td></tr>{% endif %}
+      {% endfor %}</tbody></table>
+    <span class="small muted">Probado {{ ta.at|replace("T", " ") }} UTC. «Vídeo a vídeo»: vistas de los dos primeros vídeos leídos uno a uno (✗ = no las dio). Instagram y Facebook se leen con Apify; aquí solo se prueba si yt-dlp podría.</span>
+    {% endif %}
+  </div>
+  <details class="small"><summary>Prueba antigua (una sola cuenta)</summary>
+  <form method="post" action="{{ url_for('admin_search', accion='probar') }}" class="inline" style="flex-wrap:wrap;gap:8px;margin-top:8px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <select name="platform" aria-label="Red"><option value="tiktok">TikTok</option><option value="youtube">YouTube</option><option value="instagram">Instagram (prueba)</option></select>
     <input name="handle" placeholder="@cuenta" aria-label="Cuenta" style="width:180px" required>
-    <button class="btn sm soft">Probar yt-dlp con una cuenta</button></form>
+    <button class="btn sm soft">Probar yt-dlp con una cuenta</button></form></details>
   {% if search.test %}<div class="small" style="display:grid;gap:3px">
     {% if search.test.error %}<span style="color:var(--red-ink)"><b>@{{ search.test.handle }}:</b> {{ search.test.error }}</span>
     {% elif search.test.rows is defined %}{% set t = search.test %}

@@ -5505,3 +5505,30 @@ def test_landing_traffic_counts_visits_links_buttons_and_bookings():
         assert A.source_network("blog.com") == "Otras webs" and A.guess_network("Vídeo YouTube marzo") == "YouTube"
     page = admin.get("/admin/trafico?dias=7").get_data(as_text=True)
     assert "Del enlace a la reserva" in page and "Por red" in page and "Bio Instagram" in page and "Agendar llamada" in page
+
+
+def test_ytdlp_probe_every_network(monkeypatch):
+    """Panel técnico → «Probar yt-dlp en cada red» (12 dic): una cuenta por red; dice si yt-dlp da las visitas
+    (en el listado o vídeo a vídeo) y los fallos, sin gastar Apify."""
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    admin = client_for("admin@test.com")
+
+    monkeypatch.setattr(A, "ytdlp_test_start", lambda fn: fn())     # la prueba corre en segundo plano: aquí, al momento
+    monkeypatch.setattr(A.viewcounter, "ytdlp_available", lambda: True)
+
+    def listing(p, h, per=12, known=()):
+        if p == "instagram":
+            raise RuntimeError("Instagram pide iniciar sesión")
+        return [{"url": f"https://x/{p}/{i}", "vid": f"{p}{i}", "posted_at": datetime(2026, 12, 1),
+                 "yt_views": (500 + i) if p == "tiktok" else None, "likes": None, "comments": None} for i in range(3)]
+    monkeypatch.setattr(A.viewcounter, "ytdlp_profile_videos", listing)
+    monkeypatch.setattr(A.viewcounter, "ytdlp_video_stats",
+                        lambda u: {"views": 900} if "/youtube/" in u else (_ for _ in ()).throw(ValueError("sin vistas")))
+    post(admin, "/admin/busqueda/probar_redes", tiktok="@pablo", youtube="canal", instagram="insta", facebook="pagina")
+    with A.app.app_context():
+        res = {r["platform"]: r for r in A.ytdlp_test_state()["results"]}
+    assert res["tiktok"]["ok"] and res["tiktok"]["with_views"] == 3
+    assert res["youtube"]["ok"] and res["youtube"]["with_views"] == 0 and res["youtube"]["single"] == [900, 900]
+    assert not res["facebook"]["ok"] and "error" in res["instagram"]
+    page = admin.get("/admin/ajustes").get_data(as_text=True)
+    assert "Probar yt-dlp en cada red" in page and "Instagram pide iniciar sesión" in page

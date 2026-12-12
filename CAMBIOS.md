@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 12 dic 2026, 21:00 · chat
+- **Panel técnico → «Probar yt-dlp en cada red»**: una cuenta por red (TikTok, YouTube, Instagram, Facebook) y un botón. Prueba todas a la vez en segundo plano y enseña por red: si da visitas (Sí/No/Error), vídeos encontrados, cuántos traen visitas en el listado, las vistas de los dos primeros leídos uno a uno, el tiempo y el detalle de cada vídeo comparado con lo guardado. No gasta Apify. La prueba antigua queda plegada debajo.
+
 ### 12 dic 2026, 20:50 · chat
 - Arreglado: en Tráfico de la landing el calendario de fechas se abría fuera de la pantalla (abajo a la derecha) y parecía que no hacía nada. Ahora sale debajo de su botón (`.tf-bar .rg`). Los colores nuevos de esa página están en la rama `color-trafico`, sin publicar hasta que Mustapha diga.
 
