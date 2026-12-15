@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 15 dic 2026 · chat
+- Tráfico de la landing: dos reservas reales y el embudo seguía en 0. Ahora (1) `cp.js` le pasa a la ventana de `/reservar` el número de la visita (`clipprofit-visita`) y la reserva marca esa visita como «Reservaron» en el servidor (campo `visita`), sin depender del aviso final; (2) «Reservaron» y «Abrieron el calendario» nunca enseñan menos que las reservas reales del periodo.
+
 ### 12 dic 2026, 21:00 · chat
 - **Panel técnico → «Probar yt-dlp en cada red»**: una cuenta por red (TikTok, YouTube, Instagram, Facebook) y un botón. Prueba todas a la vez en segundo plano y enseña por red: si da visitas (Sí/No/Error), vídeos encontrados, cuántos traen visitas en el listado, las vistas de los dos primeros leídos uno a uno, el tiempo y el detalle de cada vídeo comparado con lo guardado. No gasta Apify. La prueba antigua queda plegada debajo.
 

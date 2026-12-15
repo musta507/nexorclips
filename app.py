@@ -13273,8 +13273,10 @@ def landing_stats(start, end, now=None):
         "bookings": bookings, "conv": _pct(bookings, visitors), "live": live,
         "series": {"labels": [d.isoformat() for d in days], "daily": daily, "cumulative": {k: cum(v) for k, v in daily.items()}},
         "totals": {"visitors": visitors, "visits": n, "bookings": bookings},
+        # Reservaron: como poco las reservas de verdad del periodo (alguna puede no venir de una visita contada:
+        # enlace directo a /reservar o una página de la landing sin el contador)
         "funnel": [("Entraron en la página", n), ("Bajaron hasta la mitad", deep), ("Pulsaron un botón", clicked),
-                   ("Abrieron el calendario", opened), ("Reservaron", booked_v)],
+                   ("Abrieron el calendario", max(opened, booked_v, bookings)), ("Reservaron", max(booked_v, bookings))],
         "abandoned": max(0, opened - booked_v),
         "scroll": [(k, scroll_b[k], _pct(scroll_b[k], n)) for k in (25, 50, 75, 100)],
         "links": links, "sources": sources, "networks": networks, "buttons": buttons, "plans": plans, "sections": sections,
@@ -13384,6 +13386,10 @@ def book_call():
                                         brand=(form["brand"] or form["name"])[:200], category="streamer",
                                         budget=form["budget"][:40], link=link[:500], message=message[:3000],
                                         phone=phone[:30], meet_at=at, ip=ip, plan=form["plan"][:80], button=form["boton"][:80]))
+            token = (request.form.get("visita") or "")[:32]
+            if re.fullmatch(r"[A-Za-z0-9]{8,32}", token):     # la visita de la landing que acabó en reserva
+                LandingVisit.query.filter_by(token=token).update({"booked": True, "booking_opened": True},
+                                                                synchronize_session=False)
             db.session.commit()
             log.info("Llamada reservada: %s", form["name"][:60])
             try:

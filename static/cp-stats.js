@@ -89,7 +89,10 @@
   window.addEventListener("message", function (e) {
     if (e.origin !== new URL(api).origin) return;
     var t = e.data && e.data.type;
-    if (t === "clipprofit-reservar-lista" && !abierto) { abierto = true; send({ t: "cal" }); }
+    if (t === "clipprofit-reservar-lista") {
+      try { e.source.postMessage({ type: "clipprofit-visita", v: v }, e.origin); } catch (x) {}   // la reserva sabrá de qué visita es
+      if (!abierto) { abierto = true; send({ t: "cal" }); }
+    }
     if (t === "clipprofit-reservado" && !hecho) { hecho = true; send({ t: "reserva" }); }
   });
 })();

@@ -5532,3 +5532,22 @@ def test_ytdlp_probe_every_network(monkeypatch):
     assert not res["facebook"]["ok"] and "error" in res["instagram"]
     page = admin.get("/admin/ajustes").get_data(as_text=True)
     assert "Probar yt-dlp en cada red" in page and "Instagram pide iniciar sesión" in page
+
+
+def test_booking_marks_its_landing_visit():
+    """Una reserva hecha desde la landing marca su visita como «Reservaron» aunque se pierda el aviso de la ventana
+    (15 dic: dos reservas y el embudo seguía a 0). El embudo nunca enseña menos reservas que las de verdad."""
+    c = A.app.test_client()
+    o = {"Origin": "https://clipprofit.es", "User-Agent": "Mozilla/5.0 (iPhone) Mobile Safari"}
+    c.post("/api/landing", headers=o, data='{"t":"start","v":"visitareserva1","u":"https://clipprofit.es/agendar.html"}',
+           content_type="text/plain")
+    with A.app.app_context():
+        at = A.book_slots()[0].strftime("%Y-%m-%dT%H:%M")
+    c.post("/reservar", data={"at": at, "name": "Ana", "phone": "+34 600 99 88 77", "email": "ana@x.com", "visita": "visitareserva1"})
+    with A.app.app_context():
+        v = A.LandingVisit.query.filter_by(token="visitareserva1").one()
+        assert v.booked and v.booking_opened
+        today = A._local().date()
+        st = A.landing_stats(today - A.timedelta(days=6), today)
+        assert st["bookings"] == 1 and dict(st["funnel"])["Reservaron"] == 1
+    assert "clipprofit-visita" in open(A.app.static_folder + "/cp-stats.js").read()

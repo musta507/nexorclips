@@ -42,7 +42,13 @@ window.addEventListener("error", function (e) {
     if (canal && !canal.querySelector("input").value) canal.hidden = true;
   }
   window.addEventListener("message", function (e) {
-    if (origins.indexOf(e.origin) < 0 || !e.data || e.data.type !== "clipprofit-datos") return;
+    if (origins.indexOf(e.origin) < 0 || !e.data) return;
+    if (e.data.type === "clipprofit-visita") {            // número de la visita de la landing (Tráfico de la landing)
+      var vi = root.querySelector("[data-visit-in]");
+      if (vi && /^[A-Za-z0-9]{8,32}$/.test(String(e.data.v || ""))) vi.value = e.data.v;
+      return;
+    }
+    if (e.data.type !== "clipprofit-datos") return;
     recibir(e.data.datos);
   });
   avisar({ type: "clipprofit-reservar-lista" });
