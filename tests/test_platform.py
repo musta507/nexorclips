@@ -5541,12 +5541,17 @@ def test_booking_marks_its_landing_visit():
     o = {"Origin": "https://clipprofit.es", "User-Agent": "Mozilla/5.0 (iPhone) Mobile Safari"}
     c.post("/api/landing", headers=o, data='{"t":"start","v":"visitareserva1","u":"https://clipprofit.es/agendar.html"}',
            content_type="text/plain")
+    c.post("/api/landing", headers=o, data='{"t":"clic","v":"visitareserva1","k":"Agendar llamada"}', content_type="text/plain")
+    # pasa de la portada a agendar.html: el enlace lleva ?cpv= y la página nueva sigue la misma visita con otro número
+    c.post("/api/landing", headers=o, data='{"t":"start","v":"visitareserva2","p":"visitareserva1","r":"https://clipprofit.es/",'
+           '"u":"https://clipprofit.es/agendar.html?cpv=visitareserva1"}', content_type="text/plain")
     with A.app.app_context():
+        assert A.LandingVisit.query.count() == 1
         at = A.book_slots()[0].strftime("%Y-%m-%dT%H:%M")
-    c.post("/reservar", data={"at": at, "name": "Ana", "phone": "+34 600 99 88 77", "email": "ana@x.com", "visita": "visitareserva1"})
+    c.post("/reservar", data={"at": at, "name": "Ana", "phone": "+34 600 99 88 77", "email": "ana@x.com", "visita": "visitareserva2"})
     with A.app.app_context():
-        v = A.LandingVisit.query.filter_by(token="visitareserva1").one()
-        assert v.booked and v.booking_opened
+        v = A.LandingVisit.query.filter_by(token="visitareserva2").one()
+        assert v.booked and v.booking_opened and v.clicks == 1
         today = A._local().date()
         st = A.landing_stats(today - A.timedelta(days=6), today)
         assert st["bookings"] == 1 and dict(st["funnel"])["Reservaron"] == 1

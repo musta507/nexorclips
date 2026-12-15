@@ -13072,7 +13072,7 @@ def traffic_source(referrer, url, ua):
 @app.route("/cp.js")
 def traffic_script():
     """El trocito que la landing carga (<script src="https://app.clipprofit.es/cp.js" defer>)."""
-    resp = send_from_directory(app.static_folder, "cp-stats.js", mimetype="application/javascript", max_age=3600)
+    resp = send_from_directory(app.static_folder, "cp-stats.js", mimetype="application/javascript", max_age=300)
     resp.headers["Access-Control-Allow-Origin"] = "*"
     return resp
 
@@ -13110,6 +13110,12 @@ def traffic_event():
     try:
         if kind == "start":
             if visit:
+                return answer()
+            prev = str(data.get("p") or "")[:32]
+            pv = LandingVisit.query.filter_by(token=prev).first() if re.fullmatch(r"[A-Za-z0-9]{8,32}", prev) else None
+            if pv and now - pv.started_at < timedelta(hours=12):    # otra página de la misma visita: sigue siendo ella
+                pv.token, pv.last_at = token, now
+                db.session.commit()
                 return answer()
             source, link_id = traffic_source(str(data.get("r") or "")[:500], str(data.get("u") or "")[:500], ua)
             try:

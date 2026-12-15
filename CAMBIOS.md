@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 15 dic 2026, 03:40 · chat
+- Tráfico de la landing: pasar de la portada a agendar.html ya no cuenta como una visita nueva «Directo». `cp.js` lleva el número de la visita en el enlace (`?cpv=`, se quita de la barra al llegar) y el servidor sigue la misma visita; así el clic, la apertura del calendario y la reserva quedan juntos y con su red de origen. `/cp.js` se guarda 5 min en el navegador (antes 1 h).
+
 ### 15 dic 2026, 03:25 · chat
 - Tráfico de la landing: «Abrieron el calendario» cuenta también cada vez que la landing abre `/reservar` (por la página de procedencia, `note_calendar_open`, evento `calendario`), aunque esa página no tenga `cp.js`. «Abrieron el calendario y no reservaron» sale de esa cifra menos las reservas reales.
 

@@ -23,7 +23,15 @@
   }
   var tz = "";
   try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
-  send({ t: "start", r: document.referrer, u: location.href, tz: tz, w: window.innerWidth });
+  // Al pasar de una página de la landing a otra (portada → agendar) sigue siendo la misma visita: el enlace lleva
+  // ?cpv=<visita> y aquí se quita de la barra de direcciones para que no se comparta.
+  var url0 = location.href, prev = "";
+  try {
+    var q = new URLSearchParams(location.search);
+    prev = q.get("cpv") || "";
+    if (prev) { q.delete("cpv"); history.replaceState(history.state, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash); }
+  } catch (e) {}
+  send({ t: "start", r: document.referrer, u: url0, p: prev, tz: tz, w: window.innerWidth });
 
   // Tiempo con la página delante (si no se toca nada en 60 s, deja de contar) y hasta dónde baja
   var secs = 0, scroll = 0, idle = 0, sentS = -1, sentD = -1;
@@ -57,6 +65,10 @@
   document.addEventListener("click", function (e) {
     var el = e.target.closest && e.target.closest("[data-boton],a,button,[role=button],input[type=submit]");
     if (!el) return;
+    var a = el.closest("a[href]");
+    if (a && a.host === location.host && a.pathname !== location.pathname) {        // otra página de la landing
+      try { var to = new URL(a.href); to.searchParams.set("cpv", v); a.href = to.toString(); } catch (x) {}
+    }
     var k = texto(el);
     if (!k) return;
     var pl = el.closest("[data-plan]");
