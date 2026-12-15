@@ -13153,6 +13153,20 @@ def traffic_event():
     return answer()
 
 
+def note_calendar_open():
+    """Cada vez que la landing abre el calendario de /reservar se apunta (Tráfico de la landing → «Abrieron el
+    calendario»), aunque esa página de la landing no tenga el contador (cp.js). Se sabe por la página de procedencia."""
+    from urllib.parse import urlparse
+    ref = urlparse(request.headers.get("Referer") or "")
+    if f"{ref.scheme}://{ref.netloc}" not in LANDING_ORIGINS or _BOT_UA.search(request.headers.get("User-Agent", "")):
+        return
+    try:
+        db.session.add(LandingEvent(kind="calendario", key=(ref.path or "/")[:80]))
+        db.session.commit()
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+
+
 @app.route("/l/<slug>")
 def traffic_link(slug):
     """Enlace con contador: suma un clic y lleva a la landing con ?ref=<slug> (así la visita sabe de qué enlace viene)."""
@@ -13276,8 +13290,9 @@ def landing_stats(start, end, now=None):
         # Reservaron: como poco las reservas de verdad del periodo (alguna puede no venir de una visita contada:
         # enlace directo a /reservar o una página de la landing sin el contador)
         "funnel": [("Entraron en la página", n), ("Bajaron hasta la mitad", deep), ("Pulsaron un botón", clicked),
-                   ("Abrieron el calendario", max(opened, booked_v, bookings)), ("Reservaron", max(booked_v, bookings))],
-        "abandoned": max(0, opened - booked_v),
+                   ("Abrieron el calendario", max(opened, booked_v, bookings, sum(evc["calendario"].values()))),
+                   ("Reservaron", max(booked_v, bookings))],
+        "abandoned": max(0, max(opened, sum(evc["calendario"].values())) - max(booked_v, bookings)),
         "scroll": [(k, scroll_b[k], _pct(scroll_b[k], n)) for k in (25, 50, 75, 100)],
         "links": links, "sources": sources, "networks": networks, "buttons": buttons, "plans": plans, "sections": sections,
         "devices": top(dev), "countries": top(ctry), "browsers": top(brw),
@@ -13397,6 +13412,8 @@ def book_call():
             except Exception:  # noqa: BLE001
                 log.exception("No se pudo avisar por correo de la reserva")
             done = at
+    if request.method == "GET":
+        note_calendar_open()
     if request.method == "GET":                               # la landing puede decir el plan y el botón en la dirección
         form = {"plan": " ".join((request.args.get("plan") or "").split())[:80],
                 "boton": " ".join((request.args.get("boton") or "").split())[:80]}

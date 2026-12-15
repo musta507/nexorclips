@@ -5550,4 +5550,10 @@ def test_booking_marks_its_landing_visit():
         today = A._local().date()
         st = A.landing_stats(today - A.timedelta(days=6), today)
         assert st["bookings"] == 1 and dict(st["funnel"])["Reservaron"] == 1
+    for _ in range(3):                                   # la landing abre el calendario 3 veces (sin cp.js)
+        c.get("/reservar", headers={"Referer": "https://clipprofit.es/agendar.html", "User-Agent": "Mozilla/5.0"})
+    c.get("/reservar", headers={"Referer": "https://otra.com/", "User-Agent": "Mozilla/5.0"})          # de fuera: no
+    with A.app.app_context():
+        st = A.landing_stats(today - A.timedelta(days=6), today)
+        assert dict(st["funnel"])["Abrieron el calendario"] == 3
     assert "clipprofit-visita" in open(A.app.static_folder + "/cp-stats.js").read()

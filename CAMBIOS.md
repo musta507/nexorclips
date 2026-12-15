@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 15 dic 2026, 03:25 · chat
+- Tráfico de la landing: «Abrieron el calendario» cuenta también cada vez que la landing abre `/reservar` (por la página de procedencia, `note_calendar_open`, evento `calendario`), aunque esa página no tenga `cp.js`. «Abrieron el calendario y no reservaron» sale de esa cifra menos las reservas reales.
+
 ### 15 dic 2026 · chat
 - Tráfico de la landing: dos reservas reales y el embudo seguía en 0. Ahora (1) `cp.js` le pasa a la ventana de `/reservar` el número de la visita (`clipprofit-visita`) y la reserva marca esa visita como «Reservaron» en el servidor (campo `visita`), sin depender del aviso final; (2) «Reservaron» y «Abrieron el calendario» nunca enseñan menos que las reservas reales del periodo.
 
