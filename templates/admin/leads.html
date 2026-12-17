@@ -3,6 +3,13 @@
 {% import "admin/_ui.html" as ui %}
 {% from "_icons.html" import icon %}
 {% block content %}
+{% set NET_ICON = {"Instagram": "instagram", "TikTok": "tiktok", "YouTube": "youtube", "Facebook": "facebook", "Google": "google",
+                   "WhatsApp": "chat", "Telegram": "send", "Correo": "inbox", "X": "send", "LinkedIn": "card",
+                   "Otras webs": "link", "Otros buscadores": "search", "Directo": "arrow"} %}
+{% set NET_KEY = {"Instagram": "instagram", "TikTok": "tiktok", "YouTube": "youtube", "Facebook": "facebook"} %}
+{% macro net_badge(name, via="") -%}
+<span class="lead-net{% if name in NET_KEY %} ps-k-{{ NET_KEY[name] }}{% elif not name %} none{% endif %}">{{ icon(NET_ICON.get(name, "link") if name else "clock") }}<span>{{ name or "Sin datos" }}{% if via and via != name %}<small> · {{ via }}</small>{% endif %}</span></span>
+{%- endmacro %}
 {% call ui.head("Creadores interesados", "Creadores que han reservado una llamada en la landing. Mándales el enlace por WhatsApp y, cuando cerréis el trato, crea la campaña con sus datos ya puestos.") %}{% endcall %}
 <details class="card bk-cfg">
   <summary>{{ icon("clock") }} Horario de llamadas <span class="muted">· {% for d in cfg.days %}{{ weekdays[d][:3] }}{{ ", " if not loop.last }}{% endfor %} · {{ cfg.start }}–{{ cfg.end }} · {{ cfg.slot }} min</span></summary>
@@ -25,6 +32,8 @@
     <ul>{% for k, n in by_plan %}<li><span>{{ k }}</span><b class="tnum">{{ n }}</b></li>{% endfor %}</ul></div>
   <div><span class="small muted">Reservas por botón</span>
     <ul>{% for k, n in by_button %}<li><span>{{ k }}</span><b class="tnum">{{ n }}</b></li>{% endfor %}</ul></div>
+  <div><span class="small muted">Reservas por red</span>
+    <ul>{% for k, n in by_source %}<li>{{ net_badge("" if k == "Sin datos" else k) }}<b class="tnum">{{ n }}</b></li>{% endfor %}</ul></div>
 </div>
 {% endif %}
 <div class="leads">
@@ -33,7 +42,7 @@
     {% set dn = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"] %}{% set w0 = lead_times(l) if l.meet_at else none %}
     <button type="button" class="lead-line" data-lead-toggle aria-expanded="false">
       <span class="lead-lt"><b>{{ l.brand or l.name }}</b><span class="m-s2"><span class="m-dot {{ 'warn' if l.status == 'nueva' else 'ok' if l.status in ['contactada', 'convertida'] else 'bad' }}"></span>{% if w0 %}{{ dn[w0.spain.weekday()] }} {{ w0.spain.day }}/{{ w0.spain.month }} · {{ w0.spain.strftime("%H:%M") }}{% else %}{{ statuses[l.status] }}{% endif %} · {{ l.name }}</span></span>
-      <span class="lead-lb">{{ l.budget or "" }}</span>
+      <span class="lead-lb">{{ net_badge(l.source) if l.meet_at else "" }}</span>
       <svg class="lead-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
     </button>
     <div class="lead-top">
@@ -45,7 +54,7 @@
       {% if l.meet_at %}{% set w = lead_times(l) %}{% set m = w.spain %}{% set dn = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"] %}<div class="lead-budget"><span class="small muted">Llamada (hora de España)</span><b>{{ dn[m.weekday()] }} {{ m.day }}/{{ m.month }} · {{ m.strftime("%H:%M") }}</b>{% if w.theirs %}<span class="small muted">{{ (dn[w.theirs.weekday()] ~ " " ~ w.theirs.day ~ "/" ~ w.theirs.month ~ " · ") if w.theirs.date() != m.date() else "" }}{{ w.theirs.strftime("%H:%M") }} hora de {{ w.place }}</span>{% elif w.same %}<span class="small muted">Misma hora en {{ w.place }}</span>{% elif l.tz %}<span class="small muted">{{ w.place }}</span>{% endif %}</div>{% endif %}
       {% if l.budget %}<div class="lead-budget"><span class="small muted">Presupuesto</span><b>{{ l.budget }}</b></div>{% endif %}
     </div>
-    {% if l.plan or l.button %}<p class="small lead-src">{% if l.plan %}<span>Plan: <b>{{ l.plan }}</b></span>{% endif %}{% if l.button %}<span>Botón: <b>{{ l.button }}</b></span>{% endif %}</p>{% endif %}
+    {% if l.meet_at or l.plan or l.button %}<p class="small lead-src">{% if l.meet_at %}<span class="lead-from">Viene de {{ net_badge(l.source, l.source_via) }}</span>{% endif %}{% if l.plan %}<span>Plan: <b>{{ l.plan }}</b></span>{% endif %}{% if l.button %}<span>Botón: <b>{{ l.button }}</b></span>{% endif %}</p>{% endif %}
     {% if l.link %}<p class="small"><span class="muted">Enlace:</span> <a class="link" href="{{ l.link if l.link.startswith('http') else 'https://' ~ l.link }}" target="_blank" rel="noopener nofollow">{{ l.link|truncate(70) }}</a></p>{% endif %}
     {% if l.message %}<p class="rules">{{ l.message }}</p>{% endif %}
     <div class="inline lead-acts" style="flex-wrap:wrap">

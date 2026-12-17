@@ -5413,3 +5413,17 @@ body.page-hub .page{padding-block:0;gap:0}
 .ytn-f input{height:40px;background:var(--card)}
 .ytn-t td,.ytn-t th{vertical-align:middle}
 @media (max-width:900px){.ytn-form{grid-template-columns:1fr 1fr}}
+/* Creadores interesados: de dónde viene cada reserva (17 dic, Mustapha) */
+.lead-net{--k:#686971;display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 6px;border-radius:999px;font-size:12px;font-weight:600;color:var(--ink);background:color-mix(in srgb,var(--k) 12%,var(--card));white-space:nowrap;max-width:100%;overflow:hidden}
+.lead-net svg{width:14px;height:14px;flex:none;color:var(--k)}
+.lead-net>span{overflow:hidden;text-overflow:ellipsis}
+.lead-net small{font-weight:500;color:var(--muted)}
+.lead-net.ps-k-tiktok{--k:#14b8a6}.lead-net.ps-k-instagram{--k:#8b6cf0}.lead-net.ps-k-youtube{--k:#f08a24}.lead-net.ps-k-facebook{--k:#e8577a}
+.lead-net.none{background:var(--soft);color:var(--muted)}
+.lead-src .lead-from{background:none;padding:0;display:inline-flex;align-items:center;gap:6px}
+@media (min-width:601px){.lead-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.lead-stats li{align-items:center}
+.lead-lb{max-width:150px}
+.lead-lb .lead-net{max-width:150px}
+.lead-src .lead-net span,.lead-src .lead-net small{background:none;padding:0;border-radius:0}
+.lead-src .lead-net{padding:3px 10px 3px 6px}

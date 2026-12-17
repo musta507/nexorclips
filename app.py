@@ -869,6 +869,8 @@ class CampaignLead(db.Model):
     meet_at = db.Column(db.DateTime, nullable=True, index=True)  # hora de la llamada reservada (UTC)
     plan = db.Column(db.String(80), default="", index=True)    # plan de la landing desde el que reservó
     button = db.Column(db.String(80), default="", index=True)  # botón de la landing que pulsó
+    source = db.Column(db.String(30), default="", index=True)  # red de la que vino (Instagram, Google, Directo…), de su visita
+    source_via = db.Column(db.String(60), default="")          # detalle: el enlace con contador o la web de procedencia
     tz = db.Column(db.String(64), default="")                  # zona horaria del navegador del creador (p. ej. America/Mexico_City)
     ip = db.Column(db.String(64), default="")
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
@@ -13159,6 +13161,14 @@ def traffic_event():
     return answer()
 
 
+def lead_source(visit):
+    """(red, detalle) de una visita, para la reserva que sale de ella («Creadores interesados»)."""
+    link = db.session.get(LandingLink, visit.link_id) if visit.link_id else None
+    net = source_network(visit.source, (link.network or "Otra") if link else None)
+    via = link.name if link else ("" if (visit.source or "Directo") in (net, net + " (app)") else visit.source or "")
+    return net[:30], via[:60]
+
+
 def note_calendar_open():
     """Cada vez que la landing abre el calendario de /reservar se apunta (Tráfico de la landing → «Abrieron el
     calendario»), aunque esa página de la landing no tenga el contador (cp.js). Se sabe por la página de procedencia."""
@@ -13408,9 +13418,13 @@ def book_call():
                                         budget=form["budget"][:40], link=link[:500], message=message[:3000],
                                         phone=phone[:30], meet_at=at, ip=ip, plan=form["plan"][:80], button=form["boton"][:80]))
             token = (request.form.get("visita") or "")[:32]
-            if re.fullmatch(r"[A-Za-z0-9]{8,32}", token):     # la visita de la landing que acabó en reserva
-                LandingVisit.query.filter_by(token=token).update({"booked": True, "booking_opened": True},
-                                                                synchronize_session=False)
+            visit = LandingVisit.query.filter_by(token=token).first() if re.fullmatch(r"[A-Za-z0-9]{8,32}", token) else None
+            if visit:                                          # la visita de la landing que acabó en reserva
+                visit.booked = visit.booking_opened = True
+                lead_src = lead_source(visit)
+                new_lead = CampaignLead.query.filter_by(meet_at=at).order_by(CampaignLead.id.desc()).first()
+                if new_lead:
+                    new_lead.source, new_lead.source_via = lead_src
             db.session.commit()
             log.info("Llamada reservada: %s", form["name"][:60])
             try:
@@ -13477,8 +13491,9 @@ def admin_leads():
     from collections import Counter
     by_plan = Counter(l.plan or "Sin plan" for l in leads if l.meet_at).most_common()
     by_button = Counter(l.button or "Sin indicar" for l in leads if l.meet_at).most_common()
+    by_source = Counter(l.source or "Sin datos" for l in leads if l.meet_at).most_common()
     return render_template("admin/leads.html", leads=leads, statuses=LEAD_STATUSES, cfg=book_cfg(), weekdays=WEEKDAYS,
-                           by_plan=by_plan, by_button=by_button,
+                           by_plan=by_plan, by_button=by_button, by_source=by_source,
                            madrid=lambda d: d.replace(tzinfo=timezone.utc).astimezone(ZoneInfo(APP_TZ)), lead_times=lead_times)
 
 
