@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 18 dic 2026, 14:50 · chat
+- Panel de prueba: a veces saltaba al panel de siempre al pulsar una sección. Causa: el interruptor iba en la cookie de sesión y una petición que ya estaba en marcha (avisos cada 20 s, páginas precargadas) volvía a escribir la sesión vieja. Ahora se guarda en la base de datos por usuario (ajuste `panel_prueba:<id>`). Solo afecta al técnico.
+
 ### 18 dic 2026, 14:35 · chat
 - Regla nueva de Mustapha: desde ahora los cambios van solo al panel de prueba (panel nuevo, `panel_nuevo()`); el panel original no se toca salvo que él lo pida. Apuntado en `CLAUDE.md`.
 

@@ -7440,7 +7440,11 @@ def panel_nuevo():
     if STAGING:
         return True
     try:
-        return bool(has_request_context() and current_user.is_authenticated and session.get("panel_prueba") and is_tech())
+        if not (has_request_context() and current_user.is_authenticated and is_tech()):
+            return False
+        # Se guarda en la base de datos, no en la cookie: con la cookie, una petición que ya estaba en marcha (los avisos
+        # se piden cada 20 s) volvía a escribir la sesión de antes y el panel saltaba al de siempre (18 dic, Mustapha).
+        return _per_request("panel_nuevo", lambda: get_setting(f"panel_prueba:{current_user.id}") == "1")
     except Exception:  # noqa: BLE001
         return False
 
@@ -7454,10 +7458,7 @@ def ag_alert_count():
 def admin_panel_test():
     if not is_tech():
         abort(404)
-    if request.args.get("salir"):
-        session.pop("panel_prueba", None)
-        return redirect(url_for("admin_home"))
-    session["panel_prueba"] = True
+    set_setting(f"panel_prueba:{current_user.id}", "" if request.args.get("salir") else "1")
     return redirect(url_for("admin_home"))
 
 
