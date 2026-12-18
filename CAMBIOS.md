@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 18 dic 2026, 13:40 · chat (rama panel-nuevo)
+- Panel nuevo de la agencia (Felipe deja las campañas con clippers de fuera). Menú: Resumen · Clientes (Clientes = planes de distribución, Cuentas, Avisos, Informes) · Captación (Reservas = Creadores interesados, Tráfico de la landing, Anuncios) · Sistema (Ajustes = Panel técnico). Lo de clippers sale del menú (el código sigue). `/` lleva al panel. Pantallas nuevas `admin/ag_*.html` (estilos `.ag-*`, piezas en `admin/_ag.html`); lógica en «panel nuevo de la agencia» de `app.py` (`ag_account_rows`, `ag_alerts`, `ag_client_rows`, `agency_home_data`). Avisos: cuenta sin publicar 3 días o más; «sin vistas» si la media por vídeo de 3–9 días es menos del 40 % de la de 10–16 días. Anuncios: tabla `AdCampaign` (gasto a mano, visitas y reservas por su enlace corto). Datos de ejemplo `load_agency_demo` (5 clientes, 14 cuentas, 60 días de vídeos, tráfico, reservas y anuncios): se cargan solos la primera vez en la web de pruebas y con «Volver a cargar los datos» en el Resumen. Las pruebas del Resumen y el menú de antes se saltan en esta rama (`tests/conftest.py`).
+
 ### 18 dic 2026, 12:45 · chat
 - Web de pruebas sin pantalla de entrar (Mustapha: «abrir el enlace y ya, directo al panel»): con `STAGING=1`, quien abre la web entra como el primer correo de `ADMIN_EMAIL` y `/`, `/login` y `/pruebas` llevan a `/admin` (`_staging_auto_admin`). La pastilla «Web de pruebas» sale también en la portada y las páginas sueltas.
 

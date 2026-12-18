@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% import "admin/_ag.html" as ag with context %}
+{% from "_icons.html" import icon %}
+{% block title %}Resumen · Admin{% endblock %}
+{% block content %}
+<h1 class="sr-only">Resumen</h1>
+<div class="ag">
+  {% if STAGING %}<form method="post" action="{{ url_for('admin_agency_demo') }}" class="ag-demo"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><span>Web de pruebas con datos de ejemplo</span><button class="btn sm soft">{{ icon("pulse") }} Volver a cargar los datos</button></form>{% endif %}
+
+  <div class="ag-kpis">
+    {{ ag.kpi("k-users", "users", clients|length, "Clientes", (n_accounts ~ " cuentas")) }}
+    {{ ag.kpi("k-views", "eye", v30|short, "Vistas en 30 días", (("+" if v30_ch >= 0 else "−") ~ (v30_ch|abs) ~ " % frente al mes anterior") if v30_ch is not none else "", (v30_ch >= 0) if v30_ch is not none else none) }}
+    {{ ag.kpi("k-sent", "film", n30|num, "Vídeos publicados", "en los últimos 30 días") }}
+    {{ ag.kpi("k-people", "phone", st.bookings|num, "Llamadas reservadas", (st.visits|num) ~ " visitas a la landing") }}
+  </div>
+
+  <section class="ag-card">
+    <div class="ag-h"><h2>Vistas de todos los clientes</h2><span class="ag-sub">Por día de publicación · últimos 30 días</span></div>
+    {% set mx = (daily|map(attribute="views")|max) or 1 %}
+    <div class="ag-bars">
+      {% for d in daily %}<div class="ag-bar" title="{{ d.views|num }} vistas"><i style="height:{{ (d.views / mx * 100)|round(1) }}%"></i><small>{{ d.label }}</small></div>{% endfor %}
+    </div>
+  </section>
+
+  <div class="ag-two">
+    <section class="ag-card">
+      <div class="ag-h"><h2>Clientes</h2><a class="ag-more" href="{{ url_for('admin_dists') }}">Ver todos</a></div>
+      <table class="ag-t m-line">
+        <thead><tr><th>Cliente</th><th class="m-h">Redes</th><th class="r">Vistas 30 días</th><th class="m-h">Estado</th></tr></thead>
+        <tbody>
+        {% for c in clients[:6] %}
+        <tr>
+          <td class="m-t"><a class="ag-cl" href="{{ url_for('admin_dist', did=c.plan.id) }}">{{ ag.av(c.plan) }}<span><b>{{ c.plan.artist }}</b><small>{{ c.accs }} {{ "cuenta" if c.accs == 1 else "cuentas" }} · {{ c.n30 }} vídeos</small></span></a></td>
+          <td class="m-h">{{ ag.nets(c.nets) }}</td>
+          <td class="r m-v"><b class="tnum">{{ c.v30|short }}</b> {{ ag.ch(c.ch) }}</td>
+          <td class="m-h">{{ ag.pill(c.st) }}</td>
+        </tr>
+        {% else %}<tr><td colspan="4" class="ag-empty">Aún no hay clientes. Añádelos en «Clientes».</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </section>
+    <div class="ag-col">
+      <section class="ag-card">
+        <div class="ag-h"><h2>Avisos</h2>{% if alerts %}<a class="ag-more" href="{{ url_for('admin_ag_alerts') }}">Ver todos ({{ alerts|length }})</a>{% endif %}</div>
+        {% for lvl, t, sub, pid in alerts[:4] %}
+        <a class="ag-al" href="{{ url_for('admin_dist', did=pid) }}"><span class="ag-dot {{ lvl }}">!</span><span><b>{{ t }}</b><small>{{ sub }}</small></span></a>
+        {% else %}<p class="ag-empty">Todo en orden: todas las cuentas publican y tienen vistas.</p>{% endfor %}
+      </section>
+      <section class="ag-card">
+        <div class="ag-h"><h2>Captación · 30 días</h2><a class="ag-more" href="{{ url_for('admin_traffic') }}">Ver más</a></div>
+        <div class="ag-list">
+          <div><span>Visitas a la landing</span><b class="tnum">{{ st.visits|num }}</b></div>
+          <div><span>Llamadas reservadas</span><b class="tnum">{{ st.bookings|num }}</b></div>
+          <div><span>Clientes nuevos</span><b class="tnum">{{ won }}</b></div>
+          <div><span>Gastado en anuncios</span><b class="tnum ag-money">{{ "%.2f"|format(ad_spend)|replace(".", ",") }} €</b></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

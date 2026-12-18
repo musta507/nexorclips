@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "admin/_ag.html" as ag with context %}
+{% from "_icons.html" import icon %}
+{% block title %}Informes · Admin{% endblock %}
+{% block content %}
+<h1 class="sr-only">Informes</h1>
+<div class="ag">
+  <section class="ag-card">
+    <div class="ag-h"><h2>Informes de los clientes</h2><span class="ag-sub">Cada cliente tiene su enlace, siempre al día: vistas, gráfica, redes, audiencia y mejores vídeos</span></div>
+    <table class="ag-t m-line">
+      <thead><tr><th>Cliente</th><th class="r m-h">Vistas 30 días</th><th class="r"></th></tr></thead>
+      <tbody>
+      {% for p, url, c in items %}
+      <tr>
+        <td class="m-t"><span class="ag-cl">{{ ag.av(p) }}<span><b>{{ p.artist }}</b><small>{{ p.song }}</small></span></span></td>
+        <td class="r m-h tnum">{{ (c.v30 if c else 0)|short }}</td>
+        <td class="r m-a"><span class="ag-acts"><a class="btn sm soft" href="{{ url }}" target="_blank" rel="noopener">{{ icon("eye") }} <span class="m-h">Ver</span></a><button type="button" class="btn sm" data-copy-text="{{ url }}">{{ icon("link") }} <span class="m-h">Copiar enlace</span></button></span></td>
+      </tr>
+      {% else %}<tr><td colspan="3" class="ag-empty">Aún no hay clientes.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

@@ -866,6 +866,20 @@ class LandingLink(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
+class AdCampaign(db.Model):
+    """Campaña de anuncios (18 dic, panel nuevo de Felipe): lo gastado se apunta a mano y las visitas y reservas salen
+    de su enlace corto (LandingLink)."""
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    network = db.Column(db.String(20), default="Meta")
+    link_id = db.Column(db.Integer, nullable=True, index=True)
+    spend = db.Column(db.Float, default=0.0)          # euros gastados (a mano)
+    impressions = db.Column(db.Integer, default=0)
+    clicks = db.Column(db.Integer, default=0)
+    active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
 class CampaignLead(db.Model):
     """Solicitudes de creadores que quieren lanzar una campaña (desde la portada)."""
     id = db.Column(db.Integer, primary_key=True)
@@ -3969,6 +3983,13 @@ def _staging_auto_admin():
         return None
     if not current_user.is_authenticated:
         sign_in(sorted(ADMIN_EMAILS)[0], "Admin")
+    if not get_setting("agency_demo"):            # la primera vez, la web de pruebas se llena sola de datos de ejemplo
+        try:
+            set_setting("agency_demo", "cargando")     # que el otro proceso no lo cargue a la vez
+            load_agency_demo()
+        except Exception:  # noqa: BLE001
+            db.session.rollback()
+            log.exception("No se pudieron cargar los datos de ejemplo del panel nuevo")
     if request.method == "GET" and request.path in ("/", "/login", "/pruebas"):
         return redirect(url_for("admin_home"))
     return None
@@ -5294,6 +5315,8 @@ def resize_cover(data, size):
 def index():
     if not current_user.is_authenticated:
         return landing()
+    if admin_can("admin_home"):                   # panel nuevo (18 dic): la web es la herramienta de la agencia
+        return redirect(url_for("admin_home"))
     return render_template("home.html", **home_data(current_user))
 
 
@@ -6612,6 +6635,7 @@ def _admin_counts():
         "support": sup,
         "camps": req + clips + accs + sup,
         "tech": tech_alert_count(),
+        "ag_alerts": ttl_cache("ag_alerts_n", 120, lambda: sum(1 for a in ag_alerts() if a[0] == "bad")),
     }
 
 
@@ -6683,6 +6707,10 @@ def admin_kpis(camps):
 @app.route("/admin")
 @admin_required
 def admin_home():
+    return render_template("admin/ag_home.html", **agency_home_data())
+
+
+def admin_home_old():
     camps = Campaign.query.filter(Campaign.status != DIST_STATUS).order_by(Campaign.created_at.desc()).all()
     cards = [(c, campaign_stats(c)) for c in camps]
     nc = admin_counts()
@@ -7393,6 +7421,398 @@ def admin_dist(did):
     return render_template("admin/dist.html", camp=camp, sm=dist_summary(camp), an=campaign_analytics(camp), clips=clips,
                            aud=audience_for(list(camp.submissions)),
                            report_url=report_url, dist=True, backfills=DIST_BACKFILL)
+
+
+# ---------------------------------------------------------------- panel nuevo de la agencia (18 dic, Felipe)
+# Felipe deja las campañas con clippers de fuera: la web pasa a ser la herramienta de la agencia. Dos partes:
+# clientes (planes de distribución: sus cuentas, estadísticas, avisos e informes) y captación (reservas, tráfico de la
+# landing, enlaces cortos y anuncios). Rama panel-nuevo; se pasa a main cuando Mustapha lo diga.
+AG_NET = {"tiktok": "TikTok", "instagram": "Instagram", "youtube": "YouTube", "facebook": "Facebook"}
+
+
+def _pct_change(now, before):
+    return None if not before or before < 10 else round((now - before) / before * 100)
+
+
+def ag_account_rows(plans=None):
+    """Una fila por cuenta de cliente: vistas de los últimos 30 días, último vídeo y estado (al día, sin publicar, sin vistas)."""
+    plans = plans if plans is not None else Campaign.query.filter_by(status=DIST_STATUS).all()
+    by_id = {p.id: p for p in plans}
+    if not by_id:
+        return []
+    now = datetime.utcnow()
+    accs = CampaignAccount.query.filter(CampaignAccount.campaign_id.in_(by_id)).all()
+    subs = (Submission.query.filter(Submission.campaign_id.in_(by_id))
+            .with_entities(Submission.campaign_id, Submission.platform, Submission.author, Submission.views,
+                           Submission.posted_at, Submission.created_at).all())
+    agg = {}
+    for cid, plat, author, views, posted, created in subs:
+        k = (cid, plat, (author or "").lower())
+        r = agg.setdefault(k, {"v30": 0, "last": None, "wk": 0, "prev": 0, "n30": 0})
+        at = posted or created
+        age = (now - at).days
+        if age < 30:
+            r["v30"] += views or 0
+            r["n30"] += 1
+        elif age < 60:
+            r["p30"] = r.get("p30", 0) + (views or 0)
+        if 3 <= age <= 9:                  # vídeos que ya han tenido tiempo de coger vistas: media por vídeo
+            r["wk"] += views or 0
+            r["wn"] = r.get("wn", 0) + 1
+        elif 10 <= age <= 16:
+            r["prev"] += views or 0
+            r["pn"] = r.get("pn", 0) + 1
+        r["last"] = max(r["last"], at) if r["last"] else at
+    rows = []
+    for a in accs:
+        r = agg.get((a.campaign_id, a.platform, a.handle.lower()), {"v30": 0, "last": None, "wk": 0, "prev": 0, "n30": 0})
+        last = max([x for x in (r["last"], a.last_post_at) if x], default=None)
+        days = (now - last).days if last else None
+        avg_now = r["wk"] / r["wn"] if r.get("wn") else None
+        avg_prev = r["prev"] / r["pn"] if r.get("pn") else None
+        if days is None or days >= 3:
+            st = ("warn", "Sin publicar")
+        elif avg_now is not None and avg_prev and avg_prev >= 300 and avg_now < avg_prev * 0.4:
+            st = ("bad", "Sin vistas")
+        else:
+            st = ("ok", "Al día")
+        rows.append({"a": a, "plan": by_id[a.campaign_id], "v30": r["v30"], "p30": r.get("p30", 0), "n30": r["n30"],
+                     "last": last, "days": days, "drop": round((1 - avg_now / avg_prev) * 100) if avg_now is not None and avg_prev else 0,
+                     "st": st})
+    return sorted(rows, key=lambda x: (-x["v30"]))
+
+
+def ag_alerts(rows=None):
+    """Avisos de las cuentas de los clientes: se quedan sin vistas o llevan días sin publicar."""
+    out = []
+    for r in rows if rows is not None else ag_account_rows():
+        a, plan = r["a"], r["plan"]
+        if r["st"][1] == "Sin vistas":
+            out.append(("bad", f"@{a.handle} se ha quedado sin vistas",
+                        f"{AG_NET.get(a.platform, a.platform)} · {plan.artist}: sus vídeos tienen un {r['drop']} % menos de vistas "
+                        "que los de la semana anterior. Puede ser un bloqueo de la red.", plan.id))
+        elif r["st"][1] == "Sin publicar":
+            when = f"lleva {r['days']} días sin publicar" if r["days"] is not None else "aún no ha publicado"
+            out.append(("warn", f"@{a.handle} {when}", f"{AG_NET.get(a.platform, a.platform)} · {plan.artist}", plan.id))
+    return sorted(out, key=lambda x: x[0] != "bad")
+
+
+def ag_client_rows(rows):
+    by = {}
+    for r in rows:
+        c = by.setdefault(r["plan"].id, {"plan": r["plan"], "nets": [], "accs": 0, "v30": 0, "p30": 0, "n30": 0,
+                                         "bad": 0, "warn": 0})
+        c["accs"] += 1
+        c["v30"] += r["v30"]
+        c["n30"] += r["n30"]
+        c["p30"] += r["p30"]
+        if r["a"].platform not in c["nets"]:
+            c["nets"].append(r["a"].platform)
+        c[r["st"][0]] = c.get(r["st"][0], 0) + 1
+    for p in Campaign.query.filter_by(status=DIST_STATUS).all():
+        by.setdefault(p.id, {"plan": p, "nets": [], "accs": 0, "v30": 0, "p30": 0, "n30": 0, "bad": 0, "warn": 0})
+    out = []
+    for c in by.values():
+        c["nets"] = [n for n in DIST_PLATFORMS if n in c["nets"]]
+        c["ch"] = _pct_change(c["v30"], c["p30"])
+        c["st"] = ("bad", "Revisar") if c["bad"] else ("warn", "Atención") if c["warn"] else ("ok", "Va bien")
+        out.append(c)
+    return sorted(out, key=lambda c: -c["v30"])
+
+
+def ag_daily_views(days=30):
+    """Vistas de los vídeos de los clientes según el día en que se publicaron (gráfica del Resumen)."""
+    now = datetime.utcnow()
+    start = (now - timedelta(days=days - 1)).date()
+    vals = {start + timedelta(days=i): 0 for i in range(days)}
+    q = (db.session.query(Submission.posted_at, Submission.created_at, Submission.views)
+         .join(Campaign, Campaign.id == Submission.campaign_id)
+         .filter(Campaign.status == DIST_STATUS, db.func.coalesce(Submission.posted_at, Submission.created_at) >= datetime.combine(start, datetime.min.time())))
+    for posted, created, views in q:
+        d = (posted or created).date()
+        if d in vals:
+            vals[d] += views or 0
+    return [{"label": f"{d.day} {MONTHS_SHORT[d.month - 1]}" if (days - 1 - i) % 7 == 0 else "", "date": d,
+             "views": v} for i, (d, v) in enumerate(sorted(vals.items()))]
+
+
+MONTHS_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+
+def ag_ads_rows(start=None):
+    links = {l.id: l for l in LandingLink.query.all()}
+    out = []
+    for ad in AdCampaign.query.order_by(AdCampaign.active.desc(), AdCampaign.spend.desc()).all():
+        q = LandingVisit.query.filter(LandingVisit.link_id == ad.link_id) if ad.link_id else None
+        if q is not None and start:
+            q = q.filter(LandingVisit.started_at >= start)
+        visits = q.count() if q is not None else 0
+        booked = q.filter(LandingVisit.booked.is_(True)).count() if q is not None else 0
+        out.append({"ad": ad, "link": links.get(ad.link_id), "visits": visits, "booked": booked,
+                    "per_visit": ad.spend / visits if visits else None, "per_book": ad.spend / booked if booked else None})
+    return out
+
+
+def agency_home_data():
+    now = datetime.utcnow()
+    rows = ag_account_rows()
+    clients = ag_client_rows(rows)
+    v30 = sum(r["v30"] for r in rows)
+    subs_q = (Submission.query.join(Campaign, Campaign.id == Submission.campaign_id).filter(Campaign.status == DIST_STATUS))
+    prev = (subs_q.filter(db.func.coalesce(Submission.posted_at, Submission.created_at) >= now - timedelta(days=60),
+                          db.func.coalesce(Submission.posted_at, Submission.created_at) < now - timedelta(days=30))
+            .with_entities(db.func.coalesce(db.func.sum(Submission.views), 0)).scalar() or 0)
+    n30 = sum(r["n30"] for r in rows)
+    today = datetime.now(ZoneInfo(APP_TZ)).date()
+    st = landing_stats(today - timedelta(days=29), today)
+    ads = ag_ads_rows(now - timedelta(days=30))
+    return {"clients": clients, "alerts": ag_alerts(rows), "n_accounts": len(rows), "v30": v30, "v30_ch": _pct_change(v30, prev),
+            "n30": n30, "daily": ag_daily_views(30), "st": st, "ad_spend": sum(a["ad"].spend for a in ads),
+            "won": CampaignLead.query.filter(CampaignLead.status == "convertida", CampaignLead.created_at >= now - timedelta(days=30)).count()}
+
+
+@app.route("/admin/cuentas")
+@admin_required
+def admin_ag_accounts():
+    red = request.args.get("red", "")
+    rows = ag_account_rows()
+    if red in DIST_PLATFORMS:
+        rows = [r for r in rows if r["a"].platform == red]
+    return render_template("admin/ag_accounts.html", rows=rows, red=red, nets=AG_NET)
+
+
+@app.route("/admin/avisos-clientes")
+@admin_required
+def admin_ag_alerts():
+    return render_template("admin/ag_alerts.html", alerts=ag_alerts())
+
+
+@app.route("/admin/informes")
+@admin_required
+def admin_ag_reports():
+    plans = Campaign.query.filter_by(status=DIST_STATUS).order_by(Campaign.artist).all()
+    changed = False
+    for p in plans:
+        if not p.report_token:
+            p.report_token = secrets.token_urlsafe(18)
+            changed = True
+    if changed:
+        db.session.commit()
+    base = BASE_URL or request.host_url.rstrip("/")
+    rows = {c["plan"].id: c for c in ag_client_rows(ag_account_rows(plans))}
+    return render_template("admin/ag_reports.html", items=[(p, base + url_for("report", token=p.report_token), rows.get(p.id)) for p in plans])
+
+
+@app.route("/admin/anuncios", methods=["GET", "POST"])
+@admin_required
+def admin_ag_ads():
+    if request.method == "POST":
+        act = request.form.get("act", "")
+        if act == "nueva":
+            name = " ".join((request.form.get("name") or "").split())[:120]
+            if not name:
+                flash("Ponle un nombre a la campaña.", "error")
+                return redirect(url_for("admin_ag_ads"))
+            slug = re.sub(r"[^a-z0-9-]", "", (request.form.get("slug") or "").lower())[:40]
+            link = LandingLink.query.filter_by(slug=slug).first() if slug else None
+            if slug and not link:
+                if slug in SHORT_LINK_RESERVED:
+                    flash(f"«{slug}» ya lo usa una página de la landing. Elige otro final.", "error")
+                    return redirect(url_for("admin_ag_ads"))
+                link = LandingLink(name=f"Anuncio · {name}"[:60], slug=slug, network=request.form.get("network") or "Facebook")
+                db.session.add(link)
+                db.session.flush()
+            ad = AdCampaign(name=name, network=request.form.get("network") or "Meta", link_id=link.id if link else None,
+                            spend=parse_float(request.form.get("spend"), 0) or 0)
+            db.session.add(ad)
+            audit("anuncio_creado", name)
+            db.session.commit()
+            flash("Campaña de anuncios añadida.", "ok")
+        elif act in ("gasto", "pausa", "borrar"):
+            ad = db.session.get(AdCampaign, request.form.get("aid", type=int) or 0)
+            if not ad:
+                abort(404)
+            if act == "gasto":
+                ad.spend = parse_float(request.form.get("spend"), ad.spend) or 0
+                flash("Gasto guardado.", "ok")
+            elif act == "pausa":
+                ad.active = not ad.active
+            else:
+                db.session.delete(ad)
+                flash("Campaña de anuncios borrada.", "ok")
+            db.session.commit()
+        return redirect(url_for("admin_ag_ads"))
+    rows = ag_ads_rows()
+    spend = sum(r["ad"].spend for r in rows)
+    visits = sum(r["visits"] for r in rows)
+    booked = sum(r["booked"] for r in rows)
+    return render_template("admin/ag_ads.html", rows=rows, spend=spend, visits=visits, booked=booked,
+                           links=LandingLink.query.order_by(LandingLink.name).all(),
+                           base=LANDING_URL.split("//")[-1] + "/")
+
+
+# ---------------------------------------------------------------- datos de ejemplo del panel nuevo
+AG_DEMO = [   # cliente, plan, cuentas (red, @), vistas medias por vídeo, vídeos al día, España %
+    ("Fixcal Asesores", "Escala", [("tiktok", "fixcal.clips"), ("instagram", "fixcal.asesoria"), ("youtube", "FixcalShorts"),
+                                  ("facebook", "fixcal.fb")], 21000, 3, 89),
+    ("Lucía Fitness", "Pro", [("tiktok", "luciafit.daily"), ("instagram", "lucia.rutinas"), ("tiktok", "luciafit.tips")], 17000, 3, 64),
+    ("Gaming con Pablo", "Escala", [("tiktok", "gamingpablo.clips"), ("youtube", "PabloHighlights")], 15000, 2, 58),
+    ("Ana Cocina", "Básico", [("tiktok", "anacocina.recetas"), ("instagram", "ana.cocina"), ("facebook", "ana.cocina.fb")], 11000, 2, 71),
+    ("Marcos Trading", "Pro", [("instagram", "marcostrading.ig"), ("youtube", "MarcosTradingShorts")], 8000, 2, 52),
+]
+
+
+def load_agency_demo(seed=18):
+    """Borra los datos de ejemplo de antes y crea clientes, cuentas, vídeos con su historia de vistas, audiencia,
+    tráfico de la landing, enlaces cortos, reservas y anuncios. Solo en la web de pruebas."""
+    import random
+    rnd = random.Random(seed)
+    admin = User.query.filter(User.is_admin.is_(True)).order_by(User.id).first()
+    if not admin:
+        return 0
+    old = [c.id for c in Campaign.query.filter_by(status=DIST_STATUS).all()]
+    if old:
+        sids = [i for (i,) in db.session.query(Submission.id).filter(Submission.campaign_id.in_(old))]
+        for chunk in range(0, len(sids), 500):
+            part = sids[chunk:chunk + 500]
+            ViewSnapshot.query.filter(ViewSnapshot.submission_id.in_(part)).delete(synchronize_session=False)
+            AudienceStat.query.filter(AudienceStat.submission_id.in_(part)).delete(synchronize_session=False)
+        Submission.query.filter(Submission.campaign_id.in_(old)).delete(synchronize_session=False)
+        for a in CampaignAccount.query.filter(CampaignAccount.campaign_id.in_(old)).all():
+            AudienceStat.query.filter_by(platform=a.platform, handle=a.handle, submission_id=None).delete()
+        CampaignAccount.query.filter(CampaignAccount.campaign_id.in_(old)).delete(synchronize_session=False)
+        Campaign.query.filter(Campaign.id.in_(old)).delete(synchronize_session=False)
+    LandingEvent.query.delete()
+    LandingVisit.query.delete()
+    AdCampaign.query.delete()
+    LandingLink.query.delete()
+    CampaignLead.query.delete()
+    db.session.flush()
+    now = datetime.utcnow()
+    snaps = []
+    for ci, (client, plan_name, accs, mean, per_day, es) in enumerate(AG_DEMO):
+        camp = Campaign(song=f"Plan {plan_name}", artist=client, status=DIST_STATUS, budget=0, rate=0, kind="clipping",
+                        platforms=",".join(DIST_PLATFORMS), report_token=secrets.token_urlsafe(18),
+                        created_at=now - timedelta(days=62))
+        db.session.add(camp)
+        db.session.flush()
+        for ai, (plat, handle) in enumerate(accs):
+            stale = (client, handle) in (("Ana Cocina", "anacocina.recetas"),)
+            dropped = (client, handle) in (("Gaming con Pablo", "gamingpablo.clips"),)
+            acc = CampaignAccount(user_id=admin.id, campaign_id=camp.id, platform=plat, handle=handle, status="aceptada",
+                                  bio_verified=True, bio_status="Cuenta del cliente", decided_at=now - timedelta(days=60),
+                                  created_at=now - timedelta(days=60))
+            db.session.add(acc)
+            for day in range(59, -1, -1):
+                if stale and day < 4:
+                    continue
+                for k in range(max(1, per_day - (ai % 2))):
+                    posted = now - timedelta(days=day, hours=rnd.randint(1, 20))
+                    if posted > now:
+                        continue
+                    age = (now - posted).days
+                    growth = 1.0 + (59 - day) * 0.012                      # las cuentas crecen con el tiempo
+                    final = int(rnd.lognormvariate(0, 0.9) * mean * growth / 1.6)
+                    if dropped and day < 10:
+                        final = int(final * 0.12)
+                    cur = int(final * min(1.0, 0.35 + 0.65 * min(age, 6) / 6))
+                    key = f"agdemo-{camp.id}-{ai}-{day}-{k}"
+                    sub = Submission(user_id=admin.id, campaign_id=camp.id, platform=plat, video_key=key,
+                                     url=f"https://www.{plat}.com/@{handle}/video/{abs(hash(key)) % 10**12}", author=handle,
+                                     views=cur, likes=int(cur * rnd.uniform(.04, .09)), comments=int(cur * rnd.uniform(.002, .006)),
+                                     shares=int(cur * rnd.uniform(.003, .01)), status="aprobado", posted_at=posted,
+                                     created_at=posted + timedelta(hours=2), source="auto", views_updated_at=now,
+                                     caption=rnd.choice(["Lo que nadie te cuenta", "3 errores que cometes", "Esto cambió todo",
+                                                         "Mira hasta el final", "El truco que funciona", "Parte 2"]))
+                    db.session.add(sub)
+                    db.session.flush()
+                    for d in range(min(age, 30) + 1):              # una lectura por día desde que se publicó (hasta 30 días)
+                        f = min(1.0, 0.35 + 0.65 * min(d, 6) / 6)
+                        v = int(final * f)
+                        snaps.append({"submission_id": sub.id, "views": v, "likes": int(v * .06), "comments": int(v * .004),
+                                      "shares": int(v * .006), "taken_at": posted + timedelta(days=d, hours=1)})
+            acc.last_post_at = now - timedelta(days=4 if stale else 0, hours=rnd.randint(1, 8))
+        db.session.flush()
+        dist_demo_audience(camp, es)
+    for i in range(0, len(snaps), 2000):
+        db.session.bulk_insert_mappings(ViewSnapshot, snaps[i:i + 2000])
+    # captación: enlaces, visitas, reservas y anuncios
+    links = {}
+    for name, slug, net in [("Bio Instagram", "ig", "Instagram"), ("Descripción YouTube", "yt", "YouTube"),
+                            ("Bio TikTok", "tiktok", "TikTok"), ("Vídeo YouTube 1", "1", "YouTube"),
+                            ("Anuncio · Vídeo testimonio", "meta1", "Facebook"), ("Anuncio · Antes y después", "meta2", "Facebook"),
+                            ("Anuncio · Retargeting", "meta3", "Facebook")]:
+        links[slug] = LandingLink(name=name, slug=slug, network=net, created_at=now - timedelta(days=40))
+        db.session.add(links[slug])
+    db.session.flush()
+    weights = [("ig", 18), ("yt", 9), ("tiktok", 6), ("1", 4), ("meta1", 22), ("meta2", 16), ("meta3", 7),
+               (None, 18)]
+    sources_free = [("Google", 6), ("Directo", 8), ("WhatsApp", 3)]
+    buttons = ["Agendar llamada", "Ver planes", "Quiero empezar", "Hablar por WhatsApp"]
+    sections = ["Portada", "Casos de éxito", "Cómo funciona", "Planes", "Preguntas"]
+    visits, events = [], []
+    for day in range(30, -1, -1):
+        n = int(70 + (30 - day) * 2.2 + rnd.randint(-12, 12))
+        for _ in range(n):
+            slug = rnd.choices([w[0] for w in weights], [w[1] for w in weights])[0]
+            src = links[slug].network if slug else rnd.choices([x[0] for x in sources_free], [x[1] for x in sources_free])[0]
+            started = now - timedelta(days=day, minutes=rnd.randint(0, 1439))
+            if started > now:
+                continue
+            secs = int(rnd.lognormvariate(3.6, 0.8))
+            scroll = min(100, int(rnd.uniform(10, 100) if secs > 20 else rnd.uniform(5, 40)))
+            clicks = 1 if secs > 30 and rnd.random() < .45 else 0
+            booked = clicks and rnd.random() < (.05 if slug and slug.startswith("meta") else .03)
+            tok = secrets.token_hex(8)
+            visits.append(LandingVisit(token=tok, visitor=secrets.token_hex(6), started_at=started,
+                                       last_at=started + timedelta(seconds=secs), seconds=secs, scroll=scroll, source=src,
+                                       link_id=links[slug].id if slug else None, device=rnd.choice(["Móvil"] * 3 + ["PC"]),
+                                       country=rnd.choices(["España", "México", "Argentina", "Colombia"], [70, 14, 8, 8])[0],
+                                       browser=rnd.choice(["Chrome", "Safari", "Instagram"]), page="/", clicks=clicks,
+                                       booking_opened=bool(clicks), booked=bool(booked)))
+    db.session.add_all(visits)
+    db.session.flush()
+    for v in visits:
+        if v.link_id:
+            events.append({"visit_id": v.id, "kind": "enlace", "key": next(s_ for s_, l in links.items() if l.id == v.link_id), "at": v.started_at})
+        for sec in sections[:max(1, v.scroll // 22)]:
+            events.append({"visit_id": v.id, "kind": "seccion", "key": sec, "at": v.started_at})
+        if v.clicks:
+            events.append({"visit_id": v.id, "kind": "clic", "key": rnd.choices(buttons, [6, 3, 2, 1])[0], "at": v.started_at})
+    for i in range(0, len(events), 2000):
+        db.session.bulk_insert_mappings(LandingEvent, events[i:i + 2000])
+    first = ["Marcos", "Sara", "Dani", "Ana", "Pablo", "Lucas", "Irene", "Hugo", "Clara", "Javier", "Elena", "Sergio",
+             "Nuria", "Rubén", "Laura", "Diego", "Marta", "Álvaro", "Paula", "Iván"]
+    last = ["Ruiz", "Méndez", "Torres", "Gil", "Soto", "Vega", "Paz", "Ríos", "Núñez", "Ortega", "Ramos", "León", "Vidal", "Castro"]
+    for v in [v for v in visits if v.booked]:
+        nm = f"{rnd.choice(first)} {rnd.choice(last)}"
+        meet = (v.started_at + timedelta(days=rnd.randint(1, 4))).replace(hour=rnd.randint(9, 18), minute=rnd.choice([0, 30]),
+                                                                          second=0, microsecond=0)
+        past = meet < now
+        stt = rnd.choices(["convertida", "contactada", "descartada"], [2, 5, 2])[0] if past else rnd.choice(["nueva", "contactada"])
+        db.session.add(CampaignLead(name=nm, email=f"{nm.split()[0].lower()}{rnd.randint(1, 99)}@ejemplo.com",
+                                    brand=nm.split()[0] + " Studio", status=stt, meet_at=meet, tz="Europe/Madrid",
+                                    budget=rnd.choice(["500–1.000 €/mes", "1.000–2.500 €/mes", "2.500–5.000 €/mes"]),
+                                    phone=f"+34 6{rnd.randint(10, 99)} {rnd.randint(100, 999)} {rnd.randint(100, 999)}",
+                                    plan=rnd.choice(["Básico", "Pro", "Escala"]), button="Agendar llamada",
+                                    created_at=v.started_at))
+    for name, slug, spend, act in [("Creadores · Vídeo testimonio", "meta1", 186.4, True), ("Creadores · Antes y después", "meta2", 142.1, True),
+                                   ("Retargeting · Visitó la landing", "meta3", 64.3, True)]:
+        db.session.add(AdCampaign(name=name, network="Meta", link_id=links[slug].id, spend=spend, active=act,
+                                  created_at=now - timedelta(days=28)))
+    set_setting("agency_demo", now.isoformat())
+    db.session.commit()
+    return len(AG_DEMO)
+
+
+@app.route("/admin/demo-agencia", methods=["POST"])
+@admin_required
+def admin_agency_demo():
+    if not STAGING:
+        abort(404)
+    n = load_agency_demo()
+    flash(f"Datos de ejemplo cargados: {n} clientes con sus cuentas, tráfico, reservas y anuncios.", "ok")
+    return redirect(url_for("admin_home"))
 
 
 @app.route("/conectar/<platform>")

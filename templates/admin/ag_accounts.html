@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% import "admin/_ag.html" as ag with context %}
+{% from "_icons.html" import icon %}
+{% block title %}Cuentas · Admin{% endblock %}
+{% block content %}
+<h1 class="sr-only">Cuentas</h1>
+<div class="ag">
+  <div class="ag-top">
+    <nav class="seg" aria-label="Red">
+      <a class="{{ 'on' if not red }}" href="{{ url_for('admin_ag_accounts') }}">Todas</a>
+      {% for k, n in nets.items() %}<a class="{{ 'on' if red == k }}" href="{{ url_for('admin_ag_accounts', red=k) }}">{{ n }}</a>{% endfor %}
+    </nav>
+  </div>
+  <section class="ag-card">
+    <div class="ag-h"><h2>Cuentas de los clientes</h2><span class="ag-sub">{{ rows|length }} {{ "cuenta" if rows|length == 1 else "cuentas" }} · las vistas se leen solas cada noche</span></div>
+    <table class="ag-t m-line">
+      <thead><tr><th>Cuenta</th><th class="m-h">Cliente</th><th class="r">Vistas 30 días</th><th class="r m-h">Vídeos</th><th class="r m-h">Último vídeo</th><th class="m-h">Estado</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="m-t"><a class="ag-cl" href="{{ url_for('admin_dist', did=r.plan.id) }}"><span class="ag-net ps-k-{{ r.a.platform }}">{{ icon(r.a.platform) }}</span><span><b>@{{ r.a.handle }}</b><small class="m-only">{{ r.plan.artist }} · {{ ag.ago(r.last) }}</small></span></a></td>
+        <td class="m-h">{{ r.plan.artist }}</td>
+        <td class="r m-v"><b class="tnum">{{ r.v30|short }}</b><small class="m-only">{{ ag.pill(r.st) }}</small></td>
+        <td class="r m-h tnum">{{ r.n30 }}</td>
+        <td class="r m-h ag-mut">{{ ag.ago(r.last) }}</td>
+        <td class="m-h">{{ ag.pill(r.st) }}</td>
+      </tr>
+      {% else %}<tr><td colspan="6" class="ag-empty">No hay cuentas{{ " de esta red" if red }}.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}
