@@ -15,7 +15,7 @@
     <div class="wrap">
       <a class="home-link" href="{{ staff_home_url() if admin_page else url_for('index') }}" aria-label="Inicio">{{ logo() }}{% if admin_page %}<span class="admin-tag adm-badge">{{ "Mod" if not current_user.is_admin else ("Admin" if (current_user.admin_role or "owner") == "owner" else ADMIN_ROLES[current_user.admin_role]) }}</span>{% endif %}</a>
       {% if admin_page %}
-      {% if admin_can("admin_find") %}<form class="adm-find" method="get" action="{{ url_for('admin_find') }}" role="search">{{ icon("search") }}<input type="search" name="q" placeholder="Buscar clipper, @cuenta o campaña" aria-label="Buscar en el panel" value="{{ request.args.get('q', '') if ep == 'admin_find' else '' }}"></form>{% else %}<span></span>{% endif %}
+      {% if admin_can("admin_find") %}<form class="adm-find" method="get" action="{{ url_for('admin_find') }}" role="search">{{ icon("search") }}<input type="search" name="q" placeholder="{{ 'Buscar cliente o @cuenta' if panel_nuevo() else 'Buscar clipper, @cuenta o campaña' }}" aria-label="Buscar en el panel" value="{{ request.args.get('q', '') if ep == 'admin_find' else '' }}"></form>{% else %}<span></span>{% endif %}
       {% else %}
       <nav class="tabs tabs-ico" id="pn-top" data-pill-nav data-turbo-permanent aria-label="Secciones">
         <a class="tab {% if ep in ['index', 'ranking_page'] %}on{% endif %}" href="{{ url_for('index') }}" {% if ep in ['index', 'ranking_page'] %}aria-current="page"{% endif %}>{{ icon("home") }}{{ icon("home_f") }}Inicio</a>
@@ -64,6 +64,7 @@
             <a href="{{ url_for('support') }}">{{ icon("chat") }} Soporte{% if unread and not current_user.is_admin %} <span class="count">{{ unread }}</span>{% endif %}</a>
             {% if current_user.is_admin %}
             <a href="{{ url_for('admin_home') }}">{{ icon("grid") }} Panel de admin</a>
+            {% if is_tech() and not STAGING %}<a href="{{ url_for('admin_panel_test') }}">{{ icon("pulse") }} Panel de prueba</a>{% endif %}
             <a href="{{ url_for('admin_inbox') }}">{{ icon("inbox") }} Mensajes del panel{% if unread %} <span class="count">{{ unread }}</span>{% endif %}</a>
             {% elif staff_keys() %}
             <a href="{{ staff_home_url() }}">{{ icon("grid") }} Panel del equipo</a>
@@ -85,7 +86,21 @@
     <aside class="adm-side" id="adm-side" aria-label="Secciones del panel">
       <nav class="adm-nav">
         {% set camp_eps = ["admin_campaigns", "admin_campaign", "admin_campaign_form", "admin_campaign_review", "admin_campaign_requests", "admin_campaign_clippers", "admin_campaign_channels", "admin_campaign_support", "admin_campaign_mods", "admin_invites", "admin_campaign_content", "admin_campaign_pay"] %}
-        {% for group, links in [
+        {% set menu_new = [
+          ("", [
+            ("admin_home", ["admin_home"], "Resumen", "grid", 0)]),
+          ("Clientes", [
+            ("admin_dists", ["admin_dists", "admin_dist"], "Clientes", "users", 0),
+            ("admin_ag_accounts", ["admin_ag_accounts"], "Cuentas", "phone", 0),
+            ("admin_ag_alerts", ["admin_ag_alerts"], "Avisos", "bell", ag_alert_count()),
+            ("admin_ag_reports", ["admin_ag_reports"], "Informes", "doc", 0)]),
+          ("Captación", [
+            ("admin_leads", ["admin_leads"], "Reservas", "phone", nc.leads),
+            ("admin_traffic", ["admin_traffic"], "Tráfico de la landing", "pulse", 0),
+            ("admin_ag_ads", ["admin_ag_ads"], "Anuncios", "megaphone", 0)]),
+          ("Sistema", [
+            ("admin_settings", ["admin_settings", "admin_probe", "admin_vapid_keys"], "Ajustes", "gear", nc.tech)])] %}
+        {% set menu_old = [
           ("", [
             ("admin_home", ["admin_home"], "Resumen", "grid", 0)]),
           ("Campañas", [
@@ -105,6 +120,7 @@
           ("Sistema", [
             ("admin_activity", ["admin_activity"], "Actividad", "pulse", 0),
             ("admin_settings", ["admin_settings", "admin_probe", "admin_vapid_keys"], "Panel técnico", "gear", nc.tech)])] %}
+        {% for group, links in (menu_new if panel_nuevo() else menu_old) %}
         {% set shown = [] %}
         {% for e, eps, label, ico, n in links %}{% if admin_can(e) %}{% if shown.append(e) %}{% endif %}{% endif %}{% endfor %}
         {% if shown %}
@@ -116,16 +132,18 @@
         </div>
         {% endif %}
         {% endfor %}
-        <div class="adm-group adm-foot"><a class="adm-link" href="{{ url_for('index') }}">{{ icon("out") }}<span>Ver la web como clipper</span></a></div>
+        {% if panel_nuevo() %}{% if not STAGING %}<div class="adm-group adm-foot"><a class="adm-link" href="{{ url_for('admin_panel_test', salir=1) }}">{{ icon("out") }}<span>Volver al panel de siempre</span></a></div>{% endif %}
+        {% else %}        <div class="adm-group adm-foot"><a class="adm-link" href="{{ url_for('index') }}">{{ icon("out") }}<span>Ver la web como clipper</span></a></div>
+        {% endif %}
       </nav>
     </aside>
     {# En el móvil: barra de abajo con lo principal y «Más», que abre el menú completo #}
     <nav class="adm-bar" aria-label="Menú del panel">
       {% set bar_eps = [] %}
-      {% for e, eps, label, ico, n in [("admin_home", ["admin_home"], "Resumen", "grid", 0), ("admin_campaigns", camp_eps + ["admin_clips", "admin_requests"], "Campañas", "flag", 0), ("admin_inbox", ["admin_inbox", "admin_chat"], "Mensajes", "chat", nc.messages)] %}
+      {% for e, eps, label, ico, n in ([("admin_home", ["admin_home"], "Resumen", "grid", 0), ("admin_dists", ["admin_dists", "admin_dist"], "Clientes", "users", 0), ("admin_leads", ["admin_leads"], "Reservas", "phone", nc.leads)] if panel_nuevo() else [("admin_home", ["admin_home"], "Resumen", "grid", 0), ("admin_campaigns", camp_eps + ["admin_clips", "admin_requests"], "Campañas", "flag", 0), ("admin_inbox", ["admin_inbox", "admin_chat"], "Mensajes", "chat", nc.messages)]) %}
       {% if admin_can(e) %}{% if bar_eps.extend(eps) %}{% endif %}<a class="adm-bi{% if ep in eps %} on{% endif %}" href="{{ url_for(e) }}"{% if ep in eps %} aria-current="page"{% endif %}>{{ icon(ico) }}<span>{{ label }}</span>{% if n %}<b class="adm-n">{{ n }}</b>{% endif %}</a>{% endif %}
       {% endfor %}
-      {% set more_n = (nc.payouts or 0) + (nc.tech or 0) + (nc.creators_alert or 0) %}
+      {% set more_n = ((nc.tech or 0) + ag_alert_count()) if panel_nuevo() else ((nc.payouts or 0) + (nc.tech or 0) + (nc.creators_alert or 0)) %}
       <button type="button" class="adm-bi{% if ep not in bar_eps %} on{% endif %}" data-adm-more aria-expanded="false" aria-controls="adm-side"><svg class="adm-ud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/></svg>{{ icon("menu") }}<span>Más</span>{% if more_n %}<b class="adm-n">{{ more_n }}</b>{% endif %}</button>
     </nav>
     <div class="adm-shade" data-adm-shade hidden></div>

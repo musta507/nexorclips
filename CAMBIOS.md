@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 18 dic 2026, 14:20 · chat
+- Panel nuevo de la agencia ya en `main`, pero escondido: en la web real solo lo ve el técnico al pulsar en su perfil «Panel de prueba» (junto a «Panel de admin»; `admin_panel_test`, `session["panel_prueba"]`, `panel_nuevo()`); «Volver al panel de siempre» al final del menú lo apaga. Los demás admins y Felipe siguen viendo el panel de siempre (menú, Resumen e inicio sin cambios). Las pantallas nuevas (`admin_ag_*`) están en `TECH_ENDPOINTS`. En la web real usa los datos de verdad: nunca carga los de ejemplo (solo con `STAGING=1`). En la web de pruebas el panel nuevo sale siempre.
+
+### 18 dic 2026, 13:40 · chat (rama panel-nuevo)
+- Panel nuevo de la agencia (Felipe deja las campañas con clippers de fuera). Menú: Resumen · Clientes (Clientes = planes de distribución, Cuentas, Avisos, Informes) · Captación (Reservas = Creadores interesados, Tráfico de la landing, Anuncios) · Sistema (Ajustes = Panel técnico). Lo de clippers sale del menú (el código sigue). `/` lleva al panel. Pantallas nuevas `admin/ag_*.html` (estilos `.ag-*`, piezas en `admin/_ag.html`); lógica en «panel nuevo de la agencia» de `app.py` (`ag_account_rows`, `ag_alerts`, `ag_client_rows`, `agency_home_data`). Avisos: cuenta sin publicar 3 días o más; «sin vistas» si la media por vídeo de 3–9 días es menos del 40 % de la de 10–16 días. Anuncios: tabla `AdCampaign` (gasto a mano, visitas y reservas por su enlace corto). Datos de ejemplo `load_agency_demo` (5 clientes, 14 cuentas, 60 días de vídeos, tráfico, reservas y anuncios): se cargan solos la primera vez en la web de pruebas y con «Volver a cargar los datos» en el Resumen. Las pruebas del Resumen y el menú de antes se saltan en esta rama (`tests/conftest.py`).
 ### 18 dic 2026, 13:45 · chat
 - Aviso: el panel nuevo de la agencia (clientes y captación, sin la parte de clippers) se está haciendo en la rama `panel-nuevo` y se ve en la web de pruebas. No se pasa a `main` hasta que Mustapha lo diga. Detalle en el `CAMBIOS.md` de esa rama.
 

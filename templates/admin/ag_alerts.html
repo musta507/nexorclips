@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% import "admin/_ag.html" as ag with context %}
+{% block title %}Avisos · Admin{% endblock %}
+{% block content %}
+<h1 class="sr-only">Avisos</h1>
+<div class="ag">
+  <section class="ag-card">
+    <div class="ag-h"><h2>Avisos de las cuentas</h2><span class="ag-sub">Se revisan solos cada vez que se leen las vistas</span></div>
+    {% for lvl, t, sub, pid in alerts %}
+    <a class="ag-al" href="{{ url_for('admin_dist', did=pid) }}"><span class="ag-dot {{ lvl }}">!</span><span><b>{{ t }}</b><small>{{ sub }}</small></span></a>
+    {% else %}<p class="ag-empty">Todo en orden: todas las cuentas publican y tienen vistas.</p>{% endfor %}
+  </section>
+  <section class="ag-card">
+    <div class="ag-h"><h2>Qué avisa la web</h2></div>
+    <div class="ag-list">
+      <div><span><span class="ag-dot bad sm">!</span> Una cuenta hace menos del 40 % de las vistas de la semana anterior</span></div>
+      <div><span><span class="ag-dot warn sm">!</span> Una cuenta lleva 3 días o más sin publicar</span></div>
+    </div>
+  </section>
+</div>
+{% endblock %}

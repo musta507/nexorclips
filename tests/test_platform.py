@@ -5593,3 +5593,48 @@ def test_staging_site_opens_straight_into_the_panel(monkeypatch):
     monkeypatch.setattr(A, "STAGING", False)
     c2 = A.app.test_client()
     assert "/admin" not in (c2.get("/").headers.get("Location") or "")      # la web real no cambia
+
+
+def test_agency_panel_with_demo_data(monkeypatch):
+    """Panel nuevo: los datos de ejemplo llenan clientes, cuentas, avisos, informes, reservas, tráfico y anuncios."""
+    monkeypatch.setattr(A, "STAGING", True)
+    c = A.app.test_client()
+    assert c.get("/").headers["Location"].endswith("/admin")
+    with A.app.app_context():
+        assert A.Campaign.query.filter_by(status=A.DIST_STATUS).count() == len(A.AG_DEMO)
+        assert A.AdCampaign.query.count() == 3
+        rows = A.ag_account_rows()
+        states = {r["a"].handle: r["st"][1] for r in rows}
+        assert states["gamingpablo.clips"] == "Sin vistas" and states["anacocina.recetas"] == "Sin publicar"
+        assert states["fixcal.clips"] == "Al día"
+        assert A.CampaignLead.query.count() == A.LandingVisit.query.filter_by(booked=True).count()
+    for url in ("/admin", "/admin/distribucion", "/admin/cuentas", "/admin/avisos-clientes", "/admin/informes",
+                "/admin/anuncios", "/admin/trafico", "/admin/solicitudes"):
+        r = c.get(url)
+        assert r.status_code == 200, url
+    home = c.get("/admin").get_data(as_text=True)
+    assert "Fixcal Asesores" in home and "se ha quedado sin vistas" in home
+    with c.session_transaction() as s:
+        s["_csrf"] = "t"
+    post(c, "/admin/anuncios", act="nueva", name="Prueba", slug="meta9", spend="10,5")
+    with A.app.app_context():
+        ad = A.AdCampaign.query.filter_by(name="Prueba").first()
+        assert ad and ad.spend == 10.5 and A.LandingLink.query.filter_by(slug="meta9").first()
+
+
+def test_test_panel_only_for_the_tech_admin(monkeypatch):
+    """Web real: «Panel de prueba» solo lo ve y lo enciende el técnico; los demás admins siguen con el panel de siempre."""
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    admin = client_for("admin@test.com")
+    page = admin.get("/admin").get_data(as_text=True)
+    assert "Panel de prueba" in page and "Campañas" in page
+    admin.get("/admin/panel-prueba")
+    page = admin.get("/admin").get_data(as_text=True)
+    assert "Captación" in page and "Volver al panel de siempre" in page
+    assert admin.get("/").headers["Location"].endswith("/admin")
+    with A.app.app_context():
+        assert A.Campaign.query.filter_by(status=A.DIST_STATUS).count() == 0      # nunca carga datos de ejemplo en la real
+    admin.get("/admin/panel-prueba?salir=1")
+    assert "Captación" not in admin.get("/admin").get_data(as_text=True)
+    other = client_for("otro@test.com")
+    assert other.get("/admin/panel-prueba").status_code == 404
