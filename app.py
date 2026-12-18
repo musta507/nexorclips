@@ -13180,7 +13180,8 @@ SHORT_LINK_RESERVED = {
     "agendar", "index", "inicio", "gracias", "reservar", "privacidad", "terminos", "cookies", "aviso-legal", "legal",
     "eliminar-datos", "contacto", "precios", "planes", "blog", "admin", "api", "l", "cp", "app", "www", "assets", "css",
     "js", "img", "images", "imagenes", "fonts", "static", "favicon", "robots", "sitemap", "wp-admin", "wp-login",
-    "cgi-bin", "public-html", "well-known",
+    "cgi-bin", "public-html", "well-known", "404", "casos-de-estudio", "equipo-distribucion", "plan-personalizado",
+    "vsl", "vsl-preview-casos", "og", "apple-touch-icon",
 }
 
 
