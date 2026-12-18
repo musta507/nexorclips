@@ -1585,10 +1585,25 @@ def staging_db_guard():
         db.session.rollback()
 
 
-with app.app_context():
+def _startup_migrations():
     ensure_schema()
     migrate_money_columns()
     migrate_members()
+
+
+with app.app_context():
+    # Los procesos de gunicorn arrancan a la vez: en una base de datos nueva (p. ej. la web de pruebas) chocaban al
+    # crear las tablas. En Postgres, un candado hace que se preparen de uno en uno.
+    if db.engine.dialect.name == "postgresql":
+        with db.engine.connect() as _lk:
+            _lk.execute(text("SELECT pg_advisory_lock(7271801)"))
+            try:
+                _startup_migrations()
+            finally:
+                _lk.execute(text("SELECT pg_advisory_unlock(7271801)"))
+                _lk.commit()
+    else:
+        _startup_migrations()
 
 
 def rename_beginner_course():
