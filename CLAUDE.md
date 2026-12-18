@@ -16,6 +16,7 @@ Mustapha trabaja esta web con más de un chat de Claude a la vez (el chat de cla
 - Di siempre qué has comprobado y qué no.
 - Nunca pidas ni repitas claves. Las claves van en las variables de Railway.
 - Lo técnico (Panel técnico) solo lo ve Mustapha.
+- **Desde el 18 dic, todo cambio va solo al panel de prueba** (el panel nuevo de la agencia, `panel_nuevo()`), salvo que Mustapha diga expresamente que toque el original. Lo que ven Felipe, los demás admins y los clippers no se cambia sin su orden.
 
 ## El negocio
 

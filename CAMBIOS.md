@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 18 dic 2026, 14:35 · chat
+- Regla nueva de Mustapha: desde ahora los cambios van solo al panel de prueba (panel nuevo, `panel_nuevo()`); el panel original no se toca salvo que él lo pida. Apuntado en `CLAUDE.md`.
+
 ### 18 dic 2026, 14:20 · chat
 - Panel nuevo de la agencia ya en `main`, pero escondido: en la web real solo lo ve el técnico al pulsar en su perfil «Panel de prueba» (junto a «Panel de admin»; `admin_panel_test`, `session["panel_prueba"]`, `panel_nuevo()`); «Volver al panel de siempre» al final del menú lo apaga. Los demás admins y Felipe siguen viendo el panel de siempre (menú, Resumen e inicio sin cambios). Las pantallas nuevas (`admin_ag_*`) están en `TECH_ENDPOINTS`. En la web real usa los datos de verdad: nunca carga los de ejemplo (solo con `STAGING=1`). En la web de pruebas el panel nuevo sale siempre.
 
