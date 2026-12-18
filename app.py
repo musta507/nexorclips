@@ -3960,6 +3960,20 @@ def _canonical_host():
         return redirect(BASE_URL + request.full_path.rstrip("?"), code=301)
 
 
+@app.before_request
+def _staging_auto_admin():
+    """Web de pruebas (18 dic, Mustapha: «que sea abrir el enlace y ya, directo al panel»): sin pantalla de entrar;
+    quien abre la web entra como el admin de ADMIN_EMAIL y la portada y el acceso llevan al panel. Solo con STAGING=1:
+    allí no hay datos reales ni claves que gasten o muevan dinero."""
+    if not STAGING or request.endpoint in ("static", "health") or not ADMIN_EMAILS:
+        return None
+    if not current_user.is_authenticated:
+        sign_in(sorted(ADMIN_EMAILS)[0], "Admin")
+    if request.method == "GET" and request.path in ("/", "/login", "/pruebas"):
+        return redirect(url_for("admin_home"))
+    return None
+
+
 SEEN_EVERY = 120      # cada cuánto se guarda la última visita de un usuario (segundos)
 ONLINE_FOR = 300      # si entró hace menos de esto, sale «En línea»
 

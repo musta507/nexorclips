@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 18 dic 2026, 12:45 · chat
+- Web de pruebas sin pantalla de entrar (Mustapha: «abrir el enlace y ya, directo al panel»): con `STAGING=1`, quien abre la web entra como el primer correo de `ADMIN_EMAIL` y `/`, `/login` y `/pruebas` llevan a `/admin` (`_staging_auto_admin`). La pastilla «Web de pruebas» sale también en la portada y las páginas sueltas.
+
 ### 18 dic 2026, 12:20 · chat
 - Web de pruebas en marcha (proyecto aparte de Railway «splendid-healing», rama `panel-nuevo`, dirección `web-production-385c4047.up.railway.app`). Arreglos para que arranque: los procesos preparan una base de datos nueva de uno en uno (candado de Postgres al arrancar) y, con `STAGING=1`, una `BASE_URL` de Railway ya no se cambia por app.clipprofit.es (la mandaba a la web real).
 

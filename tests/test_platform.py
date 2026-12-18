@@ -5571,20 +5571,25 @@ def test_booking_marks_its_landing_visit():
     assert "clipprofit-visita" in open(A.app.static_folder + "/cp-stats.js").read()
 
 
-def test_staging_site_needs_its_key_and_never_runs_on_real_data(monkeypatch):
-    """Web de pruebas: entrar sin Google pide la clave, y no arranca sobre una base de datos con usuarios."""
+def test_staging_site_never_runs_on_real_data(monkeypatch):
+    """Web de pruebas: no arranca sobre una base de datos con usuarios que no esté marcada como de pruebas."""
     monkeypatch.setattr(A, "STAGING", True)
-    monkeypatch.setattr(A, "DEV_LOGIN_KEY", "clave-de-pruebas-123")
-    c = A.app.test_client()
-    with c.session_transaction() as s:
-        s["_csrf"] = "t"
-    c.post("/login/dev", data={"email": "x@test.com", "_csrf": "t", "clave": "mala"})
     with A.app.app_context():
-        assert not A.User.query.filter_by(email="x@test.com").first()
-    c.post("/login/dev", data={"email": "x@test.com", "_csrf": "t", "clave": "clave-de-pruebas-123"})
-    with A.app.app_context():
-        assert A.User.query.filter_by(email="x@test.com").first()
-        with pytest.raises(SystemExit):                     # hay usuarios y no es la base de pruebas: no arranca
+        A.db.session.add(A.User(email="x@test.com", name="x"))
+        A.db.session.commit()
+        with pytest.raises(SystemExit):
             A.staging_db_guard()
         A.set_setting("staging_db", "1")
-        A.staging_db_guard()                                # la de pruebas, marcada: arranca
+        A.staging_db_guard()
+
+
+def test_staging_site_opens_straight_into_the_panel(monkeypatch):
+    """Web de pruebas: abrir el enlace entra como admin y lleva al panel, sin pantalla de entrar."""
+    monkeypatch.setattr(A, "STAGING", True)
+    c = A.app.test_client()
+    r = c.get("/")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/admin")
+    assert c.get("/admin").status_code == 200
+    monkeypatch.setattr(A, "STAGING", False)
+    c2 = A.app.test_client()
+    assert "/admin" not in (c2.get("/").headers.get("Location") or "")      # la web real no cambia
