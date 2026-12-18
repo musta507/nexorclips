@@ -5,6 +5,8 @@
   <title>Crea tu perfil · {{ APP_NAME }}</title>
 </head>
 <body class="onb-page">
+{% if STAGING %}<div class="stg-badge">Web de pruebas</div>{% endif %}
+
   <header class="onb-top"><a href="{{ url_for('index') }}" aria-label="Inicio">{{ logo() }}</a></header>
   <main class="onb-main" id="contenido">
     <form method="post" enctype="multipart/form-data" class="onb-card" action="{{ url_for('onboarding') }}">

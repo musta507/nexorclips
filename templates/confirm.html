@@ -5,6 +5,8 @@
   <title>{{ "Confirma tu correo" if step == "pending" else "Avisos por correo" }} · {{ APP_NAME }}</title>
 </head>
 <body class="auth-bg">
+{% if STAGING %}<div class="stg-badge">Web de pruebas</div>{% endif %}
+
   <main class="auth">
     {{ logo() }}
     <div class="auth-card">

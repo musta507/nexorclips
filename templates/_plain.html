@@ -6,6 +6,8 @@
   {% block extra_head %}{% endblock %}
 </head>
 <body class="plain">
+{% if STAGING %}<div class="stg-badge">Web de pruebas</div>{% endif %}
+
   <header class="plain-top"><div class="wrap"><a href="{{ url_for('index') }}" aria-label="Inicio">{{ logo() }}</a>{% block top_right %}{% endblock %}</div></header>
   <main class="wrap page" id="contenido">{% block content %}{% endblock %}</main>
   {% include "_footer.html" %}
