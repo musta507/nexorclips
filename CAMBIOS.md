@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 18 dic 2026, 13:45 · chat
+- Aviso: el panel nuevo de la agencia (clientes y captación, sin la parte de clippers) se está haciendo en la rama `panel-nuevo` y se ve en la web de pruebas. No se pasa a `main` hasta que Mustapha lo diga. Detalle en el `CAMBIOS.md` de esa rama.
+
 ### 18 dic 2026, 12:45 · chat
 - Web de pruebas sin pantalla de entrar (Mustapha: «abrir el enlace y ya, directo al panel»): con `STAGING=1`, quien abre la web entra como el primer correo de `ADMIN_EMAIL` y `/`, `/login` y `/pruebas` llevan a `/admin` (`_staging_auto_admin`). La pastilla «Web de pruebas» sale también en la portada y las páginas sueltas.
 
