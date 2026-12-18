@@ -3393,7 +3393,7 @@ def test_tech_panel_tabs_and_api_guide():
     for tab in ("estado", "lectura", "videos", "apis", "pagos", "datos"):
         assert f'data-tab="{tab}"' in page and f'id="{tab}"' in page
     for txt in ("/conectar/tiktok/vuelta", "/conectar/instagram/vuelta", "/conectar/youtube/vuelta", "/meta/borrar-datos",
-                "/privacidad", "/eliminar-datos", "user.info.stats", "instagram_business_manage_insights", "yt-analytics.readonly"):
+                "/privacidad", "/eliminar-datos", "user.info.stats", "instagram_manage_insights", "yt-analytics.readonly"):
         assert txt in page
     assert "Avisos al móvil sin activar" not in page             # los avisos al móvil están apagados: no se reclama su clave
 
@@ -3831,7 +3831,7 @@ def test_add_account_by_web_without_keys_goes_to_the_network():
     cid = make_campaign()
     a = client_for("a@test.com", verify=False)
     r = a.get(f"/conectar/instagram?cid={cid}")
-    assert r.status_code == 302 and r.headers["Location"].startswith("https://www.instagram.com/oauth/authorize")
+    assert r.status_code == 302 and r.headers["Location"].startswith("https://www.facebook.com/v21.0/dialog/oauth")
     with a.session_transaction() as s:
         state = s["api_state"]["s"]
     r = a.get(f"/conectar/instagram/vuelta?code=c&state={state}", follow_redirects=True)
@@ -5638,3 +5638,42 @@ def test_test_panel_only_for_the_tech_admin(monkeypatch):
     assert "Captación" not in admin.get("/admin").get_data(as_text=True)
     other = client_for("otro@test.com")
     assert other.get("/admin/panel-prueba").status_code == 404
+
+
+def test_instagram_connects_through_facebook(monkeypatch):
+    """Apps de Meta nuevas: Instagram entra con Facebook y se lee la cuenta unida a la página."""
+    import official
+    monkeypatch.setattr(official, "INSTAGRAM_APP_ID", "")
+    monkeypatch.setattr(official, "INSTAGRAM_APP_SECRET", "")
+    monkeypatch.setattr(official, "FACEBOOK_APP_ID", "123")
+    monkeypatch.setattr(official, "FACEBOOK_APP_SECRET", "x")
+    assert official.configured("instagram")
+    url = official.auth_url("instagram", "st", "https://w/conectar/instagram/vuelta")
+    assert url.startswith("https://www.facebook.com/") and "instagram_manage_insights" in url
+
+    class R:
+        def __init__(self, d): self.d, self.status_code, self.text = d, 200, ""
+        def json(self): return self.d
+    calls = []
+
+    def fake_get(url, params=None, timeout=None):
+        calls.append((url, dict(params or {})))
+        if url.endswith("/oauth/access_token"):
+            return R({"access_token": "U"})
+        if url.endswith("/me/accounts"):
+            return R({"data": [{"id": "p1", "access_token": "PG"},
+                               {"id": "p2", "access_token": "PG2", "instagram_business_account": {"id": "1784"}}]})
+        if url.endswith("/1784"):
+            return R({"id": "1784", "username": "marca.clips", "name": "Marca"})
+        if url.endswith("/1784/media"):
+            return R({"data": [{"id": "m1", "media_type": "VIDEO", "permalink": "https://www.instagram.com/reel/ABC/", "like_count": 4}]})
+        if url.endswith("/m1/insights"):
+            return R({"data": [{"name": "views", "values": [{"value": 900}]}]})
+        return R({})
+    monkeypatch.setattr(official.requests, "get", fake_get)
+    tk = official.exchange_code("instagram", "c", "https://w/conectar/instagram/vuelta")
+    assert tk["access"] == "fbig:1784:PG2"
+    assert official.profile("instagram", tk["access"])["handle"] == "marca.clips"
+    v = official.videos("instagram", tk["access"], "marca.clips")
+    assert v[0]["views"] == 900 and v[0]["vid"] == "ABC"
+    assert all(p.get("access_token") == "PG2" for u, p in calls if "1784" in u or "m1" in u)

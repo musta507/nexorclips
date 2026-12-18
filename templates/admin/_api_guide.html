@@ -78,21 +78,20 @@
 </details>
 
 <details class="card tight ag-net">
-  <summary><span class="acc-pl p-instagram">{{ icon("instagram") }}</span><b>Instagram</b><span class="small muted">· developers.facebook.com · de 1 a 4 semanas, y pide verificar el negocio</span></summary>
+  <summary><span class="acc-pl p-instagram">{{ icon("instagram") }}</span><b>Instagram</b><span class="small muted">· la misma app de Facebook · para vuestras cuentas, el mismo día</span></summary>
   <ol class="ag-steps">
-    <li>Entra en <b>developers.facebook.com</b> → <b>Mis apps → Crear app</b>. Caso de uso: <b>«Instagram»</b> (Instagram API con inicio de sesión de Instagram). Vincúlala a un <b>portfolio comercial</b> (Meta Business) del negocio.</li>
-    <li><b>Verificación del negocio:</b> en Configuración del negocio → Centro de seguridad. Piden un documento de la empresa o del autónomo (Felipe). Sin esto no dan acceso avanzado.</li>
-    <li>En <b>Configuración de la app → Básica</b>: icono 1024 × 1024, categoría, correo de contacto y estos enlaces. Política de privacidad y Términos: los del punto 3. <b>URL de solicitud de eliminación de datos</b>: {{ cp(api_info.meta_deletion) }}</li>
-    <li>En <b>Instagram → Configuración de la API con inicio de sesión de Instagram → Inicio de sesión para empresas</b>, pega como <b>URI de redireccionamiento</b>: {{ cp(api_info.apis[1].redirect) }}</li>
-    <li>Copia el <b>Identificador de la app de Instagram</b> y su <b>Clave secreta</b> (son las de Instagram, no las de la app de Meta) y ponlos en Railway como <code>INSTAGRAM_APP_ID</code> y <code>INSTAGRAM_APP_SECRET</code>.</li>
-    <li>Añade tu Instagram como <b>probador</b> (Roles de la app → Probadores de Instagram) y acepta la invitación desde Instagram. Conecta esa cuenta en la web al menos una vez: Meta exige una llamada correcta por cada permiso antes de dejar solicitar la revisión.</li>
-    <li><b>Importante:</b> solo funciona con cuentas de Instagram <b>profesionales</b> (creador o empresa). Los clippers con cuenta personal seguirán contándose como ahora.</li>
-    <li>En <b>Revisión de la app</b> pide acceso avanzado a <code>instagram_business_basic</code> y <code>instagram_business_manage_insights</code>. Por cada permiso piden una explicación y un vídeo de pantalla. Pon la web en inglés con el traductor del navegador o añade subtítulos. En «instrucciones para el revisor» da la dirección de la web y el correo y la contraseña de la cuenta de prueba.</li>
+    <li>Las apps de Meta nuevas ya no tienen «inicio de sesión con Instagram»: Instagram se conecta <b>entrando con Facebook</b>, con la misma app que Facebook y las mismas claves (<code>FACEBOOK_APP_ID</code> y <code>FACEBOOK_APP_SECRET</code>). <code>INSTAGRAM_APP_ID</code> no hace falta.</li>
+    <li>En <b>Casos de uso → Administrar mensajes y contenido en Instagram → Permisos y funciones</b>, añade <code>instagram_basic</code> e <code>instagram_manage_insights</code> (y que estén <code>pages_show_list</code>, <code>pages_read_engagement</code> y <code>business_management</code>).</li>
+    <li>En <b>Configuración de la app → Básica</b> (lo mismo que para Facebook): icono, categoría, Política de privacidad y Términos, y la <b>URL de solicitud de eliminación de datos</b>: {{ cp(api_info.meta_deletion) }}</li>
+    <li>En <b>Inicio de sesión con Facebook para empresas → Configuración</b>, añade como URI de redireccionamiento: {{ cp(api_info.apis[1].redirect) }}</li>
+    <li>Cada cuenta de Instagram tiene que ser <b>profesional</b> y estar <b>unida a una página de Facebook</b> (Instagram → Editar perfil → Página). Quien la conecta tiene que administrar esa página.</li>
+    <li>Sin revisión de Meta ni verificación del negocio, solo pueden conectar las personas con un rol en la app (<b>Roles de la app → Roles → Agregar personas → Evaluador</b>). Para conectar cuentas de gente de fuera hace falta acceso avanzado: revisión y verificación del negocio.</li>
+    <li>Si Meta se queja de la lista de permisos al entrar, crea una configuración en «Inicio de sesión con Facebook para empresas → Configuraciones» y pon su número en Railway como <code>FACEBOOK_CONFIG_ID</code>.</li>
   </ol>
-  <b class="small">instagram_business_basic</b>
+  <b class="small">instagram_basic</b>
   {{ en("Clippers connect their own professional Instagram account to their " ~ APP_NAME ~ " profile. We read the account id, username and profile picture to confirm they own the account they registered for a campaign, and we read the list of their own reels (permalink, caption, thumbnail, date, likes and comments) to detect the clips they published for that campaign. To test: log in with the test credentials, open Campaigns, open a campaign, press “Connect Instagram”, accept the permissions and you will return to the campaign with the account verified; the reels appear in “My clips”.",
         "Los clippers conectan su Instagram profesional. Leemos el identificador, el usuario y la foto para confirmar que la cuenta es suya, y la lista de sus reels para detectar los clips de la campaña. Para probar: entrar con la cuenta de prueba, Campañas, abrir una, «Conectar Instagram», aceptar y volver con la cuenta verificada; los reels salen en «Mis clips».") }}
-  <b class="small">instagram_business_manage_insights</b>
+  <b class="small">instagram_manage_insights</b>
   {{ en("We read the views and shares of each of the clipper's own reels to calculate what the campaign pays per 1,000 views, and the aggregated audience demographics of the account (country, age range and gender, in percentages) to show the campaign owner which audience the clips reached. We only read; we never publish or modify anything. To test: after connecting the account, open “My clips” to see the view count of each reel; the audience summary appears in the campaign statistics of the admin panel.",
         "Leemos las vistas y los compartidos de cada reel del clipper para calcular el pago por 1.000 vistas, y los datos agregados de su audiencia (país, edad y sexo en porcentajes) para enseñar al creador de la campaña a qué público han llegado los clips. Solo leemos. Para probar: tras conectar, «Mis clips» enseña las vistas de cada reel; la audiencia sale en las estadísticas de la campaña del panel.") }}
 </details>

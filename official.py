@@ -23,6 +23,8 @@ INSTAGRAM_APP_ID = os.environ.get("INSTAGRAM_APP_ID", "")
 INSTAGRAM_APP_SECRET = os.environ.get("INSTAGRAM_APP_SECRET", "")
 FACEBOOK_APP_ID = os.environ.get("FACEBOOK_APP_ID", "")
 FACEBOOK_APP_SECRET = os.environ.get("FACEBOOK_APP_SECRET", "")
+# «Inicio de sesión con Facebook para empresas» puede pedir una configuración en vez de la lista de permisos
+FACEBOOK_CONFIG_ID = os.environ.get("FACEBOOK_CONFIG_ID", "")
 
 IG_GRAPH = "https://graph.instagram.com/v21.0"
 FB_GRAPH = "https://graph.facebook.com/v21.0"
@@ -35,10 +37,34 @@ SCOPES = {
     # Facebook: solo páginas (Meta no deja leer los perfiles personales). Se usa la primera página que el clipper elija.
     "facebook": ["pages_show_list", "pages_read_engagement", "read_insights"],
 }
+# Instagram entrando con Facebook (las apps de Meta nuevas ya no tienen «inicio de sesión con Instagram», 18 dic):
+# la cuenta de Instagram tiene que estar unida a una página de Facebook que administre quien conecta.
+IG_FB_SCOPES = ["instagram_basic", "instagram_manage_insights", "pages_show_list", "pages_read_engagement", "business_management"]
+IG_VIA_FB = "fbig:"            # así empieza el permiso guardado de un Instagram conectado por Facebook
+
+
+def ig_via_fb():
+    """Instagram se conecta por Facebook si no hay app propia de Instagram (lo normal en las apps de Meta nuevas)."""
+    return not (INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET)
+
+
+def scopes_for(platform):
+    """Los permisos que se piden de verdad a cada red."""
+    return IG_FB_SCOPES if platform == "instagram" and ig_via_fb() else SCOPES[platform]
+
+
+def _ig(access):
+    """(dirección de la API, cuenta, permiso) para leer un Instagram, venga por Instagram o por Facebook."""
+    if access.startswith(IG_VIA_FB):
+        ig_id, token = access[len(IG_VIA_FB):].split(":", 1)
+        return FB_GRAPH, ig_id, token
+    return IG_GRAPH, "me", access
+
+
 LABELS = {"youtube": "YouTube", "tiktok": "TikTok", "instagram": "Instagram", "facebook": "Facebook"}
 ENV_NEEDED = {"youtube": ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
               "tiktok": ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"],
-              "instagram": ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET"],
+              "instagram": ["FACEBOOK_APP_ID", "FACEBOOK_APP_SECRET"] if ig_via_fb() else ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET"],
               "facebook": ["FACEBOOK_APP_ID", "FACEBOOK_APP_SECRET"]}
 
 
@@ -52,7 +78,7 @@ class ApiError(Exception):
 def configured(platform):
     return {"youtube": bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET),
             "tiktok": bool(TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET),
-            "instagram": bool(INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET),
+            "instagram": bool(FACEBOOK_APP_ID and FACEBOOK_APP_SECRET) if ig_via_fb() else True,
             "facebook": bool(FACEBOOK_APP_ID and FACEBOOK_APP_SECRET)}.get(platform, False)
 
 
@@ -99,15 +125,51 @@ def auth_url(platform, state, redirect_uri):
         return "https://www.tiktok.com/v2/auth/authorize/?" + urlencode({
             "client_key": TIKTOK_CLIENT_KEY, "redirect_uri": redirect_uri, "response_type": "code",
             "scope": ",".join(SCOPES["tiktok"]), "state": state})
+    if platform == "instagram" and ig_via_fb():
+        return _fb_dialog(IG_FB_SCOPES, state, redirect_uri)
     if platform == "instagram":
         return "https://www.instagram.com/oauth/authorize?" + urlencode({
             "client_id": INSTAGRAM_APP_ID, "redirect_uri": redirect_uri, "response_type": "code",
             "scope": ",".join(SCOPES["instagram"]), "state": state, "enable_fb_login": "0", "force_authentication": "1"})
     if platform == "facebook":
-        return "https://www.facebook.com/v21.0/dialog/oauth?" + urlencode({
-            "client_id": FACEBOOK_APP_ID, "redirect_uri": redirect_uri, "response_type": "code",
-            "scope": ",".join(SCOPES["facebook"]), "state": state})
+        return _fb_dialog(SCOPES["facebook"], state, redirect_uri)
     raise ApiError("Red no soportada")
+
+
+def _fb_dialog(scopes, state, redirect_uri):
+    q = {"client_id": FACEBOOK_APP_ID, "redirect_uri": redirect_uri, "response_type": "code", "state": state}
+    if FACEBOOK_CONFIG_ID:
+        q["config_id"] = FACEBOOK_CONFIG_ID
+    else:
+        q["scope"] = ",".join(scopes)
+    return "https://www.facebook.com/v21.0/dialog/oauth?" + urlencode(q)
+
+
+def _fb_user_token(code, redirect_uri):
+    """Código de la vuelta → permiso largo de la persona en Facebook."""
+    d = _check(requests.get(f"{FB_GRAPH}/oauth/access_token", params={
+        "client_id": FACEBOOK_APP_ID, "client_secret": FACEBOOK_APP_SECRET, "redirect_uri": redirect_uri, "code": code},
+        timeout=TIMEOUT), "Facebook")
+    long_ = _check(requests.get(f"{FB_GRAPH}/oauth/access_token", params={
+        "grant_type": "fb_exchange_token", "client_id": FACEBOOK_APP_ID, "client_secret": FACEBOOK_APP_SECRET,
+        "fb_exchange_token": d.get("access_token", "")}, timeout=TIMEOUT), "Facebook")
+    return long_.get("access_token", "")
+
+
+def _ig_from_pages(user_token):
+    """La primera cuenta de Instagram unida a una página que administra la persona: (id de Instagram, permiso de la página)."""
+    pages = _check(requests.get(f"{FB_GRAPH}/me/accounts", params={
+        "fields": "id,name,access_token,instagram_business_account{id,username}", "limit": 100,
+        "access_token": user_token}, timeout=TIMEOUT), "Facebook")
+    for p in pages.get("data") or []:
+        ig = p.get("instagram_business_account") or {}
+        if ig.get("id") and p.get("access_token"):
+            return ig["id"], p["access_token"]
+    if not pages.get("data"):
+        raise ApiError("Instagram: esta cuenta de Facebook no administra ninguna página. La cuenta de Instagram tiene que "
+                       "estar unida a una página de Facebook que administres.")
+    raise ApiError("Instagram: ninguna de tus páginas de Facebook tiene una cuenta de Instagram profesional unida. "
+                   "Únela en Instagram → Editar perfil → Página.")
 
 
 def exchange_code(platform, code, redirect_uri):
@@ -127,6 +189,11 @@ def exchange_code(platform, code, redirect_uri):
             raise ApiError(f"TikTok: {d.get('error_description') or d['error']}")
         return {"access": d.get("access_token", ""), "refresh": d.get("refresh_token", ""), "expires_in": d.get("expires_in"),
                 "refresh_expires_in": d.get("refresh_expires_in"), "scope": d.get("scope", ""), "open_id": d.get("open_id", "")}
+    if platform == "instagram" and ig_via_fb():
+        ig_id, page_token = _ig_from_pages(_fb_user_token(code, redirect_uri))
+        # el permiso de una página sacado de un permiso largo no caduca
+        return {"access": f"{IG_VIA_FB}{ig_id}:{page_token}", "refresh": "", "expires_in": 60 * 24 * 3600,
+                "scope": ",".join(IG_FB_SCOPES)}
     if platform == "instagram":
         d = _check(requests.post("https://api.instagram.com/oauth/access_token", data={
             "client_id": INSTAGRAM_APP_ID, "client_secret": INSTAGRAM_APP_SECRET, "grant_type": "authorization_code",
@@ -138,14 +205,8 @@ def exchange_code(platform, code, redirect_uri):
         # Instagram no tiene «refresh token»: el token largo (60 días) se renueva a sí mismo
         return {"access": long_.get("access_token", ""), "refresh": "", "expires_in": long_.get("expires_in"), "scope": ""}
     if platform == "facebook":
-        d = _check(requests.get(f"{FB_GRAPH}/oauth/access_token", params={
-            "client_id": FACEBOOK_APP_ID, "client_secret": FACEBOOK_APP_SECRET, "redirect_uri": redirect_uri, "code": code},
-            timeout=TIMEOUT), "Facebook")
-        long_ = _check(requests.get(f"{FB_GRAPH}/oauth/access_token", params={
-            "grant_type": "fb_exchange_token", "client_id": FACEBOOK_APP_ID, "client_secret": FACEBOOK_APP_SECRET,
-            "fb_exchange_token": d.get("access_token", "")}, timeout=TIMEOUT), "Facebook")
         pages = _check(requests.get(f"{FB_GRAPH}/me/accounts", params={
-            "fields": "id,name,access_token", "access_token": long_.get("access_token", "")}, timeout=TIMEOUT), "Facebook")
+            "fields": "id,name,access_token", "access_token": _fb_user_token(code, redirect_uri)}, timeout=TIMEOUT), "Facebook")
         page = (pages.get("data") or [None])[0]
         if not page or not page.get("access_token"):
             raise ApiError("Facebook: esta cuenta no tiene ninguna página (los perfiles personales no se pueden leer)")
@@ -170,6 +231,10 @@ def refresh_token(platform, refresh, access=""):
             raise ApiError(f"TikTok: {d.get('error_description') or d['error']}", expired=True)
         return {"access": d.get("access_token", ""), "refresh": d.get("refresh_token", refresh),
                 "expires_in": d.get("expires_in"), "refresh_expires_in": d.get("refresh_expires_in")}
+    if platform == "instagram" and access.startswith(IG_VIA_FB):    # permiso de página: no caduca, se comprueba
+        base, node, token = _ig(access)
+        _check(requests.get(f"{base}/{node}", params={"fields": "id", "access_token": token}, timeout=TIMEOUT), "Instagram")
+        return {"access": access, "refresh": "", "expires_in": 60 * 24 * 3600}
     if platform == "instagram":
         d = _check(requests.get("https://graph.instagram.com/refresh_access_token", params={
             "grant_type": "ig_refresh_token", "access_token": access}, timeout=TIMEOUT), "Instagram")
@@ -198,8 +263,9 @@ def profile(platform, access):
         return {"id": u.get("open_id", ""), "handle": u.get("username", ""), "name": u.get("display_name", ""),
                 "avatar": u.get("avatar_url", ""), "followers": u.get("follower_count")}
     if platform == "instagram":
-        d = _check(requests.get(f"{IG_GRAPH}/me", params={"fields": "user_id,username,name,profile_picture_url,followers_count",
-                                                          "access_token": access}, timeout=TIMEOUT), "Instagram")
+        base, node, token = _ig(access)
+        fields = "id,username,name,profile_picture_url,followers_count" + ("" if node != "me" else ",user_id")
+        d = _check(requests.get(f"{base}/{node}", params={"fields": fields, "access_token": token}, timeout=TIMEOUT), "Instagram")
         return {"id": str(d.get("user_id") or d.get("id") or ""), "handle": d.get("username", ""), "name": d.get("name", ""),
                 "avatar": d.get("profile_picture_url", ""), "followers": d.get("followers_count")}
     if platform == "facebook":
@@ -288,17 +354,18 @@ def _tt_videos(access, handle, limit):
 
 
 def _ig_videos(access, handle, limit):
-    d = _check(requests.get(f"{IG_GRAPH}/me/media", params={
+    base, node, token = _ig(access)
+    d = _check(requests.get(f"{base}/{node}/media", params={
         "fields": "id,caption,media_type,media_product_type,permalink,thumbnail_url,media_url,timestamp,like_count,comments_count",
-        "limit": min(limit, 50), "access_token": access}, timeout=TIMEOUT), "Instagram")
+        "limit": min(limit, 50), "access_token": token}, timeout=TIMEOUT), "Instagram")
     out = []
     for m in d.get("data") or []:
         if m.get("media_type") != "VIDEO":
             continue
         views = shares = None
         try:                                     # vistas y compartidos vienen de las estadísticas de cada vídeo
-            ins = _check(requests.get(f"{IG_GRAPH}/{m['id']}/insights", params={"metric": "views,shares",
-                                                                                 "access_token": access}, timeout=TIMEOUT), "Instagram")
+            ins = _check(requests.get(f"{base}/{m['id']}/insights", params={"metric": "views,shares",
+                                                                             "access_token": token}, timeout=TIMEOUT), "Instagram")
             vals = {x.get("name"): (x.get("values") or [{}])[0].get("value") for x in ins.get("data") or []}
             views, shares = _int(vals.get("views")), _int(vals.get("shares"))
         except ApiError as exc:
@@ -404,12 +471,13 @@ def _yt_audience(access, vid):
 
 
 def _ig_audience(access):
+    base, node, token = _ig(access)
     out = {}
     for key, breakdown in (("country", "country"), ("age", "age"), ("gender", "gender")):
         try:
-            d = _check(requests.get(f"{IG_GRAPH}/me/insights", params={
+            d = _check(requests.get(f"{base}/{node}/insights", params={
                 "metric": "follower_demographics", "period": "lifetime", "metric_type": "total_value",
-                "breakdown": breakdown, "access_token": access}, timeout=TIMEOUT), "Instagram")
+                "breakdown": breakdown, "access_token": token}, timeout=TIMEOUT), "Instagram")
             res = (((d.get("data") or [{}])[0].get("total_value") or {}).get("breakdowns") or [{}])[0].get("results") or []
             out[key] = _pct([((r.get("dimension_values") or ["?"])[0], r.get("value") or 0) for r in res])
         except ApiError as exc:
@@ -460,8 +528,9 @@ def stats_by_ids(platform, access, ids, handle=""):
             out[vid] = {k: it[k] for k in ("views", "likes", "comments", "shares", "author", "thumb", "caption")}
     elif platform == "instagram":
         # Instagram identifica los reels por su código del enlace; se buscan en la lista de la cuenta (hasta 200)
-        want, url = set(ids), f"{IG_GRAPH}/me/media"
-        params = {"fields": "id,permalink,thumbnail_url,media_url,like_count,comments_count,caption", "limit": 50, "access_token": access}
+        base, node, token = _ig(access)
+        want, url = set(ids), f"{base}/{node}/media"
+        params = {"fields": "id,permalink,thumbnail_url,media_url,like_count,comments_count,caption", "limit": 50, "access_token": token}
         for _page in range(4):
             d = _check(requests.get(url, params=params, timeout=TIMEOUT), "Instagram")
             for m in d.get("data") or []:
@@ -469,8 +538,8 @@ def stats_by_ids(platform, access, ids, handle=""):
                 if code in want:
                     views = shares = None
                     try:
-                        ins = _check(requests.get(f"{IG_GRAPH}/{m['id']}/insights", params={"metric": "views,shares",
-                                                  "access_token": access}, timeout=TIMEOUT), "Instagram")
+                        ins = _check(requests.get(f"{base}/{m['id']}/insights", params={"metric": "views,shares",
+                                                  "access_token": token}, timeout=TIMEOUT), "Instagram")
                         vals = {x.get("name"): (x.get("values") or [{}])[0].get("value") for x in ins.get("data") or []}
                         views, shares = _int(vals.get("views")), _int(vals.get("shares"))
                     except ApiError as exc:

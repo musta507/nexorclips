@@ -8922,7 +8922,7 @@ def admin_settings(app_test=None):
             "error": _whop_company.get("error", ""), "from_env": bool(WHOP_COMPANY_ID)}
     base = BASE_URL or request.host_url.rstrip("/")
     apis = [{"key": p, "label": official.LABELS[p], "ok": official.configured(p), "env": official.ENV_NEEDED[p],
-             "scopes": official.SCOPES[p], "redirect": base + url_for("api_callback", platform=p),
+             "scopes": official.scopes_for(p), "redirect": base + url_for("api_callback", platform=p),
              "n": ApiToken.query.filter_by(platform=p, status="ok").count(),
              "bad": ApiToken.query.filter_by(platform=p).filter(ApiToken.status != "ok").count()} for p in ("tiktok", "instagram", "youtube", "facebook")]
     api_info = {"mode": api_mode(), "modes": API_MODES, "apis": apis, "deletion": base + url_for("data_deletion_page"),
