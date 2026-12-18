@@ -13181,7 +13181,7 @@ SHORT_LINK_RESERVED = {
     "eliminar-datos", "contacto", "precios", "planes", "blog", "admin", "api", "l", "cp", "app", "www", "assets", "css",
     "js", "img", "images", "imagenes", "fonts", "static", "favicon", "robots", "sitemap", "wp-admin", "wp-login",
     "cgi-bin", "public-html", "well-known", "404", "casos-de-estudio", "equipo-distribucion", "plan-personalizado",
-    "vsl", "vsl-preview-casos", "og", "apple-touch-icon",
+    "vsl", "vsl-preview-casos", "og", "apple-touch-icon", "campana-masiva",
 }
 
 
