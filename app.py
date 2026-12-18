@@ -13173,6 +13173,17 @@ def note_calendar_open():
         db.session.rollback()
 
 
+# Enlaces cortos (18 dic, Felipe: «clipprofit.es/ig», «clipprofit.es/yt», «clipprofit.es/1»): en la landing
+# (Hostinger) un .htaccess manda clipprofit.es/<final> a /l/<final> si no es un archivo o una página que ya existe.
+# Estos finales no se dejan usar porque son (o pueden ser) páginas de la landing.
+SHORT_LINK_RESERVED = {
+    "agendar", "index", "inicio", "gracias", "reservar", "privacidad", "terminos", "cookies", "aviso-legal", "legal",
+    "eliminar-datos", "contacto", "precios", "planes", "blog", "admin", "api", "l", "cp", "app", "www", "assets", "css",
+    "js", "img", "images", "imagenes", "fonts", "static", "favicon", "robots", "sitemap", "wp-admin", "wp-login",
+    "cgi-bin", "public-html", "well-known",
+}
+
+
 @app.route("/l/<slug>")
 def traffic_link(slug):
     """Enlace con contador: suma un clic y lleva a la landing con ?ref=<slug> (así la visita sabe de qué enlace viene)."""
@@ -13330,14 +13341,16 @@ def admin_traffic():
                       .encode("ascii", "ignore").decode().lower()).strip("-")[:40]
         if not name or not slug:
             flash("Ponle un nombre al enlace.", "error")
+        elif slug in SHORT_LINK_RESERVED:
+            flash(f"«{slug}» ya lo usa una página de la landing. Elige otro final.", "error")
         elif LandingLink.query.filter_by(slug=slug).first():
             flash("Ya hay un enlace con esa dirección. Elige otra.", "error")
         else:
             net = request.form.get("network", "")
             db.session.add(LandingLink(name=name, slug=slug, network=net if net in TRAFFIC_NETWORKS else guess_network(name)))
-            audit("enlace_creado", f"{name} → /l/{slug}")
+            audit("enlace_creado", f"{name} → {LANDING_URL}/{slug}")
             db.session.commit()
-            flash("Enlace creado. Cópialo y úsalo en vez de clipprofit.es.", "ok")
+            flash(f"Enlace creado: {LANDING_URL.split('//')[-1]}/{slug}. Cópialo y úsalo en vez de clipprofit.es.", "ok")
         return redirect(url_for("admin_traffic"))
     today = _local().date()
     first = (db.session.query(db.func.min(LandingVisit.started_at)).scalar() or datetime.utcnow()).date()
@@ -13353,7 +13366,7 @@ def admin_traffic():
     st = landing_stats(start, end)
     return render_template("admin/traffic.html", st=st, dias=dias, ranges=CLIP_RANGES,
                            period={"first": first, "last": today, "start": start, "end": end},
-                           link_base=public_url("/l/"), weekdays=WEEKDAYS, networks=TRAFFIC_NETWORKS)
+                           link_base=LANDING_URL + "/", weekdays=WEEKDAYS, networks=TRAFFIC_NETWORKS)
 
 
 BOOK_FRAME_ORIGINS = LANDING_ORIGINS | {o.strip().rstrip("/") for o in os.environ.get(

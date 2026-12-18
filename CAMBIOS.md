@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 18 dic 2026, 08:30 · chat
+- Enlaces cortos (Felipe: «clipprofit.es/ig»): en Tráfico de la landing cada enlace se enseña y se copia como clipprofit.es/<final> (antes app.clipprofit.es/l/<final>). En la landing (Hostinger) un `.htaccess` manda los finales que no son archivo ni página a `/l/<final>`, que cuenta el clic y vuelve a la portada. Finales de páginas de la landing bloqueados (`SHORT_LINK_RESERVED`). Falta: que Mustapha suba el `.htaccess`.
+
 ### 15 dic 2026, 03:40 · chat
 - Tráfico de la landing: pasar de la portada a agendar.html ya no cuenta como una visita nueva «Directo». `cp.js` lleva el número de la visita en el enlace (`?cpv=`, se quita de la barra al llegar) y el servidor sigue la misma visita; así el clic, la apertura del calendario y la reserva quedan juntos y con su red de origen. `/cp.js` se guarda 5 min en el navegador (antes 1 h).
 

@@ -5504,6 +5504,13 @@ def test_landing_traffic_counts_visits_links_buttons_and_bookings():
         assert A.source_network("TikTok (app)") == "TikTok" and A.source_network("Directo") == "Directo"
         assert A.source_network("blog.com") == "Otras webs" and A.guess_network("Vídeo YouTube marzo") == "YouTube"
     page = admin.get("/admin/trafico?dias=7").get_data(as_text=True)
+    assert "clipprofit.es/bio-instagram" in page and "/l/bio-instagram" not in page   # se copia el enlace corto
+    post(admin, "/admin/trafico", name="Vídeo 1", slug="1")
+    post(admin, "/admin/trafico", name="Página", slug="agendar")                          # página de la landing: no
+    with A.app.app_context():
+        assert A.LandingLink.query.filter_by(slug="1").first()
+        assert not A.LandingLink.query.filter_by(slug="agendar").first()
+    assert c.get("/l/no-existe").headers["Location"].rstrip("/") == A.LANDING_URL
     assert "Del enlace a la reserva" in page and "Por red" in page and "Bio Instagram" in page and "Agendar llamada" in page
 
 

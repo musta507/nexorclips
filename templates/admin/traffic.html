@@ -120,7 +120,7 @@
       <option value="">Red (se adivina por el nombre)</option>
       {% for n in networks %}<option value="{{ n }}">{{ "Otra web" if n == "Otra" else n }}</option>{% endfor %}
     </select>
-    <input name="slug" placeholder="Final de la dirección (opcional)" aria-label="Final de la dirección" maxlength="40" pattern="[A-Za-z0-9\-]*">
+    <input name="slug" placeholder="clipprofit.es/… (p. ej. ig, yt, 1)" aria-label="Final de la dirección" maxlength="40" pattern="[A-Za-z0-9\-]*">
     <button class="btn">{{ icon("plus") }} Crear enlace</button>
   </form>
   {% if st.links %}
