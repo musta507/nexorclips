@@ -1579,8 +1579,10 @@ def staging_db_guard():
     if User.query.count() > 0:
         log.critical("STAGING=1 con una base de datos que no es la de pruebas: la web no arranca")
         raise SystemExit("La web de pruebas está conectada a una base de datos con datos reales. Cambia DATABASE_URL.")
-    set_setting("staging_db", "1")
-    db.session.commit()
+    try:                                    # los dos procesos arrancan a la vez: si el otro ya la marcó, vale
+        set_setting("staging_db", "1")
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
 
 
 with app.app_context():
