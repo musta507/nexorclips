@@ -5,6 +5,8 @@
   <title>Entrar · {{ APP_NAME }}</title>
 </head>
 <body class="auth-bg">
+{% if STAGING %}<div class="stg-badge">Web de pruebas</div>{% endif %}
+
   <main class="auth">
     {{ logo() }}
     <div class="auth-card">
@@ -41,6 +43,7 @@
         <form method="post" action="{{ url_for('login_dev') }}" class="form-stack">
           <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
           <input id="dev-email" name="email" type="email" placeholder="correo@prueba.com" required>
+          {% if STAGING %}<input name="clave" type="password" placeholder="Clave de pruebas" autocomplete="current-password" required>{% endif %}
           <button class="btn soft block">Entrar sin Google</button>
         </form>
       {% endif %}

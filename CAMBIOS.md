@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 18 dic 2026, 11:00 · chat
+- Web de pruebas (Mustapha: «modificarla para mí hasta tenerlo todo listo»): rama `panel-nuevo` para el panel nuevo de Felipe (gestión de clientes y captación), que NO se pasa a `main` hasta que Mustapha lo diga. Modo `STAGING=1` para una segunda web en Railway: quita al arrancar las claves de Apify, Whop, correo, Bunny, avisos y WhatsApp; entrar sin Google con `DEV_LOGIN=1` + `DEV_LOGIN_KEY` (12+ letras); no arranca sobre una base de datos con usuarios que no esté marcada como de pruebas (`staging_db_guard`); pastilla naranja «Web de pruebas» abajo a la izquierda. Maqueta del panel nuevo: artifact «ClipProfit Hispano · maqueta del panel».
+
 ### 18 dic 2026, 08:30 · chat
 - Enlaces cortos (Felipe: «clipprofit.es/ig»): en Tráfico de la landing cada enlace se enseña y se copia como clipprofit.es/<final> (antes app.clipprofit.es/l/<final>). En la landing (Hostinger) un `.htaccess` manda los finales que no son archivo ni página a `/l/<final>`, que cuenta el clic y vuelve a la portada. Finales de páginas de la landing bloqueados (`SHORT_LINK_RESERVED`). Falta: que Mustapha suba el `.htaccess`.
 

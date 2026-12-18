@@ -5413,3 +5413,6 @@ body.page-hub .page{padding-block:0;gap:0}
 .ytn-f input{height:40px;background:var(--card)}
 .ytn-t td,.ytn-t th{vertical-align:middle}
 @media (max-width:900px){.ytn-form{grid-template-columns:1fr 1fr}}
+
+/* Web de pruebas (STAGING=1) */
+.stg-badge{position:fixed;left:12px;bottom:12px;z-index:9999;background:#f08a24;color:#fff;font:600 12px/1 Inter,sans-serif;padding:7px 12px;border-radius:999px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.15)}

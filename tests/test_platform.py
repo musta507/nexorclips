@@ -5569,3 +5569,22 @@ def test_booking_marks_its_landing_visit():
         st = A.landing_stats(today - A.timedelta(days=6), today)
         assert dict(st["funnel"])["Abrieron el calendario"] == 3
     assert "clipprofit-visita" in open(A.app.static_folder + "/cp-stats.js").read()
+
+
+def test_staging_site_needs_its_key_and_never_runs_on_real_data(monkeypatch):
+    """Web de pruebas: entrar sin Google pide la clave, y no arranca sobre una base de datos con usuarios."""
+    monkeypatch.setattr(A, "STAGING", True)
+    monkeypatch.setattr(A, "DEV_LOGIN_KEY", "clave-de-pruebas-123")
+    c = A.app.test_client()
+    with c.session_transaction() as s:
+        s["_csrf"] = "t"
+    c.post("/login/dev", data={"email": "x@test.com", "_csrf": "t", "clave": "mala"})
+    with A.app.app_context():
+        assert not A.User.query.filter_by(email="x@test.com").first()
+    c.post("/login/dev", data={"email": "x@test.com", "_csrf": "t", "clave": "clave-de-pruebas-123"})
+    with A.app.app_context():
+        assert A.User.query.filter_by(email="x@test.com").first()
+        with pytest.raises(SystemExit):                     # hay usuarios y no es la base de pruebas: no arranca
+            A.staging_db_guard()
+        A.set_setting("staging_db", "1")
+        A.staging_db_guard()                                # la de pruebas, marcada: arranca

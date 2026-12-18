@@ -2,12 +2,23 @@
 import base64
 import csv
 import hashlib
+import hmac
 import io
 import json
 from concurrent.futures import ThreadPoolExecutor
 import logging
 import math
 import os
+
+# Web de pruebas (18 dic, Mustapha): una segunda web en Railway con STAGING=1 que enseña la rama panel-nuevo con datos
+# de ejemplo. Nunca gasta ni mueve dinero: se quitan aquí, antes de cargar nada, las claves de Apify, Whop, correo,
+# Bunny, avisos y WhatsApp, aunque Railway las haya copiado de la web real.
+STAGING = os.environ.get("STAGING") == "1"
+if STAGING:
+    for _k in list(os.environ):
+        if _k.startswith(("APIFY_TOKEN", "WHOP_", "RESEND_", "SMTP_", "MAIL_FROM", "BUNNY_", "NTFY_", "SENTRY_",
+                          "WHATSAPP_", "VAPID_", "CRON_SECRET")):
+            os.environ.pop(_k, None)
 import re
 import secrets
 import unicodedata
@@ -158,7 +169,8 @@ if BASE_URL and not BASE_URL.startswith("http"):
 if PRODUCTION and ".up.railway.app" in BASE_URL:      # una BASE_URL vieja con la dirección de Railway: manda el dominio propio
     BASE_URL = "https://app.clipprofit.es"
 IMG_FORMATS = ("JPEG", "PNG", "WEBP", "GIF")      # solo se abren estos formatos de imagen: los raros (TIFF, BMP, PDF…) son los que traen los fallos
-DEV_LOGIN = os.environ.get("DEV_LOGIN") == "1" and not PRODUCTION   # nunca disponible en producción
+DEV_LOGIN_KEY = os.environ.get("DEV_LOGIN_KEY", "").strip()   # en la web de pruebas, clave para entrar sin Google
+DEV_LOGIN = os.environ.get("DEV_LOGIN") == "1" and (not PRODUCTION or (STAGING and len(DEV_LOGIN_KEY) >= 12))
 # «Empezar de cero» borra datos reales: en producción está apagado salvo que se active a propósito en Railway
 ALLOW_WIPE = os.environ.get("ALLOW_WIPE") == "1" or not PRODUCTION
 
@@ -1557,6 +1569,20 @@ def migrate_members():
     log.info("Solicitudes creadas a partir de cuentas antiguas: %s", len(seen))
 
 
+def staging_db_guard():
+    """En la web de pruebas, no arrancar nunca sobre la base de datos de la web real: la de pruebas se marca al
+    empezar vacía; si no tiene la marca y ya hay usuarios, es otra base de datos (p. ej. la real copiada en Railway)."""
+    if not STAGING:
+        return
+    if get_setting("staging_db"):
+        return
+    if User.query.count() > 0:
+        log.critical("STAGING=1 con una base de datos que no es la de pruebas: la web no arranca")
+        raise SystemExit("La web de pruebas está conectada a una base de datos con datos reales. Cambia DATABASE_URL.")
+    set_setting("staging_db", "1")
+    db.session.commit()
+
+
 with app.app_context():
     ensure_schema()
     migrate_money_columns()
@@ -1609,6 +1635,10 @@ def set_setting(key, value):
 def get_setting(key, default=""):
     row = db.session.get(Setting, key)
     return row.value if row else default
+
+
+with app.app_context():
+    staging_db_guard()
 
 
 _THOUSANDS_DOT = re.compile(r"^-?[1-9]\d{0,2}(\.\d{3})+$")
@@ -4405,7 +4435,7 @@ def inject_globals():
             "FLAG_LABELS": FLAG_LABELS, "PAYOUT_DAYS": PAYOUT_DAYS, "YEAR": datetime.utcnow().year, "now_utc": datetime.utcnow(),
             "REFRESH_DAYS": REFRESH_DAYS, "REFRESH_HOURS": REFRESH_HOURS, "REFRESH_AT": REFRESH_AT, "next_scan_utc": next_scan_utc, "admin_counts": admin_counts, "unread_messages": unread_messages, "notice_data": notice_data, "new_leads": new_leads,
             "REJECT_REASONS": REJECT_REASONS, "COUNTRIES": COUNTRIES, "LANGUAGES": LANGUAGES, "CAMPAIGN_KINDS": CAMPAIGN_KINDS,
-            "clip_stage": clip_stage, "STAGE_LABELS": STAGE_LABELS, "STAGE_DOTS": STAGE_DOTS, "stats_embed": stats_embed, "stats_due": stats_due, "staff_can": staff_can, "perm_ok": perm_ok, "clip_deletable": clip_deletable, "clip_thumb": clip_thumb, "pop_undo": pop_undo, "api_ready": api_ready, "api_mode": api_mode, "OFFICIAL": official, "BASE_URL": BASE_URL, "my_available": my_available, "when_madrid": when_madrid, "RESOURCE_ICONS": RESOURCE_ICONS, "is_mod": is_mod, "mod_can": mod_can, "mod_home": mod_home,
+            "clip_stage": clip_stage, "STAGE_LABELS": STAGE_LABELS, "STAGE_DOTS": STAGE_DOTS, "stats_embed": stats_embed, "stats_due": stats_due, "staff_can": staff_can, "perm_ok": perm_ok, "clip_deletable": clip_deletable, "clip_thumb": clip_thumb, "pop_undo": pop_undo, "api_ready": api_ready, "api_mode": api_mode, "OFFICIAL": official, "BASE_URL": BASE_URL, "STAGING": STAGING, "my_available": my_available, "when_madrid": when_madrid, "RESOURCE_ICONS": RESOURCE_ICONS, "is_mod": is_mod, "mod_can": mod_can, "mod_home": mod_home,
             "mod_campaigns": mod_campaigns, "acting_as_mod": acting_as_mod,
             "STATS_HOURS": STATS_HOURS, "bunny_ready": bunny_ready, "reached_min": reached_min,
             "raw_earning_of": lambda s_: raw_earning(s_, s_.campaign),
@@ -5093,6 +5123,9 @@ def google_callback():
 def login_dev():
     if not DEV_LOGIN:
         abort(404)
+    if STAGING and not hmac.compare_digest(request.form.get("clave", "").encode(), DEV_LOGIN_KEY.encode()):
+        flash("Clave de pruebas incorrecta.", "error")
+        return redirect(url_for("login"))
     email = request.form.get("email", "").strip()
     if "@" not in email:
         abort(400)
