@@ -5,6 +5,8 @@
 {%- endmacro %}
 {% macro nets(list) -%}<span class="ag-nets">{% for n in list %}<span class="ps-k-{{ n }}" title="{{ n|capitalize }}">{{ icon(n) }}</span>{% endfor %}</span>{%- endmacro %}
 {% macro av(plan) -%}{% set ab = (plan.artist or "?").split() %}<span class="ag-av" style="--h:{{ (plan.id * 67) % 360 }}">{% if plan.cover_version %}<img src="{{ url_for('cover', cid=plan.id, v=plan.cover_version) }}" alt="">{% else %}{{ (ab[0][0] ~ (ab[1][0] if ab|length > 1 else ""))|upper }}{% endif %}</span>{%- endmacro %}
-{% macro pill(st) -%}<span class="ag-pill {{ st[0] }}">{{ st[1] }}</span>{%- endmacro %}
+{% macro pill(st) -%}<span class="status {{ {'ok': 'aprobado', 'warn': 'estadisticas', 'bad': 'rechazado'}.get(st[0], 'pausada') }}">{{ st[1] }}</span>{%- endmacro %}
+{% macro dot(st) -%}<span class="m-dot {{ st[0] if st[0] in ('ok', 'warn', 'bad') else '' }}"></span>{%- endmacro %}
 {% macro ch(v) -%}{% if v is not none %}<span class="ag-ch {{ 'up' if v >= 0 else 'down' }}">{{ "+" if v >= 0 else "−" }}{{ v|abs }} %</span>{% endif %}{%- endmacro %}
 {% macro ago(d) -%}{% if d is none %}nunca{% else %}{% set dt = now_utc - d %}{% if dt.days == 0 %}{% set h = dt.seconds // 3600 %}{{ "hace " ~ h ~ " h" if h else "hace un rato" }}{% elif dt.days == 1 %}ayer{% else %}hace {{ dt.days }} días{% endif %}{% endif %}{%- endmacro %}
+{% macro initials(plan) -%}{% set ab = (plan.artist or "?").split() %}{{ (ab[0][0] ~ (ab[1][0] if ab|length > 1 else ""))|upper }}{%- endmacro %}

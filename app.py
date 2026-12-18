@@ -6709,7 +6709,8 @@ def admin_kpis(camps):
 @admin_required
 def admin_home():
     if panel_nuevo():
-        return render_template("admin/ag_home.html", **agency_home_data())
+        p = request.args.get("p", "30")
+        return render_template("admin/ag_home.html", **agency_home_data(p if p in AG_PERIODS else "30"))
     return admin_home_old()
 
 
@@ -7585,22 +7586,96 @@ def ag_ads_rows(start=None):
     return out
 
 
-def agency_home_data():
+AG_PERIODS = {"7": "Últimos 7 días", "30": "Últimos 30 días", "todo": "Desde siempre"}
+
+
+def agency_home_data(period="30"):
+    """Resumen del panel nuevo, con la misma estructura que el Resumen de siempre: periodo, cuatro cifras con
+    minigráfica y cambio, gráficas por pestañas, avisos, clientes y captación."""
     now = datetime.utcnow()
+    tz = ZoneInfo(APP_TZ)
+    today = datetime.now(tz).date()
     rows = ag_account_rows()
     clients = ag_client_rows(rows)
-    v30 = sum(r["v30"] for r in rows)
-    subs_q = (Submission.query.join(Campaign, Campaign.id == Submission.campaign_id).filter(Campaign.status == DIST_STATUS))
-    prev = (subs_q.filter(db.func.coalesce(Submission.posted_at, Submission.created_at) >= now - timedelta(days=60),
-                          db.func.coalesce(Submission.posted_at, Submission.created_at) < now - timedelta(days=30))
-            .with_entities(db.func.coalesce(db.func.sum(Submission.views), 0)).scalar() or 0)
-    n30 = sum(r["n30"] for r in rows)
-    today = datetime.now(ZoneInfo(APP_TZ)).date()
-    st = landing_stats(today - timedelta(days=29), today)
-    ads = ag_ads_rows(now - timedelta(days=30))
-    return {"clients": clients, "alerts": ag_alerts(rows), "n_accounts": len(rows), "v30": v30, "v30_ch": _pct_change(v30, prev),
-            "n30": n30, "daily": ag_daily_views(30), "st": st, "ad_spend": sum(a["ad"].spend for a in ads),
-            "won": CampaignLead.query.filter(CampaignLead.status == "convertida", CampaignLead.created_at >= now - timedelta(days=30)).count()}
+    plan_ids = [c["plan"].id for c in clients]
+    first = None
+    if period == "todo":
+        first = (db.session.query(db.func.min(db.func.coalesce(Submission.posted_at, Submission.created_at)))
+                 .filter(Submission.campaign_id.in_(plan_ids)).scalar() if plan_ids else None)
+    days = 7 if period == "7" else 30 if period != "todo" else max(7, ((now - first).days + 1) if first else 30)
+    step = 1 if days <= 31 else 7                     # «Desde siempre»: por semanas
+    n = -(-days // step)
+    start = today - timedelta(days=n * step - 1)
+    labels, edges = [], []
+    for k in range(n):
+        d0 = start + timedelta(days=k * step)
+        edges.append(d0)
+        labels.append(f"{d0.day} {MONTHS_SHORT[d0.month - 1]}" if step > 1 or n <= 7 or (n - 1 - k) % 7 == 0 else "")
+
+    def bucket(dt):
+        if dt is None:
+            return None
+        d = (dt.replace(tzinfo=timezone.utc).astimezone(tz)).date()
+        k = (d - start).days // step
+        return k if 0 <= k < n else None
+
+    def prev_in(dt):
+        if dt is None:
+            return False
+        d = (dt.replace(tzinfo=timezone.utc).astimezone(tz)).date()
+        return start - timedelta(days=n * step) <= d < start
+
+    views, vids, visits, books = [0] * n, [0] * n, [0] * n, [0] * n
+    pv = pn = pvis = pb = 0
+    by_client = {}
+    since = datetime.combine(start - timedelta(days=n * step), datetime.min.time()) - timedelta(days=1)
+    if plan_ids:
+        q = (db.session.query(Submission.campaign_id, db.func.coalesce(Submission.posted_at, Submission.created_at), Submission.views)
+             .filter(Submission.campaign_id.in_(plan_ids),
+                     db.func.coalesce(Submission.posted_at, Submission.created_at) >= since))
+        for cid, at, v in q:
+            k = bucket(at)
+            if k is not None:
+                views[k] += v or 0
+                vids[k] += 1
+                by_client[cid] = by_client.get(cid, 0) + (v or 0)
+            elif prev_in(at):
+                pv += v or 0
+                pn += 1
+    for (at,) in db.session.query(LandingVisit.started_at).filter(LandingVisit.started_at >= since):
+        k = bucket(at)
+        if k is not None:
+            visits[k] += 1
+        elif prev_in(at):
+            pvis += 1
+    for (at,) in db.session.query(CampaignLead.created_at).filter(CampaignLead.created_at >= since, CampaignLead.meet_at.isnot(None)):
+        k = bucket(at)
+        if k is not None:
+            books[k] += 1
+        elif prev_in(at):
+            pb += 1
+    spend = db.session.query(db.func.coalesce(db.func.sum(AdCampaign.spend), 0)).scalar() or 0
+    cmp = period != "todo"
+
+    def ch(now_v, prev_v):
+        return _pct_change(now_v, prev_v) if cmp else None
+
+    kpis = [
+        {"key": "views", "icon": "eye", "label": "Vistas de los clientes", "value": sum(views), "change": ch(sum(views), pv), "spark": views},
+        {"key": "sent", "icon": "film", "label": "Vídeos publicados", "value": sum(vids), "change": ch(sum(vids), pn), "spark": vids},
+        {"key": "users", "icon": "phone", "label": "Llamadas reservadas", "value": sum(books), "change": ch(sum(books), pb), "spark": books},
+        {"key": "spent", "icon": "cash", "label": "Gastado en anuncios", "value": spend, "money": True, "change": None,
+         "note": f"{AdCampaign.query.filter_by(active=True).count()} campañas activas", "spark": visits},
+    ]
+    chart = [{"label": labels[k], "views": views[k], "vids": vids[k], "visits": visits[k], "books": books[k],
+              "when": (f"{edges[k].day} {MONTHS_SHORT[edges[k].month - 1]}" + (f" – {(edges[k] + timedelta(days=step - 1)).day} {MONTHS_SHORT[(edges[k] + timedelta(days=step - 1)).month - 1]}" if step > 1 else ""))}
+             for k in range(n)]
+    top = sorted(((c["plan"], by_client.get(c["plan"].id, 0)) for c in clients), key=lambda x: -x[1])
+    won = CampaignLead.query.filter(CampaignLead.status == "convertida",
+                                    CampaignLead.created_at >= datetime.combine(start, datetime.min.time())).count()
+    return {"period": period, "periods": AG_PERIODS, "kpis": kpis, "chart": chart, "top": top, "clients": clients,
+            "alerts": ag_alerts(rows), "n_accounts": len(rows), "visits": sum(visits), "books": sum(books),
+            "won": won, "spend": spend, "pvis": pvis}
 
 
 @app.route("/admin/cuentas")

@@ -1,52 +1,54 @@
 {% extends "base.html" %}
-{% import "admin/_ag.html" as ag with context %}
+{% import "admin/_ui.html" as ui %}
 {% from "_icons.html" import icon %}
 {% block title %}Anuncios · Admin{% endblock %}
 {% block content %}
-<h1 class="sr-only">Anuncios</h1>
 {% macro eur(v) %}{% if v is none %}—{% else %}{{ "%.2f"|format(v)|replace(".", ",") }} €{% endif %}{% endmacro %}
-<div class="ag">
-  <div class="ag-kpis">
-    {{ ag.kpi("k-spent", "cash", eur(spend), "Gastado", "apuntado a mano en cada campaña") }}
-    {{ ag.kpi("k-views", "eye", visits|num, "Visitas desde anuncios", ("a " ~ eur(spend / visits) ~ " la visita") if visits else "") }}
-    {{ ag.kpi("k-people", "phone", booked|num, "Llamadas reservadas", ("a " ~ eur(spend / booked) ~ " la llamada") if booked else "") }}
-    {{ ag.kpi("k-sent", "trend", ((booked / visits * 100)|round(1)|string|replace(".", ",") ~ " %") if visits else "—", "Reservan", "de los que llegan por un anuncio") }}
+{% call ui.head("Anuncios") %}{% endcall %}
+<div class="v2-kpis">
+  {% for key, ic, value, label, note in [
+      ("spent", "cash", eur(spend), "Gastado", "apuntado a mano"),
+      ("views", "eye", visits|num, "Visitas desde anuncios", ("a " ~ eur(spend / visits) ~ " la visita") if visits else "sin visitas aún"),
+      ("users", "phone", booked|num, "Llamadas reservadas", ("a " ~ eur(spend / booked) ~ " la llamada") if booked else "sin reservas aún"),
+      ("sent", "trend", ((booked / visits * 100)|round(1)|string|replace(".", ",") ~ " %") if visits else "—", "Reservan", "de los que llegan por un anuncio")] %}
+  <div class="v2-card v2-kpi k-{{ key }}">
+    <div class="v2-kpi-top"><span class="v2-ico">{{ icon(ic) }}</span><span><b class="tnum">{{ value }}</b><small class="v2-kl">{{ label }}</small></span></div>
+    <small class="v2-ch muted">{{ note }}</small>
   </div>
-
-  <section class="ag-card">
-    <div class="ag-h"><h2>Campañas de anuncios</h2><span class="ag-sub">Cada anuncio lleva su enlace corto: así la web sabe qué visitas y reservas trae</span></div>
-    <table class="ag-t m-line">
-      <thead><tr><th>Campaña</th><th class="r">Gastado</th><th class="r m-h">Visitas</th><th class="r m-h">Reservas</th><th class="r m-h">Por reserva</th><th></th></tr></thead>
-      <tbody>
-      {% for r in rows %}
-      <tr>
-        <td class="m-t"><span class="ag-cl"><span class="ag-net ps-k-facebook">{{ icon("megaphone") }}</span><span><b>{{ r.ad.name }}</b><small>{{ ag.pill(("ok", "Activa") if r.ad.active else ("gray", "Pausada")) }}{% if r.link %} <span class="ag-lk">{{ base }}{{ r.link.slug }}</span>{% endif %}<span class="m-only"> · {{ r.visits|num }} visitas · {{ r.booked }} reservas</span></small></span></span></td>
-        <td class="r m-v"><form method="post" class="ag-spend"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="gasto"><input type="hidden" name="aid" value="{{ r.ad.id }}"><input name="spend" inputmode="decimal" value="{{ '%.2f'|format(r.ad.spend)|replace('.', ',') }}" aria-label="Gastado en {{ r.ad.name }}"><span>€</span></form></td>
-        <td class="r m-h tnum">{{ r.visits|num }}</td>
-        <td class="r m-h tnum">{{ r.booked }}</td>
-        <td class="r m-h tnum">{{ eur(r.per_book) }}</td>
-        <td class="r m-a"><details class="rowmenu"><summary aria-label="Más opciones">{{ icon("dots") }}</summary><div class="rowmenu-list">
-          <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="pausa"><input type="hidden" name="aid" value="{{ r.ad.id }}"><button>{{ "Pausar" if r.ad.active else "Reanudar" }}</button></form>
-          <form method="post" data-confirm="¿Borrar esta campaña de anuncios?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="borrar"><input type="hidden" name="aid" value="{{ r.ad.id }}"><button class="danger">Borrar</button></form>
-        </div></details></td>
-      </tr>
-      {% else %}<tr><td colspan="6" class="ag-empty">Aún no hay campañas de anuncios. Añade la primera abajo.</td></tr>{% endfor %}
-      </tbody>
-    </table>
-  </section>
-
-  <section class="ag-card">
-    <div class="ag-h"><h2>Añadir campaña de anuncios</h2></div>
-    <form method="post" class="ag-form">
-      <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="nueva">
-      <label>Nombre<input name="name" maxlength="120" required placeholder="p. ej. Creadores · Vídeo testimonio"></label>
-      <label>Red<select name="network"><option>Meta</option><option>TikTok</option><option>Google</option><option>YouTube</option></select></label>
-      <label>Enlace corto<span class="ag-slug"><span>{{ base }}</span><input name="slug" maxlength="40" placeholder="meta4" list="ag-links"></span></label>
-      <datalist id="ag-links">{% for l in links %}<option value="{{ l.slug }}">{{ l.name }}</option>{% endfor %}</datalist>
-      <label>Gastado (€)<input name="spend" inputmode="decimal" placeholder="0,00"></label>
-      <button class="btn">{{ icon("plus") }} Añadir</button>
-    </form>
-    <p class="ag-note">Pon en el anuncio el enlace corto (por ejemplo {{ base }}meta4). Lo gastado lo copias del Administrador de anuncios de Meta; si más adelante conectamos la cuenta de anuncios, se rellenará solo.</p>
-  </section>
+  {% endfor %}
 </div>
+<div class="table-card">
+  <div class="table-scroll"><table class="rt m-line">
+    <thead><tr><th>Campaña</th><th class="r">Gastado</th><th class="r">Visitas</th><th class="r">Reservas</th><th class="r">Por reserva</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr>
+      <td data-label="Campaña" class="m-t"><span class="adm-camp-cell"><span class="dthumb sm ag-ini">{{ icon("megaphone") }}</span><span><b>{{ r.ad.name }}</b><span class="small muted" style="display:block">{{ r.ad.network }}{% if r.link %} · {{ base }}{{ r.link.slug }}{% endif %}</span><span class="m-s"><span class="m-dot {{ 'ok' if r.ad.active else '' }}"></span>{{ "Activa" if r.ad.active else "Pausada" }} · {{ r.visits|num }} visitas · {{ r.booked }} reservas</span></span></span></td>
+      <td data-label="Gastado" class="r m-v"><form method="post" class="ag-spend"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="gasto"><input type="hidden" name="aid" value="{{ r.ad.id }}"><input name="spend" inputmode="decimal" value="{{ '%.2f'|format(r.ad.spend)|replace('.', ',') }}" aria-label="Gastado en {{ r.ad.name }}"><span>€</span></form></td>
+      <td data-label="Visitas" class="r tnum">{{ r.visits|num }}</td>
+      <td data-label="Reservas" class="r tnum">{{ r.booked }}</td>
+      <td data-label="Por reserva" class="r tnum">{{ eur(r.per_book) }}</td>
+      <td data-label="" class="r td-ic"><details class="rowmenu"><summary aria-label="Más opciones">{{ icon("dots") }}</summary><div class="rowmenu-list">
+        <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="pausa"><input type="hidden" name="aid" value="{{ r.ad.id }}"><button>{{ icon("pause") }} {{ "Pausar" if r.ad.active else "Reanudar" }}</button></form>
+        <form method="post" data-confirm="¿Borrar esta campaña de anuncios?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="borrar"><input type="hidden" name="aid" value="{{ r.ad.id }}"><button class="danger">{{ icon("trash") }} Borrar</button></form>
+      </div></details></td>
+    </tr>
+    {% else %}<tr><td colspan="6"><div class="empty"><h3>Aún no hay campañas de anuncios</h3><p class="muted">Añade la primera aquí abajo.</p></div></td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+<details class="card tight mods-add"{% if not rows %} open{% endif %}>
+  <summary class="mods-add-sum">{{ icon("plus") }} <b>Nueva campaña de anuncios</b></summary>
+  <form method="post" class="form-stack" style="margin-top:14px">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="nueva">
+    <div class="form-grid">
+      <div class="field"><label for="ad-name">Nombre</label><input id="ad-name" name="name" maxlength="120" required placeholder="Creadores · Vídeo testimonio"></div>
+      <div class="field"><label for="ad-net">Red</label><select id="ad-net" name="network"><option>Meta</option><option>TikTok</option><option>Google</option><option>YouTube</option></select></div>
+      <div class="field"><label for="ad-slug">Enlace corto</label><input id="ad-slug" name="slug" maxlength="40" placeholder="meta4" list="ag-links"><span class="hint">Se usará {{ base }}<b>meta4</b> en el anuncio.</span></div>
+      <div class="field"><label for="ad-spend">Gastado (€)</label><input id="ad-spend" name="spend" inputmode="decimal" placeholder="0,00"><span class="hint">Cópialo del Administrador de anuncios.</span></div>
+    </div>
+    <datalist id="ag-links">{% for l in links %}<option value="{{ l.slug }}">{{ l.name }}</option>{% endfor %}</datalist>
+    <button class="btn accent" style="align-self:flex-start">Añadir campaña</button>
+  </form>
+</details>
 {% endblock %}

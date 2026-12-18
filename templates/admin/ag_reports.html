@@ -1,24 +1,23 @@
 {% extends "base.html" %}
+{% import "admin/_ui.html" as ui %}
 {% import "admin/_ag.html" as ag with context %}
 {% from "_icons.html" import icon %}
 {% block title %}Informes · Admin{% endblock %}
 {% block content %}
-<h1 class="sr-only">Informes</h1>
-<div class="ag">
-  <section class="ag-card">
-    <div class="ag-h"><h2>Informes de los clientes</h2><span class="ag-sub">Cada cliente tiene su enlace, siempre al día: vistas, gráfica, redes, audiencia y mejores vídeos</span></div>
-    <table class="ag-t m-line">
-      <thead><tr><th>Cliente</th><th class="r m-h">Vistas 30 días</th><th class="r"></th></tr></thead>
-      <tbody>
-      {% for p, url, c in items %}
-      <tr>
-        <td class="m-t"><span class="ag-cl">{{ ag.av(p) }}<span><b>{{ p.artist }}</b><small>{{ p.song }}</small></span></span></td>
-        <td class="r m-h tnum">{{ (c.v30 if c else 0)|short }}</td>
-        <td class="r m-a"><span class="ag-acts"><a class="btn sm soft" href="{{ url }}" target="_blank" rel="noopener">{{ icon("eye") }} <span class="m-h">Ver</span></a><button type="button" class="btn sm" data-copy-text="{{ url }}">{{ icon("link") }} <span class="m-h">Copiar enlace</span></button></span></td>
-      </tr>
-      {% else %}<tr><td colspan="3" class="ag-empty">Aún no hay clientes.</td></tr>{% endfor %}
-      </tbody>
-    </table>
-  </section>
+{% call ui.head("Informes") %}{% endcall %}
+<div class="table-card">
+  <div class="table-scroll"><table class="rt m-line">
+    <thead><tr><th>Cliente</th><th class="r">Cuentas</th><th class="r">Vistas 30 días</th><th></th></tr></thead>
+    <tbody>
+    {% for p, url, c in items %}
+    <tr>
+      <td data-label="Cliente" class="m-t"><span class="adm-camp-cell"><span class="dthumb sm ag-ini">{% if p.cover_version %}<img src="{{ cover_src(p, 160) }}" alt="" width="44" height="44" loading="lazy">{% else %}{{ ag.initials(p) }}{% endif %}</span><span><b>{{ p.artist }}</b><span class="small muted" style="display:block">Informe siempre al día · vistas, redes, audiencia y mejores vídeos</span><span class="m-s">{{ (c.v30 if c else 0)|short }} vistas · 30 días</span></span></span></td>
+      <td data-label="Cuentas" class="r tnum">{{ c.accs if c else 0 }}</td>
+      <td data-label="Vistas 30 días" class="r tnum">{{ (c.v30 if c else 0)|short }}</td>
+      <td data-label="" class="r m-a"><span class="ag-acts"><a class="btn sm soft m-ic" href="{{ url }}" target="_blank" rel="noopener">{{ icon("eye") }}<span class="m-h"> Ver</span></a><button type="button" class="btn sm" data-copy-text="{{ url }}">{{ icon("link") }}<span class="m-h"> Copiar enlace</span></button></span></td>
+    </tr>
+    {% else %}<tr><td colspan="4"><div class="empty"><h3>Aún no hay clientes</h3><p class="muted">Créalos en «Clientes».</p></div></td></tr>{% endfor %}
+    </tbody>
+  </table></div>
 </div>
 {% endblock %}

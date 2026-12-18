@@ -1,21 +1,22 @@
 {% extends "base.html" %}
-{% import "admin/_ag.html" as ag with context %}
+{% import "admin/_ui.html" as ui %}
+{% from "_icons.html" import icon %}
 {% block title %}Avisos · Admin{% endblock %}
 {% block content %}
-<h1 class="sr-only">Avisos</h1>
-<div class="ag">
-  <section class="ag-card">
-    <div class="ag-h"><h2>Avisos de las cuentas</h2><span class="ag-sub">Se revisan solos cada vez que se leen las vistas</span></div>
+{% call ui.head("Avisos") %}{% endcall %}
+<section class="v2-card v2-act ag-full ag-alerts">
+  <div class="v2-ch-head"><h3>Avisos de las cuentas</h3><span class="small muted">Se revisan solos cada vez que se leen las vistas</span></div>
+  <ul>
     {% for lvl, t, sub, pid in alerts %}
-    <a class="ag-al" href="{{ url_for('admin_dist', did=pid) }}"><span class="ag-dot {{ lvl }}">!</span><span><b>{{ t }}</b><small>{{ sub }}</small></span></a>
-    {% else %}<p class="ag-empty">Todo en orden: todas las cuentas publican y tienen vistas.</p>{% endfor %}
-  </section>
-  <section class="ag-card">
-    <div class="ag-h"><h2>Qué avisa la web</h2></div>
-    <div class="ag-list">
-      <div><span><span class="ag-dot bad sm">!</span> Una cuenta hace menos del 40 % de las vistas de la semana anterior</span></div>
-      <div><span><span class="ag-dot warn sm">!</span> Una cuenta lleva 3 días o más sin publicar</span></div>
-    </div>
-  </section>
-</div>
+    <li><span class="v2-aico">{{ icon("bell" if lvl == "bad" else "clock") }}</span><span><b><a href="{{ url_for('admin_dist', did=pid) }}">{{ t }}</a></b><small>{{ sub }}</small></span><span class="status {{ 'rechazado' if lvl == 'bad' else 'estadisticas' }}">{{ "Sin vistas" if lvl == "bad" else "Sin publicar" }}</span></li>
+    {% else %}<li><span class="v2-aico">{{ icon("ok") }}</span><span><b>Todo en orden</b><small>Todas las cuentas publican y tienen vistas.</small></span></li>{% endfor %}
+  </ul>
+</section>
+<section class="v2-card v2-act ag-full ag-alerts">
+  <div class="v2-ch-head"><h3>Qué avisa la web</h3></div>
+  <ul>
+    <li><span class="v2-aico">{{ icon("bell") }}</span><span><b>Sin vistas</b><small>Los vídeos de la última semana tienen menos del 40 % de las vistas que los de la semana anterior.</small></span></li>
+    <li><span class="v2-aico">{{ icon("clock") }}</span><span><b>Sin publicar</b><small>La cuenta lleva 3 días o más sin subir ningún vídeo.</small></span></li>
+  </ul>
+</section>
 {% endblock %}

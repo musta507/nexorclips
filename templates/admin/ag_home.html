@@ -1,61 +1,111 @@
 {% extends "base.html" %}
-{% import "admin/_ag.html" as ag with context %}
 {% from "_icons.html" import icon %}
+{% import "admin/_ag.html" as ag with context %}
 {% block title %}Resumen · Admin{% endblock %}
 {% block content %}
+{% macro spark(vals, cls) -%}
+{% set top = (vals|max) or 1 %}{% set n = vals|length %}
+<svg class="v2-spark {{ cls }}" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true">
+  {% set pts = [] %}{% for v in vals %}{% set _ = pts.append(((loop.index0 / ((n - 1) or 1) * 120)|round(1)) ~ "," ~ ((31 - v / top * 28)|round(1))) %}{% endfor %}
+  <polygon class="f" points="0,34 {{ pts|join(' ') }} 120,34"/>
+  <polyline points="{{ pts|join(' ') }}"/>
+</svg>
+{%- endmacro %}
+{% macro ylabels(mx) %}<div class="v2-yax">{% for i in range(4, -1, -1) %}<span>{{ (mx * i / 4)|int|short }}</span>{% endfor %}</div>{% endmacro %}
+{% macro grid() %}{% for i in range(5) %}<i class="g" style="bottom:calc(22px + (100% - 22px) * {{ i / 4 }});margin:0"></i>{% endfor %}{% endmacro %}
+{% macro line(vals, mx, color) %}{% set n = vals|length %}{% set pts = [] %}{% for v in vals %}{% set _ = pts.append(((loop.index0 + 0.5) / n * 100)|round(2) ~ "," ~ (100 - v / mx * 100)|round(2)) %}{% endfor %}
+  <div class="ovc-line"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ pts|join(' ') }}" fill="none" stroke="{{ color }}" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+  {% for pt in pts %}<i class="ovc-dot" data-i="{{ loop.index0 }}" style="left:{{ pt.split(',')[0] }}%;top:{{ pt.split(',')[1] }}%;--c:{{ color }}"></i>{% endfor %}</div>{% endmacro %}
+
 <h1 class="sr-only">Resumen</h1>
-<div class="ag">
-  {% if STAGING %}<form method="post" action="{{ url_for('admin_agency_demo') }}" class="ag-demo"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><span>Web de pruebas con datos de ejemplo</span><button class="btn sm soft">{{ icon("pulse") }} Volver a cargar los datos</button></form>{% endif %}
+<div class="v2-head">
+  <nav class="seg" id="pn-ag-per" data-pill-nav data-turbo-permanent aria-label="Periodo">
+    {% for k, label in periods.items() %}<a class="{{ 'on' if period == k }}" href="{{ url_for('admin_home', p=None if k == '30' else k) }}">{{ label }}</a>{% endfor %}
+  </nav>
+  <span class="v2-head-r">
+    {% if STAGING %}<form method="post" action="{{ url_for('admin_agency_demo') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn soft">{{ icon("pulse") }} Recargar datos de ejemplo</button></form>{% endif %}
+    <a class="btn accent" href="{{ url_for('admin_dists') }}">{{ icon("plus") }} Nuevo cliente</a>
+  </span>
+</div>
 
-  <div class="ag-kpis">
-    {{ ag.kpi("k-users", "users", clients|length, "Clientes", (n_accounts ~ " cuentas")) }}
-    {{ ag.kpi("k-views", "eye", v30|short, "Vistas en 30 días", (("+" if v30_ch >= 0 else "−") ~ (v30_ch|abs) ~ " % frente al mes anterior") if v30_ch is not none else "", (v30_ch >= 0) if v30_ch is not none else none) }}
-    {{ ag.kpi("k-sent", "film", n30|num, "Vídeos publicados", "en los últimos 30 días") }}
-    {{ ag.kpi("k-people", "phone", st.bookings|num, "Llamadas reservadas", (st.visits|num) ~ " visitas a la landing") }}
+<div class="v2-kpis">
+  {% for k in kpis %}
+  <div class="v2-card v2-kpi k-{{ k.key }}">
+    <div class="v2-kpi-top"><span class="v2-ico">{{ icon(k.icon) }}</span><span><b class="tnum">{% if k.money %}{{ "%.0f"|format(k.value) }} €{% else %}{{ k.value|int|short }}{% endif %}</b><small class="v2-kl">{{ k.label }}</small></span></div>
+    {% if k.change is not none %}<small class="v2-ch {{ 'up' if k.change >= 0 else 'down' }}">{{ "↑" if k.change >= 0 else "↓" }} {{ k.change|abs }} %<span> vs. {{ "semana" if period == "7" else "mes" }} anterior</span></small>{% elif k.note %}<small class="v2-ch muted">{{ k.note }}</small>{% else %}<small class="v2-ch muted">{{ "Desde el principio" if period == "todo" else "Sin datos del periodo anterior" }}</small>{% endif %}
+    {{ spark(k.spark, "s-" ~ k.key) }}
   </div>
+  {% endfor %}
+</div>
 
-  <section class="ag-card">
-    <div class="ag-h"><h2>Vistas de todos los clientes</h2><span class="ag-sub">Por día de publicación · últimos 30 días</span></div>
-    {% set mx = (daily|map(attribute="views")|max) or 1 %}
-    <div class="ag-bars">
-      {% for d in daily %}<div class="ag-bar" title="{{ d.views|num }} vistas"><i style="height:{{ (d.views / mx * 100)|round(1) }}%"></i><small>{{ d.label }}</small></div>{% endfor %}
+<div class="v2-row">
+  <section class="v2-card v2-chart" data-ov-charts>
+    <div class="v2-ch-head"><h3 class="sr-only" data-ov-title>Vistas de los clientes</h3>
+      <div class="an-tg ov-tg" role="tablist" aria-label="Qué gráfica ver">
+        {% for k, label in [("vm", "Vistas de los clientes"), ("cap", "Captación"), ("top", "Por cliente")] %}
+        <button type="button" role="tab" class="{{ 'on' if loop.first }}" data-ov-tab="{{ k }}" aria-selected="{{ 'true' if loop.first else 'false' }}">{{ label }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="ov-pane" data-ov-pane="vm">
+      <div class="v2-legend"><span><i style="background:#f08a24"></i>Vistas</span><span><i style="background:#8b6cf0"></i>Vídeos publicados</span></div>
+      {% set mv = (chart|map(attribute="views")|max) or 1 %}{% set mn = (chart|map(attribute="vids")|max) or 1 %}
+      <div class="v2-bars">{{ ylabels(mv) }}
+        <div class="v2-plot">{{ grid() }}
+          {% for r in chart %}<div class="v2-wk" style="--d:{{ loop.index0 * 30 }}ms" data-tip-t="{{ r.when }}" data-tip='{{ [["Vistas", r.views|int|short, "#f08a24"], ["Vídeos publicados", r.vids, "#8b6cf0"]]|tojson }}'><div class="v2-trio"><span class="ovb" style="height:{{ (r.views / mv * 100)|round(1) }}%;background:#f08a24"></span></div><small>{{ r.label }}</small></div>{% endfor %}
+          {% set vv = [] %}{% for r in chart %}{% set _ = vv.append(r.vids / mn * 0.92) %}{% endfor %}{{ line(vv, 1, "#8b6cf0") }}
+        </div>
+      </div>
+      <p class="ov-foot">{{ chart|map(attribute="views")|sum|int|short }} vistas en {{ chart|map(attribute="vids")|sum }} vídeos · por día de publicación</p>
+    </div>
+    <div class="ov-pane" data-ov-pane="cap" hidden>
+      <div class="v2-legend"><span><i style="background:#14b8a6"></i>Visitas a la landing</span><span><i style="background:#12b76a"></i>Llamadas reservadas</span></div>
+      {% set mv = (chart|map(attribute="visits")|max) or 1 %}{% set mb = (chart|map(attribute="books")|max) or 1 %}
+      <div class="v2-bars">{{ ylabels(mv) }}
+        <div class="v2-plot">{{ grid() }}
+          {% for r in chart %}<div class="v2-wk" data-tip-t="{{ r.when }}" data-tip='{{ [["Visitas", r.visits, "#14b8a6"], ["Reservas", r.books, "#12b76a"]]|tojson }}'><div class="v2-trio"><span class="ovb" style="height:{{ (r.visits / mv * 100)|round(1) }}%;background:#14b8a6"></span></div><small>{{ r.label }}</small></div>{% endfor %}
+          {% set bb = [] %}{% for r in chart %}{% set _ = bb.append(r.books / mb * 0.92) %}{% endfor %}{{ line(bb, 1, "#12b76a") }}
+        </div>
+      </div>
+      <p class="ov-foot">{{ visits|num }} visitas · {{ books }} reservas{% if visits %} · reserva el {{ ((books / visits * 100)|round(1)|string)|replace('.', ',') }} %{% endif %}</p>
+    </div>
+    <div class="ov-pane" data-ov-pane="top" hidden>
+      <div class="v2-legend"><span><i style="background:#f08a24"></i>Vistas en el periodo</span></div>
+      {% set mx = (top|map(attribute=1)|max) if top else 1 %}{% set tot = (top|map(attribute=1)|sum) or 1 %}
+      <div class="ov-top">
+        {% for p, v in top %}
+        <div class="ov-trow" data-tip-t="{{ p.artist }}" data-tip='{{ [["Vistas en el periodo", v|int|short, "#f08a24"], ["Parte del total", ((v / tot * 100)|round|int) ~ " %", "#9a9a9e"]]|tojson }}'><span class="ov-tname">{{ p.artist }}</span><span class="ov-ttrack"><i style="width:{{ ((v / (mx or 1)) * 100)|round(1) }}%;--d:{{ loop.index0 * 70 }}ms"></i></span><b class="tnum">{{ v|int|short }}</b></div>
+        {% else %}<p class="muted">Aún no hay clientes.</p>{% endfor %}
+      </div>
     </div>
   </section>
+  <section class="v2-card v2-act ag-alerts">
+    <div class="v2-ch-head"><h3>Avisos</h3>{% if alerts %}<a class="btn soft sm" href="{{ url_for('admin_ag_alerts') }}">Ver todo</a>{% endif %}</div>
+    <ul>
+      {% for lvl, t, sub, pid in alerts[:6] %}
+      <li><span class="v2-aico c-{{ 'red' if lvl == 'bad' else 'orange' }}">{{ icon("bell" if lvl == "bad" else "clock") }}</span><span><b><a href="{{ url_for('admin_dist', did=pid) }}">{{ t }}</a></b><small>{{ sub }}</small></span></li>
+      {% else %}<li><span class="v2-aico c-green">{{ icon("ok") }}</span><span><b>Todo en orden</b><small>Todas las cuentas publican y tienen vistas.</small></span></li>{% endfor %}
+    </ul>
+  </section>
+</div>
 
-  <div class="ag-two">
-    <section class="ag-card">
-      <div class="ag-h"><h2>Clientes</h2><a class="ag-more" href="{{ url_for('admin_dists') }}">Ver todos</a></div>
-      <table class="ag-t m-line">
-        <thead><tr><th>Cliente</th><th class="m-h">Redes</th><th class="r">Vistas 30 días</th><th class="m-h">Estado</th></tr></thead>
-        <tbody>
-        {% for c in clients[:6] %}
-        <tr>
-          <td class="m-t"><a class="ag-cl" href="{{ url_for('admin_dist', did=c.plan.id) }}">{{ ag.av(c.plan) }}<span><b>{{ c.plan.artist }}</b><small>{{ c.accs }} {{ "cuenta" if c.accs == 1 else "cuentas" }} · {{ c.n30 }} vídeos</small></span></a></td>
-          <td class="m-h">{{ ag.nets(c.nets) }}</td>
-          <td class="r m-v"><b class="tnum">{{ c.v30|short }}</b> {{ ag.ch(c.ch) }}</td>
-          <td class="m-h">{{ ag.pill(c.st) }}</td>
-        </tr>
-        {% else %}<tr><td colspan="4" class="ag-empty">Aún no hay clientes. Añádelos en «Clientes».</td></tr>{% endfor %}
-        </tbody>
-      </table>
-    </section>
-    <div class="ag-col">
-      <section class="ag-card">
-        <div class="ag-h"><h2>Avisos</h2>{% if alerts %}<a class="ag-more" href="{{ url_for('admin_ag_alerts') }}">Ver todos ({{ alerts|length }})</a>{% endif %}</div>
-        {% for lvl, t, sub, pid in alerts[:4] %}
-        <a class="ag-al" href="{{ url_for('admin_dist', did=pid) }}"><span class="ag-dot {{ lvl }}">!</span><span><b>{{ t }}</b><small>{{ sub }}</small></span></a>
-        {% else %}<p class="ag-empty">Todo en orden: todas las cuentas publican y tienen vistas.</p>{% endfor %}
-      </section>
-      <section class="ag-card">
-        <div class="ag-h"><h2>Captación · 30 días</h2><a class="ag-more" href="{{ url_for('admin_traffic') }}">Ver más</a></div>
-        <div class="ag-list">
-          <div><span>Visitas a la landing</span><b class="tnum">{{ st.visits|num }}</b></div>
-          <div><span>Llamadas reservadas</span><b class="tnum">{{ st.bookings|num }}</b></div>
-          <div><span>Clientes nuevos</span><b class="tnum">{{ won }}</b></div>
-          <div><span>Gastado en anuncios</span><b class="tnum ag-money">{{ "%.2f"|format(ad_spend)|replace(".", ",") }} €</b></div>
-        </div>
-      </section>
-    </div>
-  </div>
+<div class="v2-row">
+  <section class="v2-card v2-camps">
+    <div class="v2-ch-head"><h3>Clientes</h3><a class="btn soft sm" href="{{ url_for('admin_dists') }}">Ver todos</a></div>
+    {% set tot = (clients|map(attribute="v30")|sum) or 1 %}
+    {% for c in clients[:6] %}
+    <a class="v2-camp" href="{{ url_for('admin_dist', did=c.plan.id) }}">
+      <span class="v2-cov">{% if c.plan.cover_version %}<img src="{{ cover_src(c.plan, 160) }}" alt="" loading="lazy">{% else %}{{ ag.initials(c.plan) }}{% endif %}</span>
+      <span class="v2-cname"><b>{{ c.plan.artist }}</b><span class="v2-track"><i style="width:{{ (c.v30 / tot * 100)|round(1) }}%"></i></span></span>
+      <span class="v2-cpct tnum">{{ c.v30|short }}</span>
+    </a>
+    {% else %}<p class="muted">Aún no hay clientes. Créalos en «Clientes».</p>{% endfor %}
+  </section>
+  <section class="v2-card v2-team">
+    <div class="v2-ch-head"><h3>Captación</h3><a class="btn soft sm" href="{{ url_for('admin_traffic') }}">Ver tráfico</a></div>
+    {% for ico, col, label, val, sub in [("eye", "teal", "Visitas a la landing", visits|num, "en el periodo"), ("phone", "teal", "Llamadas reservadas", books, "en el periodo"), ("ok", "green", "Clientes nuevos", won, "reservas convertidas"), ("cash", "green", "Gastado en anuncios", ("%.0f"|format(spend)) ~ " €", "en total")] %}
+    <div class="v2-mem"><span class="v2-aico c-{{ col }}">{{ icon(ico) }}</span><span><b>{{ label }}</b><small>{{ sub }}</small></span><b class="tnum ag-val">{{ val }}</b></div>
+    {% endfor %}
+  </section>
 </div>
 {% endblock %}
