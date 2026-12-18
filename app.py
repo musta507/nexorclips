@@ -166,7 +166,7 @@ WHOP_USERNAME_RE = re.compile(r"^[A-Za-z0-9_.\-]{2,40}$")
 BASE_URL = os.environ.get("BASE_URL", "https://app.clipprofit.es" if PRODUCTION else "").strip().strip('"').rstrip("/")
 if BASE_URL and not BASE_URL.startswith("http"):
     BASE_URL = "https://" + BASE_URL
-if PRODUCTION and ".up.railway.app" in BASE_URL:      # una BASE_URL vieja con la dirección de Railway: manda el dominio propio
+if PRODUCTION and not STAGING and ".up.railway.app" in BASE_URL:      # una BASE_URL vieja con la dirección de Railway: manda el dominio propio
     BASE_URL = "https://app.clipprofit.es"
 IMG_FORMATS = ("JPEG", "PNG", "WEBP", "GIF")      # solo se abren estos formatos de imagen: los raros (TIFF, BMP, PDF…) son los que traen los fallos
 DEV_LOGIN_KEY = os.environ.get("DEV_LOGIN_KEY", "").strip()   # en la web de pruebas, clave para entrar sin Google

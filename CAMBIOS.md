@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 18 dic 2026, 12:20 · chat
+- Web de pruebas en marcha (proyecto aparte de Railway «splendid-healing», rama `panel-nuevo`, dirección `web-production-385c4047.up.railway.app`). Arreglos para que arranque: los procesos preparan una base de datos nueva de uno en uno (candado de Postgres al arrancar) y, con `STAGING=1`, una `BASE_URL` de Railway ya no se cambia por app.clipprofit.es (la mandaba a la web real).
+
 ### 18 dic 2026, 11:00 · chat
 - Web de pruebas (Mustapha: «modificarla para mí hasta tenerlo todo listo»): rama `panel-nuevo` para el panel nuevo de Felipe (gestión de clientes y captación), que NO se pasa a `main` hasta que Mustapha lo diga. Modo `STAGING=1` para una segunda web en Railway: quita al arrancar las claves de Apify, Whop, correo, Bunny, avisos y WhatsApp; entrar sin Google con `DEV_LOGIN=1` + `DEV_LOGIN_KEY` (12+ letras); no arranca sobre una base de datos con usuarios que no esté marcada como de pruebas (`staging_db_guard`); pastilla naranja «Web de pruebas» abajo a la izquierda. Maqueta del panel nuevo: artifact «ClipProfit Hispano · maqueta del panel».
 
