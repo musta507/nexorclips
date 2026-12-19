@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 19 dic 2026, 15:15 · chat
+- Cuentas de un plan con su nombre (Mustapha: «no se pone el nombre»; las páginas de Facebook salían como @1548603581666357; aprobó subirlo): nueva columna `CampaignAccount.display_name`, se rellena al conectar con API (nombre que da la red, también la foto), en `dist_api_import` y, para las ya conectadas, en la lectura de la noche. El plan y Cuentas enseñan el nombre en vez de «@número».
+
 ### 19 dic 2026, 15:05 · chat
 - Planes «Solo lo veo yo» (Mustapha: plan de prueba que no se vea en el panel de admin): casilla al crear un plan, solo para el técnico (`is_tech`); guarda `Campaign.private_to`. Ese plan no sale a nadie más: lista de Distribución, ficha (404), buscador, Cuentas/Informes/Resumen del panel de prueba (`dist_visible`, `dist_plans_q`) y conectar cuentas. En la tarjeta pone «Solo tú». La lectura nocturna lo lee igual.
 - Test: `test_private_plan_only_visible_to_its_creator`.
