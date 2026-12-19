@@ -5836,6 +5836,28 @@ def test_official_videos_since_pages_until_the_date(monkeypatch):
     assert len(out) == 3
 
 
+def test_removing_plan_account_deletes_its_videos(monkeypatch):
+    """19 dic: quitar una cuenta de un plan borra también sus vídeos y sus vistas; las de otras cuentas se quedan."""
+    admin = client_for("admin@test.com")
+    post(admin, "/admin/distribucion", client="Marca", accounts="tiktok @uno\ntiktok @dos")
+    with A.app.app_context():
+        camp = A.Campaign.query.filter_by(status=A.DIST_STATUS).one()
+        did = camp.id
+        uid = A.CampaignAccount.query.filter_by(campaign_id=did).first().user_id
+        for k, who in enumerate(("uno", "Uno", "dos")):
+            s_ = A.Submission(user_id=uid, campaign_id=did, url=f"https://www.tiktok.com/@{who}/video/{k}", platform="tiktok",
+                              video_key=f"tiktok:{k}", author=who, status="aprobado", views=100)
+            A.db.session.add(s_); A.db.session.flush()
+            A.db.session.add(A.ViewSnapshot(submission_id=s_.id, views=100))
+        A.db.session.commit()
+        aid = A.CampaignAccount.query.filter_by(campaign_id=did, handle="uno").one().id
+    post(admin, f"/admin/distribucion/{did}", act="quitar", aid=aid)
+    with A.app.app_context():
+        assert [s_.author for s_ in A.Submission.query.filter_by(campaign_id=did)] == ["dos"]
+        assert A.ViewSnapshot.query.count() == 1
+        assert A.CampaignAccount.query.filter_by(campaign_id=did).count() == 1
+
+
 def test_ads_daily_stats_import_and_campaign_page(monkeypatch):
     """Anuncios (panel de prueba): gasto por día, importar el archivo de Meta, cifras (CTR, coste por reserva,
     clientes, ROAS) y la página de cada campaña."""

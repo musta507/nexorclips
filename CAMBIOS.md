@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 19 dic 2026, 12:30 · chat
+- Quitar una cuenta de un plan de distribución borra también sus vídeos y sus vistas (Mustapha: «quiero que se quiten las visitas, hazlo en la web original también»): `admin_dist` acción `quitar` borra los `Submission` del plan con esa red y ese autor, con sus `ViewSnapshot` y `AudienceStat`; el aviso de confirmar lo dice («No se puede deshacer»). Panel de siempre y de prueba.
+- Test: `test_removing_plan_account_deletes_its_videos`.
+
 ### 19 dic 2026, 12:05 · chat
 - Al conectar con API una cuenta de un plan de distribución (Mustapha: «al conectar cada cuenta por api… sacar la información de los últimos 30 días»; aprobó subirlo: «sí, sube el cambio»), se traen en segundo plano todos sus vídeos de los últimos 30 días (`DIST_IMPORT_DAYS`) con sus cifras y la audiencia de la cuenta: `dist_api_import` (hilo `dist_import_start`) → `official.videos(..., since=)` → `_ingest(..., since_floor=)` → `save_audience`. Gratis (sin Apify). Fallos en Errores (tipo tarea).
 - `official.videos` acepta `since`: pide páginas (YouTube `pageToken`, TikTok `cursor`, Instagram y Facebook `paging.next`) hasta pasar la fecha, como mucho `SINCE_MAX` (300) vídeos. Sin `since` sigue igual (una página).

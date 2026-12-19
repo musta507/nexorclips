@@ -10,7 +10,7 @@
     <span class="cl-n tnum"><b>{{ r.clips }}</b><small>vídeos</small></span>
     <span class="cl-n tnum"><b>{{ r.views|short }}</b><small>vistas</small></span>
     <span class="cl-n tnum"><b>{{ r.best|short }}</b><small>mejor vídeo</small></span>
-    <form method="post" data-confirm="¿Quitar @{{ a.handle }} del plan?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="quitar"><input type="hidden" name="aid" value="{{ a.id }}"><button class="mc-btn" aria-label="Quitar cuenta" title="Quitar cuenta">{{ icon("trash") }}</button></form>
+    <form method="post" data-confirm="¿Quitar @{{ a.handle }} del plan? También se borran sus vídeos y sus vistas. No se puede deshacer."><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="quitar"><input type="hidden" name="aid" value="{{ a.id }}"><button class="mc-btn" aria-label="Quitar cuenta" title="Quitar cuenta">{{ icon("trash") }}</button></form>
   </div>
 {% endmacro %}
 <a class="back" href="{{ url_for('admin_dists') }}">← Distribución</a>

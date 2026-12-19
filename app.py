@@ -7430,8 +7430,17 @@ def admin_dist(did):
             acc = db.session.get(CampaignAccount, request.form.get("aid", type=int) or 0)
             if not acc or acc.campaign_id != did:
                 abort(404)
+            # 19 dic, Mustapha: al quitar una cuenta se quitan también sus vídeos y sus vistas del plan
+            sids = [x for (x,) in db.session.query(Submission.id).filter(
+                Submission.campaign_id == did, Submission.platform == acc.platform,
+                db.func.lower(Submission.author) == acc.handle.lower())]
+            if sids:
+                ViewSnapshot.query.filter(ViewSnapshot.submission_id.in_(sids)).delete(synchronize_session=False)
+                AudienceStat.query.filter(AudienceStat.submission_id.in_(sids)).delete(synchronize_session=False)
+                Submission.query.filter(Submission.id.in_(sids)).delete(synchronize_session=False)
+            audit("distribucion_cuenta_quitada", f"«{camp.song}» · {camp.artist} · @{acc.handle} · {len(sids)} vídeos")
             db.session.delete(acc)
-            flash(f"@{acc.handle} quitada del plan. Sus vídeos ya contados se quedan.", "ok")
+            flash(f"@{acc.handle} quitada del plan, con sus {len(sids)} {'vídeo' if len(sids) == 1 else 'vídeos'} y sus vistas.", "ok")
         elif act in ("aud_demo", "aud_demo_off"):
             if not is_tech():
                 abort(403)
