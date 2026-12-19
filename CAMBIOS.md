@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 19 dic 2026, 14:35 · chat
+- Conectar Facebook o Instagram con un perfil conecta TODAS sus páginas (o todos los Instagram profesionales unidos a ellas), no solo la primera (Mustapha: «que todas las páginas vinculadas a ese perfil se conecten»). `official.exchange_code` devuelve la primera y las demás en `extra`; `_ig_from_pages` devuelve la lista. `api_callback` guarda un permiso por cuenta (`_store_api_token`) y, en un plan de distribución, las añade todas y trae los 30 días de cada una. En Ajustes del clipper también verifica cada una. Panel de siempre y de prueba.
+- Test: `test_connecting_facebook_adds_every_page_of_the_profile`.
+
 ### 19 dic 2026, 13:40 · chat
 - App de Meta: el cliente (Facebook «Felipe Sanchez», axel.brito.3344) invitado como Evaluador a petición de Mustapha; invitación pendiente de aceptar en developers.facebook.com/requests. Anotado en CLAUDE.md.
 

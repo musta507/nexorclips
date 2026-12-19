@@ -157,14 +157,19 @@ def _fb_user_token(code, redirect_uri):
 
 
 def _ig_from_pages(user_token):
-    """La primera cuenta de Instagram unida a una página que administra la persona: (id de Instagram, permiso de la página)."""
+    """Todas las cuentas de Instagram unidas a páginas que administra la persona: [(id de Instagram, permiso de la página)].
+    19 dic, Mustapha: con un perfil se conectan todas sus cuentas, no solo la primera."""
     pages = _check(requests.get(f"{FB_GRAPH}/me/accounts", params={
         "fields": "id,name,access_token,instagram_business_account{id,username}", "limit": 100,
         "access_token": user_token}, timeout=TIMEOUT), "Facebook")
+    out, seen = [], set()
     for p in pages.get("data") or []:
         ig = p.get("instagram_business_account") or {}
-        if ig.get("id") and p.get("access_token"):
-            return ig["id"], p["access_token"]
+        if ig.get("id") and p.get("access_token") and ig["id"] not in seen:
+            seen.add(ig["id"])
+            out.append((ig["id"], p["access_token"]))
+    if out:
+        return out
     if not pages.get("data"):
         raise ApiError("Instagram: esta cuenta de Facebook no administra ninguna página. La cuenta de Instagram tiene que "
                        "estar unida a una página de Facebook que administres.")
@@ -190,10 +195,11 @@ def exchange_code(platform, code, redirect_uri):
         return {"access": d.get("access_token", ""), "refresh": d.get("refresh_token", ""), "expires_in": d.get("expires_in"),
                 "refresh_expires_in": d.get("refresh_expires_in"), "scope": d.get("scope", ""), "open_id": d.get("open_id", "")}
     if platform == "instagram" and ig_via_fb():
-        ig_id, page_token = _ig_from_pages(_fb_user_token(code, redirect_uri))
+        found = _ig_from_pages(_fb_user_token(code, redirect_uri))
         # el permiso de una página sacado de un permiso largo no caduca
-        return {"access": f"{IG_VIA_FB}{ig_id}:{page_token}", "refresh": "", "expires_in": 60 * 24 * 3600,
-                "scope": ",".join(IG_FB_SCOPES)}
+        one = [{"access": f"{IG_VIA_FB}{ig_id}:{page_token}", "refresh": "", "expires_in": 60 * 24 * 3600,
+                "scope": ",".join(IG_FB_SCOPES)} for ig_id, page_token in found]
+        return {**one[0], "extra": one[1:]}               # «extra»: las demás cuentas del mismo perfil
     if platform == "instagram":
         d = _check(requests.post("https://api.instagram.com/oauth/access_token", data={
             "client_id": INSTAGRAM_APP_ID, "client_secret": INSTAGRAM_APP_SECRET, "grant_type": "authorization_code",
@@ -206,13 +212,15 @@ def exchange_code(platform, code, redirect_uri):
         return {"access": long_.get("access_token", ""), "refresh": "", "expires_in": long_.get("expires_in"), "scope": ""}
     if platform == "facebook":
         pages = _check(requests.get(f"{FB_GRAPH}/me/accounts", params={
-            "fields": "id,name,access_token", "access_token": _fb_user_token(code, redirect_uri)}, timeout=TIMEOUT), "Facebook")
-        page = (pages.get("data") or [None])[0]
-        if not page or not page.get("access_token"):
+            "fields": "id,name,access_token", "limit": 100, "access_token": _fb_user_token(code, redirect_uri)},
+            timeout=TIMEOUT), "Facebook")
+        found = [p for p in pages.get("data") or [] if p.get("access_token")]
+        if not found:
             raise ApiError("Facebook: esta cuenta no tiene ninguna página (los perfiles personales no se pueden leer)")
-        # el token de una página sacado de un token largo no caduca: se guarda ese
-        return {"access": page["access_token"], "refresh": "", "expires_in": 60 * 24 * 3600, "scope": ",".join(SCOPES["facebook"]),
-                "page_id": page.get("id", "")}
+        # el token de una página sacado de un token largo no caduca: se guarda ese. Todas las páginas del perfil (19 dic)
+        one = [{"access": p["access_token"], "refresh": "", "expires_in": 60 * 24 * 3600, "scope": ",".join(SCOPES["facebook"]),
+                "page_id": p.get("id", "")} for p in found]
+        return {**one[0], "extra": one[1:]}
     raise ApiError("Red no soportada")
 
 

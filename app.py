@@ -8658,29 +8658,37 @@ def api_callback(platform):
     if not ext_id:
         flash("La red no nos ha dicho qué cuenta es. Inténtalo de nuevo.", "error")
         return redirect(back)
-    tok = ApiToken.query.filter_by(platform=platform, ext_id=ext_id).first()
-    if tok and tok.user_id != current_user.id:
+    tok = _store_api_token(platform, ext_id, handle, prof, tk)
+    if not tok:
         flash(f"La cuenta @{handle} ya está conectada por otro clipper. Si es tuya, escríbenos.", "error")
         return redirect(back)
-    if not tok:
-        tok = ApiToken(user_id=current_user.id, platform=platform, ext_id=ext_id)
-        db.session.add(tok)
-    tok.handle, tok.avatar_url = handle, (prof.get("avatar") or "")[:1000]
-    tok.access_enc, tok.status, tok.error = enc(tk["access"]), "ok", ""
-    if tk.get("refresh"):
-        tok.refresh_enc = enc(tk["refresh"])
-    tok.expires_at = datetime.utcnow() + timedelta(seconds=int(tk.get("expires_in") or 3600))
+    # 19 dic, Mustapha: con un perfil de Facebook se conectan TODAS sus páginas (o todos los Instagram unidos a ellas)
+    conns = [(tok, handle)]
+    for x in tk.get("extra") or []:
+        try:
+            px = official.profile(platform, x["access"])
+        except official.ApiError as e:
+            note_error(f"Fallo conectando otra cuenta de {official.LABELS[platform]}", detail=str(e)[:600], kind="aviso")
+            continue
+        xid, xh = str(px.get("id") or ""), viewcounter.clean_handle(px.get("handle") or "")
+        tx = _store_api_token(platform, xid, xh, px, x) if xid and xh else None
+        if tx and all(t_.id != tx.id for t_, _ in conns):
+            conns.append((tx, xh))
     added = ""
     camp = db.session.get(Campaign, st["cid"]) if st.get("cid") else None
-    if camp and camp.status == DIST_STATUS:          # plan de distribución (panel de prueba): la cuenta del cliente entra conectada
+    if camp and camp.status == DIST_STATUS:          # plan de distribución: las cuentas del cliente entran conectadas
         if not admin_can("admin_dist"):
             abort(403)
-        dist_add_accounts(camp, [(platform, handle)])
-        audit("cuenta_conectada", f"{official.LABELS[platform]} @{handle} · plan {camp.artist}")
+        dist_add_accounts(camp, [(platform, h_) for _, h_ in conns])
+        for _, h_ in conns:
+            audit("cuenta_conectada", f"{official.LABELS[platform]} @{h_} · plan {camp.artist}")
         db.session.commit()
         # 19 dic, Mustapha: al conectar, traer ya los vídeos de los últimos 30 días con sus cifras y la audiencia
-        dist_import_start(dist_api_import, camp.id, platform, handle, tok.id)
-        flash(f"{official.LABELS[platform]} conectado con la API: @{handle} añadida a {camp.artist}. "
+        for t_, h_ in conns:
+            dist_import_start(dist_api_import, camp.id, platform, h_, t_.id)
+        names = ", ".join(f"@{h_}" for _, h_ in conns)
+        flash(f"{official.LABELS[platform]} conectado con la API: {names} "
+              f"{'añadida' if len(conns) == 1 else f'añadidas ({len(conns)} cuentas)'} a {camp.artist}. "
               f"Estamos trayendo sus vídeos de los últimos {DIST_IMPORT_DAYS} días: recarga en un minuto.", "ok")
         return redirect(back)
     if camp:                                           # «Añadir cuenta → Conectar»: la cuenta entra en la campaña ya verificada
@@ -8697,20 +8705,42 @@ def api_callback(platform):
             db.session.flush()
             added = f" Cuenta @{handle} añadida y verificada: ya puedes publicar con ella."
     n = 0
+    mine_tok = {h_: t_ for t_, h_ in conns}
     for acc_ in CampaignAccount.query.filter_by(user_id=current_user.id, platform=platform).all():
-        if viewcounter.clean_handle(acc_.handle) == handle:          # la cuenta es suya: verificada sin código en la bio
+        t_ = mine_tok.get(viewcounter.clean_handle(acc_.handle))
+        if t_:                                                       # la cuenta es suya: verificada sin código en la bio
             acc_.bio_verified, acc_.bio_status = True, "Verificada (conectada)"
-            if tok.avatar_url:
-                acc_.avatar_url = tok.avatar_url
+            if t_.avatar_url:
+                acc_.avatar_url = t_.avatar_url
             if acc_.status == "pendiente":
                 acc_.status, acc_.decided_at = "aceptada", datetime.utcnow()
                 n += 1
-    audit("cuenta_conectada", f"{official.LABELS[platform]} @{handle}")
+    for _, h_ in conns:
+        audit("cuenta_conectada", f"{official.LABELS[platform]} @{h_}")
+    if len(conns) > 1:
+        handle = ", @".join(h_ for _, h_ in conns)
     db.session.commit()
     flash(f"{official.LABELS[platform]} conectado: @{handle}." + (added or (" Cuenta verificada en tu campaña." if n else "")), "ok")
     if not st.get("next"):                 # conectada desde Ajustes: vuelve ahí con «Ver tus vídeos» de esa cuenta ya abierto
         return redirect(url_for("account", abrir=tok.id, _anchor="redes"))
     return redirect(back)
+
+
+def _store_api_token(platform, ext_id, handle, prof, tk):
+    """Guarda (cifrado) el permiso de una cuenta conectada. None si esa cuenta ya la conectó otra persona."""
+    tok = ApiToken.query.filter_by(platform=platform, ext_id=ext_id).first()
+    if tok and tok.user_id != current_user.id:
+        return None
+    if not tok:
+        tok = ApiToken(user_id=current_user.id, platform=platform, ext_id=ext_id)
+        db.session.add(tok)
+    tok.handle, tok.avatar_url = handle, (prof.get("avatar") or "")[:1000]
+    tok.access_enc, tok.status, tok.error = enc(tk["access"]), "ok", ""
+    if tk.get("refresh"):
+        tok.refresh_enc = enc(tk["refresh"])
+    tok.expires_at = datetime.utcnow() + timedelta(seconds=int(tk.get("expires_in") or 3600))
+    db.session.flush()
+    return tok
 
 
 @app.route("/cuenta/red/<int:tid>/videos")

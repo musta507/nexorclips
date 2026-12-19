@@ -5876,6 +5876,52 @@ def test_purge_dist_orphans_keeps_videos_of_current_accounts():
         assert A.ViewSnapshot.query.count() == 2
 
 
+def test_connecting_facebook_adds_every_page_of_the_profile(monkeypatch):
+    """19 dic: con un perfil de Facebook se conectan todas sus páginas (y en Instagram, todas las cuentas unidas)."""
+    import official
+
+    class R:
+        def __init__(self, d): self.d, self.status_code, self.text = d, 200, ""
+        def json(self): return self.d
+
+    def fake_get(url, params=None, timeout=None):
+        if url.endswith("/oauth/access_token"):
+            return R({"access_token": "U"})
+        if url.endswith("/me/accounts"):
+            return R({"data": [{"id": "p1", "access_token": "PG1", "instagram_business_account": {"id": "i1"}},
+                               {"id": "p2", "access_token": "PG2", "instagram_business_account": {"id": "i2"}},
+                               {"id": "p3", "access_token": "PG3"}]})
+        return R({})
+    monkeypatch.setattr(official.requests, "get", fake_get)
+    monkeypatch.setattr(official, "FACEBOOK_APP_ID", "id"); monkeypatch.setattr(official, "FACEBOOK_APP_SECRET", "s")
+    tk = official.exchange_code("facebook", "c", "https://w/v")
+    assert tk["access"] == "PG1" and [x["access"] for x in tk["extra"]] == ["PG2", "PG3"]
+    ig = official.exchange_code("instagram", "c", "https://w/v")
+    assert ig["access"] == "fbig:i1:PG1" and [x["access"] for x in ig["extra"]] == ["fbig:i2:PG2"]
+    # en un plan: las tres páginas entran como cuentas del plan, cada una con su permiso
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    admin = client_for("admin@test.com")
+    post(admin, "/admin/distribucion", client="Marca", accounts="")
+    with A.app.app_context():
+        did = A.Campaign.query.filter_by(status=A.DIST_STATUS).one().id
+        A.set_setting("api_mode", "on"); A.db.session.commit()
+    monkeypatch.setattr(A, "api_ready", lambda p: True)
+    admin.get(f"/conectar/facebook?cid={did}&next=/admin/distribucion/{did}")
+    with admin.session_transaction() as s_:
+        state = s_["api_state"]["s"]
+    monkeypatch.setattr(A.official, "exchange_code", lambda p, c, ru: tk)
+    names = {"PG1": "pagina.uno", "PG2": "pagina.dos", "PG3": "pagina.tres"}
+    monkeypatch.setattr(A.official, "profile", lambda p, t: {"id": t, "handle": names[t]})
+    started = []
+    monkeypatch.setattr(A, "dist_import_start", lambda fn, *a: started.append(a))
+    r = admin.get(f"/conectar/facebook/vuelta?code=c&state={state}")
+    assert r.headers["Location"].endswith(f"/admin/distribucion/{did}")
+    with A.app.app_context():
+        assert {a.handle for a in A.CampaignAccount.query.filter_by(campaign_id=did)} == set(names.values())
+        assert A.ApiToken.query.filter_by(platform="facebook").count() == 3
+    assert len(started) == 3
+
+
 def test_ads_daily_stats_import_and_campaign_page(monkeypatch):
     """Anuncios (panel de prueba): gasto por día, importar el archivo de Meta, cifras (CTR, coste por reserva,
     clientes, ROAS) y la página de cada campaña."""
