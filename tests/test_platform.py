@@ -5746,9 +5746,9 @@ def test_plan_account_connected_with_api(monkeypatch):
     with A.app.app_context():
         assert {a.handle for a in A.CampaignAccount.query.filter_by(campaign_id=did)} == {"uno", "dos"}
         assert A.ApiToken.query.filter_by(handle="dos").count() == 1
-    # con el panel de siempre, el plan no ofrece la opción con API
+    # 19 dic: con el panel de siempre, el plan también ofrece la opción con API
     admin.get("/admin/panel-prueba?salir=1")
-    assert "data-api=" not in admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
+    assert "data-api=" in admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
 
 
 def test_new_plan_with_api_networks_connects_after_creating(monkeypatch):
@@ -5766,9 +5766,33 @@ def test_new_plan_with_api_networks_connects_after_creating(monkeypatch):
     assert "/conectar/instagram" in loc and f"cid={did}" in loc and "conectar%3Dyoutube" in loc
     page = admin.get(f"/admin/distribucion/{did}?conectar=youtube").get_data(as_text=True)
     assert "Falta conectar con la API" in page and "/conectar/youtube" in page
-    admin.get("/admin/panel-prueba?salir=1")                 # con el panel de siempre se ignora
+    admin.get("/admin/panel-prueba?salir=1")                 # 19 dic: también con el panel de siempre
+    assert 'data-api="nuevo"' in admin.get("/admin/distribucion").get_data(as_text=True)
+    assert "/conectar/__RED__" in admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
     r = admin.post("/admin/distribucion", data={"_csrf": "t", "client": "Otra", "accounts": "tiktok @dos", "api_nets": "instagram"})
-    assert "/conectar/" not in r.headers["Location"]
+    assert "/conectar/instagram" in r.headers["Location"]
+
+
+def test_accounts_page_adds_normal_and_api_accounts(monkeypatch):
+    """Panel de prueba → Cuentas: «Añadir cuenta» a un cliente, normales (@) y «con API» (lleva a conectar)."""
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    admin = client_for("admin@test.com")
+    admin.get("/admin/panel-prueba")
+    admin.post("/admin/distribucion", data={"_csrf": "t", "client": "Marca", "accounts": ""})
+    with A.app.app_context():
+        did = A.Campaign.query.filter_by(status=A.DIST_STATUS).one().id
+    page = admin.get("/admin/cuentas").get_data(as_text=True)
+    assert 'id="anadir"' in page and 'data-api="nuevo"' in page and "Marca" in page
+    r = admin.post("/admin/cuentas", data={"_csrf": "t", "did": did, "accounts": "tiktok @uno", "api_nets": ""})
+    assert r.headers["Location"].endswith("/admin/cuentas")
+    r = admin.post("/admin/cuentas", data={"_csrf": "t", "did": did, "accounts": "", "api_nets": "instagram,facebook"})
+    loc = r.headers["Location"]
+    assert "/conectar/instagram" in loc and f"cid={did}" in loc and "conectar%3Dfacebook" in loc
+    with A.app.app_context():
+        assert [a.handle for a in A.CampaignAccount.query.filter_by(campaign_id=did)] == ["uno"]
+    assert admin.post("/admin/cuentas", data={"_csrf": "t", "did": 999, "accounts": "tiktok @x"}).status_code == 302
+    admin.get("/admin/panel-prueba?salir=1")
+    assert admin.post("/admin/cuentas", data={"_csrf": "t", "did": did, "accounts": "tiktok @dos"}).status_code == 404
 
 
 def test_ads_daily_stats_import_and_campaign_page(monkeypatch):

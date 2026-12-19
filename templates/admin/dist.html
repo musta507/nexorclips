@@ -45,7 +45,7 @@
   <div class="ov-h ds-acc-h"><h3>Top</h3><button type="button" class="btn soft sm ds-plus" data-add-acc aria-label="Añadir cuentas" title="Añadir cuentas" aria-expanded="false">{{ icon("plus") }}</button></div>
   <div class="ds-addform" hidden>
     <form method="post" class="form-stack"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="cuentas">
-      <div class="rows-in" data-rows="acc"{% if panel_nuevo() %} data-api="{{ url_for('api_connect', platform='__RED__', cid=camp.id, next=url_for('admin_dist', did=camp.id)) }}"{% endif %}><textarea name="accounts" rows="3" placeholder="tiktok @cuenta&#10;instagram @otra&#10;facebook @pagina" aria-label="Cuentas"></textarea></div><button class="btn sm" style="align-self:flex-start">Añadir</button></form>
+      <div class="rows-in" data-rows="acc" data-api="{{ url_for('api_connect', platform='__RED__', cid=camp.id, next=url_for('admin_dist', did=camp.id)) }}"><textarea name="accounts" rows="3" placeholder="tiktok @cuenta&#10;instagram @otra&#10;facebook @pagina" aria-label="Cuentas"></textarea></div><button class="btn sm" style="align-self:flex-start">Añadir</button></form>
   </div>
   <div class="ds-top-list">{% for r in sm.top %}{{ acc_row(r) }}{% else %}<p class="small muted">Aún no hay cuentas. Añádelas con el +.</p>{% endfor %}</div>
   {% if sm.accounts|length > sm.top|length %}

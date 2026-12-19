@@ -2197,7 +2197,7 @@ function listas() {
             var api = sel.value.indexOf(":api") > -1, k = sel.value.split(":")[0];
             at.hidden = api; con.hidden = !api;
             var nom = (REDES.filter(function (x) { return x[0] === k; })[0] || ["", ""])[1];
-            if (nuevo) con.textContent = "Se conecta al crear el cliente";
+            if (nuevo) con.textContent = box.getAttribute("data-api-later") || "Se conecta al crear el cliente";
             else { con.href = apiUrl.replace("__RED__", k); con.textContent = "Conectar " + nom; }
           };
           sel.addEventListener("change", function () { modo(); guardar(); });

@@ -7358,9 +7358,9 @@ def admin_dists():
         n = dist_add_accounts(camp, pairs)
         audit("distribucion_creada", f"«{name}» · {client} · {n} cuentas")
         db.session.commit()
-        # Redes elegidas «con API» (panel de prueba): se conectan una tras otra justo después de crear el plan
-        nets = [x for x in dict.fromkeys((request.form.get("api_nets") or "").split(",")) if x in official.SCOPES] \
-            if panel_nuevo() else []
+        # Redes elegidas «con API»: se conectan una tras otra justo después de crear el plan
+        # Redes «con API»: también en el panel de siempre (19 dic, Mustapha: «en el panel de admin agregar por api»)
+        nets = [x for x in dict.fromkeys((request.form.get("api_nets") or "").split(",")) if x in official.SCOPES]
         if nets:
             flash(f"Cliente creado. Ahora conecta {official.LABELS[nets[0]]}.", "ok")
             rest = url_for("admin_dist", did=camp.id, conectar=",".join(nets[1:]) or None)
@@ -7715,15 +7715,35 @@ def agency_home_data(period="30"):
             "won": won, "spend": spend, "pvis": pvis}
 
 
-@app.route("/admin/cuentas")
+@app.route("/admin/cuentas", methods=["GET", "POST"])
 @admin_required
 @test_panel_only
 def admin_ag_accounts():
+    if request.method == "POST":
+        # 19 dic, Mustapha: añadir cuentas desde «Cuentas» a un cliente, normales (se escribe el @) o «con API»
+        camp = db.session.get(Campaign, request.form.get("did", type=int) or 0)
+        if not camp or camp.status != DIST_STATUS:
+            flash("Elige el cliente.", "error")
+            return redirect(url_for("admin_ag_accounts"))
+        n = dist_add_accounts(camp, parse_dist_accounts(request.form.get("accounts", "")))
+        if n:
+            audit("distribucion_cuentas", f"«{camp.song}» · {camp.artist} · {n} cuentas")
+        db.session.commit()
+        nets = [x for x in dict.fromkeys((request.form.get("api_nets") or "").split(",")) if x in official.SCOPES]
+        if nets:
+            if n:
+                flash(f"{n} {'cuenta añadida' if n == 1 else 'cuentas añadidas'}. Ahora conecta {official.LABELS[nets[0]]}.", "ok")
+            rest = url_for("admin_dist", did=camp.id, conectar=",".join(nets[1:]) or None)
+            return redirect(url_for("api_connect", platform=nets[0], cid=camp.id, next=rest))
+        flash(f"{n} {'cuenta añadida' if n == 1 else 'cuentas añadidas'} a {camp.artist}." if n
+              else "No había cuentas nuevas (revisa lo que has escrito).", "ok" if n else "error")
+        return redirect(url_for("admin_ag_accounts"))
     red = request.args.get("red", "")
     rows = ag_account_rows()
     if red in DIST_PLATFORMS:
         rows = [r for r in rows if r["a"].platform == red]
-    return render_template("admin/ag_accounts.html", rows=rows, red=red, nets=AG_NET)
+    plans = Campaign.query.filter_by(status=DIST_STATUS).order_by(Campaign.artist).all()
+    return render_template("admin/ag_accounts.html", rows=rows, red=red, nets=AG_NET, plans=plans)
 
 
 @app.route("/admin/avisos-clientes")

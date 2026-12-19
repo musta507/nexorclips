@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 19 dic 2026, 10:50 · chat
+- Cuentas «con API» también en el panel de siempre (Mustapha lo pidió y aprobó subirlo: «en el panel de admin agregar por api», «sí, súbelo»): en Distribución, al crear un plan y con el «+» de la tarjeta «Top», cada red sale dos veces («TikTok» y «TikTok · con API»…). Quitada la condición `panel_nuevo()` en `dist.html`, `dists.html` y `admin_dists`.
+- Panel de prueba → Cuentas: «Añadir cuenta» abre un recuadro (elegir cliente + cuentas normales o «con API»; POST a `admin_ag_accounts`, que añade las normales y lleva a conectar la primera red con API).
+- Tests: `test_accounts_page_adds_normal_and_api_accounts` y actualizados los dos de «con API».
+
 ### 19 dic 2026, 09:45 · chat
 - Meta Ads: probada la conexión con la cuenta de Mustapha (funciona; su cuenta publicitaria no tiene campañas) y desconectada después, porque no es la del cliente. Apuntado en `CLAUDE.md` → Pendiente: usar un usuario del sistema de Meta con permiso que no caduca (`META_ADS_TOKEN`) con la cuenta publicitaria del cliente.
 

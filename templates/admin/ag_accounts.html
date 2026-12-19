@@ -4,7 +4,20 @@
 {% from "_icons.html" import icon %}
 {% block title %}Cuentas · Admin{% endblock %}
 {% block content %}
-{% call ui.head("Cuentas") %}<a class="btn" href="{{ url_for('admin_dists') }}">{{ icon("plus") }} Añadir cuenta</a>{% endcall %}
+{% call ui.head("Cuentas") %}<a class="btn" href="#anadir" data-open-details="anadir">{{ icon("plus") }} Añadir cuenta</a>{% endcall %}
+<details class="card tight mods-add" id="anadir"{% if not rows %} open{% endif %}>
+  <summary class="mods-add-sum">{{ icon("plus") }} <b>Añadir cuentas a un cliente</b></summary>
+  {% if plans %}
+  <form method="post" class="form-stack" style="margin-top:14px">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="field"><label for="acc-did">Cliente</label><select id="acc-did" name="did" required>{% for p in plans %}<option value="{{ p.id }}">{{ p.artist }}{% if p.song and p.song != "Plan de distribución" %} · {{ p.song }}{% endif %}</option>{% endfor %}</select></div>
+    <div class="field"><label>Cuentas</label>
+      <div class="rows-in" data-rows="acc" data-api="nuevo" data-api-later="Se conecta al pulsar «Añadir»"><input type="hidden" name="api_nets" value=""><textarea name="accounts" rows="3" aria-label="Cuentas" placeholder="tiktok @cuenta&#10;instagram @otra"></textarea></div>
+      <span class="hint">Elige «con API» para conectar la cuenta con la red: entra verificada y trae estadísticas y audiencia.</span></div>
+    <button class="btn accent" style="align-self:flex-start">Añadir</button>
+  </form>
+  {% else %}<p class="small muted" style="margin-top:10px">Aún no hay clientes. <a href="{{ url_for('admin_dists') }}">Crea el primero</a>.</p>{% endif %}
+</details>
 <nav class="seg" aria-label="Filtrar por red" data-row-filter="#acc-rows" data-param="red">
   {% for k, label in [("", "Todas")] + nets|dictsort %}
   <a href="{{ url_for('admin_ag_accounts', red=k or None) }}" class="{% if red == k %}on{% endif %}" data-tab data-f="{{ k }}"{% if red == k %} aria-current="true"{% endif %}>{{ label }}</a>
