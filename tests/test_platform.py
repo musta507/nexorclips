@@ -5699,3 +5699,24 @@ def test_instagram_account_info_and_gender_through_facebook(monkeypatch):
     info = official.account_info("instagram", "fbig:1784:PG")
     assert info["handle"] == "marca" and info["followers"] == 120 and info["link"].endswith("/marca/")
     assert official._ig_audience("fbig:1784:PG")["gender"] == {"female": 70.0, "male": 30.0}
+
+
+def test_normal_admin_can_never_reach_the_test_panel(monkeypatch):
+    """Un admin que no es el técnico no puede abrir el panel de prueba ni sus pantallas, ni con el enlace ni con el ajuste
+    puesto a mano; y el técnico tampoco las ve mientras tiene el panel de siempre."""
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    felipe = client_for("felipe@test.com")
+    with A.app.app_context():
+        u = A.User.query.filter_by(email="felipe@test.com").first()
+        u.is_admin = True; A.db.session.commit()
+        A.set_setting(f"panel_prueba:{u.id}", "1")              # aunque alguien lo encendiera por error
+    assert felipe.get("/admin/panel-prueba").status_code == 404
+    page = felipe.get("/admin").get_data(as_text=True)
+    assert "Captación" not in page and "Panel de prueba" not in page
+    for path in ("/admin/cuentas", "/admin/avisos-clientes", "/admin/informes", "/admin/anuncios"):
+        assert felipe.get(path).status_code in (403, 404), path
+    tech = client_for("admin@test.com")
+    for path in ("/admin/cuentas", "/admin/informes"):
+        assert tech.get(path).status_code == 404               # con el panel de siempre, tampoco existen
+    tech.get("/admin/panel-prueba")
+    assert tech.get("/admin/cuentas").status_code == 200

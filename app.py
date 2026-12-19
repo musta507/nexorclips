@@ -7454,6 +7454,17 @@ def ag_alert_count():
     return ttl_cache("ag_alerts_n", 120, lambda: sum(1 for a in ag_alerts() if a[0] == "bad")) if panel_nuevo() else 0
 
 
+def test_panel_only(f):
+    """Pantallas que solo existen en el panel de prueba: para cualquier otro (admins de siempre, mods y el técnico con el
+    panel de siempre puesto) no existen, ni con el enlace (19 dic, Mustapha: «imposible meterse ni por error»)."""
+    @wraps(f)
+    def inner(*a, **k):
+        if not panel_nuevo():
+            abort(404)
+        return f(*a, **k)
+    return inner
+
+
 @app.route("/admin/panel-prueba")
 @login_required
 def admin_panel_test():
@@ -7680,6 +7691,7 @@ def agency_home_data(period="30"):
 
 @app.route("/admin/cuentas")
 @admin_required
+@test_panel_only
 def admin_ag_accounts():
     red = request.args.get("red", "")
     rows = ag_account_rows()
@@ -7690,12 +7702,14 @@ def admin_ag_accounts():
 
 @app.route("/admin/avisos-clientes")
 @admin_required
+@test_panel_only
 def admin_ag_alerts():
     return render_template("admin/ag_alerts.html", alerts=ag_alerts())
 
 
 @app.route("/admin/informes")
 @admin_required
+@test_panel_only
 def admin_ag_reports():
     plans = Campaign.query.filter_by(status=DIST_STATUS).order_by(Campaign.artist).all()
     changed = False
@@ -7712,6 +7726,7 @@ def admin_ag_reports():
 
 @app.route("/admin/anuncios", methods=["GET", "POST"])
 @admin_required
+@test_panel_only
 def admin_ag_ads():
     if request.method == "POST":
         act = request.form.get("act", "")
