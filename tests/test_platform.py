@@ -5922,6 +5922,30 @@ def test_connecting_facebook_adds_every_page_of_the_profile(monkeypatch):
     assert len(started) == 3
 
 
+def test_private_plan_only_visible_to_its_creator(monkeypatch):
+    """19 dic: «Solo lo veo yo»: el plan no sale ni se abre para otro admin (lista, ficha, buscador, conectar)."""
+    monkeypatch.setattr(A, "TECH_EMAILS", {"tech@test.com"})
+    monkeypatch.setattr(A, "ADMIN_EMAILS", A.ADMIN_EMAILS | {"tech@test.com", "felipe@test.com"})
+    tech = client_for("tech@test.com")
+    other = client_for("felipe@test.com")
+    post(tech, "/admin/distribucion", client="Pruebas Secretas", accounts="tiktok @uno", privado="1")
+    post(tech, "/admin/distribucion", client="Cliente Normal", accounts="tiktok @dos")
+    with A.app.app_context():
+        priv = A.Campaign.query.filter_by(artist="Pruebas Secretas").one()
+        assert priv.private_to and A.Campaign.query.filter_by(artist="Cliente Normal").one().private_to is None
+        pid = priv.id
+    assert "Pruebas Secretas" in tech.get("/admin/distribucion").get_data(as_text=True)
+    page = other.get("/admin/distribucion").get_data(as_text=True)
+    assert "Pruebas Secretas" not in page and "Cliente Normal" in page
+    assert other.get(f"/admin/distribucion/{pid}").status_code == 404
+    assert tech.get(f"/admin/distribucion/{pid}").status_code == 200
+    assert "Pruebas Secretas" not in other.get("/admin/buscar?q=secretas").get_data(as_text=True)
+    # un admin que no es técnico no puede crear planes privados
+    post(other, "/admin/distribucion", client="Otro", accounts="", privado="1")
+    with A.app.app_context():
+        assert A.Campaign.query.filter_by(artist="Otro").one().private_to is None
+
+
 def test_ads_daily_stats_import_and_campaign_page(monkeypatch):
     """Anuncios (panel de prueba): gasto por día, importar el archivo de Meta, cifras (CTR, coste por reserva,
     clientes, ROAS) y la página de cada campaña."""

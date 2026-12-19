@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 19 dic 2026, 15:05 · chat
+- Planes «Solo lo veo yo» (Mustapha: plan de prueba que no se vea en el panel de admin): casilla al crear un plan, solo para el técnico (`is_tech`); guarda `Campaign.private_to`. Ese plan no sale a nadie más: lista de Distribución, ficha (404), buscador, Cuentas/Informes/Resumen del panel de prueba (`dist_visible`, `dist_plans_q`) y conectar cuentas. En la tarjeta pone «Solo tú». La lectura nocturna lo lee igual.
+- Test: `test_private_plan_only_visible_to_its_creator`.
+
 ### 19 dic 2026, 14:35 · chat
 - Conectar Facebook o Instagram con un perfil conecta TODAS sus páginas (o todos los Instagram profesionales unidos a ellas), no solo la primera (Mustapha: «que todas las páginas vinculadas a ese perfil se conecten»). `official.exchange_code` devuelve la primera y las demás en `extra`; `_ig_from_pages` devuelve la lista. `api_callback` guarda un permiso por cuenta (`_store_api_token`) y, en un plan de distribución, las añade todas y trae los 30 días de cada una. En Ajustes del clipper también verifica cada una. Panel de siempre y de prueba.
 - Test: `test_connecting_facebook_adds_every_page_of_the_profile`.

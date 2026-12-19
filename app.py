@@ -343,6 +343,7 @@ class Campaign(db.Model):
     cover_version = db.Column(db.Integer, default=0)       # 0 = sin imagen subida
     cover_tint = db.Column(db.String(200), default="")     # color de la tarjeta destacada, sacado de la portada
     backfill_days = db.Column(db.Integer, default=0)       # plan de distribución: cuenta también los vídeos de N días antes de añadir la cuenta
+    private_to = db.Column(db.Integer, nullable=True)      # plan «solo lo veo yo» (19 dic): id del único usuario que lo ve
     cover_lqip = db.Column(db.Text, default="")            # versión diminuta de la portada (se ve mientras carga la buena)
     cover_meta_v = db.Column(db.Integer, default=0)        # de qué versión de la portada son el color y la miniatura
     sound_url = db.Column(db.String(500), default="")
@@ -7227,6 +7228,16 @@ def parse_dist_accounts(text_):
     return out[:40]
 
 
+def dist_visible(q):
+    """Planes de distribución que puede ver quien mira: los normales y los suyos «solo para mí» (19 dic, Mustapha)."""
+    uid = current_user.id if getattr(current_user, "is_authenticated", False) else 0
+    return q.filter(db.or_(Campaign.private_to.is_(None), Campaign.private_to == uid))
+
+
+def dist_plans_q():
+    return dist_visible(Campaign.query.filter_by(status=DIST_STATUS))
+
+
 DIST_IMPORT_DAYS = 30      # al conectar una cuenta de un plan con API se traen sus vídeos de estos días (los de la gráfica)
 
 
@@ -7421,7 +7432,8 @@ def admin_dists():
         back = request.form.get("backfill", type=int) or 0
         camp = Campaign(song=name, artist=client, status=DIST_STATUS, budget=0, rate=0, kind="clipping",
                         platforms=",".join(DIST_PLATFORMS), report_token=secrets.token_urlsafe(18),
-                        backfill_days=back if back in DIST_BACKFILL else 0)
+                        backfill_days=back if back in DIST_BACKFILL else 0,
+                        private_to=current_user.id if (request.form.get("privado") and is_tech()) else None)
         db.session.add(camp)
         db.session.flush()
         n = dist_add_accounts(camp, pairs)
@@ -7436,7 +7448,7 @@ def admin_dists():
             return redirect(url_for("api_connect", platform=nets[0], cid=camp.id, next=rest))
         flash(f"Plan creado con {n} {'cuenta' if n == 1 else 'cuentas'}. Sus vídeos se leerán solos en la próxima lectura diaria.", "ok")
         return redirect(url_for("admin_dist", did=camp.id))
-    plans = (Campaign.query.filter_by(status=DIST_STATUS).options(selectinload(Campaign.submissions))
+    plans = (dist_plans_q().options(selectinload(Campaign.submissions))
              .order_by(Campaign.created_at.desc()).all())
     return render_template("admin/dists.html", plans=[(p, dist_summary(p)) for p in plans], backfills=DIST_BACKFILL)
 
@@ -7445,7 +7457,7 @@ def admin_dists():
 @admin_required
 def admin_dist(did):
     camp = db.session.get(Campaign, did)
-    if not camp or camp.status != DIST_STATUS:
+    if not camp or camp.status != DIST_STATUS or (camp.private_to and camp.private_to != current_user.id):
         abort(404)
     if request.method == "POST":
         act = request.form.get("act", "")
@@ -7591,7 +7603,7 @@ def _pct_change(now, before):
 
 def ag_account_rows(plans=None):
     """Una fila por cuenta de cliente: vistas de los últimos 30 días, último vídeo y estado (al día, sin publicar, sin vistas)."""
-    plans = plans if plans is not None else Campaign.query.filter_by(status=DIST_STATUS).all()
+    plans = plans if plans is not None else dist_plans_q().all()
     by_id = {p.id: p for p in plans}
     if not by_id:
         return []
@@ -7664,7 +7676,7 @@ def ag_client_rows(rows):
         if r["a"].platform not in c["nets"]:
             c["nets"].append(r["a"].platform)
         c[r["st"][0]] = c.get(r["st"][0], 0) + 1
-    for p in Campaign.query.filter_by(status=DIST_STATUS).all():
+    for p in dist_plans_q().all():
         by.setdefault(p.id, {"plan": p, "nets": [], "accs": 0, "v30": 0, "p30": 0, "n30": 0, "bad": 0, "warn": 0})
     out = []
     for c in by.values():
@@ -7682,7 +7694,8 @@ def ag_daily_views(days=30):
     vals = {start + timedelta(days=i): 0 for i in range(days)}
     q = (db.session.query(Submission.posted_at, Submission.created_at, Submission.views)
          .join(Campaign, Campaign.id == Submission.campaign_id)
-         .filter(Campaign.status == DIST_STATUS, db.func.coalesce(Submission.posted_at, Submission.created_at) >= datetime.combine(start, datetime.min.time())))
+         .filter(Campaign.status == DIST_STATUS, db.or_(Campaign.private_to.is_(None), Campaign.private_to == current_user.id),
+                 db.func.coalesce(Submission.posted_at, Submission.created_at) >= datetime.combine(start, datetime.min.time())))
     for posted, created, views in q:
         d = (posted or created).date()
         if d in vals:
@@ -7800,7 +7813,7 @@ def admin_ag_accounts():
     if request.method == "POST":
         # 19 dic, Mustapha: añadir cuentas desde «Cuentas» a un cliente, normales (se escribe el @) o «con API»
         camp = db.session.get(Campaign, request.form.get("did", type=int) or 0)
-        if not camp or camp.status != DIST_STATUS:
+        if not camp or camp.status != DIST_STATUS or (camp.private_to and camp.private_to != current_user.id):
             flash("Elige el cliente.", "error")
             return redirect(url_for("admin_ag_accounts"))
         n = dist_add_accounts(camp, parse_dist_accounts(request.form.get("accounts", "")))
@@ -7820,7 +7833,7 @@ def admin_ag_accounts():
     rows = ag_account_rows()
     if red in DIST_PLATFORMS:
         rows = [r for r in rows if r["a"].platform == red]
-    plans = Campaign.query.filter_by(status=DIST_STATUS).order_by(Campaign.artist).all()
+    plans = dist_plans_q().order_by(Campaign.artist).all()
     return render_template("admin/ag_accounts.html", rows=rows, red=red, nets=AG_NET, plans=plans)
 
 
@@ -7835,7 +7848,7 @@ def admin_ag_alerts():
 @admin_required
 @test_panel_only
 def admin_ag_reports():
-    plans = Campaign.query.filter_by(status=DIST_STATUS).order_by(Campaign.artist).all()
+    plans = dist_plans_q().order_by(Campaign.artist).all()
     changed = False
     for p in plans:
         if not p.report_token:
@@ -8677,7 +8690,7 @@ def api_callback(platform):
     added = ""
     camp = db.session.get(Campaign, st["cid"]) if st.get("cid") else None
     if camp and camp.status == DIST_STATUS:          # plan de distribución: las cuentas del cliente entran conectadas
-        if not admin_can("admin_dist"):
+        if not admin_can("admin_dist") or (camp.private_to and camp.private_to != current_user.id):
             abort(403)
         dist_add_accounts(camp, [(platform, h_) for _, h_ in conns])
         for _, h_ in conns:
@@ -12393,7 +12406,7 @@ def admin_find():
                             .options(joinedload(CampaignAccount.user), joinedload(CampaignAccount.campaign))
                             .order_by(CampaignAccount.handle).limit(24).all()) if a.user_id not in seen][:12]
         if admin_can("admin_campaign"):
-            camps = (Campaign.query.filter(db.or_(db.func.lower(Campaign.song).like(like), db.func.lower(Campaign.artist).like(like)))
+            camps = (dist_visible(Campaign.query.filter(db.or_(db.func.lower(Campaign.song).like(like), db.func.lower(Campaign.artist).like(like))))
                      .order_by(Campaign.created_at.desc()).limit(12).all())
     total = len(users) + len(camps) + len(accs) + (1 if clip else 0)
     people = {u.id for u in users} | {a.user_id for a in accs}
