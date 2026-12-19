@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 19 dic 2026, 13:40 · chat
+- App de Meta: el cliente (Facebook «Felipe Sanchez», axel.brito.3344) invitado como Evaluador a petición de Mustapha; invitación pendiente de aceptar en developers.facebook.com/requests. Anotado en CLAUDE.md.
+
 ### 19 dic 2026, 12:40 · chat
 - Limpieza de restos (Mustapha: «limpia todos los restos»): `purge_dist_orphans` borra los vídeos de planes de distribución cuya cuenta ya no está en el plan (con sus `ViewSnapshot` y `AudienceStat`). Se ejecuta UNA vez sola en el reloj interno (ajuste `dist_orphans_19dic`), deja apunte en Actividad («distribucion_restos_borrados») y en el registro.
 - Test: `test_purge_dist_orphans_keeps_videos_of_current_accounts`.
