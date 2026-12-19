@@ -5911,15 +5911,17 @@ def test_connecting_facebook_adds_every_page_of_the_profile(monkeypatch):
         state = s_["api_state"]["s"]
     monkeypatch.setattr(A.official, "exchange_code", lambda p, c, ru: tk)
     names = {"PG1": "pagina.uno", "PG2": "pagina.dos", "PG3": "pagina.tres"}
-    monkeypatch.setattr(A.official, "profile", lambda p, t: {"id": t, "handle": names[t]})
+    monkeypatch.setattr(A.official, "profile", lambda p, t: {"id": t, "handle": names[t], "name": "Nombre " + t})
     started = []
     monkeypatch.setattr(A, "dist_import_start", lambda fn, *a: started.append(a))
     r = admin.get(f"/conectar/facebook/vuelta?code=c&state={state}")
     assert r.headers["Location"].endswith(f"/admin/distribucion/{did}")
     with A.app.app_context():
         assert {a.handle for a in A.CampaignAccount.query.filter_by(campaign_id=did)} == set(names.values())
+        assert {a.display_name for a in A.CampaignAccount.query.filter_by(campaign_id=did)} == {"Nombre PG1", "Nombre PG2", "Nombre PG3"}
         assert A.ApiToken.query.filter_by(platform="facebook").count() == 3
     assert len(started) == 3
+    assert "Nombre PG2" in admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
 
 
 def test_private_plan_only_visible_to_its_creator(monkeypatch):

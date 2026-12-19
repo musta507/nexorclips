@@ -29,8 +29,8 @@
     <thead><tr><th>Cuenta</th><th>Cliente</th><th class="r">Vistas 30 días</th><th class="r">Vídeos 30 días</th><th>Último vídeo</th><th>Estado</th></tr></thead>
     <tbody id="acc-rows">
     {% for r in rows %}
-    <tr data-search="{{ r.a.handle }} {{ r.plan.artist }}" data-f="{{ r.a.platform }}"{% if red and r.a.platform != red %} class="f-out"{% endif %}>
-      <td data-label="Cuenta" class="m-t"><a class="adm-camp-cell" href="{{ url_for('admin_dist', did=r.plan.id) }}"><span class="ag-net ps-k-{{ r.a.platform }}">{{ icon(r.a.platform) }}</span><span><b>@{{ r.a.handle }}</b><span class="small muted" style="display:block">{{ nets.get(r.a.platform, r.a.platform) }}</span><span class="m-s">{{ ag.dot(r.st) }}{{ r.st[1] }} · {{ r.plan.artist }}</span></span></a></td>
+    <tr data-search="{{ r.a.handle }} {{ r.a.display_name }} {{ r.plan.artist }}" data-f="{{ r.a.platform }}"{% if red and r.a.platform != red %} class="f-out"{% endif %}>
+      <td data-label="Cuenta" class="m-t"><a class="adm-camp-cell" href="{{ url_for('admin_dist', did=r.plan.id) }}"><span class="ag-net ps-k-{{ r.a.platform }}">{{ icon(r.a.platform) }}</span><span><b>{{ r.a.display_name or "@" ~ r.a.handle }}</b><span class="small muted" style="display:block">{{ nets.get(r.a.platform, r.a.platform) }}</span><span class="m-s">{{ ag.dot(r.st) }}{{ r.st[1] }} · {{ r.plan.artist }}</span></span></a></td>
       <td data-label="Cliente">{{ r.plan.artist }}</td>
       <td data-label="Vistas 30 días" class="r tnum m-v"><b>{{ r.v30|short }}</b><span class="m-s">{{ ag.ago(r.last) }}</span></td>
       <td data-label="Vídeos 30 días" class="r tnum">{{ r.n30 }}</td>

@@ -702,6 +702,7 @@ class CampaignAccount(db.Model):
     last_post_at = db.Column(db.DateTime, nullable=True)       # último vídeo que vimos en su perfil
     last_scan_at = db.Column(db.DateTime, nullable=True)       # última vez que miramos su perfil
     avatar_url = db.Column(db.String(1000), default="")        # foto de perfil que da Apify (se renueva)
+    display_name = db.Column(db.String(200), default="")      # nombre que da la red (páginas de Facebook: su id no dice nada)
     avatar_data = db.deferred(db.Column(db.LargeBinary, nullable=True))  # foto guardada (las de las redes caducan)
     avatar_ok = db.Column(db.Boolean, default=False)
     user = db.relationship("User")
@@ -3173,6 +3174,10 @@ def discover_clips(now=None, only=None):
             tok = api_token_for(a.platform, a.handle)
             if tok:
                 try:
+                    if not a.display_name and a.campaign.status == DIST_STATUS:
+                        nm = (official.profile(a.platform, api_access(tok)).get("name") or "")[:200]
+                        if nm and nm != a.handle:
+                            a.display_name = nm
                     items = official.videos(a.platform, api_access(tok), a.handle)
                     tok.last_read_at, tok.error = now, ""
                     a.last_scan_at = now
@@ -7272,6 +7277,13 @@ def dist_api_import(camp_id, platform, handle, tok_id, days=DIST_IMPORT_DAYS):
             return 0
         n = 0
         try:
+            if not acc.display_name:
+                try:
+                    nm = (official.profile(platform, api_access(tok)).get("name") or "")[:200]
+                    if nm and nm != handle:
+                        acc.display_name = nm
+                except official.ApiError:
+                    pass
             items = official.videos(platform, api_access(tok), handle, since=now - timedelta(days=days))
             n = _ingest(platform, [acc], items, now, update_existing=True, since_floor=now - timedelta(days=days))
             acc.last_scan_at, tok.last_read_at, tok.error = now, now, ""
@@ -8677,6 +8689,7 @@ def api_callback(platform):
         return redirect(back)
     # 19 dic, Mustapha: con un perfil de Facebook se conectan TODAS sus páginas (o todos los Instagram unidos a ellas)
     conns = [(tok, handle)]
+    names = {handle: (prof.get("name") or "")[:200]}
     for x in tk.get("extra") or []:
         try:
             px = official.profile(platform, x["access"])
@@ -8687,12 +8700,21 @@ def api_callback(platform):
         tx = _store_api_token(platform, xid, xh, px, x) if xid and xh else None
         if tx and all(t_.id != tx.id for t_, _ in conns):
             conns.append((tx, xh))
+            names[xh] = (px.get("name") or "")[:200]
     added = ""
     camp = db.session.get(Campaign, st["cid"]) if st.get("cid") else None
     if camp and camp.status == DIST_STATUS:          # plan de distribución: las cuentas del cliente entran conectadas
         if not admin_can("admin_dist") or (camp.private_to and camp.private_to != current_user.id):
             abort(403)
         dist_add_accounts(camp, [(platform, h_) for _, h_ in conns])
+        db.session.flush()
+        for t_, h_ in conns:                       # nombre y foto de la red (las páginas de Facebook solo tienen un número)
+            acc_ = CampaignAccount.query.filter_by(campaign_id=camp.id, platform=platform, handle=h_).first()
+            if acc_:
+                if names.get(h_) and names[h_] != h_:
+                    acc_.display_name = names[h_]
+                if t_.avatar_url and not acc_.avatar_ok:
+                    acc_.avatar_url = t_.avatar_url
         for _, h_ in conns:
             audit("cuenta_conectada", f"{official.LABELS[platform]} @{h_} · plan {camp.artist}")
         db.session.commit()
