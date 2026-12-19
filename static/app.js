@@ -940,7 +940,20 @@ function pillSegunDireccion() {
 }
 document.addEventListener("turbo:load", pillSegunDireccion);
 document.addEventListener("turbo:frame-load", pillSegunDireccion);
-document.addEventListener("turbo:render", pastillaOrden);          // antes de que se pinte: sin un fotograma sin pastilla
+document.addEventListener("turbo:render", pastillaOrden);
+// Menú de la izquierda del panel: al cambiar de sección se pinta de nuevo y volvía arriba, así que daba saltos
+// (19 dic, Mustapha). Se guarda dónde estaba y se repone antes de que se vea la página nueva.
+(function () {
+  var arriba = null;
+  document.addEventListener("turbo:before-render", function () {
+    var s = document.getElementById("adm-side");
+    arriba = s && s.scrollHeight > s.clientHeight ? s.scrollTop : null;
+  });
+  document.addEventListener("turbo:render", function () {
+    var s = document.getElementById("adm-side");
+    if (s && arriba !== null) s.scrollTop = arriba;
+  });
+})();          // antes de que se pinte: sin un fotograma sin pastilla
 document.addEventListener("turbo:frame-render", pastillaOrden);
 
 
