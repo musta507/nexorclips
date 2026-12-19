@@ -155,6 +155,7 @@ TEST_DATABASE_URL=postgresql://... python -m pytest tests -q   # los mismos en P
 ## Pendiente
 
 Acordado y sin hacer:
+- **Meta Ads con permiso que no caduca** (19 dic, Mustapha: «anótalo para hacerlo»): crear un usuario del sistema en Meta Business Suite (portfolio «ClipProfit Hispano»), asignarle la cuenta publicitaria DEL CLIENTE (Felipe la comparte con el portfolio como socio) y la app, generar su permiso con `ads_read` y caducidad «Nunca», que Mustapha lo pegue en Railway como `META_ADS_TOKEN` (y el número de la cuenta, `META_ADS_ACCOUNT`), y hacer que `meta_ads_sync` lo use si existe en vez de la conexión normal de 60 días. La cuenta de Mustapha se conectó de prueba el 19 dic y se desconectó a petición suya: no es la del cliente.
 1. Aviso automático de errores (Sentry, plan gratuito): el código ya está; falta crear la cuenta y poner `SENTRY_DSN` en Railway.
 3. Copia de pruebas de la web en Railway, para ver los cambios antes de pasarlos a la real.
 4. Arquitectura modular: repartir `app.py` en carpetas por temas (dinero, clips, lectura, campañas, comunidad, admin), un tema cada vez, sin reescribir y sin cambiar la base de datos. Empezar por dinero y lectura.
