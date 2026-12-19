@@ -33,6 +33,14 @@
 
 {% set hide_kpis = true %}{% include "_analytics.html" %}
 
+{% if pending_api %}
+<section class="card tight ds-pend" aria-label="Redes por conectar">
+  <b>Falta conectar con la API:</b>
+  {% for k in pending_api %}{% set rest = pending_api|reject("equalto", k)|join(",") %}
+  <a class="btn sm accent" data-turbo="false" href="{{ url_for('api_connect', platform=k, cid=camp.id, next=url_for('admin_dist', did=camp.id, conectar=rest or None)) }}">{{ icon(k) }} Conectar {{ PLATFORMS[k] if k in PLATFORMS else k }}</a>
+  {% endfor %}
+</section>
+{% endif %}
 <section class="card ds-accs">
   <div class="ov-h ds-acc-h"><h3>Top</h3><button type="button" class="btn soft sm ds-plus" data-add-acc aria-label="Añadir cuentas" title="Añadir cuentas" aria-expanded="false">{{ icon("plus") }}</button></div>
   <div class="ds-addform" hidden>

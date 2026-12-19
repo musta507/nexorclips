@@ -5748,3 +5748,23 @@ def test_plan_account_connected_with_api(monkeypatch):
     # con el panel de siempre, el plan no ofrece la opción con API
     admin.get("/admin/panel-prueba?salir=1")
     assert "data-api=" not in admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
+
+
+def test_new_plan_with_api_networks_connects_after_creating(monkeypatch):
+    """Panel de prueba: al crear un cliente con redes «con API», se crea y lleva a conectar la primera; las demás quedan
+    como botones en el plan."""
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    admin = client_for("admin@test.com")
+    admin.get("/admin/panel-prueba")
+    assert 'data-api="nuevo"' in admin.get("/admin/distribucion").get_data(as_text=True)
+    r = admin.post("/admin/distribucion", data={"_csrf": "t", "client": "Marca", "accounts": "tiktok @uno",
+                                                "api_nets": "instagram,youtube,nada"})
+    with A.app.app_context():
+        did = A.Campaign.query.filter_by(status=A.DIST_STATUS).one().id
+    loc = r.headers["Location"]
+    assert "/conectar/instagram" in loc and f"cid={did}" in loc and "conectar%3Dyoutube" in loc
+    page = admin.get(f"/admin/distribucion/{did}?conectar=youtube").get_data(as_text=True)
+    assert "Falta conectar con la API" in page and "/conectar/youtube" in page
+    admin.get("/admin/panel-prueba?salir=1")                 # con el panel de siempre se ignora
+    r = admin.post("/admin/distribucion", data={"_csrf": "t", "client": "Otra", "accounts": "tiktok @dos", "api_nets": "instagram"})
+    assert "/conectar/" not in r.headers["Location"]

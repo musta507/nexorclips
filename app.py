@@ -7335,6 +7335,13 @@ def admin_dists():
         n = dist_add_accounts(camp, pairs)
         audit("distribucion_creada", f"«{name}» · {client} · {n} cuentas")
         db.session.commit()
+        # Redes elegidas «con API» (panel de prueba): se conectan una tras otra justo después de crear el plan
+        nets = [x for x in dict.fromkeys((request.form.get("api_nets") or "").split(",")) if x in official.SCOPES] \
+            if panel_nuevo() else []
+        if nets:
+            flash(f"Cliente creado. Ahora conecta {official.LABELS[nets[0]]}.", "ok")
+            rest = url_for("admin_dist", did=camp.id, conectar=",".join(nets[1:]) or None)
+            return redirect(url_for("api_connect", platform=nets[0], cid=camp.id, next=rest))
         flash(f"Plan creado con {n} {'cuenta' if n == 1 else 'cuentas'}. Sus vídeos se leerán solos en la próxima lectura diaria.", "ok")
         return redirect(url_for("admin_dist", did=camp.id))
     plans = (Campaign.query.filter_by(status=DIST_STATUS).options(selectinload(Campaign.submissions))
@@ -7424,7 +7431,9 @@ def admin_dist(did):
     clips = sorted(camp.submissions, key=lambda s: s.posted_at or s.created_at, reverse=True)[:60]
     return render_template("admin/dist.html", camp=camp, sm=dist_summary(camp), an=campaign_analytics(camp), clips=clips,
                            aud=audience_for(list(camp.submissions)),
-                           report_url=report_url, dist=True, backfills=DIST_BACKFILL)
+                           report_url=report_url, dist=True, backfills=DIST_BACKFILL,
+                           pending_api=[x for x in (request.args.get("conectar") or "").split(",") if x in official.SCOPES]
+                           if panel_nuevo() else [])
 
 
 # ---------------------------------------------------------------- panel nuevo de la agencia (18 dic, Felipe)

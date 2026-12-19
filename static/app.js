@@ -2160,13 +2160,16 @@ function listas() {
       return v.replace(/^@+/, "").replace(/\s+/g, "");
     }
     function guardar() {
-      var out = [];
+      var out = [], apis = [];
       list.querySelectorAll(".ri-row").forEach(function (r) {
-        var inp = r.querySelector("input"), v = inp.value.trim();
+        var inp = r.querySelector("input"), v = inp.value.trim(), rs = acc && r.querySelector("select");
+        if (rs && rs.value.indexOf(":api") > -1) { apis.push(rs.value.split(":")[0]); return; }   // se conecta, no se escribe
         if (!v) return;
         out.push(acc ? r.querySelector("select").value.split(":")[0] + " @" + v.replace(/^@+/, "") : v);
       });
       ta.value = out.join("\n");
+      var hid = box.querySelector("input[name=api_nets]");
+      if (hid) hid.value = apis.join(",");
     }
     function fila(red, valor, foco) {
       var r = document.createElement("div"); r.className = "ri-row";
@@ -2185,13 +2188,17 @@ function listas() {
         r.appendChild(sel); r.appendChild(at);
         if (apiUrl) {
           // «con API»: en vez de escribir el @, un botón que lleva a la red a conectar la cuenta
-          var con = document.createElement("a"); con.className = "btn sm accent ri-api"; con.setAttribute("data-turbo", "false");
+          // Plan aún sin crear («nuevo»): no hay a dónde volver; se conecta justo después de crearlo
+          var nuevo = apiUrl === "nuevo";
+          var con = document.createElement(nuevo ? "span" : "a"); con.className = nuevo ? "ri-api ri-api-later" : "btn sm accent ri-api";
+          if (!nuevo) con.setAttribute("data-turbo", "false");
           r.appendChild(con);
           var modo = function () {
             var api = sel.value.indexOf(":api") > -1, k = sel.value.split(":")[0];
             at.hidden = api; con.hidden = !api;
-            con.href = apiUrl.replace("__RED__", k);
-            con.textContent = "Conectar " + (REDES.filter(function (x) { return x[0] === k; })[0] || ["", ""])[1];
+            var nom = (REDES.filter(function (x) { return x[0] === k; })[0] || ["", ""])[1];
+            if (nuevo) con.textContent = "Se conecta al crear el cliente";
+            else { con.href = apiUrl.replace("__RED__", k); con.textContent = "Conectar " + nom; }
           };
           sel.addEventListener("change", function () { modo(); guardar(); });
           modo();

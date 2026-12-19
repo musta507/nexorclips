@@ -5445,3 +5445,7 @@ body.page-hub .page{padding-block:0;gap:0}
 .ri-row > .ri-api{flex:1;justify-content:center}
 .ri-row > .ri-api[hidden],.ri-row > .ri-at[hidden]{display:none}
 @media (max-width:640px){.ri-row > .dd{width:150px}}
+.ri-row > .ri-api-later{flex:1;min-width:0;display:block;line-height:40px;justify-content:flex-start;min-height:40px;padding:0 14px;border-radius:12px;background:var(--soft);color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Al crear un cliente con redes «con API»: las que faltan por conectar */
+.ds-pend{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ds-pend b{margin-right:4px}
