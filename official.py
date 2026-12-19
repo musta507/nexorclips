@@ -277,7 +277,15 @@ def profile(platform, access):
 
 
 def account_info(platform, access):
-    """Perfil y cifras de la cuenta para «Ver tus vídeos» (por ahora TikTok: usa user.info.profile y user.info.stats)."""
+    """Perfil y cifras de la cuenta para «Ver tus vídeos» (TikTok e Instagram)."""
+    if platform == "instagram":
+        base, node, token = _ig(access)
+        u = _check(requests.get(f"{base}/{node}", params={
+            "fields": "username,name,profile_picture_url,followers_count,follows_count,media_count",
+            "access_token": token}, timeout=TIMEOUT), "Instagram")
+        return {"handle": u.get("username", ""), "name": u.get("name", ""), "avatar": u.get("profile_picture_url", ""),
+                "link": f"https://www.instagram.com/{u['username']}/" if u.get("username") else "",
+                "followers": u.get("followers_count"), "following": u.get("follows_count"), "videos": u.get("media_count")}
     if platform != "tiktok":
         return {}
     d = _check(requests.get("https://open.tiktokapis.com/v2/user/info/", params={
@@ -470,6 +478,9 @@ def _yt_audience(access, vid):
     return out
 
 
+IG_GENDER = {"F": "female", "M": "male", "U": "unknown"}     # Instagram da el sexo en letras
+
+
 def _ig_audience(access):
     base, node, token = _ig(access)
     out = {}
@@ -479,7 +490,8 @@ def _ig_audience(access):
                 "metric": "follower_demographics", "period": "lifetime", "metric_type": "total_value",
                 "breakdown": breakdown, "access_token": token}, timeout=TIMEOUT), "Instagram")
             res = (((d.get("data") or [{}])[0].get("total_value") or {}).get("breakdowns") or [{}])[0].get("results") or []
-            out[key] = _pct([((r.get("dimension_values") or ["?"])[0], r.get("value") or 0) for r in res])
+            out[key] = _pct([(IG_GENDER.get(v, v) if key == "gender" else v, r.get("value") or 0)
+                             for r in res for v in [(r.get("dimension_values") or ["?"])[0]]])
         except ApiError as exc:
             if exc.expired:
                 raise

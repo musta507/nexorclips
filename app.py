@@ -7965,7 +7965,10 @@ def api_callback(platform):
     except official.ApiError as e:
         log.warning("Fallo conectando %s: %s", platform, e)
         code = note_error(f"Fallo conectando {official.LABELS[platform]}", detail=str(e)[:600], kind="servidor")
-        flash(f"No hemos podido conectar tu {official.LABELS[platform]}. Inténtalo de nuevo en un rato."
+        # los fallos que dependen de quien conecta (sin página de Facebook, sin Instagram unido) se le dicen tal cual
+        why = str(e) if str(e).startswith("Instagram: ") else ""
+        flash((why.replace("Instagram: ", "No se ha conectado Instagram: ", 1) if why else
+               f"No hemos podido conectar tu {official.LABELS[platform]}. Inténtalo de nuevo en un rato.")
               + (f" (código {code})" if code else ""), "error")
         return redirect(back)
     ext_id, handle = str(prof.get("id") or tk.get("open_id") or ""), viewcounter.clean_handle(prof.get("handle") or "")
@@ -8044,7 +8047,7 @@ def net_videos(tid):
     countries = [(COUNTRIES.get(k, k), v) for k, v in list((aud.get("country") or {}).items())[:4]]
     gender = [({"female": "Mujeres", "male": "Hombres"}.get(k, "Otro"), v) for k, v in (aud.get("gender") or {}).items() if v]
     ages = [(k.replace("-", "–"), v) for k, v in (aud.get("age") or {}).items() if v]
-    if not (info.get("link") or "").startswith("https://"):
+    if info and not (info.get("link") or "").startswith("https://"):
         info["link"] = ""
     return render_template("_net_videos.html", tok=tok, vids=vids, info=info, error=error, countries=countries, gender=gender, ages=ages,
                            label=official.LABELS[tok.platform])

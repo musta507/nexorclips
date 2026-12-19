@@ -5677,3 +5677,25 @@ def test_instagram_connects_through_facebook(monkeypatch):
     v = official.videos("instagram", tk["access"], "marca.clips")
     assert v[0]["views"] == 900 and v[0]["vid"] == "ABC"
     assert all(p.get("access_token") == "PG2" for u, p in calls if "1784" in u or "m1" in u)
+
+
+def test_instagram_account_info_and_gender_through_facebook(monkeypatch):
+    """«Ver tus vídeos» de un Instagram conectado por Facebook: cifras de la cuenta y el sexo en palabras."""
+    import official
+
+    class R:
+        def __init__(self, d): self.d, self.status_code, self.text = d, 200, ""
+        def json(self): return self.d
+
+    def fake_get(url, params=None, timeout=None):
+        if url.endswith("/1784"):
+            return R({"username": "marca", "name": "Marca", "followers_count": 120, "media_count": 9})
+        if url.endswith("/1784/insights"):
+            res = {"gender": [("F", 70), ("M", 30)], "age": [("18-24", 5)], "country": [("ES", 1)]}[params["breakdown"]]
+            return R({"data": [{"total_value": {"breakdowns": [{"results": [
+                {"dimension_values": [k], "value": v} for k, v in res]}]}}]})
+        return R({})
+    monkeypatch.setattr(official.requests, "get", fake_get)
+    info = official.account_info("instagram", "fbig:1784:PG")
+    assert info["handle"] == "marca" and info["followers"] == 120 and info["link"].endswith("/marca/")
+    assert official._ig_audience("fbig:1784:PG")["gender"] == {"female": 70.0, "male": 30.0}
