@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 19 dic 2026, 12:40 · chat
+- Limpieza de restos (Mustapha: «limpia todos los restos»): `purge_dist_orphans` borra los vídeos de planes de distribución cuya cuenta ya no está en el plan (con sus `ViewSnapshot` y `AudienceStat`). Se ejecuta UNA vez sola en el reloj interno (ajuste `dist_orphans_19dic`), deja apunte en Actividad («distribucion_restos_borrados») y en el registro.
+- Test: `test_purge_dist_orphans_keeps_videos_of_current_accounts`.
+
 ### 19 dic 2026, 12:30 · chat
 - Quitar una cuenta de un plan de distribución borra también sus vídeos y sus vistas (Mustapha: «quiero que se quiten las visitas, hazlo en la web original también»): `admin_dist` acción `quitar` borra los `Submission` del plan con esa red y ese autor, con sus `ViewSnapshot` y `AudienceStat`; el aviso de confirmar lo dice («No se puede deshacer»). Panel de siempre y de prueba.
 - Test: `test_removing_plan_account_deletes_its_videos`.

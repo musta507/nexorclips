@@ -3930,6 +3930,13 @@ def _auto_refresh_loop():
                     continue
                 set_setting("clock_tick", datetime.utcnow().isoformat(timespec="seconds"))   # el reloj interno sigue vivo
                 db.session.commit()
+                if get_setting("dist_orphans_19dic") != "1":     # una sola vez: restos de cuentas quitadas de planes
+                    try:
+                        log.info("Restos de planes borrados: %s vídeos", purge_dist_orphans())
+                    except Exception:  # noqa: BLE001
+                        db.session.rollback()
+                        log.exception("Fallo borrando los restos de los planes")
+                    set_setting("dist_orphans_19dic", "1")
                 call_reminders()
                 try:
                     poll_bunny_copies()
@@ -7221,6 +7228,26 @@ def parse_dist_accounts(text_):
 
 
 DIST_IMPORT_DAYS = 30      # al conectar una cuenta de un plan con API se traen sus vídeos de estos días (los de la gráfica)
+
+
+def purge_dist_orphans():
+    """Vídeos de planes de distribución cuya cuenta ya no está en el plan (quitadas antes del 19 dic, cuando quitar una
+    cuenta dejaba sus vídeos). Mustapha: «limpia todos los restos». Devuelve cuántos vídeos se borran."""
+    gone = []
+    for camp in Campaign.query.filter_by(status=DIST_STATUS).all():
+        keep = {(a.platform, viewcounter.clean_handle(a.handle)) for a in CampaignAccount.query.filter_by(campaign_id=camp.id)}
+        for sid, plat, author in db.session.query(Submission.id, Submission.platform, Submission.author).filter_by(campaign_id=camp.id):
+            if (plat, viewcounter.clean_handle(author or "")) not in keep:
+                gone.append(sid)
+    for k in range(0, len(gone), 500):
+        part = gone[k:k + 500]
+        ViewSnapshot.query.filter(ViewSnapshot.submission_id.in_(part)).delete(synchronize_session=False)
+        AudienceStat.query.filter(AudienceStat.submission_id.in_(part)).delete(synchronize_session=False)
+        Submission.query.filter(Submission.id.in_(part)).delete(synchronize_session=False)
+    if gone:
+        audit("distribucion_restos_borrados", f"{len(gone)} vídeos de cuentas ya quitadas")
+    db.session.commit()
+    return len(gone)
 
 
 def dist_api_import(camp_id, platform, handle, tok_id, days=DIST_IMPORT_DAYS):
