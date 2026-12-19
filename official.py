@@ -300,20 +300,35 @@ def account_info(platform, access):
 
 
 # ---------------------------------------------------------------- 3) sus vídeos con cifras (sustituye a Apify)
-def videos(platform, access, handle="", limit=30):
-    """Últimos vídeos de la cuenta con vistas, me gusta, comentarios, compartidos, portada y texto."""
+SINCE_MAX = 300          # con «since»: como mucho estos vídeos por cuenta (19 dic: traer los últimos 30 días al conectar)
+
+
+def videos(platform, access, handle="", limit=30, since=None):
+    """Últimos vídeos de la cuenta con vistas, me gusta, comentarios, compartidos, portada y texto.
+    Con «since» (fecha UTC) va pidiendo páginas hasta tener todo lo publicado desde esa fecha (tope SINCE_MAX)."""
+    if since is not None:
+        limit = SINCE_MAX
     if platform == "youtube":
-        return _yt_videos(access, handle, limit)
-    if platform == "tiktok":
-        return _tt_videos(access, handle, limit)
-    if platform == "instagram":
-        return _ig_videos(access, handle, limit)
-    if platform == "facebook":
-        return _fb_videos(access, handle, limit)
-    raise ApiError("Red no soportada")
+        out = _yt_videos(access, handle, limit, since)
+    elif platform == "tiktok":
+        out = _tt_videos(access, handle, limit, since)
+    elif platform == "instagram":
+        out = _ig_videos(access, handle, limit, since)
+    elif platform == "facebook":
+        out = _fb_videos(access, handle, limit, since)
+    else:
+        raise ApiError("Red no soportada")
+    if since is not None:
+        out = [v for v in out if v.get("posted_at") and v["posted_at"] >= since]
+    return out
 
 
-def _yt_videos(access, handle, limit):
+def _old(ts, since):
+    t = _ts(ts) if not isinstance(ts, datetime) else ts
+    return since is not None and t is not None and t < since
+
+
+def _yt_videos(access, handle, limit, since=None):
     h = {"Authorization": f"Bearer {access}"}
     ch = _check(requests.get("https://www.googleapis.com/youtube/v3/channels",
                              params={"part": "contentDetails,snippet", "mine": "true"}, headers=h, timeout=TIMEOUT), "YouTube")
@@ -322,16 +337,34 @@ def _yt_videos(access, handle, limit):
         return []
     uploads = items[0]["contentDetails"]["relatedPlaylists"]["uploads"]
     avatar = (((items[0].get("snippet") or {}).get("thumbnails") or {}).get("default") or {}).get("url", "")
-    pl = _check(requests.get("https://www.googleapis.com/youtube/v3/playlistItems",
-                             params={"part": "contentDetails", "playlistId": uploads, "maxResults": min(limit, 50)},
-                             headers=h, timeout=TIMEOUT), "YouTube")
-    ids = [x["contentDetails"]["videoId"] for x in pl.get("items") or [] if x.get("contentDetails")]
+    ids, page = [], None
+    while len(ids) < limit:
+        params = {"part": "contentDetails", "playlistId": uploads, "maxResults": min(limit - len(ids), 50)}
+        if page:
+            params["pageToken"] = page
+        pl = _check(requests.get("https://www.googleapis.com/youtube/v3/playlistItems", params=params,
+                                 headers=h, timeout=TIMEOUT), "YouTube")
+        stop = False
+        for x in pl.get("items") or []:
+            cd = x.get("contentDetails") or {}
+            if not cd.get("videoId"):
+                continue
+            if _old(cd.get("videoPublishedAt"), since):
+                stop = True
+                break
+            ids.append(cd["videoId"])
+        page = pl.get("nextPageToken")
+        if stop or not page or since is None:
+            break
     if not ids:
         return []
-    vs = _check(requests.get("https://www.googleapis.com/youtube/v3/videos",
-                             params={"part": "snippet,statistics", "id": ",".join(ids)}, headers=h, timeout=TIMEOUT), "YouTube")
+    items = []
+    for k in range(0, len(ids), 50):
+        vs = _check(requests.get("https://www.googleapis.com/youtube/v3/videos",
+                                 params={"part": "snippet,statistics", "id": ",".join(ids[k:k + 50])}, headers=h, timeout=TIMEOUT), "YouTube")
+        items += vs.get("items") or []
     out = []
-    for v in vs.get("items") or []:
+    for v in items:
         st, sn = v.get("statistics") or {}, v.get("snippet") or {}
         thumbs = sn.get("thumbnails") or {}
         out.append({"url": f"https://www.youtube.com/shorts/{v['id']}", "vid": v["id"], "author": handle,
@@ -341,17 +374,29 @@ def _yt_videos(access, handle, limit):
     return out
 
 
-def _tt_videos(access, handle, limit):
-    d = _check(requests.post("https://open.tiktokapis.com/v2/video/list/",
-                             params={"fields": "id,title,video_description,cover_image_url,share_url,view_count,like_count,"
-                                               "comment_count,share_count,create_time"},
-                             json={"max_count": min(limit, 20)},
-                             headers={"Authorization": f"Bearer {access}", "Content-Type": "application/json"},
-                             timeout=TIMEOUT), "TikTok")
-    if (d.get("error") or {}).get("code") not in (None, "ok"):
-        raise ApiError(f"TikTok: {d['error'].get('message', d['error'].get('code'))}")
+def _tt_videos(access, handle, limit, since=None):
+    raw, cursor = [], None
+    while len(raw) < limit:
+        body = {"max_count": min(limit - len(raw), 20)}
+        if cursor:
+            body["cursor"] = cursor
+        d = _check(requests.post("https://open.tiktokapis.com/v2/video/list/",
+                                 params={"fields": "id,title,video_description,cover_image_url,share_url,view_count,like_count,"
+                                                   "comment_count,share_count,create_time"},
+                                 json=body, headers={"Authorization": f"Bearer {access}", "Content-Type": "application/json"},
+                                 timeout=TIMEOUT), "TikTok")
+        if (d.get("error") or {}).get("code") not in (None, "ok"):
+            raise ApiError(f"TikTok: {d['error'].get('message', d['error'].get('code'))}")
+        data = d.get("data") or {}
+        got = data.get("videos") or []
+        raw += got
+        if since is None or not data.get("has_more") or not got or any(_old(v.get("create_time"), since) for v in got):
+            break
+        cursor = data.get("cursor")
+        if not cursor:
+            break
     out = []
-    for v in (d.get("data") or {}).get("videos") or []:
+    for v in raw:
         vid = str(v.get("id", ""))
         out.append({"url": v.get("share_url") or f"https://www.tiktok.com/@{handle}/video/{vid}", "vid": vid, "author": handle,
                     "views": _int(v.get("view_count")), "likes": _int(v.get("like_count")),
@@ -361,14 +406,21 @@ def _tt_videos(access, handle, limit):
     return out
 
 
-def _ig_videos(access, handle, limit):
+def _ig_videos(access, handle, limit, since=None):
     base, node, token = _ig(access)
-    d = _check(requests.get(f"{base}/{node}/media", params={
+    url, params, media = f"{base}/{node}/media", {
         "fields": "id,caption,media_type,media_product_type,permalink,thumbnail_url,media_url,timestamp,like_count,comments_count",
-        "limit": min(limit, 50), "access_token": token}, timeout=TIMEOUT), "Instagram")
+        "limit": min(limit, 50), "access_token": token}, []
+    while url and len(media) < limit:
+        d = _check(requests.get(url, params=params, timeout=TIMEOUT), "Instagram")
+        got = d.get("data") or []
+        media += got
+        if since is None or not got or any(_old(m.get("timestamp"), since) for m in got):
+            break
+        url, params = (d.get("paging") or {}).get("next"), None      # la dirección «next» ya lleva todo
     out = []
-    for m in d.get("data") or []:
-        if m.get("media_type") != "VIDEO":
+    for m in media:
+        if m.get("media_type") != "VIDEO" or _old(m.get("timestamp"), since):
             continue
         views = shares = None
         try:                                     # vistas y compartidos vienen de las estadísticas de cada vídeo
@@ -415,21 +467,29 @@ def _fb_item(v, access, handle):
             "thumb": v.get("picture", ""), "avatar": "", "video_url": ""}
 
 
-def _fb_videos(access, handle, limit):
+def _fb_videos(access, handle, limit, since=None):
     """Reels y vídeos de la página (los dos sitios donde se publican), sin repetir."""
     out, seen = [], set()
     for edge in ("video_reels", "videos"):
-        try:
-            d = _check(requests.get(f"{FB_GRAPH}/me/{edge}", params={"fields": FB_FIELDS, "limit": min(limit, 50),
-                                                                     "access_token": access}, timeout=TIMEOUT), "Facebook")
-        except ApiError as exc:
-            if exc.expired:
-                raise
-            continue
-        for v in d.get("data") or []:
-            if str(v.get("id")) not in seen:
-                seen.add(str(v.get("id")))
-                out.append(_fb_item(v, access, handle))
+        url, params, n = f"{FB_GRAPH}/me/{edge}", {"fields": FB_FIELDS, "limit": min(limit, 50), "access_token": access}, 0
+        while url and n < limit:
+            try:
+                d = _check(requests.get(url, params=params, timeout=TIMEOUT), "Facebook")
+            except ApiError as exc:
+                if exc.expired:
+                    raise
+                break
+            got = d.get("data") or []
+            for v in got:
+                n += 1
+                if _old(v.get("created_time"), since):
+                    continue
+                if str(v.get("id")) not in seen:
+                    seen.add(str(v.get("id")))
+                    out.append(_fb_item(v, access, handle))
+            if since is None or not got or any(_old(v.get("created_time"), since) for v in got):
+                break
+            url, params = (d.get("paging") or {}).get("next"), None
     return out[:limit]
 
 

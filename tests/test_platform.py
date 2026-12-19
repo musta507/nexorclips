@@ -5741,11 +5741,27 @@ def test_plan_account_connected_with_api(monkeypatch):
         state = s["api_state"]["s"]
     monkeypatch.setattr(A.official, "exchange_code", lambda p, c, ru: {"access": "AT", "refresh": "RT", "expires_in": 86400})
     monkeypatch.setattr(A.official, "profile", lambda p, t: {"id": "oid9", "handle": "dos"})
+    # 19 dic: al conectar se traen ya sus vídeos de los últimos 30 días (con sus cifras) y la audiencia
+    now = datetime.utcnow()
+    asked = {}
+
+    def fake_videos(p, t, h, limit=30, since=None):
+        asked["since"] = since
+        return [{"url": f"https://www.tiktok.com/@dos/video/{v}", "vid": v, "author": "dos", "views": views, "likes": 5,
+                 "comments": 1, "shares": 0, "posted_at": now - timedelta(days=d), "caption": "", "thumb": "", "avatar": "",
+                 "video_url": ""} for v, d, views in (("111", 3, 900), ("222", 20, 5000), ("333", 45, 7000))]
+    monkeypatch.setattr(A.official, "videos", fake_videos)
+    monkeypatch.setattr(A.official, "audience", lambda p, t, ids=(): {"account": {"country": {"ES": 80}}, "videos": {}})
+    monkeypatch.setattr(A, "dist_import_start", lambda fn, *a: fn(*a))
     r = admin.get(f"/conectar/tiktok/vuelta?code=c&state={state}")
     assert r.headers["Location"].endswith(f"/admin/distribucion/{did}")
     with A.app.app_context():
         assert {a.handle for a in A.CampaignAccount.query.filter_by(campaign_id=did)} == {"uno", "dos"}
         assert A.ApiToken.query.filter_by(handle="dos").count() == 1
+        subs = {s.video_key: s.views for s in A.Submission.query.filter_by(campaign_id=did)}
+        assert subs == {"tiktok:111": 900, "tiktok:222": 5000}          # el de hace 45 días no entra
+        assert A.AudienceStat.query.filter_by(platform="tiktok", handle="dos", submission_id=None).count() == 1
+    assert abs((now - timedelta(days=30) - asked["since"]).total_seconds()) < 60
     # 19 dic: con el panel de siempre, el plan también ofrece la opción con API
     admin.get("/admin/panel-prueba?salir=1")
     assert "data-api=" in admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
@@ -5793,6 +5809,31 @@ def test_accounts_page_adds_normal_and_api_accounts(monkeypatch):
     assert admin.post("/admin/cuentas", data={"_csrf": "t", "did": 999, "accounts": "tiktok @x"}).status_code == 302
     admin.get("/admin/panel-prueba?salir=1")
     assert admin.post("/admin/cuentas", data={"_csrf": "t", "did": did, "accounts": "tiktok @dos"}).status_code == 404
+
+
+def test_official_videos_since_pages_until_the_date(monkeypatch):
+    """«since»: TikTok e Instagram piden páginas hasta pasar la fecha y quitan lo de antes."""
+    now = datetime.utcnow()
+    calls = []
+
+    class R:
+        def __init__(self, d):
+            self.status_code, self._d, self.text = 200, d, ""
+
+        def json(self):
+            return self._d
+
+    def tt_post(url, params=None, json=None, headers=None, timeout=None):
+        calls.append(json.get("cursor"))
+        page = 0 if not json.get("cursor") else 1
+        vids = [{"id": f"{page}{k}", "view_count": 10, "create_time": int((now - timedelta(days=page * 20 + k)).timestamp())}
+                for k in range(3)]
+        return R({"data": {"videos": vids, "has_more": True, "cursor": 99}, "error": {"code": "ok"}})
+    monkeypatch.setattr(A.official.requests, "post", tt_post)
+    out = A.official.videos("tiktok", "AT", "x", since=now - timedelta(days=21))
+    assert calls == [None, 99] and sorted(v["vid"] for v in out) == ["00", "01", "02", "10"]
+    out = A.official.videos("tiktok", "AT", "x")                      # sin «since»: una sola página, como siempre
+    assert len(out) == 3
 
 
 def test_ads_daily_stats_import_and_campaign_page(monkeypatch):

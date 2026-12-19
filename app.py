@@ -3602,8 +3602,9 @@ def url_for_safe(endpoint, anchor=""):
         return f"/admin/ajustes#{anchor}" if anchor else ""
 
 
-def _ingest(platform, chunk, items, now, update_existing=False):
-    """Añade los vídeos nuevos de esas cuentas. Con la API, además actualiza las cifras de los clips que ya estaban."""
+def _ingest(platform, chunk, items, now, update_existing=False, since_floor=None):
+    """Añade los vídeos nuevos de esas cuentas. Con la API, además actualiza las cifras de los clips que ya estaban.
+    «since_floor»: también cuentan los publicados desde esa fecha (al conectar con API se traen los últimos 30 días)."""
     added = 0
     by_handle = {viewcounter.clean_handle(a.handle): a for a in chunk}
     for it in items:
@@ -3630,6 +3631,8 @@ def _ingest(platform, chunk, items, now, update_existing=False):
         since = (acc.decided_at or acc.created_at or now) - timedelta(hours=1)
         if acc.campaign.backfill_days:
             since -= timedelta(days=acc.campaign.backfill_days)   # «Vídeos que cuentan» (Panel técnico): también los de días antes
+        if since_floor and since_floor < since:
+            since = since_floor
         if not posted or posted < since:
             continue                                          # solo cuentan los vídeos publicados después de entrar
         if IgnoredClip.query.filter_by(video_key=key).first():
@@ -7217,6 +7220,45 @@ def parse_dist_accounts(text_):
     return out[:40]
 
 
+DIST_IMPORT_DAYS = 30      # al conectar una cuenta de un plan con API se traen sus vídeos de estos días (los de la gráfica)
+
+
+def dist_api_import(camp_id, platform, handle, tok_id, days=DIST_IMPORT_DAYS):
+    """Cuenta de un plan recién conectada con API: todos sus vídeos de los últimos «days» días con sus cifras, y su audiencia.
+    Va en segundo plano (puede tardar: Instagram pide las vistas vídeo a vídeo). Gratis: no usa Apify."""
+    with app.app_context():
+        now = datetime.utcnow()
+        acc = CampaignAccount.query.filter_by(campaign_id=camp_id, platform=platform, handle=handle).first()
+        tok = db.session.get(ApiToken, tok_id)
+        if not acc or not tok or tok.status != "ok":
+            return 0
+        n = 0
+        try:
+            items = official.videos(platform, api_access(tok), handle, since=now - timedelta(days=days))
+            n = _ingest(platform, [acc], items, now, update_existing=True, since_floor=now - timedelta(days=days))
+            acc.last_scan_at, tok.last_read_at, tok.error = now, now, ""
+            db.session.commit()
+            tok.audience_at = None
+            save_audience(tok, now)
+            audit("cuenta_importada", f"{official.LABELS[platform]} @{handle} · {n} vídeos de {days} días")
+            db.session.commit()
+        except official.ApiError as e:
+            api_failed(tok, e)
+            db.session.commit()
+            note_error(f"No se pudieron traer los vídeos de @{handle}", detail=str(e)[:600], kind="tarea")
+        except Exception as e:  # noqa: BLE001
+            log.exception("Fallo trayendo los vídeos de @%s", handle)
+            db.session.rollback()
+            note_error(f"No se pudieron traer los vídeos de @{handle}", detail=str(e)[:600], kind="tarea")
+        finally:
+            db.session.remove()
+        return n
+
+
+def dist_import_start(fn, *args):
+    threading.Thread(target=fn, args=args, daemon=True, name="importar-cuenta").start()
+
+
 def dist_add_accounts(camp, pairs):
     n = 0
     for p, h in pairs:
@@ -8600,7 +8642,10 @@ def api_callback(platform):
         dist_add_accounts(camp, [(platform, handle)])
         audit("cuenta_conectada", f"{official.LABELS[platform]} @{handle} · plan {camp.artist}")
         db.session.commit()
-        flash(f"{official.LABELS[platform]} conectado con la API: @{handle} añadida a {camp.artist}.", "ok")
+        # 19 dic, Mustapha: al conectar, traer ya los vídeos de los últimos 30 días con sus cifras y la audiencia
+        dist_import_start(dist_api_import, camp.id, platform, handle, tok.id)
+        flash(f"{official.LABELS[platform]} conectado con la API: @{handle} añadida a {camp.artist}. "
+              f"Estamos trayendo sus vídeos de los últimos {DIST_IMPORT_DAYS} días: recarga en un minuto.", "ok")
         return redirect(back)
     if camp:                                           # «Añadir cuenta → Conectar»: la cuenta entra en la campaña ya verificada
         member = campaign_member(current_user.id, camp.id)
