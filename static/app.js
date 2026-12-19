@@ -2135,6 +2135,13 @@ function listas() {
     if (box.dataset.ready) return;
     box.dataset.ready = "1";
     var ta = box.querySelector("textarea"), acc = box.getAttribute("data-rows") === "acc";
+    // Panel de prueba (19 dic, Mustapha): cada red dos veces, «normal» (se escribe el @) y «con API» (se conecta la
+    // cuenta con la red y entra ya verificada), y el desplegable con el diseño de la web en vez del del navegador.
+    var apiUrl = box.getAttribute("data-api"), redes = REDES;
+    if (apiUrl) {
+      redes = [];
+      REDES.forEach(function (x) { redes.push(x); redes.push([x[0] + ":api", x[1] + " · con API"]); });
+    }
     var list = document.createElement("div"); list.className = "ri-list";
     var add = document.createElement("button"); add.type = "button"; add.className = "ri-add";
     add.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>' + (box.getAttribute("data-add") || "Añadir otra cuenta");
@@ -2157,7 +2164,7 @@ function listas() {
       list.querySelectorAll(".ri-row").forEach(function (r) {
         var inp = r.querySelector("input"), v = inp.value.trim();
         if (!v) return;
-        out.push(acc ? r.querySelector("select").value + " @" + v.replace(/^@+/, "") : v);
+        out.push(acc ? r.querySelector("select").value.split(":")[0] + " @" + v.replace(/^@+/, "") : v);
       });
       ta.value = out.join("\n");
     }
@@ -2165,17 +2172,30 @@ function listas() {
       var r = document.createElement("div"); r.className = "ri-row";
       var inp = document.createElement("input"); inp.type = "text"; inp.value = valor || "";
       if (acc) {
-        var sel = document.createElement("select"); sel.setAttribute("aria-label", "Red"); sel.setAttribute("data-native", "");
-        REDES.forEach(function (x) { var o = document.createElement("option"); o.value = x[0]; o.textContent = x[1]; sel.appendChild(o); });
+        var sel = document.createElement("select"); sel.setAttribute("aria-label", "Red");
+        if (!apiUrl) sel.setAttribute("data-native", "");
+        redes.forEach(function (x) { var o = document.createElement("option"); o.value = x[0]; o.textContent = x[1]; sel.appendChild(o); });
         sel.value = red || "tiktok";
         var at = document.createElement("label"); at.className = "ri-at";
         var pre = document.createElement("span"); pre.textContent = "@"; pre.setAttribute("aria-hidden", "true");
         inp.placeholder = "cuenta"; inp.autocapitalize = "none"; inp.autocomplete = "off"; inp.spellcheck = false; inp.setAttribute("aria-label", "Cuenta");
         inp.addEventListener("change", function () { inp.value = leerCuenta(inp.value, sel); guardar(); });
         inp.addEventListener("paste", function () { setTimeout(function () { inp.value = leerCuenta(inp.value, sel); guardar(); }, 0); });
-        sel.addEventListener("change", guardar);
         at.appendChild(pre); at.appendChild(inp);
         r.appendChild(sel); r.appendChild(at);
+        if (apiUrl) {
+          // «con API»: en vez de escribir el @, un botón que lleva a la red a conectar la cuenta
+          var con = document.createElement("a"); con.className = "btn sm accent ri-api"; con.setAttribute("data-turbo", "false");
+          r.appendChild(con);
+          var modo = function () {
+            var api = sel.value.indexOf(":api") > -1, k = sel.value.split(":")[0];
+            at.hidden = api; con.hidden = !api;
+            con.href = apiUrl.replace("__RED__", k);
+            con.textContent = "Conectar " + (REDES.filter(function (x) { return x[0] === k; })[0] || ["", ""])[1];
+          };
+          sel.addEventListener("change", function () { modo(); guardar(); });
+          modo();
+        } else sel.addEventListener("change", guardar);
       } else {
         inp.placeholder = box.getAttribute("data-ph") || ""; inp.maxLength = 300; inp.setAttribute("aria-label", inp.placeholder || "Texto");
         r.appendChild(inp);
@@ -2189,10 +2209,11 @@ function listas() {
       });
       inp.addEventListener("input", guardar);
       inp.addEventListener("keydown", function (e) {
-        if (e.key === "Enter") { e.preventDefault(); if (inp.value.trim()) fila(acc ? r.querySelector("select").value : "", "", true); }
+        if (e.key === "Enter") { e.preventDefault(); if (inp.value.trim()) fila(acc ? r.querySelector("select").value.split(":")[0] : "", "", true); }
       });
       r.appendChild(del);
       list.appendChild(r);
+      if (apiUrl) desplegables();
       if (foco) inp.focus();
       return r;
     }
@@ -2208,7 +2229,7 @@ function listas() {
     });
     if (!lineas.length) fila("", "");
     add.addEventListener("click", function () {
-      var last = list.lastElementChild, red = acc && last ? last.querySelector("select").value : "";
+      var last = list.lastElementChild, red = acc && last ? last.querySelector("select").value.split(":")[0] : "";
       fila(red, "", true);
     });
     var form = box.closest("form");

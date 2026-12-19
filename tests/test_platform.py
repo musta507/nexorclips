@@ -5720,3 +5720,31 @@ def test_normal_admin_can_never_reach_the_test_panel(monkeypatch):
         assert tech.get(path).status_code == 404               # con el panel de siempre, tampoco existen
     tech.get("/admin/panel-prueba")
     assert tech.get("/admin/cuentas").status_code == 200
+
+
+def test_plan_account_connected_with_api(monkeypatch):
+    """Panel de prueba: en el plan, «TikTok · con API» conecta la cuenta del cliente con la red y entra en el plan."""
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    admin = client_for("admin@test.com")
+    admin.get("/admin/panel-prueba")
+    post(admin, "/admin/distribucion", client="Marca", accounts="tiktok @uno")
+    with A.app.app_context():
+        did = A.Campaign.query.filter_by(status=A.DIST_STATUS).one().id
+        A.set_setting("api_mode", "on"); A.db.session.commit()
+    page = admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
+    assert "data-api=" in page and "__RED__" in page
+    monkeypatch.setattr(A.official, "TIKTOK_CLIENT_KEY", "k"); monkeypatch.setattr(A.official, "TIKTOK_CLIENT_SECRET", "s")
+    r = admin.get(f"/conectar/tiktok?cid={did}&next=/admin/distribucion/{did}")
+    assert r.status_code == 302
+    with admin.session_transaction() as s:
+        state = s["api_state"]["s"]
+    monkeypatch.setattr(A.official, "exchange_code", lambda p, c, ru: {"access": "AT", "refresh": "RT", "expires_in": 86400})
+    monkeypatch.setattr(A.official, "profile", lambda p, t: {"id": "oid9", "handle": "dos"})
+    r = admin.get(f"/conectar/tiktok/vuelta?code=c&state={state}")
+    assert r.headers["Location"].endswith(f"/admin/distribucion/{did}")
+    with A.app.app_context():
+        assert {a.handle for a in A.CampaignAccount.query.filter_by(campaign_id=did)} == {"uno", "dos"}
+        assert A.ApiToken.query.filter_by(handle="dos").count() == 1
+    # con el panel de siempre, el plan no ofrece la opción con API
+    admin.get("/admin/panel-prueba?salir=1")
+    assert "data-api=" not in admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)

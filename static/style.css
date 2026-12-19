@@ -5438,3 +5438,10 @@ body.page-hub .page{padding-block:0;gap:0}
 @media (max-width:640px){.v2-head-r .btn.soft{display:none}.ag-spend input{width:78px}}
 .ag-alerts{display:block!important}
 .v2-wk small{white-space:nowrap}
+
+/* Plan de distribución (panel de prueba, 19 dic): la red con el desplegable de la web y «con API» con su botón */
+.ri-row > .dd{flex:none;width:200px}
+.ri-row > .dd .dd-btn{min-width:0}
+.ri-row > .ri-api{flex:1;justify-content:center}
+.ri-row > .ri-api[hidden],.ri-row > .ri-at[hidden]{display:none}
+@media (max-width:640px){.ri-row > .dd{width:150px}}

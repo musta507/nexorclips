@@ -8007,6 +8007,14 @@ def api_callback(platform):
     tok.expires_at = datetime.utcnow() + timedelta(seconds=int(tk.get("expires_in") or 3600))
     added = ""
     camp = db.session.get(Campaign, st["cid"]) if st.get("cid") else None
+    if camp and camp.status == DIST_STATUS:          # plan de distribución (panel de prueba): la cuenta del cliente entra conectada
+        if not admin_can("admin_dist"):
+            abort(403)
+        dist_add_accounts(camp, [(platform, handle)])
+        audit("cuenta_conectada", f"{official.LABELS[platform]} @{handle} · plan {camp.artist}")
+        db.session.commit()
+        flash(f"{official.LABELS[platform]} conectado con la API: @{handle} añadida a {camp.artist}.", "ok")
+        return redirect(back)
     if camp:                                           # «Añadir cuenta → Conectar»: la cuenta entra en la campaña ya verificada
         member = campaign_member(current_user.id, camp.id)
         mine = CampaignAccount.query.filter_by(campaign_id=camp.id, platform=platform, handle=handle, user_id=current_user.id).first()
