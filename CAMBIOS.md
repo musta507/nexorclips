@@ -15,6 +15,15 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 19 dic 2026, 03:40 · chat (resumen de los cambios de esta noche; no se habían apuntado aquí)
+- Crear cliente (plan de distribución), solo panel de prueba: cada red también «con API». La fila dice «Se conecta al crear el cliente» (`data-api="nuevo"`, campo `api_nets`); al crear lleva a conectar la primera y el resto sale en el plan como «Falta conectar con la API» (`?conectar=`, `pending_api`).
+- Plan de distribución, solo panel de prueba: al añadir cuentas cada red sale «normal» (se escribe el @) y «· con API» (botón «Conectar …»; al volver entra en el plan, rama `DIST_STATUS` en `api_callback`). Ahí el desplegable de la red es el de la web (`.dd`). Lo activa `data-api` en `dist.html` con `panel_nuevo()`.
+- Menú de la izquierda del panel (los dos paneles): ya no vuelve arriba al cambiar de sección (`turbo:before-render` guarda la posición, `turbo:render` la repone).
+- Panel de prueba cerrado para los demás: Cuentas, Avisos de clientes, Informes y Anuncios llevan `test_panel_only` (404 sin el panel de prueba).
+- Instagram se conecta entrando con Facebook (las apps de Meta nuevas no tienen «inicio de sesión con Instagram»): sin `INSTAGRAM_APP_ID` usa la app de Facebook (`ig_via_fb`, `IG_FB_SCOPES`, permiso `fbig:<id>:<permiso de página>`). Probado de verdad: @urus_growth (página «ClipsNetwork») con vídeos, cifras y audiencia; página de Facebook conectada. Arreglos: cifras de la cuenta de Instagram en «Ver tus vídeos», sexo F/M/U traducido (`IG_GENDER`), mensaje claro si falta página. En Meta: permisos `instagram_basic` e `instagram_manage_insights` y vuelta `/conectar/instagram/vuelta` añadidos; `FACEBOOK_APP_ID`/`SECRET` en Railway (la clave secreta quedó escrita en el chat: conviene cambiarla). En la app de Meta solo tiene papel Mustapha («Felipe Sanchez» es su cuenta); invitación de evaluador pendiente para su otra cuenta (no le llegó el SMS).
+- TikTok: la web usa ya las claves del Sandbox (máx. 10 cuentas como usuarios de prueba); Mustapha espera la aprobación de la app para más.
+- Panel de prueba con el estilo del panel de siempre (`agency_home_data(period)`, `AG_PERIODS`, Resumen con piezas `v2-*`, listas `table-card` + `rt m-line`).
+
 ### 18 dic 2026, 14:50 · chat
 - Panel de prueba: a veces saltaba al panel de siempre al pulsar una sección. Causa: el interruptor iba en la cookie de sesión y una petición que ya estaba en marcha (avisos cada 20 s, páginas precargadas) volvía a escribir la sesión vieja. Ahora se guarda en la base de datos por usuario (ajuste `panel_prueba:<id>`). Solo afecta al técnico.
 
