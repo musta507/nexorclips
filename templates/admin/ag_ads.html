@@ -1,54 +1,212 @@
 {% extends "base.html" %}
 {% import "admin/_ui.html" as ui %}
+{% import "admin/_v2c.html" as c with context %}
+{% import "admin/_adsfmt.html" as f with context %}
 {% from "_icons.html" import icon %}
+{% from "_range.html" import range_ui %}
 {% block title %}Anuncios · Admin{% endblock %}
 {% block content %}
-{% macro eur(v) %}{% if v is none %}—{% else %}{{ "%.2f"|format(v)|replace(".", ",") }} €{% endif %}{% endmacro %}
-{% call ui.head("Anuncios") %}{% endcall %}
-<div class="v2-kpis">
-  {% for key, ic, value, label, note in [
-      ("spent", "cash", eur(spend), "Gastado", "apuntado a mano"),
-      ("views", "eye", visits|num, "Visitas desde anuncios", ("a " ~ eur(spend / visits) ~ " la visita") if visits else "sin visitas aún"),
-      ("users", "phone", booked|num, "Llamadas reservadas", ("a " ~ eur(spend / booked) ~ " la llamada") if booked else "sin reservas aún"),
-      ("sent", "trend", ((booked / visits * 100)|round(1)|string|replace(".", ",") ~ " %") if visits else "—", "Reservan", "de los que llegan por un anuncio")] %}
-  <div class="v2-card v2-kpi k-{{ key }}">
-    <div class="v2-kpi-top"><span class="v2-ico">{{ icon(ic) }}</span><span><b class="tnum">{{ value }}</b><small class="v2-kl">{{ label }}</small></span></div>
-    <small class="v2-ch muted">{{ note }}</small>
+{% set t = st.tot %}
+{% macro sortlink(k, label, cls="r") %}<th class="{{ cls }}"><a class="ad-sort{{ ' on' if sort == k }}" href="{{ url_for('admin_ag_ads', orden=k, dias=dias if dias != 30 else None) }}">{{ label }}{% if sort == k %} ↓{% endif %}</a></th>{% endmacro %}
+{% call ui.head("Anuncios") %}
+  <a class="btn soft" href="#importar" data-open-details="importar">{{ icon("doc") }} Importar archivo</a>
+  <a class="btn" href="#nueva" data-open-details="nueva">{{ icon("plus") }} Nueva campaña</a>
+{% endcall %}
+
+<form method="get" class="ad-bar" data-autosubmit>
+  <div class="rg" data-range-nav data-dias="{{ dias }}" data-first="{{ period.first }}" data-last="{{ period.last }}" data-from="{{ period.start }}" data-to="{{ period.end }}">
+    <input type="hidden" name="dias" value="{{ dias }}">{% if sort != "gasto" %}<input type="hidden" name="orden" value="{{ sort }}">{% endif %}
+    {{ range_ui(ranges.get(dias, "Rango personalizado")) }}
   </div>
+  <span class="ad-meta-pill">{% if meta.account %}<i class="m-dot ok"></i>Meta Ads conectado{% if meta.synced %} · leído {{ meta.synced|ago }}{% endif %}{% else %}<i class="m-dot"></i>Meta Ads sin conectar{% endif %}</span>
+</form>
+
+<div class="v2-kpis">
+  {% set daily = st.chart %}
+  <div class="v2-card v2-kpi k-spent">
+    <div class="v2-kpi-top"><span class="v2-ico">{{ icon("cash") }}</span><span><b class="tnum">{{ f.eur(t.spend, 0) }}</b><small class="v2-kl">Gastado</small></span></div>
+    <small class="v2-ch muted">{{ f.eur(t.cpm) }} por 1.000 impresiones</small>
+    {{ c.spark(daily|map(attribute="spend")|list, "s-spent") }}
+  </div>
+  <div class="v2-card v2-kpi k-users">
+    <div class="v2-kpi-top"><span class="v2-ico">{{ icon("phone") }}</span><span><b class="tnum">{{ t.booked|num }}</b><small class="v2-kl">Llamadas reservadas</small></span></div>
+    <small class="v2-ch muted">{{ f.eur(t.cpl) }} por reserva</small>
+    {{ c.spark(daily|map(attribute="booked")|list, "s-users") }}
+  </div>
+  <div class="v2-card v2-kpi k-sent">
+    <div class="v2-kpi-top"><span class="v2-ico">{{ icon("ok") }}</span><span><b class="tnum">{{ t.won|num }}</b><small class="v2-kl">Clientes cerrados</small></span></div>
+    <small class="v2-ch muted">{{ f.eur(t.cpa) }} por cliente</small>
+    {{ c.spark(daily|map(attribute="won")|list, "s-sent") }}
+  </div>
+  <div class="v2-card v2-kpi k-views">
+    <div class="v2-kpi-top"><span class="v2-ico">{{ icon("trend") }}</span><span><b class="tnum">{{ f.x(t.roas) if st.value else "—" }}</b><small class="v2-kl">Retorno (ROAS)</small></span></div>
+    <small class="v2-ch muted">{% if st.value %}{{ f.eur(t.revenue, 0) }} en clientes{% else %}<a href="#valor" data-open-details="valor">Pon cuánto vale un cliente</a>{% endif %}</small>
+    {{ c.spark(daily|map(attribute="won")|list, "s-views") }}
+  </div>
+</div>
+
+<div class="ad-strip card">
+  {% for label, val, hint in [
+      ("Impresiones", t.impressions|num if st.has_clicks else "—", "veces que se vio el anuncio"),
+      ("Clics", t.clicks|num if st.has_clicks else "—", "en el enlace del anuncio"),
+      ("CTR", f.pct(t.ctr), "de cada 100 que lo ven, pulsan"),
+      ("CPC", f.eur(t.cpc), "lo que cuesta cada clic"),
+      ("Visitas", t.visits|num, "llegan a la landing por el enlace"),
+      ("Reservan", f.pct(t.book_rate), "de las visitas reservan llamada")] %}
+  <div class="ad-st"><small>{{ label }}</small><b class="tnum">{{ val }}</b><span class="muted">{{ hint }}</span></div>
   {% endfor %}
 </div>
+{% if not st.has_clicks and st.rows %}<p class="small muted ad-note">Las impresiones, los clics y el CTR salen al importar el archivo del administrador de anuncios o al conectar Meta Ads.</p>{% endif %}
+
+<div class="v2-row">
+  <section class="v2-card v2-chart" data-ov-charts>
+    <div class="v2-ch-head"><h3 class="sr-only">Gráficas de anuncios</h3>
+      <div class="an-tg ov-tg" role="tablist" aria-label="Qué gráfica ver">
+        {% for k, label, short in [("gr", "Gasto y reservas", "Gasto"), ("vi", "Clics y visitas", "Visitas"), ("cpl", "Coste por reserva", "€/reserva"), ("pc", "Por campaña", "Campañas")] %}
+        <button type="button" role="tab" class="{{ 'on' if loop.first }}" data-ov-tab="{{ k }}" aria-selected="{{ 'true' if loop.first else 'false' }}"><span class="m-h">{{ label }}</span><span class="m-only">{{ short }}</span></button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="ov-pane" data-ov-pane="gr">
+      <div class="v2-legend"><span><i style="background:#12b76a"></i>Gastado</span><span><i style="background:#14b8a6"></i>Llamadas reservadas</span></div>
+      {{ c.bars(st.chart, "spend", "#12b76a", "booked", "#14b8a6", [("Gastado", "spend", "#12b76a", True), ("Reservas", "booked", "#14b8a6", False), ("Clientes", "won", "#8b6cf0", False)], eur=True) }}
+    </div>
+    <div class="ov-pane" data-ov-pane="vi" hidden>
+      <div class="v2-legend"><span><i style="background:#f08a24"></i>Visitas a la landing</span><span><i style="background:#8b6cf0"></i>Clics</span></div>
+      {{ c.bars(st.chart, "visits", "#f08a24", "clicks", "#8b6cf0", [("Visitas", "visits", "#f08a24", False), ("Clics", "clicks", "#8b6cf0", False), ("Impresiones", "impressions", "#9a9a9e", False)]) }}
+    </div>
+    <div class="ov-pane" data-ov-pane="cpl" hidden>
+      <div class="v2-legend"><span><i style="background:#9a9a9e"></i>Coste por reserva ese día</span></div>
+      {{ c.bars(st.chart, "cpl", "#9a9a9e", None, None, [("Coste por reserva", "cpl", "#9a9a9e", True), ("Reservas", "booked", "#14b8a6", False)], eur=True) }}
+      <p class="ov-foot">Media del periodo: {{ f.eur(t.cpl) }} por reserva. Los días sin reservas salen a cero.</p>
+    </div>
+    <div class="ov-pane" data-ov-pane="pc" hidden>
+      <div class="v2-legend"><span><i style="background:#12b76a"></i>Gastado en el periodo</span></div>
+      {% set mx = (st.rows|map(attribute="spend")|max) if st.rows else 1 %}
+      <div class="ov-top">
+        {% for r in st.rows|sort(attribute="spend", reverse=True) %}
+        <a class="ov-trow" href="{{ url_for('admin_ag_ad', aid=r.ad.id) }}" data-tip-t="{{ r.ad.name }}" data-tip='{{ [["Gastado", f.eur(r.spend)|trim, "#12b76a"], ["Reservas", r.booked|string, "#14b8a6"], ["Por reserva", f.eur(r.cpl)|trim, "#9a9a9e"]]|tojson }}'><span class="ov-tname">{{ r.ad.name }}</span><span class="ov-ttrack"><i style="width:{{ ((r.spend / (mx or 1)) * 100)|round(1) }}%;background:#12b76a"></i></span><b class="tnum">{{ f.eur(r.spend, 0) }}</b></a>
+        {% else %}<p class="muted">Aún no hay campañas.</p>{% endfor %}
+      </div>
+    </div>
+  </section>
+  <section class="v2-card ad-funcard">
+    <div class="v2-ch-head"><h3>Embudo</h3><span class="small muted">de ver el anuncio a cliente</span></div>
+    {{ f.funnel(st.funnel) }}
+  </section>
+</div>
+
+<div class="v2-row">
+  <section class="v2-card v2-act ag-alerts">
+    <div class="v2-ch-head"><h3>Avisos</h3></div>
+    <ul>
+      {% for lvl, ttl, sub, aid in alerts %}
+      <li><span class="v2-aico">{{ icon("bell" if lvl == "bad" else "clock") }}</span><span><b><a href="{{ url_for('admin_ag_ad', aid=aid) }}">{{ ttl }}</a></b><small>{{ sub }}</small></span><span class="status {{ 'rechazado' if lvl == 'bad' else 'estadisticas' }}">{{ "Revisar" if lvl == "bad" else "Atención" }}</span></li>
+      {% else %}<li><span class="v2-aico">{{ icon("ok") }}</span><span><b>Todo en orden</b><small>Ningún presupuesto pasado y el coste por reserva estable.</small></span></li>{% endfor %}
+    </ul>
+  </section>
+  <section class="v2-card ad-best">
+    <div class="v2-ch-head"><h3>Mejor campaña</h3><span class="small muted">menor coste por reserva</span></div>
+    {% if best %}
+    <a class="ad-best-in" href="{{ url_for('admin_ag_ad', aid=best.ad.id) }}">
+      <b>{{ best.ad.name }}</b>
+      <span class="ad-best-n"><span><b class="tnum">{{ f.eur(best.cpl) }}</b><small>por reserva</small></span><span><b class="tnum">{{ best.booked }}</b><small>reservas</small></span><span><b class="tnum">{{ best.won }}</b><small>clientes</small></span></span>
+      {% if t.cpl and best.cpl %}<small class="muted">{{ f.pct((1 - best.cpl / t.cpl) * 100) }} más barata que la media</small>{% endif %}
+    </a>
+    {% else %}<p class="muted">Cuando una campaña tenga reservas, saldrá aquí la que mejor funciona.</p>{% endif %}
+  </section>
+</div>
+
 <div class="table-card">
-  <div class="table-scroll"><table class="rt m-line">
-    <thead><tr><th>Campaña</th><th class="r">Gastado</th><th class="r">Visitas</th><th class="r">Reservas</th><th class="r">Por reserva</th><th></th></tr></thead>
+  <div class="table-scroll"><table class="rt m-line ad-table">
+    <thead><tr>
+      <th>Campaña</th>{{ sortlink("gasto", "Gastado") }}{{ sortlink("impresiones", "Impr.") }}{{ sortlink("clics", "Clics") }}{{ sortlink("ctr", "CTR") }}{{ sortlink("cpc", "CPC") }}{{ sortlink("visitas", "Visitas") }}{{ sortlink("reservas", "Reservas") }}{{ sortlink("cpl", "€/reserva") }}{{ sortlink("clientes", "Clientes") }}{{ sortlink("roas", "ROAS") }}<th>Presupuesto del mes</th>
+    </tr></thead>
     <tbody>
-    {% for r in rows %}
-    <tr>
-      <td data-label="Campaña" class="m-t"><span class="adm-camp-cell"><span class="dthumb sm ag-ini">{{ icon("megaphone") }}</span><span><b>{{ r.ad.name }}</b><span class="small muted" style="display:block">{{ r.ad.network }}{% if r.link %} · {{ base }}{{ r.link.slug }}{% endif %}</span><span class="m-s"><span class="m-dot {{ 'ok' if r.ad.active else '' }}"></span>{{ "Activa" if r.ad.active else "Pausada" }} · {{ r.visits|num }} visitas · {{ r.booked }} reservas</span></span></span></td>
-      <td data-label="Gastado" class="r m-v"><form method="post" class="ag-spend"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="gasto"><input type="hidden" name="aid" value="{{ r.ad.id }}"><input name="spend" inputmode="decimal" value="{{ '%.2f'|format(r.ad.spend)|replace('.', ',') }}" aria-label="Gastado en {{ r.ad.name }}"><span>€</span></form></td>
+    {% for r in st.rows %}
+    <tr class="{{ 'ad-off' if not r.ad.active }}">
+      <td data-label="Campaña" class="m-t"><a class="adm-camp-cell" href="{{ url_for('admin_ag_ad', aid=r.ad.id) }}"><span class="dthumb sm ag-ini">{{ icon("megaphone") }}</span><span><b>{{ r.ad.name }}</b><span class="small muted" style="display:block">{{ r.ad.network }}{% if not r.ad.active %} · pausada{% endif %}{% if r.link %} · {{ base }}{{ r.link.slug }}{% else %} · <span class="ad-warn">sin enlace corto</span>{% endif %}</span><span class="m-s"><span class="m-dot {{ 'ok' if r.ad.active else '' }}"></span>{{ r.booked }} reservas · {{ f.eur(r.cpl) }} cada una</span></span></a></td>
+      <td data-label="Gastado" class="r tnum m-v"><b>{{ f.eur(r.spend) }}</b><span class="m-s">{{ r.won }} clientes</span></td>
+      <td data-label="Impr." class="r tnum">{{ r.impressions|short if r.impressions else "—" }}</td>
+      <td data-label="Clics" class="r tnum">{{ r.clicks|num if r.clicks else "—" }}</td>
+      <td data-label="CTR" class="r tnum">{{ f.pct(r.ctr) }}</td>
+      <td data-label="CPC" class="r tnum">{{ f.eur(r.cpc) }}</td>
       <td data-label="Visitas" class="r tnum">{{ r.visits|num }}</td>
       <td data-label="Reservas" class="r tnum">{{ r.booked }}</td>
-      <td data-label="Por reserva" class="r tnum">{{ eur(r.per_book) }}</td>
-      <td data-label="" class="r td-ic"><details class="rowmenu"><summary aria-label="Más opciones">{{ icon("dots") }}</summary><div class="rowmenu-list">
-        <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="pausa"><input type="hidden" name="aid" value="{{ r.ad.id }}"><button>{{ icon("pause") }} {{ "Pausar" if r.ad.active else "Reanudar" }}</button></form>
-        <form method="post" data-confirm="¿Borrar esta campaña de anuncios?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="borrar"><input type="hidden" name="aid" value="{{ r.ad.id }}"><button class="danger">{{ icon("trash") }} Borrar</button></form>
-      </div></details></td>
+      <td data-label="€/reserva" class="r tnum">{{ f.eur(r.cpl) }}</td>
+      <td data-label="Clientes" class="r tnum">{{ r.won }}</td>
+      <td data-label="ROAS" class="r tnum">{{ f.x(r.roas) }}</td>
+      <td data-label="Presupuesto">{% if r.budget %}<span class="ad-bud {{ 'bad' if r.budget_pct >= 100 else 'warn' if r.budget_pct >= 85 else '' }}"><span class="ad-bud-t"><i style="width:{{ [r.budget_pct, 100]|min }}%"></i></span><small class="tnum">{{ f.eur(r.month_spend, 0) }} / {{ f.eur(r.budget, 0) }}</small></span>{% else %}<span class="muted small">Sin presupuesto</span>{% endif %}</td>
     </tr>
-    {% else %}<tr><td colspan="6"><div class="empty"><h3>Aún no hay campañas de anuncios</h3><p class="muted">Añade la primera aquí abajo.</p></div></td></tr>{% endfor %}
+    {% else %}<tr><td colspan="12"><div class="empty"><h3>Aún no hay campañas de anuncios</h3><p class="muted">Crea la primera, importa el archivo de tu administrador de anuncios o conecta Meta Ads.</p></div></td></tr>{% endfor %}
     </tbody>
   </table></div>
 </div>
-<details class="card tight mods-add"{% if not rows %} open{% endif %}>
-  <summary class="mods-add-sum">{{ icon("plus") }} <b>Nueva campaña de anuncios</b></summary>
-  <form method="post" class="form-stack" style="margin-top:14px">
-    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="nueva">
-    <div class="form-grid">
-      <div class="field"><label for="ad-name">Nombre</label><input id="ad-name" name="name" maxlength="120" required placeholder="Creadores · Vídeo testimonio"></div>
-      <div class="field"><label for="ad-net">Red</label><select id="ad-net" name="network"><option>Meta</option><option>TikTok</option><option>Google</option><option>YouTube</option></select></div>
-      <div class="field"><label for="ad-slug">Enlace corto</label><input id="ad-slug" name="slug" maxlength="40" placeholder="meta4" list="ag-links"><span class="hint">Se usará {{ base }}<b>meta4</b> en el anuncio.</span></div>
-      <div class="field"><label for="ad-spend">Gastado (€)</label><input id="ad-spend" name="spend" inputmode="decimal" placeholder="0,00"><span class="hint">Cópialo del Administrador de anuncios.</span></div>
+
+<div class="ad-tools">
+  <details class="card tight mods-add" id="nueva"{% if not st.rows %} open{% endif %}>
+    <summary class="mods-add-sum">{{ icon("plus") }} <b>Nueva campaña de anuncios</b></summary>
+    <form method="post" class="form-stack" style="margin-top:14px">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="nueva">
+      <div class="form-grid">
+        <div class="field"><label for="ad-name">Nombre</label><input id="ad-name" name="name" maxlength="120" required placeholder="Creadores · Vídeo testimonio"></div>
+        <div class="field"><label for="ad-net">Red</label><select id="ad-net" name="network">{% for n in networks %}<option>{{ n }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="ad-slug">Enlace corto</label><input id="ad-slug" name="slug" maxlength="40" placeholder="meta4" list="ag-links"><span class="hint">El anuncio debe llevar a {{ base }}<b>meta4</b>. Si lo dejas vacío, se hace con el nombre.</span></div>
+        <div class="field"><label for="ad-budget">Presupuesto al mes (€)</label><input id="ad-budget" name="budget" inputmode="decimal" placeholder="200"><span class="hint">Opcional. Avisa al llegar al 85 %.</span></div>
+      </div>
+      <datalist id="ag-links">{% for l in links %}<option value="{{ l.slug }}">{{ l.name }}</option>{% endfor %}</datalist>
+      <button class="btn accent" style="align-self:flex-start">Crear campaña</button>
+    </form>
+  </details>
+
+  <details class="card tight mods-add" id="importar">
+    <summary class="mods-add-sum">{{ icon("doc") }} <b>Importar archivo del administrador de anuncios</b></summary>
+    <form method="post" action="{{ url_for('admin_ag_ads_import') }}" enctype="multipart/form-data" class="form-stack" style="margin-top:14px" data-turbo="false">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <ol class="ad-steps small">
+        <li><b>Meta:</b> Administrador de anuncios → Campañas → elige las fechas → <b>Desglose → Por tiempo → Día</b> → <b>Exportar → CSV</b>.</li>
+        <li><b>TikTok Ads:</b> Campañas → Informe personalizado por día → Exportar CSV.</li>
+        <li>Súbelo aquí. Cada campaña se junta con la de la web que tenga el mismo nombre; las nuevas se crean solas.</li>
+      </ol>
+      <div class="form-grid">
+        <div class="field"><label for="imp-file">Archivo (CSV)</label><input id="imp-file" type="file" name="archivo" accept=".csv,text/csv" required></div>
+        <div class="field"><label for="imp-net">Red de las campañas nuevas</label><select id="imp-net" name="network">{% for n in networks %}<option>{{ n }}</option>{% endfor %}</select></div>
+      </div>
+      <button class="btn accent" style="align-self:flex-start">Importar</button>
+    </form>
+  </details>
+
+  <details class="card tight mods-add" id="meta"{% if meta.accounts and not meta.account %} open{% endif %}>
+    <summary class="mods-add-sum">{{ icon("link") }} <b>Meta Ads: leer los anuncios solo</b>{% if meta.account %}<span class="status aprobado">Conectado</span>{% endif %}</summary>
+    <div class="form-stack" style="margin-top:14px">
+      {% if meta.account %}
+        {% set acc = (meta.accounts|selectattr("id", "equalto", meta.account)|list or [{"name": meta.account}])[0] %}
+        <p class="small">Cuenta publicitaria <b>{{ acc.name }}</b>. Cada noche se leen el gasto, las impresiones y los clics de cada campaña.{% if meta.expires %} El permiso de Facebook vale hasta el {{ meta.expires }}: antes, vuelve a pulsar «Conectar».{% endif %}</p>
+        <div class="ad-btns">
+          <form method="post" action="{{ url_for('admin_meta_ads') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="leer"><button class="btn sm accent">{{ icon("pulse") }} Leer ahora (30 días)</button></form>
+          <a class="btn sm soft" href="{{ url_for('admin_meta_ads_connect') }}" data-turbo="false">Conectar otra vez</a>
+          <form method="post" action="{{ url_for('admin_meta_ads') }}" data-confirm="¿Desconectar Meta Ads? Lo ya leído se queda."><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="desconectar"><button class="btn sm red">Desconectar</button></form>
+        </div>
+      {% elif meta.accounts %}
+        <form method="post" action="{{ url_for('admin_meta_ads') }}" class="form-stack"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="cuenta">
+          <div class="field"><label for="meta-acc">¿Qué cuenta publicitaria leo?</label><select id="meta-acc" name="account">{% for a in meta.accounts %}<option value="{{ a.id }}">{{ a.name }}{% if a.currency %} · {{ a.currency }}{% endif %}</option>{% endfor %}</select></div>
+          <button class="btn accent" style="align-self:flex-start">Usar esta cuenta</button>
+        </form>
+      {% else %}
+        <p class="small">Conecta con tu Facebook y la web leerá sola, cada noche, lo que gasta cada campaña, sus impresiones y sus clics. Sin revisión de Meta funciona con las cuentas publicitarias que administres tú.</p>
+        {% if meta.ready %}<a class="btn accent" style="align-self:flex-start" href="{{ url_for('admin_meta_ads_connect') }}" data-turbo="false">{{ icon("link") }} Conectar Meta Ads</a>
+        {% else %}<p class="small muted">Faltan las claves de la app de Facebook en Railway.</p>{% endif %}
+      {% endif %}
     </div>
-    <datalist id="ag-links">{% for l in links %}<option value="{{ l.slug }}">{{ l.name }}</option>{% endfor %}</datalist>
-    <button class="btn accent" style="align-self:flex-start">Añadir campaña</button>
-  </form>
-</details>
+  </details>
+
+  <details class="card tight mods-add" id="valor"{% if not st.value and st.rows %} open{% endif %}>
+    <summary class="mods-add-sum">{{ icon("cash") }} <b>Cuánto vale un cliente</b>{% if st.value %}<span class="small muted">{{ f.eur(st.value, 0) }}</span>{% endif %}</summary>
+    <form method="post" class="form-stack" style="margin-top:14px">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="valor">
+      <div class="field"><label for="ad-val">Lo que deja de media un cliente nuevo (€)</label><input id="ad-val" name="value" inputmode="decimal" value="{{ ('%.0f'|format(st.value)) if st.value else '' }}" placeholder="600"><span class="hint">Por ejemplo, lo que paga en los primeros meses. Con esto salen los ingresos y el retorno (ROAS) de cada campaña.</span></div>
+      <button class="btn accent" style="align-self:flex-start">Guardar</button>
+    </form>
+  </details>
+</div>
 {% endblock %}

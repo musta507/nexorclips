@@ -1,0 +1,26 @@
+{# Piezas de las gráficas del Resumen (v2), para reutilizarlas en otras pantallas del panel de prueba #}
+{% macro ylabels(mx, eur=False) %}<div class="v2-yax">{% for i in range(4, -1, -1) %}<span>{{ (mx * i / 4)|int|short }}{{ " €" if eur and i }}</span>{% endfor %}</div>{% endmacro %}
+{% macro grid() %}{% for i in range(5) %}<i class="g" style="bottom:calc(22px + (100% - 22px) * {{ i / 4 }});margin:0"></i>{% endfor %}{% endmacro %}
+{% macro line(vals, mx, color) %}{% set n = vals|length %}{% set pts = [] %}{% for v in vals %}{% set _ = pts.append(((loop.index0 + 0.5) / n * 100)|round(2) ~ "," ~ (100 - v / (mx or 1) * 100)|round(2)) %}{% endfor %}
+  <div class="ovc-line"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ pts|join(' ') }}" fill="none" stroke="{{ color }}" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+  {% for pt in pts %}<i class="ovc-dot" data-i="{{ loop.index0 }}" style="left:{{ pt.split(',')[0] }}%;top:{{ pt.split(',')[1] }}%;--c:{{ color }}"></i>{% endfor %}</div>{% endmacro %}
+{#- barras de `bk` y, encima, la línea de `lk` (escala propia); tips: [(nombre, clave, color, euros)] -#}
+{% macro bars(chart, bk, bcolor, lk=None, lcolor=None, tips=[], eur=False) %}
+  {% set mb = (chart|map(attribute=bk)|max) or 1 %}
+  <div class="v2-bars">{{ ylabels(mb, eur) }}
+    <div class="v2-plot">{{ grid() }}
+      {% for r in chart %}{% set tt = [] %}{% for nm, k, c, e in tips %}{% set _ = tt.append([nm, (("%.2f"|format(r[k]))|replace(".", ",") ~ " €") if e else (r[k]|int|short), c]) %}{% endfor %}
+      <div class="v2-wk" style="--d:{{ loop.index0 * 20 }}ms" data-tip-t="{{ r.when }}" data-tip='{{ tt|tojson }}'><div class="v2-trio"><span class="ovb" style="height:{{ (r[bk] / mb * 100)|round(1) }}%;background:{{ bcolor }}"></span></div><small>{{ r.label }}</small></div>
+      {% endfor %}
+      {% if lk %}{% set ml = (chart|map(attribute=lk)|max) or 1 %}{% set vv = [] %}{% for r in chart %}{% set _ = vv.append(r[lk] / ml * 0.92) %}{% endfor %}{{ line(vv, 1, lcolor) }}{% endif %}
+    </div>
+  </div>
+{% endmacro %}
+{% macro spark(vals, cls) -%}
+{% set top = (vals|max) or 1 %}{% set n = vals|length %}
+<svg class="v2-spark {{ cls }}" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true">
+  {% set pts = [] %}{% for v in vals %}{% set _ = pts.append(((loop.index0 / ((n - 1) or 1) * 120)|round(1)) ~ "," ~ ((31 - v / top * 28)|round(1))) %}{% endfor %}
+  <polygon class="f" points="0,34 {{ pts|join(' ') }} 120,34"/>
+  <polyline points="{{ pts|join(' ') }}"/>
+</svg>
+{%- endmacro %}

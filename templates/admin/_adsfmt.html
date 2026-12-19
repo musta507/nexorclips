@@ -1,0 +1,16 @@
+{% macro eur(v, d=2) %}{% if v is none %}—{% else %}{{ ("%." ~ d ~ "f")|format(v)|replace(".", ",") }} €{% endif %}{% endmacro %}
+{% macro pct(v) %}{% if v is none %}—{% else %}{{ ("%.1f"|format(v))|replace(".", ",") }} %{% endif %}{% endmacro %}
+{% macro x(v) %}{% if v is none %}—{% else %}{{ ("%.1f"|format(v))|replace(".", ",") }}×{% endif %}{% endmacro %}
+{% macro funnel(steps) %}
+  {% set top = (steps|map(attribute=2)|max) or 1 %}
+  <div class="ad-fun">
+    {% for k, name, n in steps %}{% set prev = steps[loop.index0 - 1][2] if not loop.first else None %}
+    <div class="ad-fstep k-{{ k }}">
+      <span class="ad-fname">{{ name }}</span>
+      <span class="ad-ftrack"><i style="width:{{ [((n / top) * 100)|round(1), 1.5 if n else 0]|max }}%"></i></span>
+      <b class="tnum">{{ n|num }}</b>
+      <small class="muted">{% if prev %}{{ pct(n / prev * 100) }} del paso anterior{% elif not loop.first %}—{% endif %}</small>
+    </div>
+    {% endfor %}
+  </div>
+{% endmacro %}

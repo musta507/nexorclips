@@ -873,11 +873,27 @@ class AdCampaign(db.Model):
     name = db.Column(db.String(120), nullable=False)
     network = db.Column(db.String(20), default="Meta")
     link_id = db.Column(db.Integer, nullable=True, index=True)
-    spend = db.Column(db.Float, default=0.0)          # euros gastados (a mano)
+    spend = db.Column(db.Float, default=0.0)          # euros gastados (a mano); desde el 19 dic, solo si no hay días (AdDay)
     impressions = db.Column(db.Integer, default=0)
     clicks = db.Column(db.Integer, default=0)
     active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    budget_month = db.Column(db.Float, default=0.0)   # presupuesto al mes (0 = sin presupuesto)
+    external_id = db.Column(db.String(40), default="", index=True)   # número de la campaña en Meta Ads (al conectar)
+    external_name = db.Column(db.String(200), default="")            # nombre en la plataforma (para emparejar archivos)
+
+
+class AdDay(db.Model):
+    """Lo de un día de una campaña de anuncios (19 dic, «llevarlo al siguiente nivel»): gasto, impresiones y clics,
+    apuntados a mano, importados de un archivo de Meta/TikTok Ads o leídos de la API de Meta Ads."""
+    id = db.Column(db.Integer, primary_key=True)
+    ad_id = db.Column(db.Integer, nullable=False, index=True)
+    day = db.Column(db.Date, nullable=False, index=True)
+    spend = db.Column(db.Float, default=0.0)
+    impressions = db.Column(db.Integer, default=0)
+    clicks = db.Column(db.Integer, default=0)
+    source = db.Column(db.String(10), default="mano")  # mano · archivo · meta
+    __table_args__ = (db.UniqueConstraint("ad_id", "day", name="uq_adday"),)
 
 
 class CampaignLead(db.Model):
@@ -898,6 +914,7 @@ class CampaignLead(db.Model):
     tz = db.Column(db.String(64), default="")                  # zona horaria del navegador del creador (p. ej. America/Mexico_City)
     ip = db.Column(db.String(64), default="")
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    visit_id = db.Column(db.Integer, nullable=True, index=True)  # la visita de la landing que acabó en esta reserva (anuncios)
 
 
 class Notice(db.Model):
@@ -3828,6 +3845,11 @@ def run_daily_refresh(now=None):
             except Exception:  # noqa: BLE001
                 db.session.rollback()
                 log.exception("Fallo borrando datos que han pasado su plazo")
+            try:
+                meta_ads_sync(days=7)                     # Anuncios: lo de la última semana (Meta corrige días recientes)
+            except Exception:  # noqa: BLE001
+                db.session.rollback()
+                log.exception("Fallo leyendo Meta Ads")
     except Exception:  # noqa: BLE001
         db.session.rollback()
         log.exception("La lectura diaria falló (intento %s)", st["tries"])
@@ -4324,7 +4346,8 @@ ROLE_ENDPOINTS = {
 TECH_ENDPOINTS = {"admin_settings", "admin_backups_ok", "admin_backup_now", "admin_delete_test_users", "admin_delete_my_data", "admin_errors", "admin_notes", "admin_probe", "admin_refresh", "admin_whop_app_test", "admin_vapid_keys", "admin_backup",
                   "admin_demo", "admin_my_demo", "admin_wipe", "admin_activity", "admin_activity_delete", "admin_creators", "admin_creator_form",
                   # panel nuevo de la agencia: en la web real solo lo abre el técnico (18 dic)
-                  "admin_ag_accounts", "admin_ag_alerts", "admin_ag_reports", "admin_ag_ads", "admin_agency_demo"}
+                  "admin_ag_accounts", "admin_ag_alerts", "admin_ag_reports", "admin_ag_ads", "admin_agency_demo",
+                  "admin_ag_ad", "admin_ag_ads_import", "admin_meta_ads_connect", "admin_meta_ads_back", "admin_meta_ads"}
 
 
 def is_tech(user=None):
@@ -7441,7 +7464,8 @@ def admin_dist(did):
 # clientes (planes de distribución: sus cuentas, estadísticas, avisos e informes) y captación (reservas, tráfico de la
 # landing, enlaces cortos y anuncios). Rama panel-nuevo; se pasa a main cuando Mustapha lo diga.
 AG_NET = {"tiktok": "TikTok", "instagram": "Instagram", "youtube": "YouTube", "facebook": "Facebook"}
-AG_ENDPOINTS = {"admin_ag_accounts", "admin_ag_alerts", "admin_ag_reports", "admin_ag_ads", "admin_agency_demo"}
+AG_ENDPOINTS = {"admin_ag_accounts", "admin_ag_alerts", "admin_ag_reports", "admin_ag_ads", "admin_agency_demo",
+                  "admin_ag_ad", "admin_ag_ads_import", "admin_meta_ads_connect", "admin_meta_ads_back", "admin_meta_ads"}
 
 
 def panel_nuevo():
@@ -7593,17 +7617,10 @@ MONTHS_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "
 
 
 def ag_ads_rows(start=None):
-    links = {l.id: l for l in LandingLink.query.all()}
-    out = []
-    for ad in AdCampaign.query.order_by(AdCampaign.active.desc(), AdCampaign.spend.desc()).all():
-        q = LandingVisit.query.filter(LandingVisit.link_id == ad.link_id) if ad.link_id else None
-        if q is not None and start:
-            q = q.filter(LandingVisit.started_at >= start)
-        visits = q.count() if q is not None else 0
-        booked = q.filter(LandingVisit.booked.is_(True)).count() if q is not None else 0
-        out.append({"ad": ad, "link": links.get(ad.link_id), "visits": visits, "booked": booked,
-                    "per_visit": ad.spend / visits if visits else None, "per_book": ad.spend / booked if booked else None})
-    return out
+    """Lo de siempre para el Resumen: por campaña, gasto total, visitas y reservas (desde `start`)."""
+    st = ads_stats(start.date() if start else date(2000, 1, 1), _local().date())
+    return [{"ad": r["ad"], "link": r["link"], "visits": r["visits"], "booked": r["booked"],
+             "per_visit": r["per_visit"], "per_book": r["cpl"]} for r in st["rows"]]
 
 
 AG_PERIODS = {"7": "Últimos 7 días", "30": "Últimos 30 días", "todo": "Desde siempre"}
@@ -7733,6 +7750,202 @@ def admin_ag_reports():
     return render_template("admin/ag_reports.html", items=[(p, base + url_for("report", token=p.report_token), rows.get(p.id)) for p in plans])
 
 
+# ---------------------------------------------------------------- anuncios (19 dic: «al siguiente nivel»)
+ADS_NETWORKS = ("Meta", "TikTok", "Google", "YouTube")
+ADS_SORTS = {"gasto": "spend", "impresiones": "impressions", "clics": "clicks", "ctr": "ctr", "cpc": "cpc",
+             "visitas": "visits", "reservas": "booked", "cpl": "cpl", "clientes": "won", "roas": "roas"}
+
+
+def _div(a, b, k=1):
+    return (a / b * k) if b else None
+
+
+def ads_client_value():
+    """Lo que vale un cliente cerrado para la agencia (€), para calcular ingresos y retorno (ROAS)."""
+    return parse_float(get_setting("ads_client_value", ""), 0) or 0
+
+
+def ads_days(ad_ids, start, end):
+    """{ad_id: {día: (gasto, impresiones, clics)}}. Una campaña sin días usa lo que se apuntaba antes a mano (un total)."""
+    out = {i: {} for i in ad_ids}
+    if not ad_ids:
+        return out
+    for r in AdDay.query.filter(AdDay.ad_id.in_(ad_ids), AdDay.day >= start, AdDay.day <= end):
+        out[r.ad_id][r.day] = (r.spend or 0, r.impressions or 0, r.clicks or 0)
+    have = {a for (a,) in db.session.query(AdDay.ad_id).filter(AdDay.ad_id.in_(ad_ids)).distinct()}
+    for ad in AdCampaign.query.filter(AdCampaign.id.in_([i for i in ad_ids if i not in have])):
+        d = _local(ad.created_at).date() if ad.created_at else start
+        if start <= d <= end and (ad.spend or ad.impressions or ad.clicks):
+            out[ad.id][d] = (ad.spend or 0, ad.impressions or 0, ad.clicks or 0)
+    return out
+
+
+def ads_stats(start, end, ad_id=None):
+    """Todo lo de Anuncios para un periodo (fechas de España, ambas incluidas): por campaña y en total, cada día y el
+    embudo. Visitas y reservas salen del enlace corto de cada campaña; los clientes, de las reservas convertidas."""
+    tz = ZoneInfo(APP_TZ)
+    t0 = datetime.combine(start, datetime.min.time(), tz).astimezone(timezone.utc).replace(tzinfo=None)
+    t1 = datetime.combine(end + timedelta(days=1), datetime.min.time(), tz).astimezone(timezone.utc).replace(tzinfo=None)
+    q = AdCampaign.query
+    if ad_id:
+        q = q.filter_by(id=ad_id)
+    ads = q.order_by(AdCampaign.active.desc(), AdCampaign.id).all()
+    links = {l.id: l for l in LandingLink.query.filter(LandingLink.id.in_([a.link_id for a in ads if a.link_id]))} if ads else {}
+    days = ads_days([a.id for a in ads], start, end)
+    ndays = (end - start).days + 1
+    cal = [start + timedelta(days=k) for k in range(ndays)]
+    # visitas por enlace y día
+    link_ids = [a.link_id for a in ads if a.link_id]
+    vis = {}
+    if link_ids:
+        for v in LandingVisit.query.filter(LandingVisit.link_id.in_(link_ids), LandingVisit.started_at >= t0,
+                                           LandingVisit.started_at < t1).with_entities(LandingVisit.id, LandingVisit.link_id,
+                                                                                       LandingVisit.started_at, LandingVisit.booked):
+            vis.setdefault(v.link_id, []).append(v)
+    won_by_visit = {}
+    vids = [v.id for lst in vis.values() for v in lst if v.booked]
+    for k in range(0, len(vids), 900):
+        for lead in CampaignLead.query.filter(CampaignLead.visit_id.in_(vids[k:k + 900]), CampaignLead.status == "convertida"):
+            won_by_visit[lead.visit_id] = won_by_visit.get(lead.visit_id, 0) + 1
+    value = ads_client_value()
+    month0 = _local().date().replace(day=1)
+    month_spend = {}
+    if ads:
+        for ad_, sp in (db.session.query(AdDay.ad_id, db.func.sum(AdDay.spend))
+                        .filter(AdDay.ad_id.in_([a.id for a in ads]), AdDay.day >= month0).group_by(AdDay.ad_id)):
+            month_spend[ad_] = sp or 0
+    rows, series = [], {d: [0.0, 0, 0, 0, 0, 0] for d in cal}     # gasto, impresiones, clics, visitas, reservas, clientes
+    for ad in ads:
+        sp = sum(x[0] for x in days[ad.id].values())
+        im = sum(x[1] for x in days[ad.id].values())
+        cl = sum(x[2] for x in days[ad.id].values())
+        lst = vis.get(ad.link_id, []) if ad.link_id else []
+        vi, bo = len(lst), sum(1 for v in lst if v.booked)
+        wo = sum(won_by_visit.get(v.id, 0) for v in lst if v.booked)
+        for d, x in days[ad.id].items():
+            if d in series:
+                series[d][0] += x[0]; series[d][1] += x[1]; series[d][2] += x[2]
+        for v in lst:
+            d = v.started_at.replace(tzinfo=timezone.utc).astimezone(tz).date()
+            if d in series:
+                series[d][3] += 1
+                if v.booked:
+                    series[d][4] += 1
+                    series[d][5] += won_by_visit.get(v.id, 0)
+        rev = wo * value
+        bud = ad.budget_month or 0
+        ms = month_spend.get(ad.id, 0)
+        rows.append({"ad": ad, "link": links.get(ad.link_id), "spend": sp, "impressions": im, "clicks": cl,
+                     "visits": vi, "booked": bo, "won": wo, "revenue": rev,
+                     "ctr": _div(cl, im, 100), "cpc": _div(sp, cl), "cpm": _div(sp, im, 1000),
+                     "per_visit": _div(sp, vi), "cpl": _div(sp, bo), "cpa": _div(sp, wo), "roas": _div(rev, sp) if value else None,
+                     "book_rate": _div(bo, vi, 100), "budget": bud, "month_spend": ms,
+                     "budget_pct": _div(ms, bud, 100) if bud else None,
+                     "daily": [days[ad.id].get(d, (0, 0, 0))[0] for d in cal]})
+    tot = {k: sum(r[k] for r in rows) for k in ("spend", "impressions", "clicks", "visits", "booked", "won", "revenue")}
+    tot.update(ctr=_div(tot["clicks"], tot["impressions"], 100), cpc=_div(tot["spend"], tot["clicks"]),
+               cpm=_div(tot["spend"], tot["impressions"], 1000), per_visit=_div(tot["spend"], tot["visits"]),
+               cpl=_div(tot["spend"], tot["booked"]), cpa=_div(tot["spend"], tot["won"]),
+               roas=_div(tot["revenue"], tot["spend"]) if value else None, book_rate=_div(tot["booked"], tot["visits"], 100),
+               visit_rate=_div(tot["visits"], tot["clicks"], 100))
+    step = 1 if ndays <= 45 else 7
+    chart = []
+    for k in range(0, ndays, step):
+        part = cal[k:k + step]
+        agg = [sum(series[d][i] for d in part) for i in range(6)]
+        d0 = part[0]
+        label = f"{d0.day} {MONTHS_SHORT[d0.month - 1]}" if step > 1 or ndays <= 10 or (len(cal) - 1 - k) % 7 == 0 else ""
+        when = (f"{d0.day} {MONTHS_SHORT[d0.month - 1]}" if step == 1
+                else f"{d0.day} {MONTHS_SHORT[d0.month - 1]} – {part[-1].day} {MONTHS_SHORT[part[-1].month - 1]}")
+        chart.append({"label": label, "when": when, "spend": round(agg[0], 2), "impressions": agg[1], "clicks": agg[2],
+                      "visits": agg[3], "booked": agg[4], "won": agg[5], "cpl": round(agg[0] / agg[4], 2) if agg[4] else 0})
+    funnel = [(k, n, tot[f]) for k, n, f in [("impressions", "Impresiones", "impressions"), ("clicks", "Clics", "clicks"),
+                                              ("visits", "Visitas a la landing", "visits"), ("booked", "Llamadas reservadas", "booked"),
+                                              ("won", "Clientes", "won")]]
+    return {"rows": rows, "tot": tot, "chart": chart, "funnel": funnel, "value": value, "start": start, "end": end,
+            "has_clicks": tot["impressions"] > 0}
+
+
+def ads_alerts(rows):
+    """Avisos de Anuncios: presupuesto del mes casi gastado o pasado, y coste por reserva que se dispara."""
+    out = []
+    eur = lambda v: f"{v:,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
+    today = _local().date()
+    recent0, prev0 = today - timedelta(days=6), today - timedelta(days=20)
+    ids = [r["ad"].id for r in rows if r["ad"].active]
+    if ids:
+        week = {r["ad"].id: r for r in ads_stats(recent0, today)["rows"]}
+        before = {r["ad"].id: r for r in ads_stats(prev0, recent0 - timedelta(days=1))["rows"]}
+    for r in rows:
+        ad = r["ad"]
+        if not ad.active:
+            continue
+        if r["budget_pct"] is not None and r["budget_pct"] >= 100:
+            out.append(("bad", f"{ad.name} se ha pasado del presupuesto del mes",
+                        f"Lleva {eur(r['month_spend'])} de {eur(r['budget'])} ({int(r['budget_pct'])} %).", ad.id))
+        elif r["budget_pct"] is not None and r["budget_pct"] >= 85:
+            out.append(("warn", f"{ad.name} casi ha gastado el presupuesto del mes",
+                        f"Lleva {eur(r['month_spend'])} de {eur(r['budget'])} ({int(r['budget_pct'])} %).", ad.id))
+        w, b = week.get(ad.id), before.get(ad.id)
+        if w and b and w["cpl"] and b["cpl"] and b["booked"] >= 2 and w["cpl"] > b["cpl"] * 1.5:
+            out.append(("warn", f"{ad.name}: cada reserva sale más cara",
+                        f"Esta semana {eur(w['cpl'])} por reserva; las dos anteriores, {eur(b['cpl'])}.", ad.id))
+        if w and w["spend"] >= 20 and not w["booked"]:
+            out.append(("warn", f"{ad.name}: gasto sin reservas esta semana",
+                        f"{eur(w['spend'])} gastados en 7 días y ninguna llamada reservada.", ad.id))
+    return out
+
+
+def ads_period():
+    """Periodo de Anuncios desde `?dias=` (como Tráfico de la landing)."""
+    today = _local().date()
+    first_day = db.session.query(db.func.min(AdDay.day)).scalar()
+    first_ad = db.session.query(db.func.min(AdCampaign.created_at)).scalar()
+    first = min([d for d in (first_day, _local(first_ad).date() if first_ad else None) if d] or [today])
+    first = max(min(first, today - timedelta(days=29)), today - timedelta(days=729))
+    raw = request.args.get("dias", "30")
+    try:
+        x, y = sorted(datetime.strptime(v, "%Y-%m-%d").date() for v in raw.split("_"))
+        start, end = (min(max(d, first), today) for d in (x, y))
+        dias = f"{start}_{end}"
+    except ValueError:
+        dias = next((d for d in CLIP_RANGES if str(d) == raw), 30)
+        start, end = (max(first, today - timedelta(days=dias - 1)) if dias else first), today
+    return dias, {"first": first, "last": today, "start": start, "end": end}
+
+
+def _ad_link(name, slug, network):
+    """El enlace corto de una campaña de anuncios: el que se escriba, o uno nuevo hecho con el nombre."""
+    slug = re.sub(r"[^a-z0-9-]", "", unicodedata.normalize("NFKD", (slug or "")).encode("ascii", "ignore").decode().lower())[:40]
+    if not slug:
+        return None, ""
+    link = LandingLink.query.filter_by(slug=slug).first()
+    if link:
+        return link, ""
+    if slug in SHORT_LINK_RESERVED:
+        return None, f"«{slug}» ya lo usa una página de la landing. Elige otro final."
+    link = LandingLink(name=f"Anuncio · {name}"[:60], slug=slug,
+                       network={"Meta": "Facebook", "Google": "Google"}.get(network, network))
+    db.session.add(link)
+    db.session.flush()
+    return link, ""
+
+
+def ad_set_day(ad, day, spend=None, impressions=None, clicks=None, source="mano"):
+    row = AdDay.query.filter_by(ad_id=ad.id, day=day).first()
+    if not row:
+        row = AdDay(ad_id=ad.id, day=day, spend=0, impressions=0, clicks=0)
+        db.session.add(row)
+    if spend is not None:
+        row.spend = round(max(0.0, spend), 2)
+    if impressions is not None:
+        row.impressions = max(0, int(impressions))
+    if clicks is not None:
+        row.clicks = max(0, int(clicks))
+    row.source = source
+    return row
+
+
 @app.route("/admin/anuncios", methods=["GET", "POST"])
 @admin_required
 @test_panel_only
@@ -7741,45 +7954,376 @@ def admin_ag_ads():
         act = request.form.get("act", "")
         if act == "nueva":
             name = " ".join((request.form.get("name") or "").split())[:120]
+            net = request.form.get("network") if request.form.get("network") in ADS_NETWORKS else "Meta"
             if not name:
                 flash("Ponle un nombre a la campaña.", "error")
                 return redirect(url_for("admin_ag_ads"))
-            slug = re.sub(r"[^a-z0-9-]", "", (request.form.get("slug") or "").lower())[:40]
-            link = LandingLink.query.filter_by(slug=slug).first() if slug else None
-            if slug and not link:
-                if slug in SHORT_LINK_RESERVED:
-                    flash(f"«{slug}» ya lo usa una página de la landing. Elige otro final.", "error")
-                    return redirect(url_for("admin_ag_ads"))
-                link = LandingLink(name=f"Anuncio · {name}"[:60], slug=slug, network=request.form.get("network") or "Facebook")
-                db.session.add(link)
-                db.session.flush()
-            ad = AdCampaign(name=name, network=request.form.get("network") or "Meta", link_id=link.id if link else None,
-                            spend=parse_float(request.form.get("spend"), 0) or 0)
+            link, err = _ad_link(name, request.form.get("slug") or name, net)
+            if err:
+                flash(err, "error")
+                return redirect(url_for("admin_ag_ads"))
+            ad = AdCampaign(name=name, network=net, link_id=link.id if link else None, spend=0,
+                            budget_month=parse_float(request.form.get("budget"), 0) or 0)
             db.session.add(ad)
+            db.session.flush()
+            sp = parse_float(request.form.get("spend"), 0) or 0
+            if sp:
+                ad_set_day(ad, _local().date(), spend=sp)
             audit("anuncio_creado", name)
             db.session.commit()
-            flash("Campaña de anuncios añadida.", "ok")
-        elif act in ("gasto", "pausa", "borrar"):
-            ad = db.session.get(AdCampaign, request.form.get("aid", type=int) or 0)
-            if not ad:
-                abort(404)
-            if act == "gasto":
-                ad.spend = parse_float(request.form.get("spend"), ad.spend) or 0
-                flash("Gasto guardado.", "ok")
-            elif act == "pausa":
-                ad.active = not ad.active
-            else:
-                db.session.delete(ad)
-                flash("Campaña de anuncios borrada.", "ok")
+            flash("Campaña de anuncios creada. Usa su enlace corto en el anuncio para saber qué trae.", "ok")
+            return redirect(url_for("admin_ag_ad", aid=ad.id))
+        if act == "valor":
+            set_setting("ads_client_value", str(parse_float(request.form.get("value"), 0) or 0))
             db.session.commit()
-        return redirect(url_for("admin_ag_ads"))
-    rows = ag_ads_rows()
-    spend = sum(r["ad"].spend for r in rows)
-    visits = sum(r["visits"] for r in rows)
-    booked = sum(r["booked"] for r in rows)
-    return render_template("admin/ag_ads.html", rows=rows, spend=spend, visits=visits, booked=booked,
+            flash("Valor de un cliente guardado. Con él salen los ingresos y el retorno.", "ok")
+        return redirect(url_for("admin_ag_ads", **({"dias": request.args["dias"]} if request.args.get("dias") else {})))
+    dias, period = ads_period()
+    st = ads_stats(period["start"], period["end"])
+    sort = request.args.get("orden", "gasto")
+    key = ADS_SORTS.get(sort, "spend")
+    st["rows"].sort(key=lambda r: (not r["ad"].active, -(r[key] or 0) if key != "cpl" and key != "cpc" else (r[key] is None, r[key] or 0)))
+    cands = [r for r in st["rows"] if r["booked"] >= 3 and r["cpl"]]
+    best = min(cands, key=lambda r: r["cpl"]) if cands else (max(st["rows"], key=lambda r: r["booked"]) if any(r["booked"] for r in st["rows"]) else None)
+    return render_template("admin/ag_ads.html", st=st, dias=dias, period=period, ranges=CLIP_RANGES, sort=sort,
+                           best=best, alerts=ads_alerts(st["rows"]), networks=ADS_NETWORKS,
                            links=LandingLink.query.order_by(LandingLink.name).all(),
-                           base=LANDING_URL.split("//")[-1] + "/")
+                           base=LANDING_URL.split("//")[-1] + "/", meta=meta_ads_state())
+
+
+@app.route("/admin/anuncios/<int:aid>", methods=["GET", "POST"])
+@admin_required
+@test_panel_only
+def admin_ag_ad(aid):
+    ad = db.session.get(AdCampaign, aid) or abort(404)
+    if request.method == "POST":
+        act = request.form.get("act", "")
+        if act == "dia":
+            try:
+                day = datetime.strptime(request.form.get("day") or "", "%Y-%m-%d").date()
+            except ValueError:
+                flash("Elige el día.", "error")
+                return redirect(url_for("admin_ag_ad", aid=aid))
+            if day > _local().date():
+                flash("No se puede apuntar un día que aún no ha llegado.", "error")
+                return redirect(url_for("admin_ag_ad", aid=aid))
+            ad_set_day(ad, day, spend=parse_float(request.form.get("spend"), 0) or 0,
+                       impressions=int(parse_float(request.form.get("impressions"), 0) or 0),
+                       clicks=int(parse_float(request.form.get("clicks"), 0) or 0))
+            db.session.commit()
+            flash(f"Guardado el {day.day} {MONTHS_SHORT[day.month - 1]}.", "ok")
+        elif act == "borrar_dia":
+            AdDay.query.filter_by(ad_id=aid, id=request.form.get("did", type=int) or 0).delete()
+            db.session.commit()
+            flash("Día borrado.", "ok")
+        elif act == "ajustes":
+            name = " ".join((request.form.get("name") or "").split())[:120]
+            if name:
+                ad.name = name
+            if request.form.get("network") in ADS_NETWORKS:
+                ad.network = request.form["network"]
+            ad.budget_month = parse_float(request.form.get("budget"), 0) or 0
+            if (request.form.get("slug") or "").strip():
+                link, err = _ad_link(ad.name, request.form.get("slug"), ad.network)
+                if err:
+                    flash(err, "error")
+                    return redirect(url_for("admin_ag_ad", aid=aid))
+                ad.link_id = link.id if link else ad.link_id
+            ad.external_name = " ".join((request.form.get("external_name") or "").split())[:200]
+            db.session.commit()
+            flash("Ajustes guardados.", "ok")
+        elif act == "pausa":
+            ad.active = not ad.active
+            db.session.commit()
+            flash("Campaña pausada." if not ad.active else "Campaña activada.", "ok")
+        elif act == "borrar":
+            AdDay.query.filter_by(ad_id=aid).delete()
+            audit("anuncio_borrado", ad.name)
+            db.session.delete(ad)
+            db.session.commit()
+            flash("Campaña de anuncios borrada.", "ok")
+            return redirect(url_for("admin_ag_ads"))
+        return redirect(url_for("admin_ag_ad", aid=aid, **({"dias": request.args["dias"]} if request.args.get("dias") else {})))
+    dias, period = ads_period()
+    st = ads_stats(period["start"], period["end"], ad_id=aid)
+    r = st["rows"][0] if st["rows"] else None
+    days = (AdDay.query.filter(AdDay.ad_id == aid, AdDay.day >= period["start"], AdDay.day <= period["end"])
+            .order_by(AdDay.day.desc()).all())
+    return render_template("admin/ag_ad.html", ad=ad, r=r, st=st, dias=dias, period=period, ranges=CLIP_RANGES,
+                           days=days, alerts=ads_alerts(st["rows"]), networks=ADS_NETWORKS,
+                           base=LANDING_URL.split("//")[-1] + "/", today=_local().date())
+
+
+# --- importar el archivo que se descarga de Meta Ads / TikTok Ads
+ADS_COLS = {
+    "day": ("dia", "fecha", "day", "date", "by day", "inicio del informe", "reporting starts", "fecha de inicio del informe",
+            "stat time day", "tiempo"),
+    "campaign": ("nombre de la campana", "campaign name", "campana", "campaign", "nombre de campana"),
+    "spend": ("importe gastado (eur)", "amount spent (eur)", "importe gastado", "amount spent", "cost", "coste", "gasto",
+              "spend", "total cost", "coste total", "importe gastado (usd)", "amount spent (usd)"),
+    "impressions": ("impresiones", "impressions"),
+    "clicks": ("clics en el enlace", "link clicks", "clics (todos)", "clicks (all)", "clicks (destination)", "clics",
+               "clicks", "clics (destino)"),
+}
+
+
+def _plain(t):
+    return unicodedata.normalize("NFKD", t or "").encode("ascii", "ignore").decode().lower().strip().strip('"')
+
+
+def _ads_date(v):
+    v = (v or "").strip()[:10]
+    for f in ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y", "%Y/%m/%d"):
+        try:
+            return datetime.strptime(v, f).date()
+        except ValueError:
+            continue
+    return None
+
+
+def parse_ads_file(raw, network="Meta"):
+    """Lee el archivo exportado de Meta Ads, TikTok Ads o Google Ads (CSV, en español o inglés) y lo junta por
+    campaña y día. Devuelve (filas, motivo si no se pudo)."""
+    import csv
+    import io
+    text = None
+    for enc in ("utf-8-sig", "utf-16", "latin-1"):
+        try:
+            text = raw.decode(enc)
+            if "\\x00" not in text:
+                break
+        except UnicodeDecodeError:
+            continue
+    if not text:
+        return [], "No se pudo leer el archivo. Descárgalo en formato CSV."
+    lines = text.splitlines()
+    delim = max((";", ",", "\t"), key=lambda d: lines[0].count(d) if lines else 0)
+    reader = list(csv.reader(io.StringIO(text), delimiter=delim))
+    hdr_i = next((k for k, row in enumerate(reader[:15])
+                  if any(_plain(c) in ADS_COLS["campaign"] for c in row) and any(_plain(c) in ADS_COLS["spend"] for c in row)), None)
+    if hdr_i is None:
+        return [], "No encuentro las columnas «Nombre de la campaña» e «Importe gastado». Exporta el informe por campaña."
+    hdr = [_plain(c) for c in reader[hdr_i]]
+
+    def col(kind):
+        for name in ADS_COLS[kind]:          # en el orden de preferencia (p. ej. «clics en el enlace» antes que «clics»)
+            if name in hdr:
+                return hdr.index(name)
+        return None
+    ci = {k: col(k) for k in ADS_COLS}
+    out = {}
+    for row in reader[hdr_i + 1:]:
+        if not row or ci["campaign"] is None or ci["campaign"] >= len(row):
+            continue
+        camp = " ".join(row[ci["campaign"]].split())[:200]
+        if not camp or _plain(camp) in ("total", "totales", "results", "resultados"):
+            continue
+        d = _ads_date(row[ci["day"]]) if ci["day"] is not None and ci["day"] < len(row) else None
+        get = lambda k: (parse_float(row[ci[k]], 0) or 0) if ci[k] is not None and ci[k] < len(row) else 0
+        key = (camp, d)
+        a = out.setdefault(key, [0.0, 0, 0])
+        a[0] += get("spend"); a[1] += int(get("impressions")); a[2] += int(get("clicks"))
+    rows = [{"campaign": k[0], "day": k[1], "spend": v[0], "impressions": v[1], "clicks": v[2]} for k, v in out.items()]
+    if not rows:
+        return [], "El archivo no tiene filas de campañas."
+    return rows, ""
+
+
+@app.route("/admin/anuncios/importar", methods=["POST"])
+@admin_required
+@test_panel_only
+def admin_ag_ads_import():
+    f = request.files.get("archivo")
+    net = request.form.get("network") if request.form.get("network") in ADS_NETWORKS else "Meta"
+    if not f or not f.filename:
+        flash("Elige el archivo que descargaste del administrador de anuncios.", "error")
+        return redirect(url_for("admin_ag_ads"))
+    raw = f.read(5 * 1024 * 1024 + 1)
+    if len(raw) > 5 * 1024 * 1024:
+        flash("El archivo es demasiado grande (más de 5 MB). Exporta menos fechas.", "error")
+        return redirect(url_for("admin_ag_ads"))
+    rows, why = parse_ads_file(raw, net)
+    if why:
+        flash(why, "error")
+        return redirect(url_for("admin_ag_ads"))
+    today = _local().date()
+    ads = AdCampaign.query.all()
+    by_name = {}
+    for a in ads:
+        for nm in (a.external_name, a.name):
+            if nm:
+                by_name.setdefault(_plain(nm), a)
+    new, days_n, no_day = 0, 0, 0
+    for r in rows:
+        ad = by_name.get(_plain(r["campaign"]))
+        if not ad:
+            ad = AdCampaign(name=r["campaign"][:120], external_name=r["campaign"], network=net, spend=0)
+            db.session.add(ad)
+            db.session.flush()
+            by_name[_plain(r["campaign"])] = ad
+            new += 1
+        day = r["day"] or today
+        no_day += 0 if r["day"] else 1
+        ad_set_day(ad, min(day, today), spend=r["spend"], impressions=r["impressions"], clicks=r["clicks"], source="archivo")
+        days_n += 1
+    audit("anuncios_importados", f"{f.filename[:80]} · {days_n} filas")
+    db.session.commit()
+    msg = f"Importado: {days_n} {'día' if days_n == 1 else 'días'} de {len({r['campaign'] for r in rows})} campañas"
+    msg += f" ({new} nuevas: ponles su enlace corto)." if new else "."
+    if no_day:
+        msg += " El archivo no traía el día: se ha apuntado todo hoy. Para verlo día a día, exporta «Desglose: Por día»."
+    flash(msg, "ok")
+    return redirect(url_for("admin_ag_ads"))
+
+
+# --- conectar la cuenta de anuncios de Meta (Marketing API, permiso ads_read de la app de Facebook)
+META_ADS_SCOPES = ["ads_read", "business_management"]
+
+
+def meta_ads_state():
+    try:
+        d = json.loads(get_setting("meta_ads", "") or "{}")
+    except ValueError:
+        d = {}
+    d.pop("token", None)                                  # el permiso nunca sale de aquí hacia una pantalla
+    d["ready"] = bool(official.FACEBOOK_APP_ID and official.FACEBOOK_APP_SECRET)
+    try:
+        d["synced"] = datetime.fromisoformat(d["synced_at"]) if d.get("synced_at") else None
+    except ValueError:
+        d["synced"] = None
+    return d
+
+
+def _meta_ads_token():
+    try:
+        d = json.loads(get_setting("meta_ads", "") or "{}")
+    except ValueError:
+        return "", {}
+    return dec(d.get("token") or ""), d
+
+
+@app.route("/admin/anuncios/meta/conectar")
+@admin_required
+@test_panel_only
+def admin_meta_ads_connect():
+    if not (official.FACEBOOK_APP_ID and official.FACEBOOK_APP_SECRET):
+        flash("Faltan las claves de la app de Facebook en Railway.", "error")
+        return redirect(url_for("admin_ag_ads"))
+    state = secrets.token_urlsafe(24)
+    session["meta_ads_state"] = state
+    return redirect(official._fb_dialog(META_ADS_SCOPES, state, public_url(url_for("admin_meta_ads_back"))))
+
+
+@app.route("/admin/anuncios/meta/vuelta")
+@admin_required
+@test_panel_only
+def admin_meta_ads_back():
+    if not request.args.get("state") or request.args.get("state") != session.pop("meta_ads_state", None):
+        flash("La conexión ha caducado. Vuelve a intentarlo.", "error")
+        return redirect(url_for("admin_ag_ads"))
+    if request.args.get("error") or not request.args.get("code"):
+        flash("No se ha conectado la cuenta de anuncios (cancelado en Facebook).", "error")
+        return redirect(url_for("admin_ag_ads"))
+    try:
+        tok = official._fb_user_token(request.args["code"], public_url(url_for("admin_meta_ads_back")))
+        accs = official._check(requests.get(f"{official.FB_GRAPH}/me/adaccounts", params={
+            "fields": "account_id,name,currency,account_status", "limit": 50, "access_token": tok}, timeout=official.TIMEOUT),
+            "Meta Ads").get("data") or []
+    except official.ApiError as e:
+        code = note_error("Fallo conectando Meta Ads", str(e), kind="aviso", path=request.path)
+        flash(f"No se ha podido conectar Meta Ads: {e} (código {code})", "error")
+        return redirect(url_for("admin_ag_ads"))
+    if not accs:
+        flash("Esa cuenta de Facebook no tiene ninguna cuenta publicitaria.", "error")
+        return redirect(url_for("admin_ag_ads"))
+    d = {"token": enc(tok), "connected_at": datetime.utcnow().isoformat(),
+         "expires": (datetime.utcnow() + timedelta(days=60)).date().isoformat(),
+         "accounts": [{"id": a.get("account_id"), "name": a.get("name") or a.get("account_id"), "currency": a.get("currency", "")}
+                      for a in accs],
+         "account": accs[0].get("account_id") if len(accs) == 1 else ""}
+    set_setting("meta_ads", json.dumps(d))
+    audit("meta_ads_conectado", ", ".join(a["name"] for a in d["accounts"])[:200])
+    db.session.commit()
+    if d["account"]:
+        n = meta_ads_sync()
+        flash(f"Meta Ads conectado: {d['accounts'][0]['name']}. Leídos {n} días de campañas.", "ok")
+    else:
+        flash("Meta Ads conectado. Elige qué cuenta publicitaria leer.", "ok")
+    return redirect(url_for("admin_ag_ads"))
+
+
+@app.route("/admin/anuncios/meta", methods=["POST"])
+@admin_required
+@test_panel_only
+def admin_meta_ads():
+    act = request.form.get("act", "")
+    raw = get_setting("meta_ads", "") or "{}"
+    try:
+        d = json.loads(raw)
+    except ValueError:
+        d = {}
+    if act == "cuenta":
+        acc = request.form.get("account", "")
+        if acc in {a["id"] for a in d.get("accounts", [])}:
+            d["account"] = acc
+            set_setting("meta_ads", json.dumps(d))
+            db.session.commit()
+            n = meta_ads_sync()
+            flash(f"Cuenta elegida. Leídos {n} días de campañas.", "ok")
+    elif act == "leer":
+        try:
+            n = meta_ads_sync(days=int(request.form.get("dias") or 30))
+            flash(f"Meta Ads actualizado: {n} días de campañas.", "ok")
+        except official.ApiError as e:
+            flash(f"No se ha podido leer Meta Ads: {e}", "error")
+    elif act == "desconectar":
+        set_setting("meta_ads", "")
+        audit("meta_ads_desconectado", "")
+        db.session.commit()
+        flash("Meta Ads desconectado. Lo ya leído se queda.", "ok")
+    return redirect(url_for("admin_ag_ads"))
+
+
+def meta_ads_sync(days=30):
+    """Lee de Meta Ads el gasto, las impresiones y los clics de cada campaña y día (los últimos `days` días) y los
+    guarda en AdDay. Las campañas de Meta que aún no están en la web se crean (sin enlace corto)."""
+    tok, d = _meta_ads_token()
+    acc = d.get("account")
+    if not tok or not acc:
+        return 0
+    today = _local().date()
+    since = today - timedelta(days=max(1, min(days, 365)) - 1)
+    url = f"{official.FB_GRAPH}/act_{acc}/insights"
+    params = {"level": "campaign", "time_increment": 1, "limit": 500, "access_token": tok,
+              "fields": "campaign_id,campaign_name,spend,impressions,inline_link_clicks,clicks,date_start",
+              "time_range": json.dumps({"since": since.isoformat(), "until": today.isoformat()})}
+    ads = {a.external_id: a for a in AdCampaign.query.filter(AdCampaign.external_id != "")}
+    names = {_plain(a.external_name or a.name): a for a in AdCampaign.query.all()}
+    n = 0
+    for _ in range(40):
+        data = official._check(requests.get(url, params=params, timeout=official.TIMEOUT), "Meta Ads")
+        for row in data.get("data") or []:
+            cid = str(row.get("campaign_id") or "")
+            ad = ads.get(cid) or names.get(_plain(row.get("campaign_name")))
+            if not ad:
+                ad = AdCampaign(name=(row.get("campaign_name") or cid)[:120], network="Meta", spend=0)
+                db.session.add(ad)
+                db.session.flush()
+            ad.external_id, ad.external_name = cid, (row.get("campaign_name") or ad.external_name)[:200]
+            ads[cid] = ad
+            day = _ads_date(row.get("date_start"))
+            if day:
+                ad_set_day(ad, day, spend=parse_float(row.get("spend"), 0) or 0, impressions=int(row.get("impressions") or 0),
+                           clicks=int(row.get("inline_link_clicks") or row.get("clicks") or 0), source="meta")
+                n += 1
+        nxt = (data.get("paging") or {}).get("next")
+        if not nxt:
+            break
+        url, params = nxt, None
+    d["synced_at"] = datetime.utcnow().isoformat()
+    set_setting("meta_ads", json.dumps(d))
+    db.session.commit()
+    return n
 
 
 # ---------------------------------------------------------------- datos de ejemplo del panel nuevo
@@ -7926,11 +8470,25 @@ def load_agency_demo(seed=18):
                                     budget=rnd.choice(["500–1.000 €/mes", "1.000–2.500 €/mes", "2.500–5.000 €/mes"]),
                                     phone=f"+34 6{rnd.randint(10, 99)} {rnd.randint(100, 999)} {rnd.randint(100, 999)}",
                                     plan=rnd.choice(["Básico", "Pro", "Escala"]), button="Agendar llamada",
-                                    created_at=v.started_at))
-    for name, slug, spend, act in [("Creadores · Vídeo testimonio", "meta1", 186.4, True), ("Creadores · Antes y después", "meta2", 142.1, True),
-                                   ("Retargeting · Visitó la landing", "meta3", 64.3, True)]:
-        db.session.add(AdCampaign(name=name, network="Meta", link_id=links[slug].id, spend=spend, active=act,
-                                  created_at=now - timedelta(days=28)))
+                                    created_at=v.started_at, visit_id=v.id))
+    AdDay.query.delete()
+    AdCampaign.query.delete()
+    today = _local(now).date()
+    for name, slug, net, per_day, cpm, ctr, budget in [
+            ("Creadores · Vídeo testimonio", "meta1", "Meta", 6.5, 7.2, 3.4, 220),
+            ("Creadores · Antes y después", "meta2", "Meta", 5.0, 8.1, 3.9, 150),
+            ("Retargeting · Visitó la landing", "meta3", "Meta", 2.3, 11.5, 4.6, 60),
+            ("TikTok · Clip viral", "", "TikTok", 3.0, 4.2, 0.9, 0)]:
+        ad = AdCampaign(name=name, network=net, link_id=links[slug].id if slug else None, spend=0, active=True,
+                        budget_month=budget, external_name=name, created_at=now - timedelta(days=30))
+        db.session.add(ad)
+        db.session.flush()
+        for k in range(30 if slug else 12, -1, -1):
+            sp = round(per_day * rnd.uniform(.7, 1.3), 2)
+            imp = int(sp / cpm * 1000)
+            db.session.add(AdDay(ad_id=ad.id, day=today - timedelta(days=k), spend=sp, impressions=imp,
+                                 clicks=int(imp * ctr / 100 * rnd.uniform(.8, 1.2)), source="archivo"))
+    set_setting("ads_client_value", "600")
     set_setting("agency_demo", now.isoformat())
     db.session.commit()
     return len(AG_DEMO)
@@ -14051,6 +14609,10 @@ def book_call():
             if re.fullmatch(r"[A-Za-z0-9]{8,32}", token):     # la visita de la landing que acabó en reserva
                 LandingVisit.query.filter_by(token=token).update({"booked": True, "booking_opened": True},
                                                                 synchronize_session=False)
+                v_ = LandingVisit.query.filter_by(token=token).first()
+                lead_ = CampaignLead.query.filter_by(meet_at=at).order_by(CampaignLead.id.desc()).first() if v_ else None
+                if lead_:
+                    lead_.visit_id = v_.id                   # así se sabe qué anuncio trajo cada cliente
             db.session.commit()
             log.info("Llamada reservada: %s", form["name"][:60])
             try:

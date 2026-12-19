@@ -2871,3 +2871,14 @@ document.addEventListener("click", function (e) {
   b.classList.toggle("on", !f.hidden);
   if (!f.hidden) { var i = f.querySelector("input[type=text], textarea"); if (i) i.focus(); }
 });
+
+// Botones que abren una tarjeta plegada de la misma página (Anuncios: «Importar archivo», «Nueva campaña»)
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-open-details]");
+  if (!b) return;
+  var d = document.getElementById(b.getAttribute("data-open-details"));
+  if (!d) return;
+  e.preventDefault();
+  d.open = true;
+  d.scrollIntoView({ behavior: "smooth", block: "start" });
+});

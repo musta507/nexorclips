@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% import "admin/_v2c.html" as c with context %}
+{% import "admin/_adsfmt.html" as f with context %}
+{% from "_icons.html" import icon %}
+{% from "_range.html" import range_ui %}
+{% block title %}{{ ad.name }} · Anuncios{% endblock %}
+{% block content %}
+{% set t = st.tot %}
+<h1 class="sr-only">{{ ad.name }}</h1>
+<div class="ad-head">
+  <a class="cn-up" href="{{ url_for('admin_ag_ads') }}" aria-label="Volver a Anuncios">{{ icon("back") }}</a>
+  <span class="dthumb ag-ini">{{ icon("megaphone") }}</span>
+  <span class="ad-head-t"><b>{{ ad.name }}</b>
+    <small class="muted">{{ ad.network }} · {% if ad.active %}<span class="m-dot ok"></span>Activa{% else %}<span class="m-dot"></span>Pausada{% endif %}{% if r and r.link %} · <a href="https://{{ base }}{{ r.link.slug }}" target="_blank" rel="noopener">{{ base }}{{ r.link.slug }}</a>{% endif %}</small></span>
+  <span class="ad-head-r">
+    {% if r and r.link %}<button type="button" class="btn sm soft" data-copy-text="https://{{ base }}{{ r.link.slug }}">{{ icon("link") }} Copiar enlace</button>{% endif %}
+    <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="pausa"><button class="btn sm soft">{{ icon("pause") }} {{ "Pausar" if ad.active else "Activar" }}</button></form>
+  </span>
+</div>
+{% if r and not r.link %}<div class="card tight ad-nolink"><b>Esta campaña aún no tiene enlace corto.</b> <span class="muted">Sin él no se sabe qué visitas, reservas y clientes trae. Pónselo en «Ajustes» (abajo) y úsalo en el anuncio.</span></div>{% endif %}
+
+<form method="get" class="ad-bar" data-autosubmit>
+  <div class="rg" data-range-nav data-dias="{{ dias }}" data-first="{{ period.first }}" data-last="{{ period.last }}" data-from="{{ period.start }}" data-to="{{ period.end }}">
+    <input type="hidden" name="dias" value="{{ dias }}">
+    {{ range_ui(ranges.get(dias, "Rango personalizado")) }}
+  </div>
+</form>
+
+{% if r %}
+<div class="v2-kpis">
+  <div class="v2-card v2-kpi k-spent"><div class="v2-kpi-top"><span class="v2-ico">{{ icon("cash") }}</span><span><b class="tnum">{{ f.eur(r.spend) }}</b><small class="v2-kl">Gastado</small></span></div><small class="v2-ch muted">{{ f.eur(r.cpc) }} por clic</small>{{ c.spark(st.chart|map(attribute="spend")|list, "s-spent") }}</div>
+  <div class="v2-card v2-kpi k-users"><div class="v2-kpi-top"><span class="v2-ico">{{ icon("phone") }}</span><span><b class="tnum">{{ r.booked }}</b><small class="v2-kl">Llamadas reservadas</small></span></div><small class="v2-ch muted">{{ f.eur(r.cpl) }} por reserva</small>{{ c.spark(st.chart|map(attribute="booked")|list, "s-users") }}</div>
+  <div class="v2-card v2-kpi k-sent"><div class="v2-kpi-top"><span class="v2-ico">{{ icon("ok") }}</span><span><b class="tnum">{{ r.won }}</b><small class="v2-kl">Clientes cerrados</small></span></div><small class="v2-ch muted">{{ f.eur(r.cpa) }} por cliente</small>{{ c.spark(st.chart|map(attribute="won")|list, "s-sent") }}</div>
+  <div class="v2-card v2-kpi k-views"><div class="v2-kpi-top"><span class="v2-ico">{{ icon("trend") }}</span><span><b class="tnum">{{ f.x(r.roas) if st.value else "—" }}</b><small class="v2-kl">Retorno (ROAS)</small></span></div><small class="v2-ch muted">{{ f.eur(r.revenue, 0) }} en clientes</small>{{ c.spark(st.chart|map(attribute="won")|list, "s-views") }}</div>
+</div>
+
+<div class="ad-strip card">
+  {% for label, val in [("Impresiones", r.impressions|num if r.impressions else "—"), ("Clics", r.clicks|num if r.clicks else "—"), ("CTR", f.pct(r.ctr)), ("CPM", f.eur(r.cpm)), ("Visitas", r.visits|num), ("Reservan", f.pct(r.book_rate))] %}
+  <div class="ad-st"><small>{{ label }}</small><b class="tnum">{{ val }}</b></div>
+  {% endfor %}
+</div>
+
+<div class="v2-row">
+  <section class="v2-card v2-chart" data-ov-charts>
+    <div class="v2-ch-head"><h3 class="sr-only">Gráficas de la campaña</h3>
+      <div class="an-tg ov-tg" role="tablist" aria-label="Qué gráfica ver">
+        {% for k, label, short in [("gr", "Gasto y reservas", "Gasto"), ("vi", "Clics y visitas", "Visitas"), ("cpl", "Coste por reserva", "€/reserva")] %}
+        <button type="button" role="tab" class="{{ 'on' if loop.first }}" data-ov-tab="{{ k }}" aria-selected="{{ 'true' if loop.first else 'false' }}"><span class="m-h">{{ label }}</span><span class="m-only">{{ short }}</span></button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="ov-pane" data-ov-pane="gr">
+      <div class="v2-legend"><span><i style="background:#12b76a"></i>Gastado</span><span><i style="background:#14b8a6"></i>Llamadas reservadas</span></div>
+      {{ c.bars(st.chart, "spend", "#12b76a", "booked", "#14b8a6", [("Gastado", "spend", "#12b76a", True), ("Reservas", "booked", "#14b8a6", False), ("Clientes", "won", "#8b6cf0", False)], eur=True) }}
+    </div>
+    <div class="ov-pane" data-ov-pane="vi" hidden>
+      <div class="v2-legend"><span><i style="background:#f08a24"></i>Visitas a la landing</span><span><i style="background:#8b6cf0"></i>Clics</span></div>
+      {{ c.bars(st.chart, "visits", "#f08a24", "clicks", "#8b6cf0", [("Visitas", "visits", "#f08a24", False), ("Clics", "clicks", "#8b6cf0", False), ("Impresiones", "impressions", "#9a9a9e", False)]) }}
+    </div>
+    <div class="ov-pane" data-ov-pane="cpl" hidden>
+      <div class="v2-legend"><span><i style="background:#9a9a9e"></i>Coste por reserva ese día</span></div>
+      {{ c.bars(st.chart, "cpl", "#9a9a9e", None, None, [("Coste por reserva", "cpl", "#9a9a9e", True), ("Reservas", "booked", "#14b8a6", False)], eur=True) }}
+    </div>
+  </section>
+  <section class="v2-card ad-funcard">
+    <div class="v2-ch-head"><h3>Embudo</h3><span class="small muted">de ver el anuncio a cliente</span></div>
+    {{ f.funnel(st.funnel) }}
+    {% if r.budget %}
+    <div class="ad-budbox">
+      <div class="v2-ch-head"><h3>Presupuesto de este mes</h3></div>
+      <span class="ad-bud {{ 'bad' if r.budget_pct >= 100 else 'warn' if r.budget_pct >= 85 else '' }}"><span class="ad-bud-t"><i style="width:{{ [r.budget_pct, 100]|min }}%"></i></span><small class="tnum">{{ f.eur(r.month_spend) }} de {{ f.eur(r.budget, 0) }} · {{ f.pct(r.budget_pct) }}</small></span>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% if alerts %}
+<section class="v2-card v2-act ag-full ag-alerts"><div class="v2-ch-head"><h3>Avisos</h3></div><ul>
+  {% for lvl, ttl, sub, aid in alerts %}<li><span class="v2-aico">{{ icon("bell" if lvl == "bad" else "clock") }}</span><span><b>{{ ttl }}</b><small>{{ sub }}</small></span></li>{% endfor %}
+</ul></section>
+{% endif %}
+{% endif %}
+
+<div class="v2-row ad-two">
+  <section class="v2-card">
+    <div class="v2-ch-head"><h3>Día a día</h3><span class="small muted">{{ days|length }} {{ "día" if days|length == 1 else "días" }} en el periodo</span></div>
+    <form method="post" class="ad-dayform">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="dia">
+      <div class="field"><label for="d-day">Día</label><input id="d-day" type="date" name="day" value="{{ today }}" max="{{ today }}" required></div>
+      <div class="field"><label for="d-sp">Gastado (€)</label><input id="d-sp" name="spend" inputmode="decimal" placeholder="0,00"></div>
+      <div class="field"><label for="d-im">Impresiones</label><input id="d-im" name="impressions" inputmode="numeric" placeholder="0"></div>
+      <div class="field"><label for="d-cl">Clics</label><input id="d-cl" name="clicks" inputmode="numeric" placeholder="0"></div>
+      <button class="btn accent">Guardar día</button>
+    </form>
+    <div class="table-scroll"><table class="rt m-line ad-days">
+      <thead><tr><th>Día</th><th class="r">Gastado</th><th class="r">Impresiones</th><th class="r">Clics</th><th>De dónde</th><th></th></tr></thead>
+      <tbody>
+      {% for d in days %}
+      <tr>
+        <td data-label="Día" class="m-t"><b>{{ d.day.day }} {{ ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][d.day.month - 1] }} {{ d.day.year }}</b><span class="m-s">{{ d.impressions|num }} impresiones · {{ d.clicks|num }} clics</span></td>
+        <td data-label="Gastado" class="r tnum m-v"><b>{{ f.eur(d.spend) }}</b></td>
+        <td data-label="Impresiones" class="r tnum">{{ d.impressions|num }}</td>
+        <td data-label="Clics" class="r tnum">{{ d.clicks|num }}</td>
+        <td data-label="De dónde" class="muted small">{{ {"mano": "Apuntado a mano", "archivo": "Archivo importado", "meta": "Meta Ads"}.get(d.source, d.source) }}</td>
+        <td data-label="" class="r td-ic"><form method="post" data-confirm="¿Borrar este día?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="borrar_dia"><input type="hidden" name="did" value="{{ d.id }}"><button class="btn sm soft m-ic" aria-label="Borrar el día">{{ icon("trash") }}</button></form></td>
+      </tr>
+      {% else %}<tr><td colspan="6"><div class="empty"><p class="muted">Sin días en este periodo. Apunta el gasto arriba o importa el archivo en Anuncios.</p></div></td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  <section class="v2-card">
+    <div class="v2-ch-head"><h3>Ajustes</h3></div>
+    <form method="post" class="form-stack">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="ajustes">
+      <div class="field"><label for="a-name">Nombre</label><input id="a-name" name="name" maxlength="120" value="{{ ad.name }}"></div>
+      <div class="field"><label for="a-net">Red</label><select id="a-net" name="network">{% for n in networks %}<option{{ " selected" if n == ad.network }}>{{ n }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="a-slug">Enlace corto</label><input id="a-slug" name="slug" maxlength="40" value="{{ r.link.slug if r and r.link else '' }}" placeholder="meta4"><span class="hint">El anuncio lleva a {{ base }}<b>{{ r.link.slug if r and r.link else "…" }}</b>.</span></div>
+      <div class="field"><label for="a-bud">Presupuesto al mes (€)</label><input id="a-bud" name="budget" inputmode="decimal" value="{{ ('%.0f'|format(ad.budget_month)) if ad.budget_month else '' }}" placeholder="Sin presupuesto"></div>
+      <div class="field"><label for="a-ext">Nombre en el administrador de anuncios</label><input id="a-ext" name="external_name" maxlength="200" value="{{ ad.external_name }}" placeholder="{{ ad.name }}"><span class="hint">Para juntarla con su fila al importar el archivo, si allí se llama distinto.</span></div>
+      <button class="btn accent" style="align-self:flex-start">Guardar ajustes</button>
+    </form>
+    <form method="post" data-confirm="¿Borrar esta campaña y todos sus días? Las visitas de su enlace se quedan." class="ad-del"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="borrar"><button class="btn sm red">{{ icon("trash") }} Borrar campaña</button></form>
+  </section>
+</div>
+{% endblock %}

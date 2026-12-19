@@ -5602,7 +5602,7 @@ def test_agency_panel_with_demo_data(monkeypatch):
     assert c.get("/").headers["Location"].endswith("/admin")
     with A.app.app_context():
         assert A.Campaign.query.filter_by(status=A.DIST_STATUS).count() == len(A.AG_DEMO)
-        assert A.AdCampaign.query.count() == 3
+        assert A.AdCampaign.query.count() == 4
         rows = A.ag_account_rows()
         states = {r["a"].handle: r["st"][1] for r in rows}
         assert states["gamingpablo.clips"] == "Sin vistas" and states["anacocina.recetas"] == "Sin publicar"
@@ -5619,7 +5619,8 @@ def test_agency_panel_with_demo_data(monkeypatch):
     post(c, "/admin/anuncios", act="nueva", name="Prueba", slug="meta9", spend="10,5")
     with A.app.app_context():
         ad = A.AdCampaign.query.filter_by(name="Prueba").first()
-        assert ad and ad.spend == 10.5 and A.LandingLink.query.filter_by(slug="meta9").first()
+        assert ad and A.AdDay.query.filter_by(ad_id=ad.id).one().spend == 10.5
+        assert A.LandingLink.query.filter_by(slug="meta9").first()
 
 
 def test_test_panel_only_for_the_tech_admin(monkeypatch):
@@ -5768,3 +5769,72 @@ def test_new_plan_with_api_networks_connects_after_creating(monkeypatch):
     admin.get("/admin/panel-prueba?salir=1")                 # con el panel de siempre se ignora
     r = admin.post("/admin/distribucion", data={"_csrf": "t", "client": "Otra", "accounts": "tiktok @dos", "api_nets": "instagram"})
     assert "/conectar/" not in r.headers["Location"]
+
+
+def test_ads_daily_stats_import_and_campaign_page(monkeypatch):
+    """Anuncios (panel de prueba): gasto por día, importar el archivo de Meta, cifras (CTR, coste por reserva,
+    clientes, ROAS) y la página de cada campaña."""
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    admin = client_for("admin@test.com")
+    admin.get("/admin/panel-prueba")
+    r = admin.post("/admin/anuncios", data={"_csrf": "t", "act": "nueva", "name": "Testimonio", "network": "Meta",
+                                            "slug": "meta9", "budget": "100"})
+    with A.app.app_context():
+        ad = A.AdCampaign.query.filter_by(name="Testimonio").one()
+        aid, link_id = ad.id, ad.link_id
+        assert link_id and A.LandingLink.query.get(link_id).slug == "meta9"
+        today = A._local().date()
+        # dos visitas del enlace; una reserva convertida en cliente
+        v1 = A.LandingVisit(token="tok00001", visitor="x", link_id=link_id, booked=True)
+        v2 = A.LandingVisit(token="tok00002", visitor="y", link_id=link_id)
+        A.db.session.add_all([v1, v2]); A.db.session.flush()
+        A.db.session.add(A.CampaignLead(name="Ana", email="a@a.es", brand="Ana", status="convertida", visit_id=v1.id))
+        A.set_setting("ads_client_value", "500")
+        A.db.session.commit()
+    csv = ("Nombre de la campaña;Día;Importe gastado (EUR);Impresiones;Clics en el enlace\n"
+           f"Testimonio;{today:%Y-%m-%d};40,00;10.000;200\n"
+           f"Otra campaña;{today:%Y-%m-%d};10,50;2.000;30\n").encode("utf-8")
+    import io
+    r = admin.post("/admin/anuncios/importar", data={"_csrf": "t", "network": "Meta",
+                                                     "archivo": (io.BytesIO(csv), "informe.csv")},
+                   content_type="multipart/form-data")
+    assert r.status_code == 302
+    with A.app.app_context():
+        st = A.ads_stats(today - A.timedelta(days=6), today)
+        row = next(x for x in st["rows"] if x["ad"].id == aid)
+        assert row["spend"] == 40 and row["impressions"] == 10000 and row["clicks"] == 200
+        assert round(row["ctr"], 1) == 2.0 and row["visits"] == 2 and row["booked"] == 1 and row["won"] == 1
+        assert row["cpl"] == 40 and round(row["roas"], 1) == 12.5 and row["budget_pct"] == 40
+        assert A.AdCampaign.query.filter_by(name="Otra campaña").count() == 1
+    page = admin.get("/admin/anuncios").get_data(as_text=True)
+    assert "Testimonio" in page and "Embudo" in page and "12,5×" in page
+    detail = admin.get(f"/admin/anuncios/{aid}").get_data(as_text=True)
+    assert "Día a día" in detail and "40,00 €" in detail
+    admin.post(f"/admin/anuncios/{aid}", data={"_csrf": "t", "act": "dia", "day": f"{today:%Y-%m-%d}", "spend": "55",
+                                              "impressions": "0", "clicks": "0"})
+    with A.app.app_context():
+        assert A.AdDay.query.filter_by(ad_id=aid, day=today).one().spend == 55
+    admin.get("/admin/panel-prueba?salir=1")
+    assert admin.get(f"/admin/anuncios/{aid}").status_code == 404
+
+
+def test_meta_ads_sync_reads_daily_insights(monkeypatch):
+    """Meta Ads conectado: se leen gasto, impresiones y clics por campaña y día, y se crea la campaña si no existe."""
+    import json as _j
+    with A.app.app_context():
+        A.set_setting("meta_ads", _j.dumps({"token": A.enc("TOK"), "account": "123", "accounts": [{"id": "123", "name": "Ag"}]}))
+        A.db.session.commit()
+
+        class R:
+            status_code, text = 200, ""
+            def json(self):
+                return {"data": [{"campaign_id": "c1", "campaign_name": "Leads ES", "spend": "12.40", "impressions": "3000",
+                                  "inline_link_clicks": "60", "date_start": "2026-12-18"}]}
+        seen = {}
+        monkeypatch.setattr(A.requests, "get", lambda url, params=None, timeout=None: seen.update(url=url, p=params) or R())
+        assert A.meta_ads_sync(days=7) == 1
+        ad = A.AdCampaign.query.filter_by(external_id="c1").one()
+        day = A.AdDay.query.filter_by(ad_id=ad.id).one()
+        assert ad.name == "Leads ES" and day.spend == 12.4 and day.clicks == 60 and day.source == "meta"
+        assert "act_123/insights" in seen["url"] and seen["p"]["access_token"] == "TOK"
+        assert "TOK" not in str(A.meta_ads_state())
