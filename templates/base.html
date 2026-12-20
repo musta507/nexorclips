@@ -91,14 +91,15 @@
             ("admin_home", ["admin_home"], "Resumen", "grid", 0)]),
           ("Clientes", [
             ("admin_dists", ["admin_dists", "admin_dist"], "Clientes", "users", 0),
-            ("admin_ag_accounts", ["admin_ag_accounts"], "Cuentas", "phone", 0),
+            ("admin_ag_accounts", ["admin_ag_accounts"], "Cuentas", "at", 0),
             ("admin_ag_reports", ["admin_ag_reports"], "Informes", "doc", 0)]),
           ("Captación", [
             ("admin_leads", ["admin_leads"], "Reservas", "phone", nc.leads),
             ("admin_traffic", ["admin_traffic"], "Tráfico de la landing", "pulse", 0),
             ("admin_ag_ads", ["admin_ag_ads", "admin_ag_ad"], "Anuncios", "megaphone", 0)]),
           ("Sistema", [
-            ("admin_settings", ["admin_settings", "admin_probe", "admin_vapid_keys"], "Ajustes", "gear", nc.tech)])] %}
+            ("admin_team", ["admin_team"], "Equipo", "team", 0),
+            ("admin_settings", ["admin_settings", "admin_probe", "admin_vapid_keys"], "Ajustes", "gear", 0)])] %}
         {% set menu_old = [
           ("", [
             ("admin_home", ["admin_home"], "Resumen", "grid", 0)]),
@@ -131,7 +132,7 @@
         </div>
         {% endif %}
         {% endfor %}
-        {% if panel_nuevo() %}{% if not STAGING %}<div class="adm-group adm-foot"><a class="adm-link" href="{{ url_for('admin_panel_test', salir=1) }}">{{ icon("out") }}<span>Volver al panel de siempre</span></a></div>{% endif %}
+        {% if panel_nuevo() %}{% if not STAGING and current_user.is_admin %}<div class="adm-group adm-foot"><a class="adm-link" href="{{ url_for('admin_panel_test', salir=1) }}">{{ icon("out") }}<span>Volver al panel de siempre</span></a></div>{% endif %}
         {% else %}        <div class="adm-group adm-foot"><a class="adm-link" href="{{ url_for('index') }}">{{ icon("out") }}<span>Ver la web como clipper</span></a></div>
         {% endif %}
       </nav>

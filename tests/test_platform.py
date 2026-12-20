@@ -5637,7 +5637,10 @@ def test_agency_panel_with_demo_data(monkeypatch):
     assert 'class="pn-dd"' in acc and 'name="cliente"' not in acc and 'class="pn-bar-r"' in acc   # 20 dic: menú propio, todo en una fila
     assert 'd="M' in home and "<polyline" not in home
     st = c.get("/admin/ajustes").get_data(as_text=True)
-    assert "Pagos por Whop" not in st and "Demo como clipper" not in st and "APIs oficiales" in st
+    assert "Pagos por Whop" not in st and "Demo como clipper" not in st and "APIs oficiales" not in st
+    # 20 dic (documento de cambios): Ajustes simple (Conexiones y Datos), sin notas, errores ni claves
+    assert 'data-tab="conexiones"' in st and 'data-tab="datos"' in st and 'data-tab="notas"' not in st and "Railway" not in st
+    assert "Volver a la audiencia real" not in st and "Guardar audiencia" in st
     # 20 dic: Clientes como lista con mini gráfica y estado
     cl = c.get("/admin/distribucion").get_data(as_text=True)
     assert 'class="v2-card pn-cl"' in cl and "Últimos 30 días" in cl and "Fixcal Asesores" in cl and "ds-card" not in cl
@@ -5670,9 +5673,7 @@ def test_agency_panel_with_demo_data(monkeypatch):
         s["_csrf"] = "t"
     post(c, "/admin/anuncios", act="nueva", name="Prueba", slug="meta9", spend="10,5")
     with A.app.app_context():
-        ad = A.AdCampaign.query.filter_by(name="Prueba").first()
-        assert ad and A.AdDay.query.filter_by(ad_id=ad.id).one().spend == 10.5
-        assert A.LandingLink.query.filter_by(slug="meta9").first()
+        assert not A.AdCampaign.query.filter_by(name="Prueba").first()   # 20 dic: en el panel nuevo, solo desde Meta Ads
 
 
 def test_test_panel_only_for_the_tech_admin(monkeypatch):
@@ -6070,22 +6071,24 @@ def test_ads_daily_stats_import_and_campaign_page(monkeypatch):
     monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
     admin = client_for("admin@test.com")
     admin.get("/admin/panel-prueba")
-    r = admin.post("/admin/anuncios", data={"_csrf": "t", "act": "nueva", "name": "Testimonio", "network": "Meta",
-                                            "slug": "meta9", "budget": "100"})
+    # 20 dic (documento de cambios): en el panel nuevo los anuncios solo llegan de Meta Ads (por la API); se crean aquí
+    # como los dejaría la lectura de Meta y se comprueba que a mano ni con archivo se puede
     with A.app.app_context():
-        ad = A.AdCampaign.query.filter_by(name="Testimonio").one()
+        lk = A.LandingLink(name="Testimonio", slug="meta9", network="Meta")
+        A.db.session.add(lk); A.db.session.flush()
+        ad = A.AdCampaign(name="Testimonio", network="Meta", link_id=lk.id, budget_month=100, external_id="c9")
+        A.db.session.add(ad); A.db.session.flush()
         aid, link_id = ad.id, ad.link_id
-        assert link_id and A.LandingLink.query.get(link_id).slug == "meta9"
         today = A._local().date()
-        # dos visitas del enlace; una reserva convertida en cliente
+        A.db.session.add(A.AdDay(ad_id=aid, day=today, spend=40, impressions=10000, clicks=200, source="meta"))
         v1 = A.LandingVisit(token="tok00001", visitor="x", link_id=link_id, booked=True)
         v2 = A.LandingVisit(token="tok00002", visitor="y", link_id=link_id)
         A.db.session.add_all([v1, v2]); A.db.session.flush()
         A.db.session.add(A.CampaignLead(name="Ana", email="a@a.es", brand="Ana", status="convertida", visit_id=v1.id))
         A.set_setting("ads_client_value", "500")
         A.db.session.commit()
+    admin.post("/admin/anuncios", data={"_csrf": "t", "act": "nueva", "name": "A mano", "network": "Meta"})
     csv = ("Nombre de la campaña;Día;Importe gastado (EUR);Impresiones;Clics en el enlace\n"
-           f"Testimonio;{today:%Y-%m-%d};40,00;10.000;200\n"
            f"Otra campaña;{today:%Y-%m-%d};10,50;2.000;30\n").encode("utf-8")
     import io
     r = admin.post("/admin/anuncios/importar", data={"_csrf": "t", "network": "Meta",
@@ -6093,12 +6096,12 @@ def test_ads_daily_stats_import_and_campaign_page(monkeypatch):
                    content_type="multipart/form-data")
     assert r.status_code == 302
     with A.app.app_context():
+        assert not A.AdCampaign.query.filter(A.AdCampaign.name.in_(["A mano", "Otra campaña"])).count()
         st = A.ads_stats(today - A.timedelta(days=6), today)
         row = next(x for x in st["rows"] if x["ad"].id == aid)
         assert row["spend"] == 40 and row["impressions"] == 10000 and row["clicks"] == 200
         assert round(row["ctr"], 1) == 2.0 and row["visits"] == 2 and row["booked"] == 1 and row["won"] == 1
         assert row["cpl"] == 40 and round(row["roas"], 1) == 12.5 and row["budget_pct"] == 40
-        assert A.AdCampaign.query.filter_by(name="Otra campaña").count() == 1
     page = admin.get("/admin/anuncios").get_data(as_text=True)
     assert "Testimonio" in page and "Embudo" in page and "12,5×" in page
     detail = admin.get(f"/admin/anuncios/{aid}").get_data(as_text=True)
@@ -6106,7 +6109,7 @@ def test_ads_daily_stats_import_and_campaign_page(monkeypatch):
     admin.post(f"/admin/anuncios/{aid}", data={"_csrf": "t", "act": "dia", "day": f"{today:%Y-%m-%d}", "spend": "55",
                                               "impressions": "0", "clicks": "0"})
     with A.app.app_context():
-        assert A.AdDay.query.filter_by(ad_id=aid, day=today).one().spend == 55
+        assert A.AdDay.query.filter_by(ad_id=aid, day=today).one().spend == 40      # el día no se cambia a mano
     admin.get("/admin/panel-prueba?salir=1")
     assert admin.get(f"/admin/anuncios/{aid}").status_code == 404
 
@@ -6137,3 +6140,58 @@ def test_visitas_helper_changes_only_the_word():
     # 20 dic, Mustapha: en el panel de prueba se dice «visitas», nunca «vistas»
     d = {"name": "Apify (vistas)", "rows": [("Vistas yt-dlp", 3)], "n": 5, "s": "vista previa"}
     assert A._visitas(d) == {"name": "Apify (visitas)", "rows": [("Visitas yt-dlp", 3)], "n": 5, "s": "vista previa"}
+
+
+def test_agency_panel_doc_changes(monkeypatch):
+    """20 dic, documento «Cambios en la web»: periodo en menú, Cuentas siempre con buscador, tarjeta «Cuentas» en la
+    ficha, anuncios solo por la API, audiencia retocable desde Ajustes y Equipo con permisos por sección."""
+    monkeypatch.setattr(A, "STAGING", True)
+    c = A.app.test_client()
+    c.get("/")                                         # la web de pruebas entra como admin y carga los datos de ejemplo
+    boss = sorted(A.ADMIN_EMAILS)[0]
+    with A.app.app_context():
+        did = A.Campaign.query.filter_by(status=A.DIST_STATUS).order_by(A.Campaign.id).first().id
+    home = c.get("/admin").get_data(as_text=True)
+    assert 'class="pn-dd pn-per-dd" id="pn-ag-per"' in home and 'menuitem' in home
+    plan = c.get(f"/admin/distribucion/{did}").get_data(as_text=True)
+    assert "pn-per-dd" in plan and "data-pn-range-open" in plan and ">Cuentas</h3>" in plan
+    acc = c.get(f"/admin/cuentas?cliente={did}").get_data(as_text=True)
+    assert 'type="search"' in acc                       # el buscador ya no desaparece al elegir un cliente
+    ads = c.get("/admin/anuncios").get_data(as_text=True)
+    assert "Importar archivo" not in ads and "Nueva campaña" not in ads
+    with c.session_transaction() as s:
+        s["_csrf"] = "t"
+    with A.app.app_context():
+        n = A.AdCampaign.query.count()
+    c.post("/admin/anuncios", data={"_csrf": "t", "act": "nueva", "name": "A mano", "network": "tiktok"})
+    with A.app.app_context():
+        assert A.AdCampaign.query.count() == n         # a mano no se apunta nada
+    # Ajustes → Datos: retocar la audiencia y volver a la real
+    c.post("/admin/ajustes/datos", data={"_csrf": "t", "act": "audiencia", "cid": did, "men": "61", "age_25-34": "40",
+                                         "c_code": ["ES", "MX"], "c_pct": ["70", "20"]})
+    plan = c.get(f"/admin/distribucion/{did}").get_data(as_text=True)
+    assert "61 %" in plan
+    c.post("/admin/ajustes/datos", data={"_csrf": "t", "act": "cliente", "cid": did, "client": "Cliente Retocado", "plan": "Plan X"})
+    with A.app.app_context():
+        camp = A.db.session.get(A.Campaign, did)
+        assert camp.artist == "Cliente Retocado" and A.get_setting(f"aud_fix:{did}")
+    c.post("/admin/ajustes/datos", data={"_csrf": "t", "act": "audiencia_real", "cid": did})
+    with A.app.app_context():
+        assert not A.get_setting(f"aud_fix:{did}")
+    # Equipo: alguien que solo ve Clientes
+    r = c.post("/admin/equipo", data={"_csrf": "t", "act": "nuevo", "name": "Laura", "email": "laura@test.com", "perm": ["clientes"]})
+    assert r.status_code == 302
+    with A.app.app_context():
+        u = A.User.query.filter_by(email="laura@test.com").first()
+        assert u and A.team_keys(u) == ["clientes"]
+    team = c.get("/admin/equipo").get_data(as_text=True)
+    assert "Laura" in team and "Todo el panel" in team
+    r = c.post("/admin/equipo", data={"_csrf": "t", "act": "nuevo", "name": "Yo", "email": boss, "perm": ["clientes"]})
+    with A.app.app_context():
+        assert not A.team_keys(A.User.query.filter_by(email=boss).first())   # un administrador no se añade
+    monkeypatch.setattr(A, "STAGING", False)
+    c = client_for("laura@test.com")
+    assert c.get(f"/admin/distribucion/{did}").status_code == 200
+    assert c.get("/admin/anuncios").status_code in (302, 403, 404)
+    assert c.get("/admin/ajustes").status_code in (302, 403, 404)
+    assert c.get("/admin/equipo").status_code in (302, 403, 404)

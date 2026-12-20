@@ -8,9 +8,15 @@
 {% block content %}
 {% set t = st.tot %}
 {% macro sortlink(k, label, cls="r") %}<th class="{{ cls }}"><a class="ad-sort{{ ' on' if sort == k }}" href="{{ url_for('admin_ag_ads', orden=k, dias=dias if dias != 30 else None) }}">{{ label }}{% if sort == k %} ↓{% endif %}</a></th>{% endmacro %}
+{% set PN = panel_nuevo() %}{# 20 dic, Mustapha: en el panel nuevo, solo Meta Ads y todo por la API (nada a mano) #}
 {% call ui.head("Anuncios") %}
+  {% if PN %}
+    {% if meta.account %}<form method="post" action="{{ url_for('admin_meta_ads') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="leer"><button class="btn soft">{{ icon("pulse") }} Leer Meta Ads ahora</button></form>
+    {% elif meta.ready %}<a class="btn accent" href="{{ url_for('admin_meta_ads_connect') }}" data-turbo="false">{{ icon("link") }} Conectar Meta Ads</a>{% endif %}
+  {% else %}
   <a class="btn soft" href="#importar" data-open-details="importar">{{ icon("doc") }} Importar archivo</a>
   <a class="btn" href="#nueva" data-open-details="nueva">{{ icon("plus") }} Nueva campaña</a>
+  {% endif %}
 {% endcall %}
 
 <form method="get" class="ad-bar" data-autosubmit>
@@ -56,7 +62,7 @@
   <div class="ad-st"><small>{{ label }}</small><b class="tnum">{{ val }}</b><span class="muted">{{ hint }}</span></div>
   {% endfor %}
 </div>
-{% if not st.has_clicks and st.rows %}<p class="small muted ad-note">Las impresiones, los clics y el CTR salen al importar el archivo del administrador de anuncios o al conectar Meta Ads.</p>{% endif %}
+{% if not st.has_clicks and st.rows %}<p class="small muted ad-note">{% if PN %}Las impresiones, los clics y el CTR salen al conectar Meta Ads.{% else %}Las impresiones, los clics y el CTR salen al importar el archivo del administrador de anuncios o al conectar Meta Ads.{% endif %}</p>{% endif %}
 
 {# 20 dic, Mustapha: una sola gráfica por pantalla, sin pestañas encima, y sin avisos #}
 <section class="v2-card v2-chart pn-chart">
@@ -102,12 +108,13 @@
       <td data-label="ROAS" class="r tnum">{{ f.x(r.roas) }}</td>
       <td data-label="Presupuesto">{% if r.budget %}<span class="ad-bud {{ 'bad' if r.budget_pct >= 100 else 'warn' if r.budget_pct >= 85 else '' }}"><span class="ad-bud-t"><i style="width:{{ [r.budget_pct, 100]|min }}%"></i></span><small class="tnum">{{ f.eur(r.month_spend, 0) }} / {{ f.eur(r.budget, 0) }}</small></span>{% else %}<span class="muted small">Sin presupuesto</span>{% endif %}</td>
     </tr>
-    {% else %}<tr><td colspan="12"><div class="empty"><h3>Aún no hay campañas de anuncios</h3><p class="muted">Crea la primera, importa el archivo de tu administrador de anuncios o conecta Meta Ads.</p></div></td></tr>{% endfor %}
+    {% else %}<tr><td colspan="12"><div class="empty"><h3>Aún no hay campañas de anuncios</h3><p class="muted">{% if PN %}Conecta Meta Ads y tus campañas aparecen aquí solas, con su gasto de cada día.{% else %}Crea la primera, importa el archivo de tu administrador de anuncios o conecta Meta Ads.{% endif %}</p></div></td></tr>{% endfor %}
     </tbody>
   </table></div>
 </div>
 
 <div class="ad-tools">
+  {% if not PN %}
   <details class="card tight mods-add" id="nueva"{% if not st.rows %} open{% endif %}>
     <summary class="mods-add-sum">{{ icon("plus") }} <b>Nueva campaña de anuncios</b></summary>
     <form method="post" class="form-stack" style="margin-top:14px">
@@ -139,6 +146,8 @@
       <button class="btn accent" style="align-self:flex-start">Importar</button>
     </form>
   </details>
+
+  {% endif %}
 
   <details class="card tight mods-add" id="meta"{% if meta.accounts and not meta.account %} open{% endif %}>
     <summary class="mods-add-sum">{{ icon("link") }} <b>Meta Ads: leer los anuncios solo</b>{% if meta.account %}<span class="status aprobado">Conectado</span>{% endif %}</summary>

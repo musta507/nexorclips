@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% import "admin/_ag.html" as ag with context %}
 {% import "admin/_pn_charts.html" as pc with context %}
 {% block title %}Resumen · Admin{% endblock %}
@@ -10,9 +11,13 @@
 <div class="pn-head">
   <div><h1>Resumen</h1><p class="pn-sub">Así van tus {{ clients|length }} clientes {{ {"7": "en los últimos 7 días", "30": "en los últimos 30 días", "todo": "desde el principio"}[period] }}</p></div>
   <div class="pn-head-r">
-    <nav class="seg" id="pn-ag-per" data-pill-nav data-turbo-permanent aria-label="Periodo">
-      {% for k, label in periods.items() %}<a class="{{ 'on' if period == k }}" href="{{ url_for('admin_home', p=None if k == '30' else k) }}">{{ label }}</a>{% endfor %}
-    </nav>
+    {# 20 dic, Mustapha: el periodo en un desplegable como el de Anuncios, cuadrado #}
+    <details class="pn-dd pn-per-dd" id="pn-ag-per">
+      <summary class="pn-dd-b">{{ icon("clock") }}{{ periods[period] }}<svg class="pn-dd-c" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div class="pn-dd-m" role="menu">
+        {% for k, label in periods.items() %}<a role="menuitem" class="{{ 'on' if period == k }}" href="{{ url_for('admin_home', p=None if k == '30' else k) }}">{{ label }}</a>{% endfor %}
+      </div>
+    </details>
   </div>
 </div>
 
@@ -52,7 +57,7 @@
     {% set steps = [("Visitas a la landing", visits|num, "en el periodo"),
                     ("Llamadas reservadas", books, ((((books / visits * 100)|round(1)|string)|replace('.', ',')) ~ " % de las visitas") if visits else "en el periodo"),
                     ("Clientes nuevos", won, (((won / books * 100)|round|int|string) ~ " % de las llamadas") if books else "reservas convertidas"),
-                    ("Gastado en anuncios", ("%.0f"|format(spend)) ~ " €", "en total")] %}
+                    ("Gastado en anuncios", ("%.0f"|format(spend)) ~ " €", "en el periodo")] %}
     {% for label, val, sub in steps %}
     <div class="pn-step"><span><b>{{ label }}</b><small>{{ sub }}</small></span><b class="tnum">{{ val }}</b></div>
     {% endfor %}

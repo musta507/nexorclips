@@ -33,7 +33,7 @@
     {% for p in plans %}<a role="menuitem" href="{{ url_for('admin_ag_accounts', red=red or None, cliente=p.id) }}" class="{% if cli == p.id %}on{% endif %}"><span class="pn-dd-av" style="background:{{ ["#e2537a","#f08c2e","#7c5ce0","#1fa57a","#2f8fd8","#d9469b","#4a63e6","#c0841a"][p.id % 8] }}">{% if p.cover_version %}<img src="{{ cover_src(p, 80) }}" alt="">{% else %}{{ p.artist[:1]|upper }}{% endif %}</span>{{ p.artist }}</a>{% endfor %}
   </div>
 </details>{% endif %}
-{% if rows|length > 8 %}<label class="cr-q mc-q pn-q">{{ icon("search") }}<input type="search" placeholder="Buscar @cuenta" aria-label="Buscar cuenta" data-live-search="#acc-rows"></label>{% endif %}
+{% if rows|length > 8 or panel_nuevo() %}<label class="cr-q mc-q pn-q">{{ icon("search") }}<input type="search" placeholder="Buscar @cuenta" aria-label="Buscar cuenta" data-live-search="#acc-rows"></label>{% endif %}
 <a class="btn accent" href="#anadir" data-open-details="anadir">{{ icon("plus") }} Añadir cuenta</a>
 </div>
 </div>

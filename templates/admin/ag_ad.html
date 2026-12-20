@@ -83,6 +83,8 @@
 <div class="v2-row ad-two">
   <section class="v2-card">
     <div class="v2-ch-head"><h3>Día a día</h3><span class="small muted">{{ days|length }} {{ "día" if days|length == 1 else "días" }} en el periodo</span></div>
+    {% set PN = panel_nuevo() %}{# 20 dic, Mustapha: los días los trae Meta Ads por la API; no se apuntan ni se borran a mano #}
+    {% if not PN %}
     <form method="post" class="ad-dayform">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="dia">
       <div class="field"><label for="d-day">Día</label><input id="d-day" type="date" name="day" value="{{ today }}" max="{{ today }}" required></div>
@@ -91,6 +93,7 @@
       <div class="field"><label for="d-cl">Clics</label><input id="d-cl" name="clicks" inputmode="numeric" placeholder="0"></div>
       <button class="btn accent">Guardar día</button>
     </form>
+    {% endif %}
     <div class="table-scroll"><table class="rt m-line ad-days">
       <thead><tr><th>Día</th><th class="r">Gastado</th><th class="r">Impresiones</th><th class="r">Clics</th><th>De dónde</th><th></th></tr></thead>
       <tbody>
@@ -101,9 +104,9 @@
         <td data-label="Impresiones" class="r tnum">{{ d.impressions|num }}</td>
         <td data-label="Clics" class="r tnum">{{ d.clicks|num }}</td>
         <td data-label="De dónde" class="muted small">{{ {"mano": "Apuntado a mano", "archivo": "Archivo importado", "meta": "Meta Ads"}.get(d.source, d.source) }}</td>
-        <td data-label="" class="r td-ic"><form method="post" data-confirm="¿Borrar este día?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="borrar_dia"><input type="hidden" name="did" value="{{ d.id }}"><button class="btn sm soft m-ic" aria-label="Borrar el día">{{ icon("trash") }}</button></form></td>
+        {% if not PN %}<td data-label="" class="r td-ic"><form method="post" data-confirm="¿Borrar este día?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="borrar_dia"><input type="hidden" name="did" value="{{ d.id }}"><button class="btn sm soft m-ic" aria-label="Borrar el día">{{ icon("trash") }}</button></form></td>{% endif %}
       </tr>
-      {% else %}<tr><td colspan="6"><div class="empty"><p class="muted">Sin días en este periodo. Apunta el gasto arriba o importa el archivo en Anuncios.</p></div></td></tr>{% endfor %}
+      {% else %}<tr><td colspan="6"><div class="empty"><p class="muted">{% if PN %}Sin días en este periodo. Meta Ads los trae cada noche.{% else %}Sin días en este periodo. Apunta el gasto arriba o importa el archivo en Anuncios.{% endif %}</p></div></td></tr>{% endfor %}
       </tbody>
     </table></div>
   </section>
@@ -112,7 +115,7 @@
     <form method="post" class="form-stack">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="ajustes">
       <div class="field"><label for="a-name">Nombre</label><input id="a-name" name="name" maxlength="120" value="{{ ad.name }}"></div>
-      <div class="field"><label for="a-net">Red</label><select id="a-net" name="network">{% for n in networks %}<option{{ " selected" if n == ad.network }}>{{ n }}</option>{% endfor %}</select></div>
+{% if not PN %}      <div class="field"><label for="a-net">Red</label><select id="a-net" name="network">{% for n in networks %}<option{{ " selected" if n == ad.network }}>{{ n }}</option>{% endfor %}</select></div>{% endif %}
       <div class="field"><label for="a-slug">Enlace corto</label><input id="a-slug" name="slug" maxlength="40" value="{{ r.link.slug if r and r.link else '' }}" placeholder="meta4"><span class="hint">El anuncio lleva a {{ base }}<b>{{ r.link.slug if r and r.link else "…" }}</b>.</span></div>
       <div class="field"><label for="a-bud">Presupuesto al mes (€)</label><input id="a-bud" name="budget" inputmode="decimal" value="{{ ('%.0f'|format(ad.budget_month)) if ad.budget_month else '' }}" placeholder="Sin presupuesto"></div>
       <div class="field"><label for="a-ext">Nombre en el administrador de anuncios</label><input id="a-ext" name="external_name" maxlength="200" value="{{ ad.external_name }}" placeholder="{{ ad.name }}"><span class="hint">Para juntarla con su fila al importar el archivo, si allí se llama distinto.</span></div>

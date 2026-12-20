@@ -2944,8 +2944,11 @@ document.addEventListener("click", function (e) {
       selectorFechas(rg, [rg.getAttribute("data-first"), rg.getAttribute("data-last")], function (i0, i1, s) {
         window.Turbo ? Turbo.visit(url + "?desde=" + s.from + "&hasta=" + s.to) : (location.href = url + "?desde=" + s.from + "&hasta=" + s.to);
       }, { from: rg.getAttribute("data-from"), to: rg.getAttribute("data-to"), days: rg.getAttribute("data-custom") ? null : 30 });
-      rg.querySelector("[data-pn-range-open]").addEventListener("click", function (e) {
-        e.preventDefault(); rg.querySelector(".rg-btn").click();
+      var op = rg.querySelector("[data-pn-range-open]") || (rg.parentNode && rg.parentNode.querySelector("[data-pn-range-open]"));
+      if (op) op.addEventListener("click", function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var dd = op.closest("details"); if (dd) dd.open = false;
+        rg.querySelector(".rg-btn").click();
       });
     });
   }
@@ -2985,7 +2988,11 @@ document.addEventListener("click", function (e) {
   if (!b) return;
   var box = b.closest("[data-pn-modes]"), m = b.getAttribute("data-pn-mode");
   box.querySelectorAll("[data-pn-mode]").forEach(function (x) { var on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
-  box.querySelectorAll("[data-pn-pane]").forEach(function (p) { p.hidden = p.getAttribute("data-pn-pane") !== m; });
+  box.querySelectorAll("[data-pn-pane]").forEach(function (p) {
+    var ver = p.getAttribute("data-pn-pane") === m;
+    if (ver && p.hidden) { p.classList.remove("pn-in"); void p.offsetWidth; p.classList.add("pn-in"); }   // 20 dic: la gráfica entra animada
+    p.hidden = !ver;
+  });
 });
 
 // Panel de prueba (20 dic, Mustapha: «animación de deslizamiento»):

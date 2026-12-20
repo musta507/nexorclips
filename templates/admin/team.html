@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% import "admin/_ui.html" as ui %}
+{% from "_icons.html" import icon %}
+{% block title %}Equipo · Admin{% endblock %}
+{# Equipo del panel nuevo (20 dic, Mustapha): personas que entran con su Google y solo ven las secciones marcadas. #}
+{% macro checks(sel, uid) %}
+<div class="pn-chips tm-perms" role="group" aria-label="Secciones que puede ver">
+  {% for k, (label, hint, _) in perms.items() %}<label title="{{ hint }}"><input type="checkbox" name="perm" value="{{ k }}"{% if k in sel %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
+</div>
+{% endmacro %}
+{% block content %}
+{% call ui.head("Equipo") %}{% endcall %}
+
+<div class="table-card">
+  <div class="table-scroll"><table class="rt m-line tm-table">
+    <thead><tr><th>Persona</th><th>Puede ver</th><th></th></tr></thead>
+    <tbody>
+    {% for u in owners %}
+    <tr>
+      <td data-label="Persona" class="m-t"><span class="tm-p"><span class="tm-av">{% if u.avatar_url %}<img src="{{ u.avatar_url }}" alt="" width="36" height="36" referrerpolicy="no-referrer">{% else %}{{ (u.name or u.email)[:1]|upper }}{% endif %}</span><span><b>{{ u.name }}</b><small>{{ u.email }}</small></span></span></td>
+      <td data-label="Puede ver"><span class="tm-tag tm-all">Todo el panel</span></td>
+      <td data-label="" class="r"><span class="small muted">Administrador</span></td>
+    </tr>
+    {% endfor %}
+    {% for u in members %}{% set ks = team_keys(u) %}
+    <tr>
+      <td data-label="Persona" class="m-t"><span class="tm-p"><span class="tm-av">{% if u.avatar_url %}<img src="{{ u.avatar_url }}" alt="" width="36" height="36" referrerpolicy="no-referrer">{% else %}{{ (u.name or u.email)[:1]|upper }}{% endif %}</span><span><b>{{ u.name }}</b><small>{{ u.email }}{% if not u.google_sub and not u.password_hash %} · aún no ha entrado{% endif %}</small></span></span></td>
+      <td data-label="Puede ver"><span class="tm-tags">{% for k in ks %}<span class="tm-tag">{{ perms[k][0] }}</span>{% endfor %}</span></td>
+      <td data-label="" class="r">
+        <details class="tm-edit">
+          <summary class="btn soft sm">{{ icon("edit") }} Editar</summary>
+          <div class="tm-pop">
+            <form method="post" class="form-stack"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="editar"><input type="hidden" name="uid" value="{{ u.id }}">
+              <span class="small muted">Secciones que puede ver</span>
+              {{ checks(ks, u.id) }}
+              <div class="tm-acts"><button class="btn accent sm">Guardar</button></div>
+            </form>
+            <form method="post" data-confirm="¿Quitar a {{ u.name }} del equipo? Dejará de ver el panel."><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="quitar"><input type="hidden" name="uid" value="{{ u.id }}"><button class="btn sm red">{{ icon("trash") }} Quitar del equipo</button></form>
+          </div>
+        </details>
+      </td>
+    </tr>
+    {% endfor %}
+    {% if not members %}<tr><td colspan="3"><div class="empty"><h3>Aún no hay nadie más en el equipo</h3><p class="muted">Añade a alguien con «Añadir persona» y elige qué secciones puede ver.</p></div></td></tr>{% endif %}
+    </tbody>
+  </table></div>
+</div>
+
+<details class="card" id="nuevo">
+  <summary>{{ icon("plus") }} Añadir persona</summary>
+  <form method="post" class="form-stack"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="nuevo">
+    <div class="form-grid">
+      <div class="field"><label for="tm-name">Nombre</label><input id="tm-name" name="name" maxlength="120" placeholder="Laura" autocomplete="off"></div>
+      <div class="field"><label for="tm-email">Correo de Google</label><input id="tm-email" name="email" type="email" required placeholder="laura@gmail.com" autocomplete="off"></div>
+    </div>
+    <div class="field"><span class="small muted">Secciones que puede ver</span>{{ checks(["resumen", "clientes", "cuentas"], 0) }}</div>
+    <p class="small muted">Entra con su cuenta de Google con ese correo. Ajustes y Equipo solo los ves tú.</p>
+    <button class="btn accent" style="align-self:flex-start">Añadir al equipo</button>
+  </form>
+</details>
+{% endblock %}

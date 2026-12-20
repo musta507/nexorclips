@@ -244,6 +244,7 @@ class User(UserMixin, db.Model):
     clips_manual = db.Column(db.Boolean, default=False)        # apagó la «subida automática» de las 3:00: solo cuentan los clips que añade por enlace
     admin_seen_ua = db.Column(db.String(200), default="")      # con qué dispositivo
     staff_perms = db.Column(db.String(300), default="")        # funciones generales de un mod (STAFF_PERMS, separadas por comas)
+    team_perms = db.Column(db.String(300), default="")         # Equipo del panel nuevo: secciones que puede abrir (TEAM_PERMS)
     is_banned = db.Column(db.Boolean, default=False)
     ban_reason = db.Column(db.String(255), default="")
     payout_method = db.Column(db.String(60), default="")
@@ -1148,6 +1149,34 @@ STAFF_PERMS = {
 }
 
 
+# Equipo del panel nuevo (20 dic, Mustapha: «una sección de equipo para meter cuentas con determinados permisos del panel»).
+# Cada persona del equipo entra con su Google y solo ve las secciones marcadas. Ajustes y Equipo son solo del técnico.
+TEAM_PERMS = {
+    "resumen": ("Resumen", "Las cifras de todos los clientes", {"admin_home"}),
+    "clientes": ("Clientes", "Ver y editar los clientes y sus planes", {"admin_dists", "admin_dist", "admin_find", "admin_ag_alerts"}),
+    "cuentas": ("Cuentas", "Ver y añadir cuentas de los clientes", {"admin_ag_accounts", "admin_find"}),
+    "informes": ("Informes", "Los enlaces de informe de cada cliente", {"admin_ag_reports"}),
+    "reservas": ("Reservas", "Las llamadas reservadas y el horario", {"admin_leads", "admin_lead_whatsapp", "admin_book_hours"}),
+    "trafico": ("Tráfico de la landing", "Visitas y conversión de la web", {"admin_traffic"}),
+    "anuncios": ("Anuncios", "Las campañas de Meta Ads", {"admin_ag_ads", "admin_ag_ad", "admin_meta_ads", "admin_meta_ads_connect",
+                                                         "admin_meta_ads_back"}),
+}
+TEAM_HOME = {"resumen": "admin_home", "clientes": "admin_dists", "cuentas": "admin_ag_accounts", "informes": "admin_ag_reports",
+             "reservas": "admin_leads", "trafico": "admin_traffic", "anuncios": "admin_ag_ads"}
+
+
+def team_keys(user=None):
+    user = user or current_user
+    if not getattr(user, "is_authenticated", True) or getattr(user, "is_admin", False):
+        return []
+    return [k for k in (getattr(user, "team_perms", "") or "").split(",") if k in TEAM_PERMS]
+
+
+def team_endpoints(user=None):
+    keys = team_keys(user)
+    return set().union(*(TEAM_PERMS[k][2] for k in keys)) if keys else set()
+
+
 def staff_keys(user=None):
     """Funciones generales de un mod (vacío para los admins, que ya lo tienen todo según su rol, y para el resto)."""
     user = user or current_user
@@ -1165,6 +1194,8 @@ def staff_home_url(user=None):
     user = user or current_user
     if getattr(user, "is_admin", False):
         return url_for("admin_home")
+    if team_keys(user):                                         # Equipo: la primera sección que tiene
+        return url_for(TEAM_HOME[team_keys(user)[0]])
     first = {"resumen": "admin_home", "revisar": "admin_clips", "campanas": "admin_campaigns", "retiros": "admin_payouts",
              "destacado": "admin_featured", "distribucion": "admin_dists", "interesados": "admin_leads",
              "clippers": "admin_clippers", "mensajes": "admin_inbox", "avisos": "admin_notify", "formacion": "admin_courses",
@@ -3023,6 +3054,27 @@ def audience_for(subs):
     return out
 
 
+AUD_AGES = ["13-17", "18-24", "25-34", "35-44", "45-54", "55-64", "65-"]
+
+
+def plan_audience(camp, aud):
+    """Ajustes → Datos (20 dic, Mustapha: «modificar un número de audiencia a tu antojo»): si se ha retocado la
+    audiencia de un cliente, se usa la retocada (sexo, edad y países) en su ficha y en su informe."""
+    try:
+        fix = json.loads(get_setting(f"aud_fix:{camp.id}", "") or "{}")
+    except ValueError:
+        fix = {}
+    if not fix:
+        return aud
+    out = dict(aud or {})
+    for k in ("gender", "age", "country"):
+        if fix.get(k):
+            out[k] = dict(sorted(fix[k].items(), key=lambda kv: -kv[1])) if k == "country" else fix[k]
+    out.setdefault("clips", 0)
+    out["demo"] = False
+    return out
+
+
 AUD_RING = ["#14b8a6", "#9a9ca4", "#c0c2c8", "#dcdde1", "#eceef1"]    # el primero en turquesa, el resto en grises
 AUD_GENDER = {"male": "Hombres", "female": "Mujeres", "M": "Hombres", "F": "Mujeres"}
 
@@ -4391,7 +4443,8 @@ TECH_ENDPOINTS = {"admin_settings", "admin_backups_ok", "admin_backup_now", "adm
                   "admin_demo", "admin_my_demo", "admin_wipe", "admin_activity", "admin_activity_delete", "admin_creators", "admin_creator_form",
                   # panel nuevo de la agencia: en la web real solo lo abre el técnico (18 dic)
                   "admin_ag_accounts", "admin_ag_alerts", "admin_ag_reports", "admin_ag_ads", "admin_agency_demo",
-                  "admin_ag_ad", "admin_ag_ads_import", "admin_meta_ads_connect", "admin_meta_ads_back", "admin_meta_ads"}
+                  "admin_ag_ad", "admin_ag_ads_import", "admin_meta_ads_connect", "admin_meta_ads_back", "admin_meta_ads",
+                  "admin_team", "admin_ag_data"}
 
 
 def is_tech(user=None):
@@ -4404,6 +4457,8 @@ def is_tech(user=None):
 def admin_can(endpoint, user=None):
     user = user or current_user
     if not getattr(user, "is_admin", False):
+        if endpoint in team_endpoints(user):                    # persona del Equipo del panel nuevo
+            return True
         return endpoint not in TECH_ENDPOINTS and endpoint in staff_endpoints(user)     # mod con funciones generales
     if endpoint in ("admin_creators", "admin_creator_form") and not creators_on():
         return False
@@ -5332,7 +5387,8 @@ def report(token):
     best = [(s, public_clip_cover(s)) for s in approved[:3] if (s.views or 0) > 0]   # solo la portada (2 dic, Mustapha)
     resp = Response(render_template("report.html", camp=camp, st=st, top=approved[:20], by_platform=by_platform, best=best,
                                     creators=len({s.user_id for s in approved}), an=campaign_analytics(camp),
-                                    dist=camp.status == DIST_STATUS, aud=audience_for(approved)))
+                                    dist=camp.status == DIST_STATUS,
+                                    aud=plan_audience(camp, audience_for(approved)) if camp.status == DIST_STATUS else audience_for(approved)))
     resp.headers["X-Robots-Tag"] = "noindex, nofollow"
     return resp
 
@@ -7709,7 +7765,7 @@ def admin_dist(did):
               if panel_nuevo() else {})
     an = campaign_analytics(camp)
     return render_template("admin/dist.html", camp=camp, sm=dist_summary(camp), an=an, clips=clips,
-                           aud=audience_for(subs), aud_by=aud_by, per=dist_period(an, subs) if panel_nuevo() else None,
+                           aud=plan_audience(camp, audience_for(subs)), aud_by=aud_by, per=dist_period(an, subs) if panel_nuevo() else None,
                            report_url=report_url, dist=True, backfills=DIST_BACKFILL,
                            pending_api=[x for x in (request.args.get("conectar") or "").split(",") if x in official.SCOPES]
                            if panel_nuevo() else [])
@@ -7760,6 +7816,8 @@ def panel_nuevo():
     if STAGING:
         return True
     try:
+        if has_request_context() and current_user.is_authenticated and team_keys():
+            return True                                         # el Equipo solo conoce el panel nuevo
         if not (has_request_context() and current_user.is_authenticated and is_tech()):
             return False
         # Se guarda en la base de datos, no en la cookie: con la cookie, una petición que ya estaba en marcha (los avisos
@@ -7981,7 +8039,17 @@ def agency_home_data(period="30"):
             books[k] += 1
         elif prev_in(at):
             pb += 1
-    spend = db.session.query(db.func.coalesce(db.func.sum(AdCampaign.spend), 0)).scalar() or 0
+    # 20 dic (revisión): lo gastado sale de los días de cada campaña (Meta Ads), en el periodo elegido; antes sumaba el
+    # campo a mano de la campaña y salía «0 €» aunque Anuncios mostrara el gasto
+    spend_d, ps = [0.0] * n, 0.0
+    for d, sp in db.session.query(AdDay.day, AdDay.spend).filter(AdDay.day >= start - timedelta(days=n * step)):
+        if d >= start:
+            k = (d - start).days // step
+            if 0 <= k < n:
+                spend_d[k] += sp or 0
+        else:
+            ps += sp or 0
+    spend = round(sum(spend_d), 2)
     cmp = period != "todo"
 
     def ch(now_v, prev_v):
@@ -7991,8 +8059,8 @@ def agency_home_data(period="30"):
         {"key": "views", "icon": "eye", "label": "Visitas de los clientes", "value": sum(views), "change": ch(sum(views), pv), "spark": views},
         {"key": "sent", "icon": "film", "label": "Vídeos publicados", "value": sum(vids), "change": ch(sum(vids), pn), "spark": vids},
         {"key": "users", "icon": "phone", "label": "Llamadas reservadas", "value": sum(books), "change": ch(sum(books), pb), "spark": books},
-        {"key": "spent", "icon": "cash", "label": "Gastado en anuncios", "value": spend, "money": True, "change": None,
-         "note": f"{AdCampaign.query.filter_by(active=True).count()} campañas activas", "spark": visits},
+        {"key": "spent", "icon": "cash", "label": "Gastado en anuncios", "value": spend, "money": True, "change": ch(spend, ps),
+         "note": f"{AdCampaign.query.filter_by(active=True).count()} campañas activas", "spark": [round(x) for x in spend_d]},
     ]
     chart = [{"label": labels[k], "views": views[k], "vids": vids[k], "visits": visits[k], "books": books[k],
               "when": (f"{edges[k].day} {MONTHS_SHORT[edges[k].month - 1]}" + (f" – {(edges[k] + timedelta(days=step - 1)).day} {MONTHS_SHORT[(edges[k] + timedelta(days=step - 1)).month - 1]}" if step > 1 else ""))}
@@ -8048,6 +8116,50 @@ def admin_ag_accounts():
 def admin_ag_alerts():
     # 20 dic, Mustapha: «eliminar la sección de avisos». El estado de cada cuenta («Sin vistas», «Sin publicar») sigue en Cuentas.
     return redirect(url_for("admin_ag_accounts"))
+
+
+@app.route("/admin/equipo", methods=["GET", "POST"])
+@admin_required
+@test_panel_only
+def admin_team():
+    """Equipo del panel nuevo: personas que entran con su Google y solo ven las secciones marcadas (20 dic, Mustapha)."""
+    if request.method == "POST":
+        act = request.form.get("act", "")
+        keys = [k for k in TEAM_PERMS if k in request.form.getlist("perm")]
+        if act == "nuevo":
+            email = (request.form.get("email") or "").strip().lower()
+            name = " ".join((request.form.get("name") or "").split())[:120]
+            if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+                flash("Pon un correo válido (el de Google con el que va a entrar).", "error")
+            elif not keys:
+                flash("Marca al menos una sección que pueda ver.", "error")
+            else:
+                u = User.query.filter_by(email=email).first()
+                if u and u.is_admin:
+                    flash(f"{email} ya es administrador: ve todo el panel.", "error")
+                else:
+                    if not u:
+                        u = User(email=email, name=name or email.split("@")[0])
+                        db.session.add(u)
+                    elif name:
+                        u.name = name
+                    u.team_perms = ",".join(keys)
+                    db.session.commit()
+                    flash(f"{u.name} ya está en el equipo. Entra con Google con {email}.", "ok")
+        elif act in ("editar", "quitar"):
+            u = db.session.get(User, request.form.get("uid", type=int) or 0)
+            if u and not u.is_admin:
+                if act == "quitar" or not keys:
+                    u.team_perms = ""
+                    flash(f"{u.name} ya no está en el equipo.", "ok")
+                else:
+                    u.team_perms = ",".join(keys)
+                    flash("Permisos guardados.", "ok")
+                db.session.commit()
+        return redirect(url_for("admin_team"))
+    members = User.query.filter(User.team_perms.isnot(None), User.team_perms != "", User.is_admin.is_(False)).order_by(User.name).all()
+    owners = User.query.filter_by(is_admin=True).order_by(User.name).limit(30).all()
+    return render_template("admin/team.html", members=members, owners=owners, perms=TEAM_PERMS, team_keys=team_keys)
 
 
 @app.route("/admin/informes")
@@ -8269,6 +8381,9 @@ def ad_set_day(ad, day, spend=None, impressions=None, clicks=None, source="mano"
 def admin_ag_ads():
     if request.method == "POST":
         act = request.form.get("act", "")
+        if act == "nueva" and panel_nuevo():                   # 20 dic, Mustapha: solo Meta Ads y todo por la API
+            flash("En el panel nuevo los anuncios salen solos de Meta Ads (por la API): no se apuntan a mano.", "error")
+            return redirect(url_for("admin_ag_ads"))
         if act == "nueva":
             name = " ".join((request.form.get("name") or "").split())[:120]
             net = request.form.get("network") if request.form.get("network") in ADS_NETWORKS else "Meta"
@@ -8315,6 +8430,9 @@ def admin_ag_ad(aid):
     ad = db.session.get(AdCampaign, aid) or abort(404)
     if request.method == "POST":
         act = request.form.get("act", "")
+        if act in ("dia", "borrar_dia") and panel_nuevo():     # 20 dic, Mustapha: los días los trae Meta Ads, no se tocan a mano
+            flash("En el panel nuevo los anuncios salen solos de Meta Ads (por la API): no se apuntan a mano.", "error")
+            return redirect(url_for("admin_ag_ad", aid=ad.id))
         if act == "dia":
             try:
                 day = datetime.strptime(request.form.get("day") or "", "%Y-%m-%d").date()
@@ -8450,6 +8568,9 @@ def parse_ads_file(raw, network="Meta"):
 @admin_required
 @test_panel_only
 def admin_ag_ads_import():
+    if panel_nuevo():                                          # 20 dic, Mustapha: sin archivos ni datos a mano
+        flash("En el panel nuevo los anuncios salen solos de Meta Ads (por la API): no se apuntan a mano.", "error")
+        return redirect(url_for("admin_ag_ads"))
     f = request.files.get("archivo")
     net = request.form.get("network") if request.form.get("network") in ADS_NETWORKS else "Meta"
     if not f or not f.filename:
@@ -8652,6 +8773,30 @@ AG_DEMO = [   # cliente, plan, cuentas (red, @), vistas medias por vídeo, víde
     ("Ana Cocina", "Básico", [("tiktok", "anacocina.recetas"), ("instagram", "ana.cocina"), ("facebook", "ana.cocina.fb")], 11000, 2, 71),
     ("Marcos Trading", "Pro", [("instagram", "marcostrading.ig"), ("youtube", "MarcosTradingShorts")], 8000, 2, 52),
 ]
+
+
+def clear_agency_demo():
+    """Quita los datos de ejemplo del panel nuevo (solo en la web de pruebas, donde todo es de ejemplo)."""
+    if not STAGING:
+        return 0
+    old = [c.id for c in Campaign.query.filter_by(status=DIST_STATUS).all()]
+    if old:
+        sids = [i for (i,) in db.session.query(Submission.id).filter(Submission.campaign_id.in_(old))]
+        for chunk in range(0, len(sids), 500):
+            part = sids[chunk:chunk + 500]
+            ViewSnapshot.query.filter(ViewSnapshot.submission_id.in_(part)).delete(synchronize_session=False)
+            AudienceStat.query.filter(AudienceStat.submission_id.in_(part)).delete(synchronize_session=False)
+        Submission.query.filter(Submission.campaign_id.in_(old)).delete(synchronize_session=False)
+        for a in CampaignAccount.query.filter(CampaignAccount.campaign_id.in_(old)).all():
+            AudienceStat.query.filter_by(platform=a.platform, handle=a.handle, submission_id=None).delete()
+        CampaignAccount.query.filter(CampaignAccount.campaign_id.in_(old)).delete(synchronize_session=False)
+        Notice.query.filter(Notice.campaign_id.in_(old)).delete(synchronize_session=False)
+        Campaign.query.filter(Campaign.id.in_(old)).delete(synchronize_session=False)
+    for m in (LandingEvent, LandingVisit, AdDay, AdCampaign, LandingLink, CampaignLead):
+        m.query.delete()
+    set_setting("agency_demo", "quitado")          # que no se vuelva a cargar sola
+    db.session.commit()
+    return len(old)
 
 
 def load_agency_demo(seed=18):
@@ -9885,6 +10030,8 @@ def admin_backups_ok():
 @app.route("/admin/ajustes")
 @admin_required
 def admin_settings(app_test=None):
+    if panel_nuevo():
+        return ag_settings()
     whop = {"key": bool(WHOP_API_KEY), "company": whop_company_id() if WHOP_API_KEY else "",
             "error": _whop_company.get("error", ""), "from_env": bool(WHOP_COMPANY_ID)}
     base = BASE_URL or request.host_url.rstrip("/")
@@ -10049,7 +10196,7 @@ def admin_api_mode():
     audit("apis_oficiales", mode)
     db.session.commit()
     flash(f"APIs oficiales: {API_MODES[mode]}.", "ok")
-    return redirect(url_for("admin_settings", _anchor="apis"))
+    return redirect(url_for("admin_settings", _anchor="conexiones" if panel_nuevo() else "apis"))
 
 
 # ---- Verificación del dominio que piden Google, Meta y TikTok al solicitar sus APIs
@@ -11874,6 +12021,81 @@ def appeal_clip(sid):
                  url_for("admin_clips", tab="apelaciones"), tags="scales")
     flash("Apelación enviada. La revisaremos y te contestaremos por el chat.", "ok")
     return back
+
+
+def ag_settings():
+    """Ajustes del panel nuevo (20 dic, Mustapha: «simplificar y ampliar»): sin información técnica ni errores. Dos
+    partes: Conexiones (cómo van las APIs de cada red y Meta Ads) y Datos (datos de ejemplo, retocar clientes y su
+    audiencia, aviso legal y copia de seguridad)."""
+    nets = []
+    for p in ("tiktok", "instagram", "youtube", "facebook"):
+        nets.append({"key": p, "label": official.LABELS[p], "ready": official.configured(p),
+                     "n": ApiToken.query.filter_by(platform=p, status="ok").count(),
+                     "bad": ApiToken.query.filter_by(platform=p).filter(ApiToken.status != "ok").count(),
+                     "accs": CampaignAccount.query.join(Campaign).filter(Campaign.status == DIST_STATUS,
+                                                                       CampaignAccount.platform == p).count()})
+    plans = Campaign.query.filter_by(status=DIST_STATUS).order_by(Campaign.artist).all()
+    auds = {}
+    for c in plans:
+        a = plan_audience(c, audience_for(list(c.submissions))) or {}
+        auds[c.id] = {"gender": a.get("gender") or {}, "age": a.get("age") or {}, "country": a.get("country") or {},
+                      "fixed": bool(get_setting(f"aud_fix:{c.id}", ""))}
+    return render_template("admin/ag_settings.html", nets=nets, mode=api_mode(), meta=meta_ads_state(), plans=plans,
+                           auds=auds, ages=AUD_AGES, countries=COUNTRIES, last_refresh=get_setting("last_refresh", "Nunca"),
+                           demo_on=STAGING and Campaign.query.filter_by(status=DIST_STATUS).count() > 0,
+                           can_demo=STAGING, refresh_at=REFRESH_AT)
+
+
+@app.route("/admin/ajustes/datos", methods=["POST"])
+@admin_required
+@test_panel_only
+def admin_ag_data():
+    """Ajustes → Datos del panel nuevo: retocar el nombre, el plan y la audiencia de un cliente, y poner o quitar los
+    datos de ejemplo (solo en la web de pruebas: en la real no hay datos inventados que quitar)."""
+    act = request.form.get("act", "")
+    if act == "ejemplo" and STAGING:
+        if request.form.get("accion") == "quitar":
+            n = clear_agency_demo()
+            flash(f"Datos de ejemplo quitados ({n} clientes).", "ok")
+        else:
+            n = load_agency_demo()
+            flash(f"Datos de ejemplo cargados: {n} clientes con sus cuentas, tráfico, reservas y anuncios.", "ok")
+        return redirect(url_for("admin_settings", _anchor="datos"))
+    camp = db.session.get(Campaign, request.form.get("cid", type=int) or 0)
+    if not camp or camp.status != DIST_STATUS:
+        abort(404)
+    if act == "cliente":
+        camp.artist = " ".join((request.form.get("client") or "").split())[:200] or camp.artist
+        camp.song = " ".join((request.form.get("plan") or "").split())[:200] or camp.song
+        flash(f"{camp.artist}: guardado.", "ok")
+    elif act == "audiencia":
+        def num(v):
+            try:
+                return max(0.0, min(100.0, round(float(str(v).replace(",", ".").replace("%", "").strip()), 1)))
+            except ValueError:
+                return None
+        fix = {}
+        men = num(request.form.get("men", ""))
+        if men is not None:
+            fix["gender"] = {"male": men, "female": round(100 - men, 1)}
+        ages = {k: num(request.form.get(f"age_{k}", "")) for k in AUD_AGES}
+        ages = {k: v for k, v in ages.items() if v}
+        if ages:
+            fix["age"] = ages
+        ctry = {}
+        for code, v in zip(request.form.getlist("c_code"), request.form.getlist("c_pct")):
+            code, v = (code or "").strip().upper(), num(v)
+            if code in COUNTRIES and v:
+                ctry[code] = v
+        if ctry:
+            fix["country"] = ctry
+        set_setting(f"aud_fix:{camp.id}", json.dumps(fix) if fix else "")
+        flash(f"Audiencia de {camp.artist} guardada. Sale así en su ficha y en su informe.", "ok")
+    elif act == "audiencia_real":
+        set_setting(f"aud_fix:{camp.id}", "")
+        flash(f"{camp.artist} vuelve a la audiencia real de sus cuentas.", "ok")
+    db.session.commit()
+    return redirect(url_for("admin_settings", _anchor="datos"))
 
 
 @app.route("/admin/actualizar-visitas", methods=["POST"])
