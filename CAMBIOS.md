@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 08:00 · Claude Code
+- Panel de prueba: la página Clientes pasa de tarjetas a lista (Mustapha eligió la opción B): una fila por cliente con su logo o iniciales, redes, cuentas, vídeos y vistas de 30 días, cambio frente al mes anterior, mini gráfica de vistas por día (media de 3 días, `ag_plan_sparks()` en app.py) y estado (Va bien / Atención / Revisar, como en Cuentas). En móvil cada cliente sale como ficha. El panel de siempre sigue con las tarjetas. Muestras en `muestras-dashboards/clipprofit/clientes-*.png`.
+
 ### 20 dic 2026, 07:30 · Claude Code
 - Panel de prueba: barra lateral nueva (Mustapha eligió la opción 10, con Hostinger de referencia): blanca, con iconos, letra de 15 px, títulos de grupo sin mayúsculas y la sección activa en pastilla gris. El fondo de la página no cambia y los números de aviso siguen en rojo suave (no azul, lo pidió él). Solo CSS en `static/panel-pro.css` (bloque «20 dic (5)»). Muestras en su carpeta `muestras-dashboards/clipprofit/barra-*.png`.
 

@@ -7544,7 +7544,27 @@ def admin_dists():
         return redirect(url_for("admin_dist", did=camp.id))
     plans = (dist_plans_q().options(selectinload(Campaign.submissions))
              .order_by(Campaign.created_at.desc()).all())
-    return render_template("admin/dists.html", plans=[(p, dist_summary(p)) for p in plans], backfills=DIST_BACKFILL)
+    # 20 dic, Mustapha eligió la lista (opción B): una fila por cliente con redes, cifras, cambio y mini gráfica
+    rows = ag_client_rows(ag_account_rows(plans)) if panel_nuevo() else []
+    return render_template("admin/dists.html", plans=[(p, dist_summary(p)) for p in plans], backfills=DIST_BACKFILL,
+                           rows=rows, spark=ag_plan_sparks([p.id for p in plans]) if panel_nuevo() else {})
+
+
+def ag_plan_sparks(ids, days=30):
+    """{plan: [vistas por día de los últimos `days` días]} según el día en que se publicó cada vídeo (mini gráfica)."""
+    if not ids:
+        return {}
+    start = (datetime.utcnow() - timedelta(days=days - 1)).date()
+    out = {i: [0] * days for i in ids}
+    q = (db.session.query(Submission.campaign_id, Submission.posted_at, Submission.created_at, Submission.views)
+         .filter(Submission.campaign_id.in_(ids),
+                 db.func.coalesce(Submission.posted_at, Submission.created_at) >= datetime.combine(start, datetime.min.time())))
+    for cid, posted, created, views in q:
+        k = ((posted or created).date() - start).days
+        if 0 <= k < days:
+            out[cid][k] += views or 0
+    # media de 3 días para que la línea no salga en sierra (20 dic, Mustapha: «muchos picos»)
+    return {i: [sum(v[max(0, k - 2):k + 1]) / len(v[max(0, k - 2):k + 1]) for k in range(days)] for i, v in out.items()}
 
 
 @app.route("/admin/distribucion/<int:did>", methods=["GET", "POST"])

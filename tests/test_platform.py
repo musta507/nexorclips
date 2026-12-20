@@ -5634,6 +5634,9 @@ def test_agency_panel_with_demo_data(monkeypatch):
     assert 'd="M' in home and "<polyline" not in home
     st = c.get("/admin/ajustes").get_data(as_text=True)
     assert "Pagos por Whop" not in st and "Demo como clipper" not in st and "APIs oficiales" in st
+    # 20 dic: Clientes como lista con mini gráfica y estado
+    cl = c.get("/admin/distribucion").get_data(as_text=True)
+    assert 'class="v2-card pn-cl"' in cl and "Últimos 30 días" in cl and "Fixcal Asesores" in cl and "ds-card" not in cl
     with c.session_transaction() as s:
         s["_csrf"] = "t"
     post(c, "/admin/anuncios", act="nueva", name="Prueba", slug="meta9", spend="10,5")

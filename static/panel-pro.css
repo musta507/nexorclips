@@ -294,3 +294,36 @@
   & .adm-link.on{background:#f0f1f4;color:#1d1e20;font-weight:600;box-shadow:none}
   & .adm-link.on svg{color:#1d1e20}
 }
+
+/* 20 dic (6): Clientes como lista (Mustapha eligió la opción B) */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .pn-cl{padding:0;overflow:hidden}
+  & .pn-cl-r{display:grid;grid-template-columns:minmax(0,2.2fr) 1.1fr .7fr .8fr .9fr .8fr 1.4fr .9fr 20px;align-items:center;gap:14px;padding:14px 24px;color:inherit;text-decoration:none;border-bottom:1px solid #f2f2f0}
+  & .pn-cl-r:last-child{border-bottom:0}
+  & a.pn-cl-r:hover{background:#fafaf9}
+  & .pn-cl-h{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#8a8f99;font-weight:600;padding-top:16px;padding-bottom:12px;border-bottom:1px solid #ececea}
+  & .pn-cl-r .r{text-align:right}
+  & .pn-cl-who{display:flex;align-items:center;gap:12px;min-width:0}
+  & .pn-cl-who b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  & .pn-cl-who small{display:block;color:#7a7f8a;font-size:12px;margin-top:2px}
+  & .pn-cl-av{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none;color:#fff;font-weight:700;font-size:15px;overflow:hidden}
+  & .pn-cl-av img{width:100%;height:100%;object-fit:cover;background:#fff}
+  & .pn-cl-nets{display:flex;gap:6px}
+  & .pn-cl-nets i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#f2f3f5;color:#36344d;font-style:normal}
+  & .pn-cl-nets svg{width:14px;height:14px}
+  & .pn-cl-sp svg{display:block;width:100%;height:34px}
+  & .pn-cl-st{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+  & .pn-cl-st.ok{color:#12805c;background:#e8f6ef}
+  & .pn-cl-st.warn{color:#9a5b00;background:#fdf3e1}
+  & .pn-cl-st.bad{color:#b42a24;background:#fde8e7}
+  & .pn-cl-go{color:#b0b4bc;font-size:22px;text-align:right}
+  @media (max-width:860px){
+    & .pn-cl-h{display:none}
+    & .pn-cl-r{grid-template-columns:1fr auto;gap:8px 12px;padding:16px}
+    & .pn-cl-who{grid-column:1/-1}
+    & .pn-cl-r>span[data-label]{display:flex;justify-content:space-between;gap:8px;grid-column:1/-1;text-align:left}
+    & .pn-cl-r>span[data-label]::before{content:attr(data-label);color:#7a7f8a;font-size:13px}
+    & .pn-cl-sp{grid-column:1/-1}
+    & .pn-cl-go{display:none}
+  }
+}
