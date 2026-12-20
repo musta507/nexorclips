@@ -872,3 +872,60 @@
   & .fn2-rate{white-space:nowrap}
   @media (max-width:480px){ & .fn2{grid-template-columns:minmax(0,1fr) 70px} }
 }
+/* 20 dic (27): Clientes sin «Estado», con aire antes de la mini gráfica; Equipo con el rol centrado en su columna */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .pn-cl-r{grid-template-columns:minmax(200px,1fr) 104px 72px 92px 100px 76px 170px 16px}
+  & .pn-cl-sp,& .pn-cl-sph{margin-left:24px}
+  @media (max-width:860px){ & .pn-cl-r{grid-template-columns:1fr auto} & .pn-cl-sp{margin-left:0} }
+  & table.tm-table .tm-rol{text-align:center}
+  & table.tm-table .tm-role{margin:0;font-size:14px;color:#6b7080}
+  & table.tm-table td.tm-act{width:1%}
+  @media (max-width:760px){ & table.tm-table .tm-rol{text-align:left} }
+}
+/* 20 dic (28): Clics de cada cuenta por red, con pestañas y el final del enlace editable */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .gl-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:16px 0 6px}
+  & .gl-tr{position:absolute;opacity:0;pointer-events:none}
+  & .gl-tab{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;border:1px solid #ececea;background:#fff;cursor:pointer;transition:border-color .15s,box-shadow .15s,background-color .15s}
+  & .gl-tab:hover{background:#fafaf9}
+  & .gl-tr:checked+.gl-tab{border-color:#3566f0;box-shadow:0 0 0 3px rgba(53,102,240,.12)}
+  & .gl-tr:focus-visible+.gl-tab{outline:2px solid #3566f0;outline-offset:2px}
+  & .gl-tab-t{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:550;margin-bottom:6px}
+  & .gl-tab-t small{margin-left:auto;font-size:12px;font-weight:400;color:var(--muted)}
+  & .gl-tab b{font-size:22px;font-weight:650;letter-spacing:-.02em;line-height:1.1}
+  & .gl-tab-s{font-size:12px;color:var(--muted)}
+  & .gl-tab-bar{display:block;height:4px;border-radius:3px;background:#f0f1f4;overflow:hidden;margin-top:8px}
+  & .gl-tab-bar s{display:block;height:100%;background:#3566f0;border-radius:3px}
+  & .gl-pane{display:none;margin-top:8px}
+  & .gl-card:has(#gl-p-tiktok:checked) .gl-pane[data-p=tiktok],
+  & .gl-card:has(#gl-p-instagram:checked) .gl-pane[data-p=instagram],
+  & .gl-card:has(#gl-p-youtube:checked) .gl-pane[data-p=youtube],
+  & .gl-card:has(#gl-p-facebook:checked) .gl-pane[data-p=facebook]{display:block}
+  & .gl-r{grid-template-columns:minmax(140px,1fr) minmax(300px,1.8fr) 92px;margin:0}
+  & .gl-acc{flex-direction:column;align-items:stretch;gap:7px}
+  & .gl-link{align-items:center}
+  & .gl-ed{flex:1;min-width:0;display:flex;align-items:center;height:36px;border:1px solid #e6e7ea;border-radius:10px;background:#f7f7f8;padding:0 10px;font-size:13px;cursor:text;transition:border-color .15s,background-color .15s}
+  & .gl-ed:focus-within{border-color:#3566f0;background:#fff}
+  & .gl-pre{color:#8a8f99;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%;flex:none}
+  & .gl-link .gl-ed input{flex:1;min-width:40px;height:100%;border:0;background:transparent;padding:0;font-size:13px;color:var(--ink);font-weight:550;box-shadow:none;outline:0}
+  & .gl-save{display:none}
+  & .gl-r.dirty .gl-save{display:inline-flex}
+  & .gl-r.dirty .gl-copy{display:none}
+  @media (max-width:760px){
+    & .gl-tabs{grid-template-columns:1fr 1fr}
+    & .gl-r{grid-template-columns:minmax(0,1fr) auto}
+    & .gl-link{grid-column:1 / -1;grid-row:2}
+    & .gl-n{grid-column:2;grid-row:1}
+    & .gl-link .gl-ed input{font-size:16px}
+  }
+}
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{ & table.tm-table th{white-space:nowrap} }
+@media (max-width:760px){
+  :root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+    & .gl-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    & .gl-tab{padding:10px 12px;min-width:0}
+    & .gl-tab-t{font-size:13px;min-width:0}
+    & .gl-tab-t small{display:none}
+    & .gl-tab b{font-size:19px}
+  }
+}

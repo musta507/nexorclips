@@ -15,6 +15,14 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 15:54 · Claude Code
+Panel de prueba:
+- Clientes: fuera la columna «Estado» (Va bien / Atención / Revisar) y más aire antes de la mini gráfica.
+- Equipo: el rol va en su propia columna, centrado; «Editar» aparte a la derecha.
+- Ficha del cliente, «Clics de cada cuenta»: una pestaña por red (clics, personas y barra de cada red, la que más trae primero) y debajo solo las cuentas de esa red. El final de cada enlace se puede cambiar (escribes y sale «Guardar»; 2-40 letras sin acentos, números o guiones, sin repetir). Al guardar vuelve a la misma red. `CampaignAccount.go_code` pasa a 40 caracteres (en Postgres se amplía sola al arrancar).
+- Comprobado: PC (1366) y móvil (375), sin desbordes; cambiar un enlace probado en el navegador. Test nuevo `test_enlaces_por_red_editables`.
+- Pendiente: comprar el dominio neutro y poner `GO_DOMAIN`.
+
 ### 20 dic 2026, 15:22 · Claude Code
 Panel de prueba:
 - Ajustes es una sola lista larga, sin secciones. Cada fila lleva icono, qué es y su botón o campo a la derecha: cómo se leen los datos, última lectura (Leer ahora), estado de cada red, Meta Ads, **cuánto vale un cliente** (nuevo aquí), **web por defecto de los enlaces de las cuentas** (nuevo: `go_default`, la usan las cuentas sin web propia en su ficha), dominio de los enlaces, Equipo, datos de ejemplo, cada cliente (se abre para editar nombre, plan y audiencia), aviso legal y copia de seguridad.

@@ -707,7 +707,7 @@ class CampaignAccount(db.Model):
     display_name = db.Column(db.String(200), default="")      # nombre que da la red (páginas de Facebook: su id no dice nada)
     avatar_data = db.deferred(db.Column(db.LargeBinary, nullable=True))  # foto guardada (las de las redes caducan)
     avatar_ok = db.Column(db.Boolean, default=False)
-    go_code = db.Column(db.String(12), default="", index=True)    # su enlace neutro: <dominio>/<go_code>
+    go_code = db.Column(db.String(40), default="", index=True)    # su enlace neutro: <dominio>/<go_code>
     user = db.relationship("User")
     campaign = db.relationship("Campaign")
 
@@ -1622,6 +1622,10 @@ def migrate_money_columns():
         kind = conn.execute(text("SELECT data_type FROM information_schema.columns WHERE table_name = 'setting' AND column_name = 'value'")).scalar()
         if kind == "character varying":                 # los ajustes pueden ser largos (anuncio de inicio, su imagen)
             conn.execute(text('ALTER TABLE "setting" ALTER COLUMN "value" TYPE TEXT'))
+        n = conn.execute(text("SELECT character_maximum_length FROM information_schema.columns "
+                              "WHERE table_name = 'campaign_account' AND column_name = 'go_code'")).scalar()
+        if n and n < 40:                                # 20 dic: el final del enlace de cada cuenta se puede cambiar
+            conn.execute(text('ALTER TABLE "campaign_account" ALTER COLUMN "go_code" TYPE VARCHAR(40)'))
 
 
 def migrate_members():
@@ -7766,6 +7770,20 @@ def admin_dist(did):
             else:
                 camp.go_url = url
                 flash("Guardado: los enlaces de sus cuentas llevan a " + (url or "la landing") + ".", "ok")
+        elif act == "go_code":
+            # 20 dic, Mustapha: poder cambiar el enlace de cada cuenta (el final: <dominio>/<final>)
+            acc = CampaignAccount.query.filter_by(id=request.form.get("aid", type=int), campaign_id=camp.id).first()
+            code = (request.form.get("code") or "").strip().lower().strip("/")
+            if not acc:
+                flash("Esa cuenta ya no está en el plan.", "error")
+            elif not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,39}", code):
+                flash("El final del enlace: de 2 a 40 letras sin acentos, números o guiones.", "error")
+            elif code in ("go", "admin", "static", "api", "login") or CampaignAccount.query.filter(
+                    CampaignAccount.go_code == code, CampaignAccount.id != acc.id).first():
+                flash(f"«{code}» ya lo usa otro enlace. Prueba con otro.", "error")
+            else:
+                acc.go_code = code
+                flash(f"Enlace de @{acc.handle} cambiado. Pon el nuevo en su bio: el anterior deja de funcionar.", "ok")
         elif act == "nombre":
             camp.song = " ".join((request.form.get("name") or "").split())[:200] or camp.song
             camp.artist = " ".join((request.form.get("client") or "").split())[:200] or camp.artist
@@ -7786,6 +7804,9 @@ def admin_dist(did):
         else:
             abort(400)
         db.session.commit()
+        if act in ("go_code", "destino"):            # vuelve a la tarjeta de enlaces, en la red que estaba abierta
+            red = request.form.get("red", "")
+            return redirect(url_for("admin_dist", did=did, **({"red": red} if red in PLATFORMS else {}), _anchor="enlaces"))
         return redirect(url_for("admin_dist", did=did))
     if not camp.report_token:
         camp.report_token = secrets.token_urlsafe(18)
@@ -7798,13 +7819,20 @@ def admin_dist(did):
               if panel_nuevo() else {})
     an = campaign_analytics(camp)
     per = dist_period(an, subs) if panel_nuevo() else None
-    links = []
-    if per:                                       # 20 dic: el enlace neutro de cada cuenta y sus clics en el periodo
+    links, link_groups = [], []
+    if per:                                       # 20 dic: el enlace neutro de cada cuenta y sus clics, por red
         gs = go_stats(camp, per["start"], per["end"])
         for a in CampaignAccount.query.filter_by(campaign_id=camp.id).order_by(CampaignAccount.platform, CampaignAccount.handle):
             links.append({"a": a, "url": go_link(a), **gs.get(a.id, {"clicks": 0, "people": 0})})
         links.sort(key=lambda x: -x["clicks"])
+        for p in ("tiktok", "instagram", "youtube", "facebook"):
+            rows = [l for l in links if l["a"].platform == p]
+            if rows:
+                link_groups.append({"p": p, "label": official.LABELS.get(p, p.title()), "rows": rows,
+                                    "clicks": sum(l["clicks"] for l in rows), "people": sum(l["people"] for l in rows)})
+        link_groups.sort(key=lambda g: -g["clicks"])
     return render_template("admin/dist.html", camp=camp, sm=dist_summary(camp), an=an, clips=clips, links=links,
+                           link_groups=link_groups, go_base=(f"{GO_DOMAIN}/" if GO_DOMAIN else urlparse(BASE_URL or request.host_url).netloc + "/go/"),
                            go_domain=GO_DOMAIN, landing_host=urlparse(LANDING_URL).netloc,
                            aud=plan_audience(camp, audience_for(subs)), aud_by=aud_by, per=per,
                            report_url=report_url, dist=True, backfills=DIST_BACKFILL,
@@ -15090,7 +15118,7 @@ def go_target(camp, acc):
 
 @app.route("/go/<code>")
 def go_redirect(code):
-    acc = CampaignAccount.query.filter_by(go_code=(code or "").lower()[:12]).first() if code else None
+    acc = CampaignAccount.query.filter_by(go_code=(code or "").lower()[:40]).first() if code else None
     if not acc:
         return redirect(LANDING_URL)
     ua = request.headers.get("User-Agent", "")

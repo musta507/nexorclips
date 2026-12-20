@@ -3161,3 +3161,11 @@ document.addEventListener("click", function (e) {
   document.addEventListener("turbo:load", function () { setTimeout(chips, 0); });
   document.addEventListener("DOMContentLoaded", function () { setTimeout(chips, 0); });
 })();
+
+// 20 dic: Clics de cada cuenta. Al cambiar el final de un enlace sale «Guardar» en vez de «Copiar».
+document.addEventListener("input", function (e) {
+  var i = e.target.closest && e.target.closest("[data-gl-code]");
+  if (!i) return;
+  var row = i.closest("[data-gl-row]");
+  if (row) row.classList.toggle("dirty", i.value.trim().toLowerCase() !== i.getAttribute("data-gl-code"));
+});

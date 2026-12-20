@@ -6264,3 +6264,28 @@ def test_ajustes_lista_larga(monkeypatch):
         A.set_setting("go_default", ""); A.db.session.commit()
     team = c.get("/admin/equipo").get_data(as_text=True)
     assert ">Rol<" in team
+
+
+def test_enlaces_por_red_editables(monkeypatch):
+    """20 dic: los enlaces de las cuentas salen por red (pestañas) y el final de cada uno se puede cambiar."""
+    monkeypatch.setattr(A, "STAGING", True)
+    c = A.app.test_client(); c.get("/")
+    with A.app.app_context():
+        camp = A.Campaign.query.filter_by(status=A.DIST_STATUS).first()
+        did = camp.id
+        accs = [a.id for a in A.CampaignAccount.query.filter_by(campaign_id=did).all()]
+    html = c.get(f"/admin/distribucion/{did}").get_data(as_text=True)
+    assert 'class="gl-tabs"' in html and 'name="gl-p"' in html and 'data-gl-code' in html
+    assert "pn-cl-st" not in c.get("/admin/distribucion").get_data(as_text=True)          # sin columna «Estado»
+    tok = re.search(r'name="_csrf" value="([^"]+)"', html).group(1)
+    r = c.post(f"/admin/distribucion/{did}", data={"_csrf": tok, "act": "go_code", "aid": accs[0], "code": "Mi-Cuenta-TT", "red": "tiktok"})
+    assert "red=tiktok" in r.headers["Location"] and r.headers["Location"].endswith("#enlaces")
+    with A.app.app_context():
+        assert A.db.session.get(A.CampaignAccount, accs[0]).go_code == "mi-cuenta-tt"
+    if len(accs) > 1:                                       # repetido o con caracteres raros: no se cambia
+        c.post(f"/admin/distribucion/{did}", data={"_csrf": tok, "act": "go_code", "aid": accs[1], "code": "mi-cuenta-tt"})
+        c.post(f"/admin/distribucion/{did}", data={"_csrf": tok, "act": "go_code", "aid": accs[1], "code": "año!"})
+        with A.app.app_context():
+            assert A.db.session.get(A.CampaignAccount, accs[1]).go_code not in ("mi-cuenta-tt", "año!")
+    r = c.get("/go/mi-cuenta-tt")
+    assert r.status_code in (301, 302) and "utm_content=" in r.headers["Location"]

@@ -15,14 +15,14 @@
 
 <div class="table-card">
   <div class="table-scroll"><table class="rt m-line tm-table">
-    <thead><tr><th>Persona</th><th>Última conexión</th><th>Puede ver</th><th class="r">Rol</th></tr></thead>
+    <thead><tr><th>Persona</th><th>Última conexión</th><th>Puede ver</th><th class="tm-rol">Rol</th><th></th></tr></thead>
     <tbody>
     {% for u in owners %}
     <tr>
       <td data-label="Persona" class="m-t"><span class="tm-p"><span class="tm-av">{% if u.avatar_url %}<img src="{{ u.avatar_url }}" alt="" width="36" height="36" referrerpolicy="no-referrer">{% else %}{{ (u.name or u.email)[:1]|upper }}{% endif %}</span><span><b>{{ u.name }}</b><small>{{ u.email }}</small></span></span></td>
       <td data-label="Última conexión">{{ seen(u) }}</td>
       <td data-label="Puede ver"><span class="tm-tag tm-all">Todo el panel</span></td>
-      <td data-label="" class="r"><span class="small muted">Administrador</span></td>
+      <td data-label="Rol" class="tm-rol"><span class="tm-role">Administrador</span></td><td class="r tm-act"></td>
     </tr>
     {% endfor %}
     {% for u in members %}{% set ks = team_keys(u) %}
@@ -30,8 +30,8 @@
       <td data-label="Persona" class="m-t"><span class="tm-p"><span class="tm-av">{% if u.avatar_url %}<img src="{{ u.avatar_url }}" alt="" width="36" height="36" referrerpolicy="no-referrer">{% else %}{{ (u.name or u.email)[:1]|upper }}{% endif %}</span><span><b>{{ u.name }}</b><small>{{ u.email }}{% if not u.google_sub and not u.password_hash %} · aún no ha entrado{% endif %}</small></span></span></td>
       <td data-label="Última conexión">{{ seen(u) }}</td>
       <td data-label="Puede ver"><span class="tm-tags">{% for k in ks %}<span class="tm-tag">{{ perms[k][0] }}</span>{% endfor %}</span></td>
-      <td data-label="" class="r">
-        <span class="tm-role">Equipo</span>
+      <td data-label="Rol" class="tm-rol"><span class="tm-role">Equipo</span></td>
+      <td data-label="" class="r tm-act">
         <details class="tm-edit">
           <summary class="btn soft sm">{{ icon("edit") }} Editar</summary>
           <div class="tm-pop">
@@ -46,7 +46,7 @@
       </td>
     </tr>
     {% endfor %}
-    {% if not members %}<tr><td colspan="4"><div class="empty"><h3>Aún no hay nadie más en el equipo</h3><p class="muted">Añade a alguien con «Añadir persona» y elige qué secciones puede ver.</p></div></td></tr>{% endif %}
+    {% if not members %}<tr><td colspan="5"><div class="empty"><h3>Aún no hay nadie más en el equipo</h3><p class="muted">Añade a alguien con «Añadir persona» y elige qué secciones puede ver.</p></div></td></tr>{% endif %}
     </tbody>
   </table></div>
 </div>
