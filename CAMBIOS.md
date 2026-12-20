@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 13:00 · Claude Code
+- Panel de prueba (Mustapha): la sombra de los botones azules pasa de azul a negra suave (`panel-pro.css`, regla de `.btn.accent`). El borde fino del botón sigue azul.
+
 ### 20 dic 2026, 12:40 · Claude Code
 - Panel de prueba (Mustapha: «cambia todo lo que falta»):
   - Botones con la letra de la web: Inter 500 sin espaciado extra (antes 600).
