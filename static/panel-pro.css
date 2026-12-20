@@ -971,7 +971,7 @@
 @media (min-width:901px){
 :root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
   & .topbar{display:none}
-  & .adm{grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+  & .adm{grid-template-columns:284px minmax(0,1fr);min-height:100vh}
   & .adm-side{position:sticky;top:0;height:100vh;overflow:visible;background:#101a2e;border-right:0;padding:18px 12px 10px;display:flex;flex-direction:column;gap:12px;z-index:30}
   & .adm-nav{flex:1;min-height:0;overflow-y:auto;gap:10px;margin:0 -12px;padding:0 12px;scrollbar-width:none}
   & .adm-group{gap:1px}

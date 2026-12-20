@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 19:10 · Claude Code
+- Barra lateral del panel nuevo más ancha, como pidió Mustapha: de 248 a 284 px en el ordenador (`.adm` en el bloque del final de `panel-pro.css`). Comprobado en la web de pruebas a 943 px de ancho: el contenido cabe sin desbordar. En el móvil no cambia.
+
 ### 20 dic 2026, 19:05 · Claude Code
 - Logo de la barra lateral un poco más grande que en el cambio anterior («no tan pequeño»): icono de 25×19 px y nombre a 14,5 px, un punto medio entre el de antes (34×26 y 18 px) y el pequeño. Solo CSS (`.pn-brand` en `panel-pro.css`). Comprobado en la web de pruebas en PC.
 
