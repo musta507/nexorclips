@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 10:50 · Claude Code
+- Panel de prueba (Mustapha): gráficas de ancho completo (Resumen y ficha) más altas (340 px; 240 en móvil) y más aire entre la cifra de vistas y la gráfica. Solo CSS.
+
 ### 20 dic 2026, 10:30 · Claude Code
 - Panel de prueba (Mustapha):
   - Todas las páginas: cabecera igual (título a la izquierda, botones a la derecha, a la misma altura; `ui.head` con `panel_nuevo()`, ahora global de Jinja). Títulos como en la barra: Clientes, Reservas, Ajustes. Todo más compacto para portátil.

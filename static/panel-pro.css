@@ -535,3 +535,9 @@
   & .pn-cl-nets i:first-child{margin-left:0}
   & .pn-cl-nets svg{width:13px;height:13px}
 }
+/* 20 dic (12): gráficas de ancho completo más altas y algo de aire entre la cifra y la gráfica */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .pn-chart .v2-bars{min-height:340px}
+  & .pn-modes-h{margin-bottom:26px}
+  @media (max-width:760px){ & .pn-chart .v2-bars{min-height:240px} & .pn-modes-h{margin-bottom:18px} }
+}
