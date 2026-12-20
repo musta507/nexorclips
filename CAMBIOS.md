@@ -15,6 +15,12 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 03:30 · Claude Code
+- Panel de prueba con acabado nuevo (Mustapha: «quiero que solo se aplique en el panel de prueba… en toda la página»; diseño hecho antes como maquetas en `videos ia/muestras-dashboards/clipprofit/`). Hoja aparte `static/panel-pro.css`, que solo se carga con `panel_nuevo()` (y clase `pn-pro` en el cuerpo): el panel de siempre y lo que ven Felipe, los demás admins y los clippers no cambia.
+- Qué cambia en sus 9 pantallas: tarjetas con sombra suave en vez de borde y esquinas de 18 px; fuera iconos de adorno (menú, cifras, cabeceras) y los minigráficos de las cifras; cifras grandes con la etiqueta arriba; sin botones negros (opción activa = píldora blanca sobre gris; botón principal azul `#3566f0`; la acción repetida en cada fila, blanca); botones de 40 px; cabeceras de tabla en mayúsculas pequeñas; etiquetas de estado redondas; números de ancho fijo. En móvil las etiquetas de las cifras pueden ir en dos líneas.
+- Ojo: va contra las reglas del panel de siempre (botones en negro). Es a propósito y solo en el de prueba; si Mustapha lo quiere en el de siempre, hay que pedírselo antes.
+- Test: `test_premium_look_only_in_the_test_panel`.
+
 ### 20 dic 2026, 03:10 · chat
 - El mismo vídeo puede estar en varios planes de distribución (Mustapha: «permite que haya el mismo vídeo en 2 planes»). Antes `video_key` único hacía que el plan (2) de Fixcal no recibiera los vídeos ya guardados en el plan (1). Ahora, en un plan, la primera copia usa «red:id» y las demás «red:id#<plan>»; `vid_of(key)` saca el id (sustituye a todos los `split(":", 1)`). Las campañas que pagan siguen igual (un vídeo, una sola vez). Lectura con Apify sin repetir URLs; audiencia por vídeo a todas las copias.
 - Cuentas con API ya conectadas: una sola vez (ajuste `dist_api_backfill_20dic`, en el reloj interno) `dist_api_backfill_all` trae sus vídeos de los últimos 30 días.

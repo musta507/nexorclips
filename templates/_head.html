@@ -18,5 +18,6 @@
   <link rel="preload" href="{{ url_for('static', filename='fonts/inter.woff2') }}" as="font" type="font/woff2" crossorigin>
   <meta name="turbo-cache-control" content="no-preview">
   <link rel="stylesheet" href="{{ static_url('style.css') }}" data-turbo-track="reload">
+  {% if current_user.is_authenticated and panel_nuevo() %}<link rel="stylesheet" href="{{ static_url('panel-pro.css') }}" data-turbo-track="reload">{% endif %}
   <script src="{{ static_url('turbo.js') }}" defer data-turbo-track="reload"></script>
   <script src="{{ static_url('app.js') }}" defer data-turbo-track="reload"></script>

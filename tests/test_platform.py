@@ -5641,6 +5641,23 @@ def test_test_panel_only_for_the_tech_admin(monkeypatch):
     assert other.get("/admin/panel-prueba").status_code == 404
 
 
+def test_premium_look_only_in_the_test_panel(monkeypatch):
+    """Acabado nuevo del panel de prueba (20 dic, Mustapha: «solo en el panel de prueba»): su hoja de estilos y la clase
+    del cuerpo solo salen con el panel de prueba encendido; el panel de siempre y los demás admins no cambian."""
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    tech = client_for("admin@test.com")
+    page = tech.get("/admin").get_data(as_text=True)
+    assert "panel-pro.css" not in page and "pn-pro" not in page
+    tech.get("/admin/panel-prueba")
+    page = tech.get("/admin").get_data(as_text=True)
+    assert "panel-pro.css" in page and "pn-pro" in page
+    other = client_for("felipe@test.com")
+    with A.app.app_context():
+        u = A.User.query.filter_by(email="felipe@test.com").first()
+        u.is_admin = True; A.db.session.commit()
+    assert "panel-pro.css" not in other.get("/admin").get_data(as_text=True)
+
+
 def test_instagram_connects_through_facebook(monkeypatch):
     """Apps de Meta nuevas: Instagram entra con Facebook y se lee la cuenta unida a la página."""
     import official

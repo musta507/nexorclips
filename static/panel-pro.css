@@ -1,0 +1,93 @@
+/* Panel de prueba · acabado «premium» (20 dic 2026, Mustapha: «aplicar el diseño… solo en el panel de prueba»).
+   Solo se carga con panel_nuevo() (base.html); todo cuelga de body.pn-pro, así el panel de siempre no cambia.
+   Reglas: sombras en vez de bordes, esquinas concéntricas, sin iconos de adorno ni minigráficos repetidos,
+   sin botones negros (activo = píldora blanca; botón principal azul), botones de 40 px, cifras de ancho fijo. */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro{
+  --bg:#f5f5f4; --line:#efefee; --ink-2:#2a2e35; --muted:#6a6f78;
+  --pn-blue:#3566f0; --pn-blue-2:#4d7bf8;
+  --pn-ring:0 0 0 1px rgba(15,23,42,.06),0 1px 2px -1px rgba(15,23,42,.06),0 2px 4px 0 rgba(15,23,42,.04);
+  --pn-card:0 0 0 1px rgba(15,23,42,.055),0 1px 2px -1px rgba(15,23,42,.06),0 3px 6px -2px rgba(15,23,42,.04),0 16px 32px -20px rgba(15,23,42,.18);
+  --pn-pill:0 0 0 1px rgba(15,23,42,.06),0 1px 2px rgba(15,23,42,.1),0 2px 6px -2px rgba(15,23,42,.08);
+  background:var(--bg);font-variant-numeric:tabular-nums;-moz-osx-font-smoothing:grayscale}
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro{
+  & h1,& h2,& h3{text-wrap:balance}
+  & p{text-wrap:pretty}
+
+  /* Barra de arriba y menú */
+  & .adm-side{background:#fafaf9;border-right:1px solid var(--line)}
+  & .adm-link{height:38px;padding:0 12px;border-radius:10px;font-weight:500}
+  & .adm-link svg{display:none}
+  & .adm-link:not(.on):hover{background:rgba(15,23,42,.04)}
+  & .adm-link.on{background:#fff;color:var(--ink);font-weight:500;box-shadow:var(--pn-pill)}
+  & .adm-link.on .adm-n{background:#fde8e7;color:#b42a24}
+  & .adm-n{background:#fde8e7;color:#b42a24}
+  & .adm-gt{font-size:11px;letter-spacing:.07em;color:#9ba0a8}
+  & .adm-find{background:#fff;box-shadow:var(--pn-ring);border-radius:11px;height:40px}
+
+  /* Tarjetas: sombra en capas en vez de borde */
+  & :is(.card,.v2-card,.table-card,.ds-card,.tf-card,.sl-card){border:0;border-radius:18px;box-shadow:var(--pn-card)}
+  & .v2-card{padding:22px 24px}
+  & .ds-card:hover{box-shadow:0 0 0 1px rgba(15,23,42,.09),0 2px 4px -1px rgba(15,23,42,.08),0 18px 34px -20px rgba(15,23,42,.24)}
+
+  /* Fuera iconos de adorno y minigráficos repetidos */
+  & :is(.v2-ico,.v2-spark,.ds-ico,.v2-aico,.m-ic,.sl-ic,.tf-ki,.tf-si,.adm-camp-cell .ag-ini:has(svg)){display:none}
+
+  /* Cifras grandes: etiqueta arriba, número debajo */
+  & .v2-kpi{padding:22px 24px;gap:10px}
+  & .v2-kpi-top > span:last-child{display:flex;flex-direction:column-reverse;gap:10px}
+  & .v2-kpi-top b{font-size:34px;line-height:1;font-weight:650;letter-spacing:-.04em}
+  & .v2-kl{font-size:12.5px;font-weight:500;color:var(--muted)}
+  & .v2-ch{font-size:12px;color:#9ba0a8}
+  & .v2-ch.up,& .v2-ch.down{display:inline-flex;align-items:center;gap:6px;width:max-content}
+  & .v2-ch.up{color:#0b7a42}& .v2-ch.down{color:#b42a24}
+  & .v2-ch span{color:#9ba0a8}
+  & .ds-nums > *{background:#f6f6f5;border-radius:12px}
+  & .ds-top{gap:12px}
+
+  /* Botones: sin negro. Principal azul; el resto blancos con anillo; todos de 40 px */
+  & .btn{border-radius:11px;font-weight:600}
+  & .btn:not(.sm){min-height:40px}
+  & :is(.btn.accent,.btn:not(.soft):not(.red):not(.green):not(.ghost):not(.link):not(.white):not(.danger):not(.bell-btn)){background:linear-gradient(180deg,var(--pn-blue-2),var(--pn-blue));color:#fff;
+    box-shadow:0 0 0 1px rgba(37,84,214,.9),0 1px 2px rgba(37,84,214,.3),0 6px 14px -6px rgba(53,102,240,.55),inset 0 1px 0 rgba(255,255,255,.22)}
+  & .btn.soft{background:#fff;color:var(--ink);box-shadow:var(--pn-ring)}
+  & .btn.soft:hover{background:#fafaf9}
+
+  /* Selectores (7 días / 30 días…, pestañas de red): activo = píldora blanca sobre gris */
+  & :is(.seg,.sortbar,.an-tg){background:#ececeb;border:0;box-shadow:inset 0 0 0 1px rgba(15,23,42,.04);border-radius:12px;padding:4px}
+  & :is(.seg a,.seg button,.sortbar button,.an-tg button){border-radius:8px;font-weight:500}
+  & :is(.seg a.on,.seg .on,.sortbar button.on,.an-tg button.on):not(.has-pill > *){background:#fff;color:var(--ink);font-weight:500;box-shadow:var(--pn-pill)}
+  & .has-pill .pill{background:#fff;border-radius:8px;box-shadow:var(--pn-pill)}
+  & .has-pill .pill > *{color:var(--ink)}
+
+  /* Tablas */
+  & table th{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#9ba0a8}
+  & table td{border-color:var(--line)}
+
+  /* Etiquetas de estado: píldoras */
+  & .status{border:0;border-radius:999px;padding:3px 10px;font-weight:600}
+
+  /* Campos */
+  & :is(input,select,textarea):not([type=checkbox]):not([type=radio]){border-radius:11px}
+  & :is(.mc-q,.cr-q){border-radius:11px}
+
+  /* Logos y portadas: contorno fino */
+  & :is(.ag-ini,.dthumb,img){outline:1px solid rgba(0,0,0,.08);outline-offset:-1px}
+  & .ag-ini{border-radius:10px}
+
+  /* Títulos */
+  & .adm-main h1{font-size:28px;letter-spacing:-.03em;font-weight:650}
+  & .adm-main h2{letter-spacing:-.015em}
+}
+
+/* Acción repetida en cada fila (tablas, reservas): botón blanco; el azul queda para la acción principal de la pantalla */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro :is(td,.lead) .btn:not(.red):not(.danger):not(.ghost):not(.link){
+  background:#fff;color:var(--ink);box-shadow:var(--pn-ring)}
+
+/* Móvil: la etiqueta de las cifras puede ocupar dos líneas y la cifra baja a 26 px */
+@media (max-width:560px){
+  :root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro{
+    & .v2-kpi{padding:14px 14px 12px}
+    & .v2-kl{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
+    & .v2-kpi-top b{font-size:26px}
+  }
+}
