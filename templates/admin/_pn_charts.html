@@ -4,15 +4,25 @@
 {% macro area(pts, color="#3566f0", name="Vistas", uid="a", eur=False) %}
 {% set mx = (pts|map(attribute="v")|max) or 1 %}{% set top = mx * 1.12 %}{% set n = pts|length %}
 {% set xy = [] %}{% for p in pts %}{% set _ = xy.append((((loop.index0 + 0.5) / n * 100)|round(2), (100 - p.v / top * 100)|round(2))) %}{% endfor %}
-{% set line = [] %}{% for x, y in xy %}{% set _ = line.append(x ~ "," ~ y) %}{% endfor %}
+{# Línea curva (20 dic, Mustapha: «tiene muchos picos, cúrvalos un poco»): curva suave entre punto y punto que no se
+   pasa de ninguno de los dos (no baja de cero ni inventa picos). #}
+{% set seg = [] %}
+{% for i in range(xy|length - 1) %}
+  {% set x0, y0 = xy[i] %}{% set x1, y1 = xy[i + 1] %}{% set xp, yp = xy[i - 1] if i > 0 else xy[i] %}{% set xn, yn = xy[i + 2] if i + 2 < xy|length else xy[i + 1] %}
+  {% set dx = (x1 - x0) / 3 %}{% set m0 = (y1 - yp) / ((x1 - xp) or 1) %}{% set m1 = (yn - y0) / ((xn - x0) or 1) %}
+  {% set lo, hi = [y0, y1]|min, [y0, y1]|max %}
+  {% set c1 = [[y0 + m0 * dx, lo]|max, hi]|min %}{% set c2 = [[y1 - m1 * dx, lo]|max, hi]|min %}
+  {% set _ = seg.append("C" ~ (x0 + dx)|round(2) ~ "," ~ c1|round(2) ~ " " ~ (x1 - dx)|round(2) ~ "," ~ c2|round(2) ~ " " ~ x1 ~ "," ~ y1) %}
+{% endfor %}
+{% set curve = ("M" ~ xy[0][0] ~ "," ~ xy[0][1] ~ " " ~ seg|join(" ")) if xy else "" %}
 <div class="v2-bars pn-lc">
   <div class="v2-yax">{% for i in range(4, -1, -1) %}<span>{{ (top * i / 4)|int|short }}{{ " €" if eur }}</span>{% endfor %}</div>
   <div class="v2-plot">{% for i in range(5) %}<i class="g" style="bottom:calc(22px + (100% - 22px) * {{ i / 4 }});margin:0"></i>{% endfor %}
     <div class="ovc-line pn-line">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <defs><linearGradient id="pn-g-{{ uid }}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{ color }}" stop-opacity=".2"/><stop offset="1" stop-color="{{ color }}" stop-opacity="0"/></linearGradient></defs>
-        {% if xy %}<polygon points="{{ xy[0][0] }},100 {{ line|join(' ') }} {{ xy[-1][0] }},100" fill="url(#pn-g-{{ uid }})"/>{% endif %}
-        <polyline points="{{ line|join(' ') }}" fill="none" stroke="{{ color }}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+        {% if xy %}<path d="{{ curve }} L{{ xy[-1][0] }},100 L{{ xy[0][0] }},100 Z" fill="url(#pn-g-{{ uid }})"/>{% endif %}
+        <path d="{{ curve }}" fill="none" stroke="{{ color }}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
       </svg>
       {% for x, y in xy %}<i class="ovc-dot" data-i="{{ loop.index0 }}" style="left:{{ x }}%;top:{{ y }}%;--c:{{ color }}"></i>{% endfor %}
     </div>

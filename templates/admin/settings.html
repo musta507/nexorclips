@@ -9,9 +9,9 @@
   <a href="#salud" data-tab="salud" class="on">Salud</a>
   <a href="#estado" data-tab="estado">Estado{% if alerts %} <b class="tnum">{{ alerts|length }}</b>{% endif %}</a>
   <a href="#lectura" data-tab="lectura">Vistas y clips</a>
-  <a href="#videos" data-tab="videos">Vídeos</a>
+  {% if not panel_nuevo() %}<a href="#videos" data-tab="videos">Vídeos</a>{% endif %}
   <a href="#apis" data-tab="apis">APIs oficiales</a>
-  <a href="#pagos" data-tab="pagos">Pagos</a>
+  {% if not panel_nuevo() %}<a href="#pagos" data-tab="pagos">Pagos</a>{% endif %}
   <a href="#datos" data-tab="datos">Datos</a>
   <a href="#notas" data-tab="notas">Notas{% set pend = notes|rejectattr('done')|list %}{% if pend %} <b class="tnum">{{ pend|length }}</b>{% endif %}</a>
 </nav>
@@ -149,6 +149,9 @@
 </div>
 </div>
 
+{# 20 dic, Mustapha: en el panel de prueba fuera lo de la web antigua (clippers): copias de clips, pagos por Whop,
+   demos y datos de clippers, usuarios de prueba y «Empezar de cero». Solo se esconde: el código y los datos siguen. #}
+{% if not panel_nuevo() %}
 <div class="tp" id="videos" hidden>
 <div class="card tight form-stack">
   <h3>Copias de vídeo para revisar (Bunny)</h3>
@@ -168,6 +171,8 @@
   </div>{% endif %}
 </div>
 </div>
+
+{% endif %}
 
 <div class="tp" id="apis" hidden>
 <div class="card tight form-stack api-card">
@@ -192,6 +197,7 @@
 {% include "admin/_api_guide.html" %}
 </div>
 
+{% if not panel_nuevo() %}
 <div class="tp" id="pagos" hidden>
 {% if creators_on %}<div class="card tight form-stack" id="app-whop">
   <h3 class="whop-h"><span class="whop-ico" aria-hidden="true"></span>Probar app de Whop (pagos desde el Whop del creador)</h3>
@@ -227,6 +233,7 @@
 </div>
 </div>
 
+{% endif %}
 <div class="tp" id="datos" hidden>
 <div class="card tight" id="por-campana">
   <h3>Por campaña</h3>
@@ -269,6 +276,7 @@
   </div>
 </div>
 
+{% if not panel_nuevo() %}
 <div class="card tight toolbar">
   <div>
     <h3>Datos de demostración</h3>
@@ -352,6 +360,7 @@
 </details>
 {% else %}
 <div class="card tight"><p class="small muted"><b>Empezar de cero</b> está desactivado en la web real para no borrar datos por error. Para activarlo, añade la variable <span class="selectable">ALLOW_WIPE=1</span> en Railway.</p></div>
+{% endif %}
 {% endif %}
 </div>
 

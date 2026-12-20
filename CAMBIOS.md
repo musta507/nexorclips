@@ -15,6 +15,12 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 07:00 · Claude Code
+- Panel de prueba (Mustapha): en la ficha del cliente, arriba se elige el periodo (Últimos 30 días, 7 días, Desde siempre y Personalizado, que abre una ventana con fechas; `?p=` o `?desde=&hasta=`, `dist_period()` en app.py). Las cifras y la gráfica son del periodo. «Copiar informe», «Ver informe» y «Ajustes del plan» van al final, en la tarjeta «Informe del cliente».
+- Cuentas: desplegable para ver todos los clientes o solo uno (`?cliente=`).
+- Gráficas de línea curvas (sin picos de sierra; la curva no se pasa de los puntos).
+- Ajustes, solo en el panel de prueba: se esconde lo de la web antigua (pestañas Vídeos/Bunny y Pagos/Whop, demos y datos de clippers, usuarios de prueba y «Empezar de cero»). No se ha borrado código, APIs ni datos; el panel de siempre sigue igual.
+
 ### 20 dic 2026, 06:15 · Claude Code
 - Panel de prueba (Mustapha, con capturas): fuera la etiqueta «Estimación» de Audiencia; en el anillo de sexo, «Hombres» pequeño y pegado al número, centrado; los porcentajes de cambio (+7 %, −3 %…) en negrita.
 - **Sin desplegables**: en el panel de prueba, cada tarjeta plegable (`<details class="card">`: Ajustes del plan, Nuevo cliente, Añadir cuentas, Horario de llamadas, Nueva campaña, Importar archivo, Meta Ads, Cuánto vale un cliente…) pasa a ser un botón que abre una ventana. Lo hace `static/app.js` (bloque «Panel de prueba… pnDialogs») solo con `body.pn-pro`; el botón va a la cabecera si la tarjeta estaba arriba, o a `data-pn-btn-in` (Ajustes del plan va junto a «Copiar informe»). Crear algo (Nuevo/Añadir) = botón azul. Si la tarjeta venía abierta (página vacía) se queda abierta en la página. El panel de siempre no cambia.

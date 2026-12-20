@@ -7640,11 +7640,42 @@ def admin_dist(did):
     # 20 dic, Mustapha: en el panel de prueba, la audiencia también por red (sexo, edad y país de cada una)
     aud_by = ({k: audience_for([s for s in subs if s.platform == k]) for k in {s.platform for s in subs}}
               if panel_nuevo() else {})
-    return render_template("admin/dist.html", camp=camp, sm=dist_summary(camp), an=campaign_analytics(camp), clips=clips,
-                           aud=audience_for(subs), aud_by=aud_by,
+    an = campaign_analytics(camp)
+    return render_template("admin/dist.html", camp=camp, sm=dist_summary(camp), an=an, clips=clips,
+                           aud=audience_for(subs), aud_by=aud_by, per=dist_period(an, subs) if panel_nuevo() else None,
                            report_url=report_url, dist=True, backfills=DIST_BACKFILL,
                            pending_api=[x for x in (request.args.get("conectar") or "").split(",") if x in official.SCOPES]
                            if panel_nuevo() else [])
+
+
+def dist_period(an, subs):
+    """Periodo de la ficha del plan en el panel de prueba (20 dic, Mustapha: «elegir qué ver: últimos 30 días, 7 días,
+    desde siempre y personalizado»). `?p=7|30|todo` o `?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`. Saca de la serie diaria
+    las vistas, me gusta y comentarios del periodo, y cuenta los vídeos y las cuentas que publicaron en él."""
+    today = _local().date()
+    ser = an.get("series") or {"labels": [], "daily": {m: [] for m in METRICS}}
+    days = [datetime.fromisoformat(x).date() for x in ser["labels"]]
+    first = days[0] if days else today
+    p = request.args.get("p", "30")
+    try:
+        start, end = sorted(datetime.strptime(request.args[k], "%Y-%m-%d").date() for k in ("desde", "hasta"))
+        start, end, p = max(start, first), min(end, today), "custom"
+        label = f"{start:%d/%m/%Y} – {end:%d/%m/%Y}"
+    except (KeyError, ValueError):
+        p = p if p in ("7", "30", "todo") else "30"
+        start, end = (first if p == "todo" else today - timedelta(days=int(p) - 1)), today
+        label = {"7": "Últimos 7 días", "30": "Últimos 30 días", "todo": "Desde siempre"}[p]
+    idx = [i for i, d in enumerate(days) if start <= d <= end]
+    pick = lambda m: [ser["daily"].get(m, [0] * len(days))[i] for i in idx]  # noqa: E731
+    views, likes, comments = pick("views"), pick("likes"), pick("comments")
+    when = lambda s: _local(s.posted_at or s.created_at).date()  # noqa: E731
+    posted = [s for s in subs if s.status == "aprobado" and start <= when(s) <= end]
+    tv = sum(views)
+    return {"p": p, "label": label, "start": start, "end": end, "labels": [days[i].isoformat() for i in idx],
+            "views": views, "total": tv, "likes": sum(likes), "comments": sum(comments),
+            "eng": ((sum(likes) + sum(comments)) / tv * 100) if tv else 0, "clips": len(posted),
+            "active": len({(s.platform, (s.author or "").lower()) for s in posted}),
+            "per_clip": (tv / len(posted)) if posted else 0}
 
 
 # ---------------------------------------------------------------- panel nuevo de la agencia (18 dic, Felipe)
@@ -7932,7 +7963,13 @@ def admin_ag_accounts():
     if red in DIST_PLATFORMS:
         rows = [r for r in rows if r["a"].platform == red]
     plans = dist_plans_q().order_by(Campaign.artist).all()
-    return render_template("admin/ag_accounts.html", rows=rows, red=red, nets=AG_NET, plans=plans)
+    # 20 dic, Mustapha: elegir si se ven las cuentas de todos los clientes o solo las de uno
+    cli = request.args.get("cliente", type=int)
+    if cli and any(p.id == cli for p in plans):
+        rows = [r for r in rows if r["plan"].id == cli]
+    else:
+        cli = None
+    return render_template("admin/ag_accounts.html", rows=rows, red=red, nets=AG_NET, plans=plans, cli=cli)
 
 
 @app.route("/admin/avisos-clientes")

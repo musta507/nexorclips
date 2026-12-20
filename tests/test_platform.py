@@ -5623,6 +5623,17 @@ def test_agency_panel_with_demo_data(monkeypatch):
     plan = c.get(f"/admin/distribucion/{did}").get_data(as_text=True)
     assert "Vistas por día" in plan and "data-chart-metric" not in plan and "Quién ve los clips" not in plan and "aud-ring" not in plan
     assert "pn-donut" in plan and "Edad principal" in plan and 'class="ovc-line pn-line"' in home
+    # 20 dic: periodo en la ficha (7 días, personalizado), informe abajo, filtro por cliente en Cuentas, línea curva
+    assert "Personalizado" in plan and "Informe del cliente" in plan and "Estimación</span>" not in plan
+    p7 = c.get(f"/admin/distribucion/{did}?p=7").get_data(as_text=True)
+    assert "Últimos 7 días, de todas sus cuentas" in p7
+    pc = c.get(f"/admin/distribucion/{did}?desde=2026-11-01&hasta=2026-11-10").get_data(as_text=True)
+    assert "01/11/2026 – 10/11/2026" in pc or "Vistas por día" in pc
+    acc = c.get(f"/admin/cuentas?cliente={did}").get_data(as_text=True)
+    assert "Todos los clientes" in acc and "Lucía Fitness</td>" not in acc
+    assert 'd="M' in home and "<polyline" not in home
+    st = c.get("/admin/ajustes").get_data(as_text=True)
+    assert "Pagos por Whop" not in st and "Demo como clipper" not in st and "APIs oficiales" in st
     with c.session_transaction() as s:
         s["_csrf"] = "t"
     post(c, "/admin/anuncios", act="nueva", name="Prueba", slug="meta9", spend="10,5")

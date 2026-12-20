@@ -6,21 +6,21 @@
 {% set NET_C = {"tiktok": "#14b8a6", "instagram": "#8b6cf0", "youtube": "#f08a24", "facebook": "#e8577a"} %}
 <div class="v2-kpis">
   {% for label, val, sub in [
-      ("Vistas totales", sm.views|short, sm.clips|num ~ " vídeos"),
-      ("Últimos 30 días", sm.recent_views|short, sm.recent_clips|num ~ " vídeos"),
-      ("Engagement", ("%.1f"|format(an.engagement))|replace(".", ",") ~ " %", an.totals.likes|short ~ " me gusta · " ~ an.totals.comments|short ~ " comentarios"),
-      ("Cuentas activas", sm.posting ~ " / " ~ sm.n_accounts, "publicaron este mes")] %}
+      ("Vistas", per.total|int|short, per.label),
+      ("Vídeos publicados", per.clips|num, (per.per_clip|int|short) ~ " vistas de media"),
+      ("Engagement", ("%.1f"|format(per.eng))|replace(".", ",") ~ " %", per.likes|int|short ~ " me gusta · " ~ per.comments|int|short ~ " comentarios"),
+      ("Cuentas activas", per.active ~ " / " ~ sm.n_accounts, "publicaron en el periodo")] %}
   <div class="v2-card v2-kpi pn-kpi"><small class="pn-kl">{{ label }}</small><b class="pn-kv tnum">{{ val }}</b><small class="pn-ks">{{ sub }}</small></div>
   {% endfor %}
 </div>
 
 <section class="v2-card v2-chart pn-chart">
-  {% set labels = (an.series.labels if an.series else [])[-30:] %}{% set vals = (an.series.daily.views if an.series else [])[-30:] %}
-  <div class="pn-card-h"><div><h2>Vistas por día</h2><p class="pn-sub">Últimos 30 días, de todas sus cuentas</p></div><b class="pn-tot tnum">{{ (vals|sum)|int|short }}</b></div>
+  {% set labels = per.labels %}{% set vals = per.views %}
+  <div class="pn-card-h"><div><h2>Vistas por día</h2><p class="pn-sub">{{ per.label }}, de todas sus cuentas</p></div><b class="pn-tot tnum">{{ (vals|sum)|int|short }}</b></div>
   {% if vals and vals|sum %}
-  {% set n = vals|length %}{% set pts = [] %}
+  {% set n = vals|length %}{% set pts = [] %}{% set step = [1, (n / 5)|round(0, "ceil")|int]|max %}
   {% for d in labels %}{% set p = d.split("-") %}{% set day = p[2]|int ~ " " ~ MES[p[1]|int - 1] %}
-    {% set _ = pts.append({"label": day if (n - 1 - loop.index0) % 7 == 0 else "", "when": day, "v": vals[loop.index0]}) %}{% endfor %}
+    {% set _ = pts.append({"label": day if (n - 1 - loop.index0) % step == 0 else "", "when": day, "v": vals[loop.index0]}) %}{% endfor %}
   {{ pc.area(pts, "#3566f0", "Vistas", "plan") }}
   {% else %}<p class="muted pn-empty">La gráfica aparece en cuanto haya vídeos con vistas.</p>{% endif %}
 </section>

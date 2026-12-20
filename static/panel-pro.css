@@ -265,3 +265,16 @@
 }
 :root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro .pn-dlg-b{width:auto;align-self:flex-start;justify-self:start;flex:none}
 :root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro .adm-actions .pn-dlg-b{margin:0}
+
+/* 20 dic (4): periodo en la ficha del cliente, informe abajo, filtro por cliente en Cuentas */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .pn-per .seg{margin:0}
+  & .pn-foot{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-top:24px}
+  & .pn-foot h2{margin:0;font-size:16px;font-weight:600}
+  & .pn-foot-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  & .pn-foot-acts .ds-link{width:260px;max-width:100%}
+  & .pn-foot-acts .pn-dlg-b{margin:0}
+  & .pn-filters{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+  & .pn-filters .seg{margin:0}
+  & .pn-cli select{min-width:220px;height:40px;border-radius:12px;padding:0 36px 0 14px;font-weight:500}
+}

@@ -18,11 +18,21 @@
   </form>
   {% else %}<p class="small muted" style="margin-top:10px">Aún no hay clientes. <a href="{{ url_for('admin_dists') }}">Crea el primero</a>.</p>{% endif %}
 </details>
+<div class="pn-filters">
 <nav class="seg" aria-label="Filtrar por red" data-row-filter="#acc-rows" data-param="red">
   {% for k, label in [("", "Todas")] + nets|dictsort %}
-  <a href="{{ url_for('admin_ag_accounts', red=k or None) }}" class="{% if red == k %}on{% endif %}" data-tab data-f="{{ k }}"{% if red == k %} aria-current="true"{% endif %}>{{ label }}</a>
+  <a href="{{ url_for('admin_ag_accounts', red=k or None, cliente=cli) }}" class="{% if red == k %}on{% endif %}" data-tab data-f="{{ k }}"{% if red == k %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>
+{% if plans|length > 1 %}<form method="get" action="{{ url_for('admin_ag_accounts') }}" class="pn-cli" data-autosubmit>
+  {% if red %}<input type="hidden" name="red" value="{{ red }}">{% endif %}
+  <label class="sr-only" for="acc-cli">Cliente</label>
+  <select id="acc-cli" name="cliente">
+    <option value="">Todos los clientes</option>
+    {% for p in plans %}<option value="{{ p.id }}"{% if cli == p.id %} selected{% endif %}>{{ p.artist }}</option>{% endfor %}
+  </select>
+</form>{% endif %}
+</div>
 {% if rows|length > 8 %}<div class="mc-tools"><label class="cr-q mc-q">{{ icon("search") }}<input type="search" placeholder="Buscar @cuenta o cliente" aria-label="Buscar cuenta" data-live-search="#acc-rows"></label></div>{% endif %}
 <div class="table-card">
   <div class="table-scroll"><table class="rt m-line">
