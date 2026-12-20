@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 DB = os.path.join(tempfile.mkdtemp(), "test.db")
 os.environ.setdefault("SEARCH_ENGINE", "apify")
-os.environ.update(DATABASE_URL=os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{DB}", ADMIN_EMAIL="admin@test.com", APIFY_TOKEN="test",
+os.environ.update(DIST_SCAN_NEW="0", DATABASE_URL=os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{DB}", ADMIN_EMAIL="admin@test.com", APIFY_TOKEN="test",
                   AVATAR_DAY_MAX="0", YTDLP_SINGLE_MAX="0",
                   CRON_SECRET="cron-key", DEV_LOGIN="1", GOOGLE_CLIENT_ID="cid", GOOGLE_CLIENT_SECRET="sec",
                   SUPPORT_EMAIL="soporte@test.com", CLIPPER_WITHDRAW="1")      # los retiros de antes; los pagos por campaña, en su prueba
@@ -5946,6 +5946,49 @@ def test_private_plan_only_visible_to_its_creator(monkeypatch):
     post(other, "/admin/distribucion", client="Otro", accounts="", privado="1")
     with A.app.app_context():
         assert A.Campaign.query.filter_by(artist="Otro").one().private_to is None
+
+
+def test_new_plan_account_reads_last_30_days_right_away(monkeypatch):
+    """20 dic: una cuenta nueva de un plan (sin API) se lee al momento con sus vídeos de los últimos 30 días."""
+    now = datetime.utcnow()
+    monkeypatch.setattr(A, "DIST_SCAN_NEW", True)
+    monkeypatch.setattr(A, "dist_import_start", lambda fn, *a: fn(*a))
+    monkeypatch.setattr(A, "search_engine", lambda: "ytdlp")
+    monkeypatch.setattr(A, "ytdlp_stats_on", lambda: True)
+    asked = {}
+
+    def fake_profile(platform, handle, per=12, known=None):
+        asked["per"] = per
+        return [{"url": f"https://www.tiktok.com/@{handle}/video/{v}", "vid": v, "author": handle, "yt_views": views,
+                 "posted_at": now - timedelta(days=d)} for v, d, views in (("71", 2, 100), ("72", 25, 900), ("73", 40, 5000))]
+    monkeypatch.setattr(A.viewcounter, "ytdlp_profile_videos", fake_profile)
+    admin = client_for("admin@test.com")
+    post(admin, "/admin/distribucion", client="Marca Nueva", accounts="tiktok @nueva")
+    with A.app.app_context():
+        camp = A.Campaign.query.filter_by(artist="Marca Nueva").one()
+        assert sorted(s_.video_key for s_ in A.Submission.query.filter_by(campaign_id=camp.id)) == ["tiktok:71", "tiktok:72"]
+        assert A.Submission.query.filter_by(video_key="tiktok:72").one().views == 900
+    assert asked["per"] >= 30
+
+
+def test_same_video_can_be_in_two_plans_but_not_in_two_campaigns(monkeypatch):
+    """20 dic: el mismo vídeo entra en dos planes de distribución (cada uno con su copia y sus vistas)."""
+    admin = client_for("admin@test.com")
+    post(admin, "/admin/distribucion", client="Plan A", accounts="tiktok @dup")
+    post(admin, "/admin/distribucion", client="Plan B", accounts="tiktok @dup")
+    now = datetime.utcnow()
+    items = [{"url": "https://www.tiktok.com/@dup/video/555", "vid": "555", "author": "dup", "views": 1000,
+              "posted_at": now + timedelta(minutes=5)}]
+    with A.app.app_context():
+        a = A.CampaignAccount.query.join(A.Campaign).filter(A.Campaign.artist == "Plan A").one()
+        b = A.CampaignAccount.query.join(A.Campaign).filter(A.Campaign.artist == "Plan B").one()
+        assert A._ingest("tiktok", [a], items, now, update_existing=True) == 1
+        assert A._ingest("tiktok", [b], items, now, update_existing=True) == 1
+        assert A._ingest("tiktok", [b], [dict(items[0], views=1500)], now, update_existing=True) == 0   # ya está: se actualiza
+        subs = {s_.campaign.artist: s_ for s_ in A.Submission.query.filter(A.Submission.video_key.like("tiktok:555%"))}
+        assert subs["Plan A"].video_key == "tiktok:555" and subs["Plan B"].video_key == f"tiktok:555#{b.campaign_id}"
+        assert subs["Plan B"].views == 1500 and subs["Plan A"].views == 1000
+        assert A.vid_of(subs["Plan B"].video_key) == "555" and A.vid_of("youtube:abc") == "abc"
 
 
 def test_ads_daily_stats_import_and_campaign_page(monkeypatch):

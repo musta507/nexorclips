@@ -15,6 +15,12 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 03:10 · chat
+- El mismo vídeo puede estar en varios planes de distribución (Mustapha: «permite que haya el mismo vídeo en 2 planes»). Antes `video_key` único hacía que el plan (2) de Fixcal no recibiera los vídeos ya guardados en el plan (1). Ahora, en un plan, la primera copia usa «red:id» y las demás «red:id#<plan>»; `vid_of(key)` saca el id (sustituye a todos los `split(":", 1)`). Las campañas que pagan siguen igual (un vídeo, una sola vez). Lectura con Apify sin repetir URLs; audiencia por vídeo a todas las copias.
+- Cuentas con API ya conectadas: una sola vez (ajuste `dist_api_backfill_20dic`, en el reloj interno) `dist_api_backfill_all` trae sus vídeos de los últimos 30 días.
+- Preparado y APAGADO (`DIST_SCAN_NEW=1` en Railway lo enciende; gasta Apify en Instagram/Facebook): leer al momento los 30 días de las cuentas normales nuevas de un plan (`dist_scan_after`, `discover_clips(acc_ids=, floor_days=)`).
+- Tests: `test_same_video_can_be_in_two_plans_but_not_in_two_campaigns`, `test_new_plan_account_reads_last_30_days_right_away`.
+
 ### 19 dic 2026, 15:15 · chat
 - Cuentas de un plan con su nombre (Mustapha: «no se pone el nombre»; las páginas de Facebook salían como @1548603581666357; aprobó subirlo): nueva columna `CampaignAccount.display_name`, se rellena al conectar con API (nombre que da la red, también la foto), en `dist_api_import` y, para las ya conectadas, en la lectura de la noche. El plan y Cuentas enseñan el nombre en vez de «@número».
 

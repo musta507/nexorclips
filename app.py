@@ -2481,7 +2481,7 @@ def refresh_views(only=None):
                     break
                 chunk = Submission.query.filter(Submission.id.in_(take)).all()
                 try:
-                    found = viewcounter.fetch_views(platform, [s.url for s in chunk])
+                    found = viewcounter.fetch_views(platform, list(dict.fromkeys(s.url for s in chunk)))   # sin repetir (planes)
                 except Exception as exc:  # noqa: BLE001
                     log.exception("Error de Apify (%s)", platform)
                     errors.append(f"{PLATFORMS[platform]}: {exc}")
@@ -2492,7 +2492,7 @@ def refresh_views(only=None):
                     continue
                 now = datetime.utcnow()
                 for s in chunk:
-                    info = found.get(s.video_key.split(":", 1)[1])
+                    info = found.get(vid_of(s.video_key))
                     if info is None:
                         s.checked_at = now
                         s.views_error = "No se pudieron leer las vistas (¿vídeo borrado o privado?)"
@@ -2742,7 +2742,7 @@ def copy_videos_now(ids=None, limit=30):
             for s_ in tiktok:
                 s_.video_error = f"Apify falló al pedir la descarga: {e}"[:300]
         for s_ in tiktok:
-            s_.media_url = (links.get(s_.video_key.split(":", 1)[1]) or "")[:1000]
+            s_.media_url = (links.get(vid_of(s_.video_key)) or "")[:1000]
     for s_ in later:
         s_.video_tries = (s_.video_tries or 0) + 1
         if not s_.media_url:
@@ -2921,13 +2921,13 @@ def api_refresh(platform, subs):
     now = datetime.utcnow()
     for tok, group in by_tok.values():
         try:
-            found = official.stats_by_ids(platform, api_access(tok), [s.video_key.split(":", 1)[1] for s in group], tok.handle)
+            found = official.stats_by_ids(platform, api_access(tok), list(dict.fromkeys(vid_of(s.video_key) for s in group)), tok.handle)
         except official.ApiError as e:
             api_failed(tok, e)
             rest.extend(group)
             continue
         for s in group:
-            info = found.get(s.video_key.split(":", 1)[1])
+            info = found.get(vid_of(s.video_key))
             if info and info.get("views") is not None:
                 apply_reading(s, info, now)
                 _api_fresh.add(s.id)
@@ -2945,7 +2945,9 @@ def save_audience(tok, now=None):
         return 0
     subs = (Submission.query.filter(Submission.platform == tok.platform, db.func.lower(Submission.author) == tok.handle.lower(),
                                     Submission.created_at >= now - timedelta(days=30), Submission.status != "rechazado").all())
-    keys = {s.video_key.split(":", 1)[1]: s for s in subs}
+    keys = {}
+    for s in subs:                                    # el mismo vídeo puede estar en varios planes (20 dic)
+        keys.setdefault(vid_of(s.video_key), []).append(s)
     data = official.audience(tok.platform, api_access(tok), list(keys))
     n = 0
     if data.get("account"):
@@ -2953,8 +2955,7 @@ def save_audience(tok, now=None):
         db.session.add(AudienceStat(platform=tok.platform, handle=tok.handle, data=json.dumps(data["account"]), taken_at=now))
         n += 1
     for vid, d in (data.get("videos") or {}).items():
-        s = keys.get(vid)
-        if s and d:
+        for s in ((keys.get(vid) or []) if d else []):
             AudienceStat.query.filter_by(submission_id=s.id).delete()
             db.session.add(AudienceStat(platform=tok.platform, handle=tok.handle, submission_id=s.id, data=json.dumps(d), taken_at=now))
             n += 1
@@ -3147,16 +3148,20 @@ def ytdlp_stats_on():
     return get_setting("ytdlp_use_stats", "on") != "off"   # 9 dic: antes compartía «ytdlp_stats» con el contador de fallos
 
 
-def discover_clips(now=None, only=None):
+def discover_clips(now=None, only=None, acc_ids=None, floor_days=0):
     """Mira el perfil de cada cuenta aceptada en una campaña activa y añade solos los vídeos nuevos.
     Cada cuenta es de una sola campaña, así que todo lo que publica después de entrar es un clip de esa campaña.
     Orden: API oficial si la cuenta está conectada; si no, yt-dlp (gratis, varias cuentas a la vez); si falla, Apify
     (con un máximo de cuentas al día, para que un bloqueo de TikTok no dispare el gasto)."""
     now = now or datetime.utcnow()
     _api_fresh.clear()
-    accs = (CampaignAccount.query.join(Campaign)
-            .filter(CampaignAccount.status == "aceptada", Campaign.status.in_(("activa", DIST_STATUS)),
-                    CampaignAccount.platform.in_(AUTO_PLATFORMS + ("facebook",))).all())
+    q = (CampaignAccount.query.join(Campaign)
+         .filter(CampaignAccount.status == "aceptada", Campaign.status.in_(("activa", DIST_STATUS)),
+                 CampaignAccount.platform.in_(AUTO_PLATFORMS + ("facebook",))))
+    if acc_ids:                                   # solo estas cuentas (recién añadidas a un plan), sin calendario de lectura
+        q = q.filter(CampaignAccount.id.in_(acc_ids))
+    accs = q.all()
+    floor = now - timedelta(days=floor_days) if floor_days else None
     # Facebook: con la página conectada, por la API oficial; si no, con Apify (lector de reels), salvo en «Solo APIs»
     accs = [a for a in accs if not is_fake(a) and (a.campaign.status == DIST_STATUS
             or (not a.campaign.exhausted and a.platform in a.campaign.platform_list)) and (not only or a.platform == only)]
@@ -3164,7 +3169,8 @@ def discover_clips(now=None, only=None):
     manual = {uid for (uid,) in db.session.query(User.id).filter(User.clips_manual.is_(True))}
     accs = [a for a in accs if a.campaign.status == DIST_STATUS or a.user_id not in manual]
     skipped = len(accs)
-    accs = [a for a in accs if scan_today(a, now)]
+    if not acc_ids:
+        accs = [a for a in accs if scan_today(a, now)]
     skipped -= len(accs)
     added, errors = 0, []
     by_platform, with_ytdlp = {}, []
@@ -3178,10 +3184,11 @@ def discover_clips(now=None, only=None):
                         nm = (official.profile(a.platform, api_access(tok)).get("name") or "")[:200]
                         if nm and nm != a.handle:
                             a.display_name = nm
-                    items = official.videos(a.platform, api_access(tok), a.handle)
+                    items = official.videos(a.platform, api_access(tok), a.handle, since=floor) if floor \
+                        else official.videos(a.platform, api_access(tok), a.handle)
                     tok.last_read_at, tok.error = now, ""
                     a.last_scan_at = now
-                    added += _ingest(a.platform, [a], items, now, update_existing=True)
+                    added += _ingest(a.platform, [a], items, now, update_existing=True, since_floor=floor)
                     continue
                 except official.ApiError as e:
                     api_failed(tok, e)
@@ -3199,7 +3206,8 @@ def discover_clips(now=None, only=None):
 
         def fetch(job):
             try:
-                return job[0], viewcounter.ytdlp_profile_videos(job[1], job[2], per=YTDLP_PER, known=job[3]), None
+                return job[0], viewcounter.ytdlp_profile_videos(job[1], job[2], per=max(YTDLP_PER, 30) if floor else YTDLP_PER,
+                                                                known=job[3]), None
             except Exception as e:  # noqa: BLE001
                 return job[0], None, e
         with ThreadPoolExecutor(max_workers=max(1, YTDLP_PARALLEL)) as pool:
@@ -3214,7 +3222,7 @@ def discover_clips(now=None, only=None):
                         if it.get("yt_views") is not None:
                             it["views"] = it["yt_views"]
                 a.last_scan_at = now
-                added += _ingest(a.platform, [a], items, now, update_existing=use_stats)
+                added += _ingest(a.platform, [a], items, now, update_existing=use_stats, since_floor=floor)
                 ytdlp_note(True)
     if failed and api_mode() != "solo":
         room = failed[:max(0, APIFY_FALLBACK_MAX)]
@@ -3225,7 +3233,8 @@ def discover_clips(now=None, only=None):
                           f"las otras {len(failed) - len(room)}, mañana")
     for platform, group in by_platform.items():
         step = 1 if platform == "facebook" else SCAN_CHUNK    # Facebook de una en una: el lector no dice de qué página es cada reel
-        need = scan_sizes(group, now)                     # cuántos vídeos pedir de cada perfil (cada uno se paga)
+        need = ({a.id: DIST_NEW_PER for a in group} if floor   # cuenta nueva de un plan: sus 30 días (hasta DIST_NEW_PER)
+                else scan_sizes(group, now))              # cuántos vídeos pedir de cada perfil (cada uno se paga)
         group = sorted(group, key=lambda a: need[a.id])   # juntos los que piden lo mismo: Apify usa un tope por llamada
         for i in range(0, len(group), step):
             chunk = group[i:i + step]
@@ -3234,7 +3243,7 @@ def discover_clips(now=None, only=None):
                 errors.append(f"{PLATFORMS[platform]}: tope diario de Apify alcanzado, {len(group) - i} cuentas sin mirar hoy")
                 break
             try:
-                back = max((a.campaign.backfill_days or 0) for a in chunk)
+                back = max(max((a.campaign.backfill_days or 0) for a in chunk), floor_days or 0)
                 items = (viewcounter.fetch_profile_videos(platform, [a.handle for a in chunk], per=per,
                                                           days=max(viewcounter.FACEBOOK_REELS_DAYS, back + 2))
                          if platform == "facebook" else viewcounter.fetch_profile_videos(platform, [a.handle for a in chunk], per=per))
@@ -3244,15 +3253,17 @@ def discover_clips(now=None, only=None):
                 continue
             for a in chunk:
                 a.last_scan_at = now
-            added += _ingest(platform, chunk, items, now, update_existing=True)   # el perfil ya trae las cifras: no se piden otra vez
+            added += _ingest(platform, chunk, items, now, update_existing=True, since_floor=floor)   # el perfil ya trae las cifras
     db.session.commit()
     try:
         fill_avatars(now)
     except Exception:  # noqa: BLE001
         db.session.rollback()
         log.exception("No se pudieron traer las fotos de perfil")
-    set_setting("scan_info", json.dumps({"at": now.isoformat(timespec="seconds"), "scanned": len(accs), "dormant": skipped,
-                                         "ytdlp_failed": len(failed), "added": added}))
+    if not acc_ids:
+        set_setting("scan_info", json.dumps({"at": now.isoformat(timespec="seconds"), "scanned": len(accs), "dormant": skipped,
+                                             "ytdlp_failed": len(failed), "added": added}))
+        db.session.commit()
     if added:
         log.info("Clips detectados solos: %s", added)
     return added, errors
@@ -3317,11 +3328,16 @@ def search_engine():
     return v if v in SEARCH_ENGINES else "ytdlp"
 
 
+def vid_of(key):
+    """Número del vídeo en la red a partir de su clave: «tiktok:123» o, si está en otro plan más, «tiktok:123#<plan>»."""
+    return (key or "").split(":", 1)[-1].split("#", 1)[0]
+
+
 def _known_vids(acc):
     rows = (Submission.query.with_entities(Submission.video_key)
             .filter(Submission.campaign_id == acc.campaign_id, Submission.platform == acc.platform,
                     Submission.user_id == acc.user_id).all())
-    return {k.split(":", 1)[1] for (k,) in rows if k and ":" in k}
+    return {vid_of(k) for (k,) in rows if k and ":" in k}
 
 
 YTDLP_SINGLE_MAX = int(os.environ.get("YTDLP_SINGLE_MAX", "1500"))   # clips que se leen al día con yt-dlp uno a uno
@@ -3583,7 +3599,7 @@ def ytdlp_check(now=None):
                                             Submission.posted_at.isnot(None), Submission.posted_at >= oldest).all())
             for s_ in gone:
                 if viewcounter.clean_handle(s_.author or "") == viewcounter.clean_handle(a.handle) \
-                        and s_.video_key.split(":", 1)[1] not in listed:
+                        and vid_of(s_.video_key) not in listed:
                     issues.append(["borrado", f"@{a.handle} (TikTok) · {a.campaign.song}",
                                    f"El clip #{s_.id} ya no está en el perfil (¿borrado o privado?)", s_.url])
     res = {"at": now.isoformat(timespec="seconds"), "accounts": len(accs), "ok": ok, "issues": issues[:60]}
@@ -3628,7 +3644,16 @@ def _ingest(platform, chunk, items, now, update_existing=False, since_floor=None
             acc.avatar_url = it["avatar"][:1000]
             keep_image(acc, "avatar", acc.avatar_url, (96, 96))
         key = f"{platform}:{it['vid']}"
-        old = Submission.query.filter_by(video_key=key).first()
+        dist = acc.campaign.status == DIST_STATUS
+        if dist:
+            # 20 dic, Mustapha: un mismo vídeo puede estar en varios planes de distribución (cada uno con su copia).
+            # La primera copia usa la clave normal; las demás, «clave#<plan>».
+            old = (Submission.query.filter(Submission.campaign_id == acc.campaign_id,
+                                           Submission.video_key.in_((key, f"{key}#{acc.campaign_id}"))).first())
+            if not old and Submission.query.filter_by(video_key=key).first():
+                key = f"{key}#{acc.campaign_id}"
+        else:
+            old = Submission.query.filter_by(video_key=key).first()
         if old:
             if update_existing and it.get("views") is not None and old.status != "rechazado":
                 apply_reading(old, it, now)                   # la API ya trae las vistas: no hace falta Apify
@@ -3641,10 +3666,9 @@ def _ingest(platform, chunk, items, now, update_existing=False, since_floor=None
             since = since_floor
         if not posted or posted < since:
             continue                                          # solo cuentan los vídeos publicados después de entrar
-        if IgnoredClip.query.filter_by(video_key=key).first():
+        if IgnoredClip.query.filter_by(video_key=f"{platform}:{it['vid']}").first():
             continue                                          # el clipper lo borró a propósito
         camp = acc.campaign
-        dist = camp.status == DIST_STATUS
         sub = Submission(user_id=acc.user_id, campaign_id=camp.id, url=viewcounter.normalize_url(it["url"], resolve=False),
                          platform=platform, video_key=key, author=acc.handle, source="auto", posted_at=posted,
                          review_since=None if (dist or camp.min_for(platform)) else now)
@@ -3936,6 +3960,10 @@ def _auto_refresh_loop():
                     continue
                 set_setting("clock_tick", datetime.utcnow().isoformat(timespec="seconds"))   # el reloj interno sigue vivo
                 db.session.commit()
+                if get_setting("dist_api_backfill_20dic") != "1":   # una sola vez: 30 días de las cuentas con API ya conectadas
+                    set_setting("dist_api_backfill_20dic", "1")
+                    db.session.commit()
+                    dist_import_start(dist_api_backfill_all)
                 if get_setting("dist_orphans_19dic") != "1":     # una sola vez: restos de cuentas quitadas de planes
                     try:
                         log.info("Restos de planes borrados: %s vídeos", purge_dist_orphans())
@@ -7305,6 +7333,23 @@ def dist_api_import(camp_id, platform, handle, tok_id, days=DIST_IMPORT_DAYS):
         return n
 
 
+def dist_api_backfill_all():
+    """Una vez (20 dic, Mustapha: «arregla lo de los últimos 30 días de las cuentas ya conectadas»): cada cuenta de un plan
+    conectada con API trae sus vídeos de los últimos 30 días, también los que ya estaban en otro plan."""
+    with app.app_context():
+        todo = []
+        for a in CampaignAccount.query.join(Campaign).filter(Campaign.status == DIST_STATUS).all():
+            tok = api_token_for(a.platform, a.handle)
+            if tok:
+                todo.append((a.campaign_id, a.platform, a.handle, tok.id))
+        db.session.remove()
+    n = 0
+    for args in todo:
+        n += dist_api_import(*args) or 0
+    log.info("Cuentas con API de los planes: %s cuentas, %s vídeos traídos de los últimos 30 días", len(todo), n)
+    return n
+
+
 def dist_import_start(fn, *args):
     threading.Thread(target=fn, args=args, daemon=True, name="importar-cuenta").start()
 
@@ -7316,10 +7361,47 @@ def dist_add_accounts(camp, pairs):
             camp.platforms = ",".join(camp.platform_list + [p])
         if CampaignAccount.query.filter_by(campaign_id=camp.id, platform=p, handle=h).first():
             continue
-        db.session.add(CampaignAccount(user_id=current_user.id, campaign_id=camp.id, platform=p, handle=h, status="aceptada",
-                                       bio_verified=True, bio_status="Cuenta del cliente", decided_at=datetime.utcnow()))
+        acc = CampaignAccount(user_id=current_user.id, campaign_id=camp.id, platform=p, handle=h, status="aceptada",
+                              bio_verified=True, bio_status="Cuenta del cliente", decided_at=datetime.utcnow())
+        db.session.add(acc)
+        g.setdefault("dist_new", []).append(acc)     # al acabar la página se leen ya sus vídeos de 30 días (dist_scan_after)
         n += 1
     return n
+
+
+DIST_NEW_PER = 30      # como mucho estos vídeos por cuenta nueva leída con Apify (cada uno se paga: unos 0,07 $ por cuenta)
+DIST_SCAN_NEW = os.environ.get("DIST_SCAN_NEW", "0") == "1"   # cuentas normales al momento: apagado hasta que Mustapha lo pida (gasta Apify)
+DIST_NEW_DAYS = 30     # 20 dic, Mustapha: una cuenta nueva de un plan trae al momento sus vídeos de los últimos 30 días
+
+
+@app.after_request
+def dist_scan_after(resp):
+    """Cuentas añadidas a un plan en esta página: en segundo plano se leen ya sus vídeos de los últimos 30 días,
+    sin esperar a la lectura de la noche (las conectadas con API ya lo hacen con dist_api_import)."""
+    new = g.pop("dist_new", None)
+    if new and resp.status_code < 400 and DIST_SCAN_NEW:
+        try:
+            ids = [a.id for a in new if a.id]
+        except Exception:  # noqa: BLE001
+            ids = []
+        if ids:
+            dist_import_start(dist_scan_accounts, ids)
+    return resp
+
+
+def dist_scan_accounts(ids, days=DIST_NEW_DAYS):
+    with app.app_context():
+        try:
+            added, errors = discover_clips(acc_ids=ids, floor_days=days)
+            log.info("Cuentas nuevas de planes leídas: %s vídeos", added)
+            for e in errors:
+                note_error("Fallo leyendo una cuenta nueva de un plan", detail=str(e)[:600], kind="tarea")
+        except Exception as e:  # noqa: BLE001
+            db.session.rollback()
+            log.exception("Fallo leyendo cuentas nuevas de planes")
+            note_error("Fallo leyendo cuentas nuevas de un plan", detail=str(e)[:600], kind="tarea")
+        finally:
+            db.session.remove()
 
 
 def dist_summary(camp, days=30):
@@ -12961,7 +13043,7 @@ def public_clip_cover(s):
     if s.video_guid and BUNNY_CDN_HOST and s.video_status == "listo":
         return f"https://{BUNNY_CDN_HOST}/{s.video_guid}/thumbnail.jpg"
     if s.platform == "youtube":
-        vid = (s.video_key or "").split(":", 1)[-1]
+        vid = vid_of(s.video_key)
         if vid:
             return f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
     if s.thumb_ok:
@@ -12974,7 +13056,7 @@ def clip_thumb(s):
     if s.video_guid and BUNNY_CDN_HOST and s.video_status == "listo":
         return f"https://{BUNNY_CDN_HOST}/{s.video_guid}/thumbnail.jpg"
     if s.platform == "youtube":
-        vid = (s.video_key or "").split(":", 1)[-1]
+        vid = vid_of(s.video_key)
         if vid:
             return f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg"
     if s.id and (s.platform == "tiktok" or s.thumb_ok):  # portada guardada o, en TikTok, pedida fresca
