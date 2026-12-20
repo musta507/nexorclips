@@ -964,3 +964,38 @@
   & .gl-tabs{position:relative}
   & .gl-tr{width:1px;height:1px;margin:0;padding:0;left:0;top:0;overflow:hidden}
 }
+
+/* 20 dic (7): opción A de las maquetas «barras-sin-arriba» (Mustapha): sin barra de arriba en el ordenador; la barra
+   lateral ocupa toda la altura en azul noche, con el logo arriba, la sección activa con raya blanca y degradado, y abajo
+   su perfil (abre el mismo menú de la cuenta, hacia arriba). Sin buscador ni campana. En el móvil sigue como estaba. */
+@media (min-width:901px){
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .topbar{display:none}
+  & .adm{grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+  & .adm-side{position:sticky;top:0;height:100vh;overflow:visible;background:#101a2e;border-right:0;padding:18px 12px 10px;display:flex;flex-direction:column;gap:12px;z-index:30}
+  & .adm-nav{flex:1;min-height:0;overflow-y:auto;gap:10px;margin:0 -12px;padding:0 12px;scrollbar-width:none}
+  & .adm-group{gap:1px}
+  & .adm-nav::-webkit-scrollbar{display:none}
+  & .pn-brand{display:flex;align-items:center;padding:0 10px 4px;color:#fff;--logo-bg:#101a2e;text-decoration:none}
+  & .pn-brand .logo{color:#fff;font-size:15.5px}
+  & .adm-gt{color:#6f7d98;padding:4px 12px 6px}
+  & .adm-link{position:relative;height:36px;color:#b9c3d6;background:none;box-shadow:none;font-size:14.5px}
+  & .adm-link svg{color:currentColor;opacity:.85;width:18px;height:18px}
+  & .adm-link:not(.on):hover{background:rgba(255,255,255,.05);color:#fff}
+  & .adm-link.on{background:linear-gradient(90deg,rgba(255,255,255,.11),rgba(255,255,255,.02));color:#fff;font-weight:600;box-shadow:none}
+  & .adm-link.on svg{color:#fff;opacity:1}
+  & .adm-link.on::before{content:"";position:absolute;left:-12px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:#fff}
+  & .adm-n,& .adm-link.on .adm-n{background:#3a2531;color:#ff9b93}
+  & .pn-me{position:relative;border-top:1px solid rgba(255,255,255,.08);padding-top:10px}
+  & .pn-me summary{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:10px;list-style:none;cursor:pointer}
+  & .pn-me summary::-webkit-details-marker{display:none}
+  & .pn-me summary:hover,& .pn-me[open] summary{background:rgba(255,255,255,.06)}
+  & .pn-me summary .avatar{width:34px;height:34px;flex:none;border-radius:50%;background:#fff;color:#101a2e;font-size:13.5px;font-weight:650;display:grid;place-items:center;overflow:hidden;box-shadow:none}
+  & .pn-me summary .avatar img{width:100%;height:100%;object-fit:cover}
+  & .pn-me-id{display:flex;flex-direction:column;min-width:0}
+  & .pn-me-id b{color:#fff;font-size:13.5px;font-weight:600;line-height:1.25}
+  & .pn-me-id small{color:#7f8aa3;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  & .pn-me .menu{top:auto;bottom:calc(100% + 8px);left:0;right:auto;transform-origin:bottom left}
+  & .stg-badge{z-index:40}
+}
+}

@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 18:41 · Claude Code
+- Barra lateral nueva del panel (opción A de las maquetas `muestras-dashboards/clipprofit/barras-sin-arriba`, elegida por Mustapha). En el ordenador ya no hay barra de arriba: la barra lateral ocupa toda la altura en azul noche (#101a2e), con el logo arriba, la sección activa con raya blanca a la izquierda y fondo degradado, y abajo su perfil (avatar, nombre y correo), que abre el mismo menú de la cuenta hacia arriba. Se quitan el buscador y la campana, como pidió.
+- `base.html`: el menú de la cuenta se guarda en `pm_body` y se usa en la barra de arriba y en el perfil de la barra lateral (`.pn-me`); el logo va en `.pn-brand`. Solo en el panel nuevo. Estilos al final de `panel-pro.css`, solo a partir de 901 px: en el móvil sigue la cabecera de siempre y la barra de abajo.
+- Test nuevo: `test_panel_nuevo_barra_lateral_con_logo_y_perfil`. Comprobado en PC (resumen y ficha de cliente, menú del perfil abierto) y en el móvil (375 px, sin cambios y sin desbordes).
+
 ### 20 dic 2026, 17:38 · Claude Code
 - Arreglo de las gráficas que se transforman (Diario/Acumulado y Visitas/Me gusta/…). Mustapha mandó un vídeo: al pulsar rápido, quedaba marcada una pestaña con la gráfica de la otra, y la línea podía quedarse deformada. Ahora, si se cambia a mitad, la línea sale desde donde está hacia la pestaña marcada (también de vuelta a la de antes), y la línea y el eje originales se guardan una sola vez (`pnMorph`/`pnPanes` en `app.js`).
 - Comprobado con 16 rondas de 12 pulsaciones al azar en la ficha del cliente: siempre se ve la gráfica marcada y ninguna línea cambia. Solo JS (sin test de pytest).
