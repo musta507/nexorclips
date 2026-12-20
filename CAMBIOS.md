@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 17:05 · Claude Code
+- Arreglo (Mustapha mandó un vídeo: la ficha del cliente se movía de lado a lado). Los radios ocultos de las pestañas de «Clics de cada cuenta» heredaban `width:100%` y salían por la derecha: la página era más ancha que la pantalla. Ahora miden 1 px. Repasadas todas las páginas del panel a 1440 px y la ficha en móvil: ninguna se sale. Solo CSS (sin tests nuevos).
+
 ### 20 dic 2026, 17:15 · chat
 - Menú del panel (Mustapha): fuera los enlaces del final del menú lateral: «Ver el panel antiguo» (panel nuevo) y «Volver al panel nuevo» / «Ver la web como clipper» (panel antiguo). El técnico sigue pudiendo cambiar desde el menú de su perfil («Panel antiguo» / «Panel nuevo»).
 

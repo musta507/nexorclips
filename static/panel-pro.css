@@ -958,3 +958,9 @@
   & .ad-tools{display:flex;justify-content:center}
   & .ad-tools .adm-head{width:auto;margin:0}
 }
+/* 20 dic: los radios ocultos de las pestañas de redes heredaban width:100% y hacían la página más ancha que la pantalla
+   (se movía de lado a lado) */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .gl-tabs{position:relative}
+  & .gl-tr{width:1px;height:1px;margin:0;padding:0;left:0;top:0;overflow:hidden}
+}
