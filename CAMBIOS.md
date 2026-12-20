@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 12:00 · Claude Code
+- Informe del cliente (`/informe/<token>`, web real, con el sí expreso de Mustapha): «vistas» pasa a «visitas» en todo el texto visible, también en la gráfica (`data-visitas` en `_analytics.html`, `nombreMetrica()` en app.js) y en la audiencia. Las demás páginas que usan `_analytics.html` / `_audience.html` no cambian. Queda con «vistas» la descripción general de la web en `<head>` (la que se ve al compartir un enlace), que es para clippers.
+
 ### 20 dic 2026, 11:30 · Claude Code
 - Panel de prueba (Mustapha):
   - «Vistas» pasa a «Visitas» en todo el panel de prueba (Resumen, Clientes, ficha, Cuentas, Informes, gráficas y avisos de la gráfica; estado «Sin visitas»). El panel de siempre y el informe del cliente siguen con «vistas».

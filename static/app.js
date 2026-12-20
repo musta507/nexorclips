@@ -489,6 +489,7 @@ function graficas() {
     var data = JSON.parse(src.textContent), state = { mode: modo ? modo.getAttribute("data-chart-mode") : box.getAttribute("data-chart-mode-start") || "cumulative",
       metric: box.getAttribute("data-metric") || box.getAttribute("data-chart-start") || "views" };
     var suave = box.hasAttribute("data-chart-smooth");        // Mis clips: también el diario va en línea suave
+    function nombreMetrica(m) { return m === "views" && box.hasAttribute("data-visitas") ? "Visitas" : METRICA[m]; }   // informe del cliente: «visitas»
     var rg = box.querySelector("[data-range]");
     if (rg && data.series.labels.length) state.r = selectorFechas(rg, data.series.labels, function (i0, i1) {
       state.r = [i0, i1];
@@ -522,7 +523,7 @@ function graficas() {
       plot.innerHTML = "";
       var plano = !vals.some(function (v) { return v > 0; });   // sin datos: la gráfica se queda a cero, con sus fechas (como en Whop), sin mensaje
       var svg = el("svg", { viewBox: "0 0 " + W + " " + H, width: W, height: H, role: "img",
-        "aria-label": METRICA[state.metric] + " " + (state.mode === "daily" ? "por día" : "acumuladas") }, plot);
+        "aria-label": nombreMetrica(state.metric) + " " + (state.mode === "daily" ? "por día" : "acumuladas") }, plot);
       for (var gv = 0; gv <= max + eje.step / 2; gv += eje.step) {   // rejilla y eje Y
         var gy = y(gv);
         el("line", { x1: L, x2: W - R, y1: gy, y2: gy, class: "an-grid" + (morph ? " an-fade" : "") }, svg);
@@ -625,7 +626,7 @@ function graficas() {
       else if (state.r && state.mode !== "daily" && r1 < todo.length - 1) tot = vals[vals.length - 1] || 0;
       box.querySelector("[data-chart-total]").textContent = suave && ["earned", "spent", "paid"].indexOf(state.metric) < 0 && tot >= 10000 ? corto(tot) : cifra(state.metric, tot);
       box.setAttribute("data-metric", state.metric);
-      box.querySelector("[data-chart-label]").textContent = METRICA[state.metric];
+      box.querySelector("[data-chart-label]").textContent = nombreMetrica(state.metric);
       return play;
     }
     box.addEventListener("click", function (e) {

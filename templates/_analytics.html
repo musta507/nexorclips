@@ -18,15 +18,15 @@
     <div class="an-kpi k-posts"><span class="an-ico">{{ icon("film") }}</span><div><b class="tnum">{{ an.posts|num }}</b><span>Publicaciones</span></div></div>
   </div>{% endif %}
 
-  <div class="card an-chart" data-chart>
+  <div class="card an-chart" data-chart{% if visitas %} data-visitas{% endif %}>
     <div class="an-chart-head">
-      <div class="an-total"><b class="tnum" data-chart-total>{{ an.totals.views|num }}</b> <span data-chart-label>Visualizaciones</span></div>
+      <div class="an-total"><b class="tnum" data-chart-total>{{ an.totals.views|num }}</b> <span data-chart-label>{{ "Visitas" if visitas else "Visualizaciones" }}</span></div>
       {% if an.series %}<div class="rg" data-range>
         {{ range_ui() }}
       </div>{% endif %}
       <div class="an-toggles">
         <div class="an-tg mc-sub" role="group" aria-label="Métrica">
-          <button type="button" data-chart-metric="views" class="on"><span class="lbl-l">Visualizaciones</span><span class="lbl-s">Vistas</span></button>
+          <button type="button" data-chart-metric="views" class="on"><span class="lbl-l">{{ "Visitas" if visitas else "Visualizaciones" }}</span><span class="lbl-s">{{ "Visitas" if visitas else "Vistas" }}</span></button>
           <button type="button" data-chart-metric="likes">Me gusta</button>
           <button type="button" data-chart-metric="comments">Comentarios</button>
           <button type="button" data-chart-metric="shares">Compartidos</button>
@@ -41,7 +41,7 @@
     <script type="application/json" data-chart-data>{{ {"series": an.series, "totals": an.totals}|tojson }}</script>
     <div class="an-plot" data-chart-plot></div>
     {% else %}
-    <div class="empty"><h3>Aún no hay datos</h3><p class="muted">La gráfica aparece en cuanto haya clips aprobados con sus vistas.</p></div>
+    <div class="empty"><h3>Aún no hay datos</h3><p class="muted">La gráfica aparece en cuanto haya clips aprobados con sus {{ "visitas" if visitas else "vistas" }}.</p></div>
     {% endif %}
   </div>
 

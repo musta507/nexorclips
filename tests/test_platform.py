@@ -358,6 +358,9 @@ def test_report_page_is_public_and_private_data_free(monkeypatch):
     assert r.status_code == 200 and "@ana" in html and "a@test.com" not in html
     assert r.headers.get("X-Robots-Tag") == "noindex, nofollow"
     assert A.app.test_client().get("/informe/malo").status_code == 404
+    # 20 dic, Mustapha: el informe dice «visitas», nunca «vistas»
+    body = html.split("<body", 1)[1]                      # (el <head> lleva la descripción general de la web para los clippers)
+    assert "Visitas" in body and "data-visitas" in body and not re.search(r"\bvistas\b", body, re.I)
 
 
 def test_csv_exports_and_activity():
