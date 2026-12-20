@@ -5622,6 +5622,7 @@ def test_agency_panel_with_demo_data(monkeypatch):
         did = A.Campaign.query.filter_by(status=A.DIST_STATUS, artist="Fixcal Asesores").first().id
     plan = c.get(f"/admin/distribucion/{did}").get_data(as_text=True)
     assert "Vistas por día" in plan and "data-chart-metric" not in plan and "Quién ve los clips" not in plan and "aud-ring" not in plan
+    assert "pn-donut" in plan and "Edad principal" in plan and 'class="ovc-line pn-line"' in home
     with c.session_transaction() as s:
         s["_csrf"] = "t"
     post(c, "/admin/anuncios", act="nueva", name="Prueba", slug="meta9", spend="10,5")

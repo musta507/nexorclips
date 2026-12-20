@@ -7636,8 +7636,12 @@ def admin_dist(did):
         db.session.commit()
     report_url = (BASE_URL or request.host_url.rstrip("/")) + url_for("report", token=camp.report_token)
     clips = sorted(camp.submissions, key=lambda s: s.posted_at or s.created_at, reverse=True)[:60]
+    subs = list(camp.submissions)
+    # 20 dic, Mustapha: en el panel de prueba, la audiencia también por red (sexo, edad y país de cada una)
+    aud_by = ({k: audience_for([s for s in subs if s.platform == k]) for k in {s.platform for s in subs}}
+              if panel_nuevo() else {})
     return render_template("admin/dist.html", camp=camp, sm=dist_summary(camp), an=campaign_analytics(camp), clips=clips,
-                           aud=audience_for(list(camp.submissions)),
+                           aud=audience_for(subs), aud_by=aud_by,
                            report_url=report_url, dist=True, backfills=DIST_BACKFILL,
                            pending_api=[x for x in (request.args.get("conectar") or "").split(",") if x in official.SCOPES]
                            if panel_nuevo() else [])

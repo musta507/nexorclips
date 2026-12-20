@@ -1,0 +1,22 @@
+{# Gráficas del panel de prueba (20 dic, Mustapha: «una línea que sube y baja», sin barras; ir variando el tipo).
+   area(): línea con relleno suave. Pasa el ratón (o toca) para ver el día; el punto solo sale en el día señalado.
+   pts = [{"label": texto bajo el eje o "", "when": título del aviso, "v": valor}], tips = filas extra del aviso. #}
+{% macro area(pts, color="#3566f0", name="Vistas", uid="a", eur=False) %}
+{% set mx = (pts|map(attribute="v")|max) or 1 %}{% set top = mx * 1.12 %}{% set n = pts|length %}
+{% set xy = [] %}{% for p in pts %}{% set _ = xy.append((((loop.index0 + 0.5) / n * 100)|round(2), (100 - p.v / top * 100)|round(2))) %}{% endfor %}
+{% set line = [] %}{% for x, y in xy %}{% set _ = line.append(x ~ "," ~ y) %}{% endfor %}
+<div class="v2-bars pn-lc">
+  <div class="v2-yax">{% for i in range(4, -1, -1) %}<span>{{ (top * i / 4)|int|short }}{{ " €" if eur }}</span>{% endfor %}</div>
+  <div class="v2-plot">{% for i in range(5) %}<i class="g" style="bottom:calc(22px + (100% - 22px) * {{ i / 4 }});margin:0"></i>{% endfor %}
+    <div class="ovc-line pn-line">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="pn-g-{{ uid }}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{ color }}" stop-opacity=".2"/><stop offset="1" stop-color="{{ color }}" stop-opacity="0"/></linearGradient></defs>
+        {% if xy %}<polygon points="{{ xy[0][0] }},100 {{ line|join(' ') }} {{ xy[-1][0] }},100" fill="url(#pn-g-{{ uid }})"/>{% endif %}
+        <polyline points="{{ line|join(' ') }}" fill="none" stroke="{{ color }}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      </svg>
+      {% for x, y in xy %}<i class="ovc-dot" data-i="{{ loop.index0 }}" style="left:{{ x }}%;top:{{ y }}%;--c:{{ color }}"></i>{% endfor %}
+    </div>
+    {% for p in pts %}<div class="v2-wk" data-tip-t="{{ p.when }}" data-tip='{{ ([[name, (("%.2f"|format(p.v))|replace(".", ",") ~ " €") if eur else p.v|int|short, color]] + (p.tips or []))|tojson }}'><small>{{ p.label }}</small></div>{% endfor %}
+  </div>
+</div>
+{% endmacro %}

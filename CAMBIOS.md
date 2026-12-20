@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 05:15 · Claude Code
+- Panel de prueba (Mustapha, con capturas): el cambio de las cifras ya no va en un círculo de color, solo el texto en verde o rojo; las gráficas de vistas por día del Resumen y de la ficha del plan pasan a **línea con relleno suave** (macro `admin/_pn_charts.html`, aviso al pasar el ratón como antes). Anuncios y Tráfico siguen en barras, para variar de tipo.
+- Ficha del plan: audiencia como su referencia (anillo de sexo con leyenda, barras de edad y de países) y debajo **«Por red»**: cada red con sus vistas, % del total, reparto hombres/mujeres, edad y país principales, vídeos y cuentas (`aud_by` en `admin_dist`, solo con `panel_nuevo()`).
+- Pendiente: Mustapha pide una sección nueva «Equipo»; falta que diga qué debe tener.
+
 ### 20 dic 2026, 04:30 · Claude Code
 - Panel de prueba reestructurado (Mustapha: «quiero estructurarla mejor y eliminar la sección de avisos… solo una gráfica en el inicio de visitas»; «no pongas la descripción de demográficas»). Solo con `panel_nuevo()`; el panel de siempre, el informe del cliente y las campañas no cambian.
 - Fuera «Avisos»: sale del menú y del Resumen; `/admin/avisos-clientes` lleva a Cuentas (el estado de cada cuenta sigue allí). Anuncios tampoco tiene ya el cuadro de avisos.

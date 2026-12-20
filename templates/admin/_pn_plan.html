@@ -1,7 +1,9 @@
-{# Ficha del plan en el panel de prueba (20 dic, Mustapha): una fila de cifras, una sola gráfica de vistas por día,
-   reparto por red y audiencia sin pestañas, sin anillo y sin frase de resumen. Necesita sm, an, aud. #}
-{% from "_icons.html" import icon %}
+{# Ficha del plan en el panel de prueba (20 dic, Mustapha): una fila de cifras, una gráfica de línea de vistas por día,
+   audiencia como su referencia (anillo de sexo, barras de edad y de países, sin frase de resumen) y debajo cada red
+   con su reparto de sexo, edad y país principales. Necesita sm, an, aud, aud_by. #}
+{% import "admin/_pn_charts.html" as pc with context %}
 {% set MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"] %}
+{% set NET_C = {"tiktok": "#14b8a6", "instagram": "#8b6cf0", "youtube": "#f08a24", "facebook": "#e8577a"} %}
 <div class="v2-kpis">
   {% for label, val, sub in [
       ("Vistas totales", sm.views|short, sm.clips|num ~ " vídeos"),
@@ -16,50 +18,69 @@
   {% set labels = (an.series.labels if an.series else [])[-30:] %}{% set vals = (an.series.daily.views if an.series else [])[-30:] %}
   <div class="pn-card-h"><div><h2>Vistas por día</h2><p class="pn-sub">Últimos 30 días, de todas sus cuentas</p></div><b class="pn-tot tnum">{{ (vals|sum)|int|short }}</b></div>
   {% if vals and vals|sum %}
-  {% set mv = (vals|max) or 1 %}{% set n = vals|length %}
-  <div class="v2-bars"><div class="v2-yax">{% for i in range(4, -1, -1) %}<span>{{ (mv * i / 4)|int|short }}</span>{% endfor %}</div>
-    <div class="v2-plot">{% for i in range(5) %}<i class="g" style="bottom:calc(22px + (100% - 22px) * {{ i / 4 }});margin:0"></i>{% endfor %}
-      {% for d in labels %}{% set p = d.split("-") %}{% set v = vals[loop.index0] %}
-      <div class="v2-wk" data-tip-t="{{ p[2]|int }} {{ MES[p[1]|int - 1] }}" data-tip='{{ [["Vistas", v|int|short, "#3566f0"]]|tojson }}'><div class="v2-trio"><span class="ovb" style="height:{{ (v / mv * 100)|round(1) }}%;background:#3566f0"></span></div><small>{{ (p[2]|int ~ " " ~ MES[p[1]|int - 1]) if (n - 1 - loop.index0) % 7 == 0 else "" }}</small></div>
-      {% endfor %}
-    </div>
-  </div>
+  {% set n = vals|length %}{% set pts = [] %}
+  {% for d in labels %}{% set p = d.split("-") %}{% set day = p[2]|int ~ " " ~ MES[p[1]|int - 1] %}
+    {% set _ = pts.append({"label": day if (n - 1 - loop.index0) % 7 == 0 else "", "when": day, "v": vals[loop.index0]}) %}{% endfor %}
+  {{ pc.area(pts, "#3566f0", "Vistas", "plan") }}
   {% else %}<p class="muted pn-empty">La gráfica aparece en cuanto haya vídeos con vistas.</p>{% endif %}
 </section>
 
-<div class="pn-row pn-row-eq">
-  <section class="v2-card">
-    {% set tot = (an.by_platform|map(attribute="views")|sum) %}
-    <div class="pn-card-h"><h2>Por red</h2><b class="pn-tot tnum">{{ tot|short }}</b></div>
-    <div class="ps-bar{% if not tot %} ps-empty{% endif %}" role="img" aria-label="Reparto de vistas por red">
-      {% for r in an.by_platform|sort(attribute="views", reverse=True) %}{% if r.views %}<i class="ps-k-{{ r.key }}" style="flex:{{ r.views }}"></i>{% endif %}{% endfor %}
-    </div>
-    {% for r in an.by_platform|sort(attribute="views", reverse=True) %}{% set pct = (r.views / tot * 100) if tot else 0 %}
-    <div class="pn-step"><span class="pn-net"><i class="ps-d ps-k-{{ r.key }}"></i><b>{{ r.name }}</b><small>{{ r.posts|num }} vídeos</small></span><span class="pn-pv"><small class="tnum">{{ ("<1" if 0 < pct < 1 else pct|round|int) }} %</small><b class="tnum">{{ r.views|short }}</b></span></div>
-    {% endfor %}
-  </section>
-
-  <section class="v2-card pn-aud">
-    <div class="pn-card-h"><h2>Audiencia</h2>{% if aud and aud.demo %}<span class="pn-tag">Estimación</span>{% endif %}</div>
-    {% if aud %}{% set av = audience_view(aud) %}
-    <div class="pn-aud-g">
-      <div><span class="pn-al">País</span>
-        {% for c in av.country %}<div class="pn-ab{% if loop.first %} top{% endif %}"><span>{{ c.name }}</span><i><s style="width:{{ c.pct }}%"></s></i><b class="tnum">{{ "%.0f"|format(c.pct) }} %</b></div>
-        {% else %}<p class="small muted">Esta red no da este dato.</p>{% endfor %}
-      </div>
-      <div><span class="pn-al">Edad</span>
-        {% for a_ in av.age %}<div class="pn-ab{% if a_.top %} top{% endif %}"><span>{{ a_.label }}</span><i><s style="width:{{ a_.w }}%"></s></i><b class="tnum">{{ "%.0f"|format(a_.pct) }} %</b></div>
-        {% else %}<p class="small muted">Esta red no da este dato.</p>{% endfor %}
-      </div>
-      <div><span class="pn-al">Sexo</span>
-        {% if av.gender %}
-        <div class="pn-sx">{% for g in av.gender[:2] %}<div><b class="tnum">{{ "%.0f"|format(g.pct) }} %</b><small>{{ g.label }}</small></div>{% endfor %}</div>
-        <div class="pn-split">{% for g in av.gender[:2] %}<span style="flex:{{ g.pct }}"{% if loop.first %} class="on"{% endif %}></span>{% endfor %}</div>
-        {% else %}<p class="small muted">Esta red no da este dato.</p>{% endif %}
-      </div>
-    </div>
-    {% else %}
-    <p class="small muted">Aquí verás de qué países, qué edad y qué sexo es quien ve los vídeos. Aparece cuando las cuentas se conectan con su red (Ajustes → Redes conectadas).</p>
-    {% endif %}
-  </section>
+{% macro sexo(av, size=150) %}
+{% set g = av.gender %}{% set m = (g|selectattr("label", "equalto", "Hombres")|first) %}{% set m_pct = m.pct if m else 0 %}
+{% set r = 15.9155 %}
+<div class="pn-donut" style="--s:{{ size }}px">
+  <svg viewBox="0 0 36 36" aria-hidden="true">
+    <circle cx="18" cy="18" r="{{ r }}" fill="none" stroke="#8b6cf0" stroke-width="4.2"/>
+    <circle cx="18" cy="18" r="{{ r }}" fill="none" stroke="#3566f0" stroke-width="4.2" stroke-dasharray="{{ m_pct }} {{ 100 - m_pct }}" stroke-dashoffset="25"/>
+  </svg>
+  <span><small>{{ "Hombres" if m_pct >= 50 else "Mujeres" }}</small><b class="tnum">{{ "%.0f"|format(m_pct if m_pct >= 50 else 100 - m_pct) }} %</b></span>
 </div>
+{% endmacro %}
+
+<section class="v2-card pn-aud">
+  <div class="pn-card-h"><div><h2>Audiencia</h2><p class="pn-sub">Quién ve los vídeos de todas sus cuentas</p></div>{% if aud and aud.demo %}<span class="pn-tag">Estimación</span>{% endif %}</div>
+  {% if aud %}{% set av = audience_view(aud) %}
+  <div class="pn-aud-g">
+    <div><span class="pn-al">Sexo</span>
+      {% if av.gender %}{{ sexo(av) }}
+      <div class="pn-leg">{% for g in av.gender[:2] %}<div{% if loop.first %} class="on"{% endif %}><i style="background:{{ '#3566f0' if g.label == 'Hombres' else '#8b6cf0' }}"></i>{{ g.label }}<b class="tnum">{{ "%.0f"|format(g.pct) }} %</b></div>{% endfor %}</div>
+      {% else %}<p class="small muted">Esta red no da este dato.</p>{% endif %}
+    </div>
+    <div><span class="pn-al">Edad</span>
+      {% for a_ in av.age %}<div class="pn-ab"><span>{{ a_.label }}</span><b class="tnum">{{ "%.0f"|format(a_.pct) }} %</b><i><s style="width:{{ a_.w }}%"></s></i></div>
+      {% else %}<p class="small muted">Esta red no da este dato.</p>{% endfor %}
+    </div>
+    <div><span class="pn-al">Países</span>
+      {% for c in av.country %}<div class="pn-ab"><span>{{ c.name }}</span><b class="tnum">{{ "%.0f"|format(c.pct) }} %</b><i><s style="width:{{ c.pct }}%"></s></i></div>
+      {% else %}<p class="small muted">Esta red no da este dato.</p>{% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <p class="small muted">Aquí verás de qué países, qué edad y qué sexo es quien ve los vídeos. Aparece cuando las cuentas se conectan con su red (Ajustes → Redes conectadas).</p>
+  {% endif %}
+</section>
+
+<section class="v2-card pn-nets">
+  {% set tot = (an.by_platform|map(attribute="views")|sum) %}
+  <div class="pn-card-h"><div><h2>Por red</h2><p class="pn-sub">Vistas y audiencia de cada red</p></div><b class="pn-tot tnum">{{ tot|short }}</b></div>
+  <div class="pn-net-g">
+    {% for r in an.by_platform|sort(attribute="views", reverse=True) %}{% set pct = (r.views / tot * 100) if tot else 0 %}
+    {% set a2 = aud_by.get(r.key) %}{% set v2 = audience_view(a2) if a2 else none %}
+    {% set accs = sm.accounts|selectattr("a.platform", "equalto", r.key)|list|length %}
+    <div class="pn-net-c">
+      <div class="pn-net-t"><i style="background:{{ NET_C.get(r.key, '#9ba0a8') }}"></i><b>{{ r.name }}</b></div>
+      <div class="pn-net-v"><b class="tnum">{{ r.views|short }}</b><small class="tnum">{{ ("<1" if 0 < pct < 1 else pct|round|int) }} % de las vistas</small></div>
+      {% if v2 and v2.gender %}{% set m = (v2.gender|selectattr("label", "equalto", "Hombres")|first) %}{% set mp = m.pct if m else 0 %}
+      <div class="pn-split"><span style="flex:{{ mp }}" class="on"></span><span style="flex:{{ 100 - mp }}" class="f"></span></div>
+      <div class="pn-split-l"><span><i class="on"></i>Hombres {{ "%.0f"|format(mp) }} %</span><span><i class="f"></i>Mujeres {{ "%.0f"|format(100 - mp) }} %</span></div>
+      {% endif %}
+      <dl>
+        <dt>Edad principal</dt><dd>{% if v2 and v2.age %}{{ v2.top_age.label }} · {{ "%.0f"|format(v2.top_age.pct) }} %{% else %}—{% endif %}</dd>
+        <dt>País principal</dt><dd>{% if v2 and v2.country %}{{ v2.top_country.name }} · {{ "%.0f"|format(v2.top_country.pct) }} %{% else %}—{% endif %}</dd>
+        <dt>Vídeos</dt><dd class="tnum">{{ r.posts|num }}</dd>
+        <dt>Cuentas</dt><dd class="tnum">{{ accs }}</dd>
+      </dl>
+    </div>
+    {% else %}<p class="small muted">Aún no hay vídeos.</p>{% endfor %}
+  </div>
+</section>

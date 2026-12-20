@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "admin/_ag.html" as ag with context %}
+{% import "admin/_pn_charts.html" as pc with context %}
 {% block title %}Resumen · Admin{% endblock %}
 {% block content %}
 {# 20 dic, Mustapha: una sola gráfica en el inicio (vistas por día); sin avisos; estructura de la maqueta de barra lateral. #}
@@ -29,12 +30,8 @@
 
 <section class="v2-card v2-chart pn-chart">
   <div class="pn-card-h"><div><h2>Vistas por día</h2><p class="pn-sub">De todas las cuentas de tus clientes, según el día en que se publicó cada vídeo</p></div><b class="pn-tot tnum">{{ chart|map(attribute="views")|sum|int|short }}</b></div>
-  {% set mv = (chart|map(attribute="views")|max) or 1 %}
-  <div class="v2-bars">{{ ylabels(mv) }}
-    <div class="v2-plot">{{ grid() }}
-      {% for r in chart %}<div class="v2-wk" data-tip-t="{{ r.when }}" data-tip='{{ [["Vistas", r.views|int|short, "#3566f0"], ["Vídeos publicados", r.vids, "#9ba0a8"]]|tojson }}'><div class="v2-trio"><span class="ovb" style="height:{{ (r.views / mv * 100)|round(1) }}%;background:#3566f0"></span></div><small>{{ r.label }}</small></div>{% endfor %}
-    </div>
-  </div>
+  {% set pts = [] %}{% for r in chart %}{% set _ = pts.append({"label": r.label, "when": r.when, "v": r.views, "tips": [["Vídeos publicados", r.vids, "#9ba0a8"]]}) %}{% endfor %}
+  {{ pc.area(pts, "#3566f0", "Vistas", "home") }}
 </section>
 
 <div class="pn-row">
