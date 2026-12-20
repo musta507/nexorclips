@@ -1,0 +1,12 @@
+{% extends "_plain.html" %}
+{% block title %}Conectar TikTok · {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="error-box">
+  <h1>¿En qué sandbox está esta cuenta?</h1>
+  <p class="muted">Mientras TikTok revisa la app, cada cuenta tiene que estar añadida en una sandbox. Elige la suya; si eliges otra, TikTok dirá que la cuenta no tiene acceso.</p>
+  <div class="inline">
+    {% for n in slots %}<a class="btn {{ 'accent' if loop.first else 'soft' }}" href="{{ url_for('api_connect', platform='tiktok', sb=n, **args) }}" data-turbo="false">Sandbox {{ n }}</a>{% endfor %}
+  </div>
+  <p><a class="link" href="{{ back }}">Cancelar</a></p>
+</div>
+{% endblock %}

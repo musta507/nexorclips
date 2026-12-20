@@ -19,6 +19,35 @@ GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
 TIKTOK_CLIENT_KEY = os.environ.get("TIKTOK_CLIENT_KEY", "")
 TIKTOK_CLIENT_SECRET = os.environ.get("TIKTOK_CLIENT_SECRET", "")
+# 20 dic, Mustapha: mientras TikTok revisa la app, cada sandbox admite solo 10 cuentas. Cada sandbox tiene sus claves:
+# la 1 en TIKTOK_CLIENT_KEY/SECRET y las demás en TIKTOK_CLIENT_KEY_2/SECRET_2 … _5. El permiso de renovar se guarda
+# con «sbN|» delante para saber con qué claves renovarlo; leer vídeos no necesita las claves.
+TT_SLOT_MAX = 5
+
+
+def tiktok_keys(slot=1):
+    """(clave, secreto) de la sandbox «slot»; vacío si no está puesta."""
+    if int(slot or 1) <= 1:
+        return TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET
+    return os.environ.get(f"TIKTOK_CLIENT_KEY_{int(slot)}", ""), os.environ.get(f"TIKTOK_CLIENT_SECRET_{int(slot)}", "")
+
+
+def tiktok_slots():
+    """Las sandbox de TikTok con claves puestas: [1, 2, …]."""
+    return [i for i in range(1, TT_SLOT_MAX + 1) if all(tiktok_keys(i))]
+
+
+def _tt_split(refresh):
+    """«sb2|rft…» → (2, «rft…»)."""
+    if refresh and refresh.startswith("sb") and "|" in refresh[:5]:
+        n, r = refresh[2:].split("|", 1)
+        if n.isdigit():
+            return int(n), r
+    return 1, refresh
+
+
+def _tt_join(slot, refresh):
+    return f"sb{slot}|{refresh}" if refresh and int(slot or 1) > 1 else refresh
 INSTAGRAM_APP_ID = os.environ.get("INSTAGRAM_APP_ID", "")
 INSTAGRAM_APP_SECRET = os.environ.get("INSTAGRAM_APP_SECRET", "")
 FACEBOOK_APP_ID = os.environ.get("FACEBOOK_APP_ID", "")
@@ -114,8 +143,8 @@ def _check(resp, what):
 
 
 # ---------------------------------------------------------------- 1) conectar la cuenta (OAuth)
-def auth_url(platform, state, redirect_uri):
-    """Adónde mandar al clipper para que dé permiso."""
+def auth_url(platform, state, redirect_uri, slot=1):
+    """Adónde mandar al clipper para que dé permiso. «slot»: la sandbox de TikTok."""
     if platform == "youtube":
         return "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({
             "client_id": GOOGLE_CLIENT_ID, "redirect_uri": redirect_uri, "response_type": "code",
@@ -123,7 +152,7 @@ def auth_url(platform, state, redirect_uri):
             "include_granted_scopes": "true", "state": state})
     if platform == "tiktok":
         return "https://www.tiktok.com/v2/auth/authorize/?" + urlencode({
-            "client_key": TIKTOK_CLIENT_KEY, "redirect_uri": redirect_uri, "response_type": "code",
+            "client_key": tiktok_keys(slot)[0], "redirect_uri": redirect_uri, "response_type": "code",
             "scope": ",".join(SCOPES["tiktok"]), "state": state})
     if platform == "instagram" and ig_via_fb():
         return _fb_dialog(IG_FB_SCOPES, state, redirect_uri)
@@ -177,7 +206,7 @@ def _ig_from_pages(user_token):
                    "Únela en Instagram → Editar perfil → Página.")
 
 
-def exchange_code(platform, code, redirect_uri):
+def exchange_code(platform, code, redirect_uri, slot=1):
     """Cambia el código de la vuelta por los tokens. Devuelve {access, refresh, expires_in, refresh_expires_in}."""
     if platform == "youtube":
         d = _check(requests.post("https://oauth2.googleapis.com/token", data={
@@ -187,13 +216,13 @@ def exchange_code(platform, code, redirect_uri):
                 "expires_in": d.get("expires_in"), "scope": d.get("scope", "")}
     if platform == "tiktok":
         d = _check(requests.post("https://open.tiktokapis.com/v2/oauth/token/", data={
-            "client_key": TIKTOK_CLIENT_KEY, "client_secret": TIKTOK_CLIENT_SECRET, "code": code,
+            "client_key": tiktok_keys(slot)[0], "client_secret": tiktok_keys(slot)[1], "code": code,
             "grant_type": "authorization_code", "redirect_uri": redirect_uri},
             headers={"Content-Type": "application/x-www-form-urlencoded"}, timeout=TIMEOUT), "TikTok")
         if d.get("error"):
             raise ApiError(f"TikTok: {d.get('error_description') or d['error']}")
-        return {"access": d.get("access_token", ""), "refresh": d.get("refresh_token", ""), "expires_in": d.get("expires_in"),
-                "refresh_expires_in": d.get("refresh_expires_in"), "scope": d.get("scope", ""), "open_id": d.get("open_id", "")}
+        return {"access": d.get("access_token", ""), "refresh": _tt_join(slot, d.get("refresh_token", "")),
+                "expires_in": d.get("expires_in"), "refresh_expires_in": d.get("refresh_expires_in"), "scope": d.get("scope", ""), "open_id": d.get("open_id", "")}
     if platform == "instagram" and ig_via_fb():
         found = _ig_from_pages(_fb_user_token(code, redirect_uri))
         # el permiso de una página sacado de un permiso largo no caduca
@@ -232,12 +261,14 @@ def refresh_token(platform, refresh, access=""):
             "grant_type": "refresh_token"}, timeout=TIMEOUT), "Google")
         return {"access": d.get("access_token", ""), "refresh": refresh, "expires_in": d.get("expires_in")}
     if platform == "tiktok":
+        slot, raw = _tt_split(refresh)
+        key, secret = tiktok_keys(slot)
         d = _check(requests.post("https://open.tiktokapis.com/v2/oauth/token/", data={
-            "client_key": TIKTOK_CLIENT_KEY, "client_secret": TIKTOK_CLIENT_SECRET, "grant_type": "refresh_token",
-            "refresh_token": refresh}, headers={"Content-Type": "application/x-www-form-urlencoded"}, timeout=TIMEOUT), "TikTok")
+            "client_key": key, "client_secret": secret, "grant_type": "refresh_token",
+            "refresh_token": raw}, headers={"Content-Type": "application/x-www-form-urlencoded"}, timeout=TIMEOUT), "TikTok")
         if d.get("error"):
             raise ApiError(f"TikTok: {d.get('error_description') or d['error']}", expired=True)
-        return {"access": d.get("access_token", ""), "refresh": d.get("refresh_token", refresh),
+        return {"access": d.get("access_token", ""), "refresh": _tt_join(slot, d.get("refresh_token") or raw),
                 "expires_in": d.get("expires_in"), "refresh_expires_in": d.get("refresh_expires_in")}
     if platform == "instagram" and access.startswith(IG_VIA_FB):    # permiso de página: no caduca, se comprueba
         base, node, token = _ig(access)

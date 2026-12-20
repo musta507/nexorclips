@@ -15,6 +15,14 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 17:05 · chat
+TikTok con varias sandbox (Mustapha, solo mientras TikTok revisa la app; cada sandbox admite 10 cuentas, hasta 5 sandbox = 50):
+- Claves de la sandbox 1 en `TIKTOK_CLIENT_KEY/SECRET` (como siempre); las demás en `TIKTOK_CLIENT_KEY_2`/`TIKTOK_CLIENT_SECRET_2` … `_5` (las pone Mustapha en Railway).
+- Con más de una puesta, «Conectar TikTok» pregunta antes «¿En qué sandbox está esta cuenta?» (`tt_sandbox.html`). Con una sola, todo igual que antes.
+- El permiso de renovar se guarda con «sb2|» delante para renovarlo con las claves de su sandbox (`official.tiktok_keys`, `tiktok_slots`, `_tt_split`, `_tt_join`). Leer vídeos no cambia.
+- También en Railway: SUPPORT_EMAIL puesto (correo de Felipe) para la revisión de las redes.
+- Test nuevo `test_tiktok_several_sandboxes`. Sin probar con TikTok de verdad (faltan las claves de la 2.ª sandbox).
+
 ### 20 dic 2026, 16:32 · Claude Code
 Anuncios (panel nuevo, ya el de todos):
 - «Mejor campaña» ya no se ve vacía: añade lo gastado y debajo «Coste por reserva de cada campaña», con una barra por campaña (la mejor resaltada; las que no tienen reservas, al final).

@@ -9112,11 +9112,21 @@ def api_connect(platform):
         abort(404)
     # Aunque aún no estén las claves, se manda a la página real de la red (lo pidió Mustapha): sin claves, la red
     # enseña su propio error. Al volver, el aviso de «muy pronto» lo da api_callback.
-    state = secrets.token_urlsafe(16)
     nxt = request.args.get("next", "")
+    slot = 1
+    if platform == "tiktok":
+        # 20 dic: varias sandbox de TikTok mientras dura la revisión; con más de una, se pregunta en cuál está la cuenta
+        slots = official.tiktok_slots()
+        slot = request.args.get("sb", type=int) or 0
+        if len(slots) > 1 and slot not in slots:
+            args = {k: v for k, v in request.args.items() if k in ("next", "cid")}
+            return render_template("tt_sandbox.html", slots=slots, args=args,
+                                   back=(safe_next(nxt) if nxt else url_for("account", _anchor="redes")))
+        slot = slot if slot in slots else 1
+    state = secrets.token_urlsafe(16)
     session["api_state"] = {"s": state, "p": platform, "next": safe_next(nxt) if nxt else "",   # sin «next»: vuelve a Ajustes
-                            "cid": request.args.get("cid", type=int)}       # desde «Añadir cuenta» de una campaña
-    return redirect(official.auth_url(platform, state, api_redirect(platform)))
+                            "cid": request.args.get("cid", type=int), "sb": slot}   # cid: desde «Añadir cuenta» de una campaña
+    return redirect(official.auth_url(platform, state, api_redirect(platform), slot=slot))
 
 
 @app.route("/conectar/<platform>/vuelta")
@@ -9135,7 +9145,8 @@ def api_callback(platform):
         flash("No se ha conectado la cuenta: no se dio permiso.", "info")
         return redirect(back)
     try:
-        tk = official.exchange_code(platform, request.args["code"], api_redirect(platform))
+        sb = {"slot": st["sb"]} if (st.get("sb") or 1) > 1 else {}
+        tk = official.exchange_code(platform, request.args["code"], api_redirect(platform), **sb)
         granted = set((tk.get("scope") or "").replace(",", " ").split())
         if platform == "youtube" and tk.get("scope") and not set(official.SCOPES["youtube"]) <= granted:
             # Google deja desmarcar cada permiso: sin el de YouTube no podemos ver el canal

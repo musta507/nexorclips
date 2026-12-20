@@ -6307,3 +6307,40 @@ def test_valor_cliente_mensual_y_mejor_campana(monkeypatch):
     c.post("/admin/ajustes/datos", data={"_csrf": tok, "act": "valor", "month": "200", "months": "3"})
     with A.app.app_context():
         assert A.ads_client_value() == 600 and A.ads_client_plan() == (200, 3)
+
+
+def test_tiktok_several_sandboxes(monkeypatch):
+    """20 dic: con varias sandbox de TikTok se elige la de la cuenta, y el permiso se renueva con sus claves."""
+    cid = make_campaign()
+    a = client_for("a@test.com", verify=False)
+    with A.app.app_context():
+        A.set_setting("api_mode", "on"); A.db.session.commit()
+    monkeypatch.setattr(A.official, "TIKTOK_CLIENT_KEY", "k1"); monkeypatch.setattr(A.official, "TIKTOK_CLIENT_SECRET", "s1")
+    monkeypatch.setenv("TIKTOK_CLIENT_KEY_2", "k2"); monkeypatch.setenv("TIKTOK_CLIENT_SECRET_2", "s2")
+    assert A.official.tiktok_slots() == [1, 2]
+    page = a.get(f"/conectar/tiktok?cid={cid}").get_data(as_text=True)
+    assert "Sandbox 1" in page and "Sandbox 2" in page and "sb=2" in page
+    r = a.get(f"/conectar/tiktok?cid={cid}&sb=2")
+    assert r.status_code == 302 and "client_key=k2" in r.headers["Location"]
+    with a.session_transaction() as s:
+        state = s["api_state"]["s"]
+    seen = {}
+
+    def fake_post(url, data=None, **kw):
+        seen.update(data)
+        class R:
+            status_code = 200
+            def json(self):
+                return {"access_token": "AT", "refresh_token": "rft.nuevo", "expires_in": 86400, "open_id": "oid"}
+        return R()
+    monkeypatch.setattr(A.official.requests, "post", fake_post)
+    tk = A.official.exchange_code("tiktok", "c", "https://x/vuelta", slot=2)
+    assert seen["client_key"] == "k2" and tk["refresh"] == "sb2|rft.nuevo"
+    r2 = A.official.refresh_token("tiktok", tk["refresh"])
+    assert seen["client_key"] == "k2" and seen["refresh_token"] == "rft.nuevo" and r2["refresh"] == "sb2|rft.nuevo"
+    A.official.refresh_token("tiktok", "rft.viejo")          # los de antes (sin «sb») siguen con la sandbox 1
+    assert seen["client_key"] == "k1" and seen["refresh_token"] == "rft.viejo"
+    # con una sola sandbox no se pregunta nada
+    monkeypatch.delenv("TIKTOK_CLIENT_KEY_2")
+    r = a.get(f"/conectar/tiktok?cid={cid}")
+    assert r.status_code == 302 and "client_key=k1" in r.headers["Location"]
