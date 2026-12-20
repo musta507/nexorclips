@@ -13,8 +13,6 @@
     <nav class="seg" id="pn-ag-per" data-pill-nav data-turbo-permanent aria-label="Periodo">
       {% for k, label in periods.items() %}<a class="{{ 'on' if period == k }}" href="{{ url_for('admin_home', p=None if k == '30' else k) }}">{{ label }}</a>{% endfor %}
     </nav>
-    {% if STAGING %}<form method="post" action="{{ url_for('admin_agency_demo') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn soft">Recargar datos de ejemplo</button></form>{% endif %}
-    <a class="btn accent" href="{{ url_for('admin_dists') }}">Nuevo cliente</a>
   </div>
 </div>
 

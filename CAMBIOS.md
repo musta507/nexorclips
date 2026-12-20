@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 05:45 · Claude Code
+- Panel de prueba: los selectores (periodo, pestañas de red, filtros) pasan a **subrayado azul sin caja** (Mustapha eligió la opción 1 de 6 maquetas; se oculta la píldora animada `.has-pill .pill`). En el Resumen se quitan «Recargar datos de ejemplo» y «Nuevo cliente»: solo queda el periodo, a la derecha. Los clientes se siguen creando desde «Clientes».
+
 ### 20 dic 2026, 05:15 · Claude Code
 - Panel de prueba (Mustapha, con capturas): el cambio de las cifras ya no va en un círculo de color, solo el texto en verde o rojo; las gráficas de vistas por día del Resumen y de la ficha del plan pasan a **línea con relleno suave** (macro `admin/_pn_charts.html`, aviso al pasar el ratón como antes). Anuncios y Tráfico siguen en barras, para variar de tipo.
 - Ficha del plan: audiencia como su referencia (anillo de sexo con leyenda, barras de edad y de países) y debajo **«Por red»**: cada red con sus vistas, % del total, reparto hombres/mujeres, edad y país principales, vídeos y cuentas (`aud_by` en `admin_dist`, solo con `panel_nuevo()`).

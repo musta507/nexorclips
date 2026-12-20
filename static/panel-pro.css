@@ -52,12 +52,13 @@
   & .btn.soft{background:#fff;color:var(--ink);box-shadow:var(--pn-ring)}
   & .btn.soft:hover{background:#fafaf9}
 
-  /* Selectores (7 días / 30 días…, pestañas de red): activo = píldora blanca sobre gris */
-  & :is(.seg,.sortbar,.an-tg){background:#ececeb;border:0;box-shadow:inset 0 0 0 1px rgba(15,23,42,.04);border-radius:12px;padding:4px}
-  & :is(.seg a,.seg button,.sortbar button,.an-tg button){border-radius:8px;font-weight:500}
-  & :is(.seg a.on,.seg .on,.sortbar button.on,.an-tg button.on):not(.has-pill > *){background:#fff;color:var(--ink);font-weight:500;box-shadow:var(--pn-pill)}
-  & .has-pill .pill{background:#fff;border-radius:8px;box-shadow:var(--pn-pill)}
-  & .has-pill .pill > *{color:var(--ink)}
+  /* Selectores (7 días / 30 días…, pestañas, filtros) · 20 dic, Mustapha eligió la opción 1: subrayado azul, sin caja */
+  & :is(.seg,.sortbar,.an-tg){display:inline-flex;gap:22px;background:none;border:0;border-bottom:1px solid #e4e4e3;box-shadow:none;border-radius:0;padding:0}
+  & :is(.seg a,.seg button,.sortbar button,.an-tg button){background:none;box-shadow:none;border-radius:0;padding:6px 0 10px;margin-bottom:-1px;
+    border-bottom:2px solid transparent;color:#6a6f78;font-weight:500;transition:color .15s,border-color .15s}
+  & :is(.seg a,.seg button,.sortbar button,.an-tg button):hover{color:var(--ink)}
+  & :is(.seg a.on,.seg .on,.sortbar button.on,.an-tg button.on){background:none;box-shadow:none;color:var(--pn-blue);border-bottom-color:var(--pn-blue)}
+  & .has-pill .pill{display:none}
 
   /* Tablas */
   & table th{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#9ba0a8}
