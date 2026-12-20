@@ -15,6 +15,15 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 12:40 · Claude Code
+- Panel de prueba (Mustapha: «cambia todo lo que falta»):
+  - Botones con la letra de la web: Inter 500 sin espaciado extra (antes 600).
+  - Desplegables cortos (hasta 6 opciones de texto corto) pasan a botones en fila como los del Horario (`.pn-selchips`, el `<select>` sigue oculto y se envía igual). Los largos (clientes, ajustes técnicos) quedan como menú, con el estilo del menú de clientes.
+  - La raya que se desliza también va en `.an-tg` y `.sortbar`.
+  - «Visitas» también en Ajustes (textos, salud y avisos, con `_visitas()` solo para lo que se enseña). Quedan con «vistas» los textos para copiar en las solicitudes de las APIs (`_api_guide.html`).
+- Toda la web (con su sí): la descripción al compartir un enlace dice «visitas» (`_head.html`).
+- Nota: toda la web ya usa una sola fuente, Inter; lo que cambia de un sitio a otro es el grosor.
+
 ### 20 dic 2026, 12:00 · Claude Code
 - Informe del cliente (`/informe/<token>`, web real, con el sí expreso de Mustapha): «vistas» pasa a «visitas» en todo el texto visible, también en la gráfica (`data-visitas` en `_analytics.html`, `nombreMetrica()` en app.js) y en la audiencia. Las demás páginas que usan `_analytics.html` / `_audience.html` no cambian. Queda con «vistas» la descripción general de la web en `<head>` (la que se ve al compartir un enlace), que es para clippers.
 

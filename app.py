@@ -9589,6 +9589,20 @@ def _hours24():
     return hours, tot, peak
 
 
+def _visitas(x):
+    """Panel de prueba (20 dic, Mustapha: «en vez de vistas, visitas siempre»): cambia la palabra en los textos que se
+    enseñan, sin tocar los datos (los nombres internos con «vistas» siguen igual dentro de health_data)."""
+    if isinstance(x, str):
+        return re.sub(r"\b([Vv])istas\b", lambda m: m.group(1) + "isitas", x)
+    if isinstance(x, dict):
+        return {k: _visitas(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_visitas(v) for v in x]
+    if isinstance(x, tuple):
+        return type(x)(*[_visitas(v) for v in x]) if hasattr(x, "_fields") else tuple(_visitas(v) for v in x)
+    return x
+
+
 def health_data():
     now = datetime.utcnow()
     day_ago, week_ago = now - timedelta(hours=24), now - timedelta(days=7)
@@ -9836,7 +9850,7 @@ def health_data():
          "text": (f"{tot['avg_ms']} ms de media" if tot["avg_ms"] is not None else "Sin visitas aún") + f" · {err_24} fallos en 24 h"},
         {"name": "Base de datos", "state": "ok" if D["db"]["ping"] < 200 else "warn", "big": D["db"]["size_txt"],
          "text": f"Responde en {D['db']['ping']:.0f} ms · {D['db']['n_tables']} tablas"},
-        {"name": "Lectura de vistas", "state": rs, "big": _when(D["read"]["job_at"]) if D["read"]["job_at"] else "Sin leer",
+        {"name": "Lectura de visitas" if panel_nuevo() else "Lectura de vistas", "state": rs, "big": _when(D["read"]["job_at"]) if D["read"]["job_at"] else "Sin leer",
          "text": rmsg},
         {"name": "Pagos", "state": ms, "big": "Bien" if ms == "ok" else "Revisar", "text": mmsg},
         {"name": "Servicios", "state": "bad" if any(x["state"] == "bad" for x in must) else "ok" if n_ok == len(D["services"]) else "warn",
@@ -9885,7 +9899,7 @@ def admin_settings(app_test=None):
                     support_email=SUPPORT_EMAIL, verify=site_verify())
     return render_template("admin/settings.html", whop=whop, last_refresh=get_setting("last_refresh", "Nunca"), allow_wipe=ALLOW_WIPE,
                            api_info=api_info, bunny_info=bunny_info(), search=search_info(), bunny_report=bunny_report(),
-                           alerts=tech_alerts(), creators_on=creators_on(), tech_set=bool(TECH_EMAILS),
+                           alerts=_visitas(tech_alerts()) if panel_nuevo() else tech_alerts(), creators_on=creators_on(), tech_set=bool(TECH_EMAILS),
                            has_token=bool(viewcounter.APIFY_TOKEN), has_app_key=bool(WHOP_APP_API_KEY), app_test=app_test,
                            demo_n=User.query.filter(User.email.like(f"%{DEMO_DOMAIN}")).count(),
                            my_demo_n=Submission.query.filter_by(user_id=current_user.id, my_demo=True).count(),
@@ -9895,7 +9909,7 @@ def admin_settings(app_test=None):
                            demo_skip=my_demo_skip(), my_demo_on=get_setting("my_demo_all") == "1",
                            notes=TechNote.query.order_by(TechNote.done, TechNote.created_at.desc()).limit(300).all(),
                            camp_tech=tech_campaign_rows(), backfills=DIST_BACKFILL,
-                           H=health_data())
+                           H=_visitas(health_data()) if panel_nuevo() else health_data())
 
 
 @app.route("/admin/notas", methods=["POST"])

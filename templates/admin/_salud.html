@@ -79,7 +79,7 @@
     </section>
     <section class="card sl-card">
       {% set R = H.read %}
-      <h3>Lectura de vistas<span class="sl-sub">cada día a las {{ R.at }}</span></h3>
+      <h3>Lectura de {{ "visitas" if panel_nuevo() else "vistas" }}<span class="sl-sub">cada día a las {{ R.at }}</span></h3>
       <div class="sl-kpis sl-k3">
         <div class="sl-kpi"><span>Hoy</span><b>{{ "Hecha" if R.done else ("Intento " ~ R.tries ~ " de 3" if R.tries else "Pendiente") }}</b></div>
         <div class="sl-kpi"><span>Con yt-dlp (gratis) hoy</span><b class="tnum">{{ R.ytdlp_ok }}</b><small>{{ R.ytdlp_fail }} fallaron</small></div>

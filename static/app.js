@@ -3005,7 +3005,7 @@ document.addEventListener("click", function (e) {
   }
   function preparar() {
     if (!document.body.classList.contains("pn-pro")) return;
-    document.querySelectorAll("main .seg").forEach(function (nav) {
+    document.querySelectorAll("main :is(.seg,.an-tg,.sortbar)").forEach(function (nav) {
       var ink = nav.querySelector(":scope > .pn-ink");
       if (!ink) { ink = document.createElement("span"); ink.className = "pn-ink"; ink.setAttribute("aria-hidden", "true"); nav.appendChild(ink); nav.classList.add("pn-has-ink"); }
       mover(nav, ":scope > a.on, :scope > button.on, :scope > .rg > a.on", ink, false);
@@ -3022,9 +3022,9 @@ document.addEventListener("click", function (e) {
   }
   // al pulsar una pestaña que cambia de página, la raya ya se desliza mientras carga la siguiente
   document.addEventListener("click", function (e) {
-    var a = e.target.closest("main .seg.pn-has-ink > a, main .seg.pn-has-ink > .rg > a");
+    var a = e.target.closest("main .pn-has-ink > a, main .pn-has-ink > .rg > a");
     if (!a || a.hasAttribute("data-pn-range-open")) return;
-    var nav = a.closest(".seg"), ink = nav.querySelector(":scope > .pn-ink");
+    var nav = a.closest(".pn-has-ink"), ink = nav.querySelector(":scope > .pn-ink");
     if (!calma) { ink.style.width = a.offsetWidth + "px"; ink.style.transform = "translateX(" + izq(nav, a) + "px)"; }
     nav.querySelectorAll(":scope > a, :scope > .rg > a").forEach(function (x) { x.classList.toggle("pn-go", x === a); });
   }, true);
@@ -3057,4 +3057,33 @@ document.addEventListener("click", function (e) {
   document.addEventListener("turbo:load", preparar);
   document.addEventListener("DOMContentLoaded", preparar);
   window.addEventListener("resize", preparar);
+})();
+
+// Panel de prueba (20 dic, Mustapha: «sin desplegables»): los desplegables cortos (hasta 6 opciones de texto corto)
+// pasan a botones en fila; el <select> sigue en el formulario, oculto, y se envía igual. Los largos quedan como menú.
+(function () {
+  function chips() {
+    if (!document.body.classList.contains("pn-pro")) return;
+    document.querySelectorAll("main select:not([multiple]):not([data-pn-chips]), dialog.pn-dlg select:not([multiple]):not([data-pn-chips])").forEach(function (sel) {
+      var ops = Array.prototype.filter.call(sel.options, function (o) { return !o.hidden && o.value !== "" || o.selected; });
+      if (ops.length < 2 || ops.length > 6 || ops.some(function (o) { return o.text.trim().length > 22; })) return;
+      sel.setAttribute("data-pn-chips", "1");
+      var host = sel.closest(".dd") || sel, box = document.createElement("div");
+      box.className = "pn-chips pn-selchips"; box.setAttribute("role", "radiogroup");
+      var lab = sel.labels && sel.labels[0]; if (lab) box.setAttribute("aria-label", lab.textContent.trim());
+      ops.forEach(function (o) {
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "pn-chip"; b.setAttribute("role", "radio"); b.textContent = o.text.trim(); b.dataset.v = o.value;
+        if (o.disabled) b.disabled = true;
+        b.addEventListener("click", function () { sel.value = o.value; sel.dispatchEvent(new Event("change", { bubbles: true })); pintar(); });
+        box.appendChild(b);
+      });
+      function pintar() { box.querySelectorAll(".pn-chip").forEach(function (b) { var on = b.dataset.v === sel.value; b.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false"); }); }
+      sel.addEventListener("change", pintar);
+      host.classList.add("pn-sel-hide"); host.insertAdjacentElement("afterend", box);
+      pintar();
+    });
+  }
+  document.addEventListener("turbo:load", function () { setTimeout(chips, 0); });
+  document.addEventListener("DOMContentLoaded", function () { setTimeout(chips, 0); });
 })();

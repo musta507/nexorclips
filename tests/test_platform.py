@@ -6131,3 +6131,9 @@ def test_meta_ads_sync_reads_daily_insights(monkeypatch):
         assert ad.name == "Leads ES" and day.spend == 12.4 and day.clicks == 60 and day.source == "meta"
         assert "act_123/insights" in seen["url"] and seen["p"]["access_token"] == "TOK"
         assert "TOK" not in str(A.meta_ads_state())
+
+
+def test_visitas_helper_changes_only_the_word():
+    # 20 dic, Mustapha: en el panel de prueba se dice «visitas», nunca «vistas»
+    d = {"name": "Apify (vistas)", "rows": [("Vistas yt-dlp", 3)], "n": 5, "s": "vista previa"}
+    assert A._visitas(d) == {"name": "Apify (visitas)", "rows": [("Visitas yt-dlp", 3)], "n": 5, "s": "vista previa"}

@@ -8,7 +8,7 @@
 <nav class="seg" data-tabs data-hash-tabs aria-label="Secciones del panel técnico">
   <a href="#salud" data-tab="salud" class="on">Salud</a>
   <a href="#estado" data-tab="estado">Estado{% if alerts %} <b class="tnum">{{ alerts|length }}</b>{% endif %}</a>
-  <a href="#lectura" data-tab="lectura">Vistas y clips</a>
+  <a href="#lectura" data-tab="lectura">{{ "Visitas" if panel_nuevo() else "Vistas" }} y clips</a>
   {% if not panel_nuevo() %}<a href="#videos" data-tab="videos">Vídeos</a>{% endif %}
   <a href="#apis" data-tab="apis">APIs oficiales</a>
   {% if not panel_nuevo() %}<a href="#pagos" data-tab="pagos">Pagos</a>{% endif %}
@@ -40,13 +40,13 @@
 <div class="tp" id="lectura" hidden>
 <div class="card tight toolbar">
   <div>
-    <h3>Contador de vistas (Apify)</h3>
+    <h3>Contador de {{ "visitas" if panel_nuevo() else "vistas" }} (Apify)</h3>
     <p class="small muted">Última actualización: {{ last_refresh }}</p>
-    <p class="small muted">Los clips nuevos y las vistas se leen solos {% if REFRESH_AT %}una vez al día a las {{ REFRESH_AT }} (hora de España){% elif REFRESH_HOURS %}cada {{ '%g'|format(REFRESH_HOURS) }} horas{% else %}solo cuando pulsas «Actualizar vistas ahora»{% endif %}{% if REFRESH_DAYS %}, durante los primeros {{ REFRESH_DAYS }} días de cada clip{% else %} hasta que termina cada campaña{% endif %}.</p>
+    <p class="small muted">Los clips nuevos y las {{ "visitas" if panel_nuevo() else "vistas" }} se leen solos {% if REFRESH_AT %}una vez al día a las {{ REFRESH_AT }} (hora de España){% elif REFRESH_HOURS %}cada {{ '%g'|format(REFRESH_HOURS) }} horas{% else %}solo cuando pulsas «Actualizar {{ "visitas" if panel_nuevo() else "vistas" }} ahora»{% endif %}{% if REFRESH_DAYS %}, durante los primeros {{ REFRESH_DAYS }} días de cada clip{% else %} hasta que termina cada campaña{% endif %}.</p>
     {% if not has_token %}<p class="small" style="color:var(--red)">Falta APIFY_TOKEN en las variables de Railway.</p>{% endif %}
   </div>
   <div class="inline" style="flex-wrap:wrap">
-    <form method="post" action="{{ url_for('admin_refresh') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn soft">↻ Actualizar vistas ahora</button></form>
+    <form method="post" action="{{ url_for('admin_refresh') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn soft">↻ Actualizar {{ "visitas" if panel_nuevo() else "vistas" }} ahora</button></form>
     <a class="btn soft" href="{{ url_for('admin_probe') }}">Probar Apify con un enlace</a>
     <a class="btn soft" href="{{ url_for('admin_probe_covers') }}">Probar portadas y fotos</a>
   </div>
@@ -60,7 +60,7 @@
 
 <div class="card tight form-stack">
   <h3>Búsqueda de clips (yt-dlp + Apify)</h3>
-  <p class="small muted">yt-dlp (gratis) busca los vídeos nuevos de las cuentas de TikTok y YouTube; Apify solo lee las cifras (vistas, likes…). Instagram se busca con Apify. Si yt-dlp falla con una cuenta, ese día la busca Apify.{% if not search.installed %} <b style="color:var(--red-ink)">yt-dlp no está instalado en el servidor.</b>{% endif %}</p>
+  <p class="small muted">yt-dlp (gratis) busca los vídeos nuevos de las cuentas de TikTok y YouTube; Apify solo lee las cifras ({{ "visitas" if panel_nuevo() else "vistas" }}, likes…). Instagram se busca con Apify. Si yt-dlp falla con una cuenta, ese día la busca Apify.{% if not search.installed %} <b style="color:var(--red-ink)">yt-dlp no está instalado en el servidor.</b>{% endif %}</p>
   <form method="post" action="{{ url_for('admin_search', accion='motor') }}" class="inline" style="flex-wrap:wrap;gap:8px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <select name="engine" aria-label="Motor de búsqueda">{% for k, label in search.engines.items() %}<option value="{{ k }}"{% if search.engine == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     <button class="btn sm soft">Guardar</button></form>
@@ -69,7 +69,7 @@
 
   <form method="post" action="{{ url_for('admin_search', accion='ahorro') }}" class="form-stack" style="gap:8px;border:1px solid var(--line);border-radius:12px;padding:12px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <b class="small">Gasto de Apify</b>
-    <label class="check small" style="align-items:flex-start"><input type="checkbox" name="ytdlp_stats" value="1"{% if search.stats_on %} checked{% endif %}> <span>Usar las vistas que ya trae yt-dlp al mirar el perfil (gratis) y pedir a Apify solo las que falten. <span class="muted">Con miles de clips, leerlos todos con Apify cuesta cientos de dólares al mes.</span></span></label>
+    <label class="check small" style="align-items:flex-start"><input type="checkbox" name="ytdlp_stats" value="1"{% if search.stats_on %} checked{% endif %}> <span>Usar las {{ "visitas" if panel_nuevo() else "vistas" }} que ya trae yt-dlp al mirar el perfil (gratis) y pedir a Apify solo las que falten. <span class="muted">Con miles de clips, leerlos todos con Apify cuesta cientos de dólares al mes.</span></span></label>
     <label class="small" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">Tope diario de Apify <input name="apify_daily_max" value="{{ search.daily_max }}" inputmode="numeric" style="width:100px" aria-label="Tope diario de resultados de Apify"> resultados <span class="muted">(≈ {{ "%.2f"|format(search.daily_max * 0.004) }} $/día · 0 = sin tope) · hoy van <b>{{ search.used_today }}</b></span></label>
     {% if search.scan.at %}<span class="small muted">Última búsqueda: {{ search.scan.scanned }} cuentas miradas · {{ search.scan.dormant }} paradas (se miran 1 día a la semana) · {{ search.scan.ytdlp_failed }} fallos de yt-dlp · {{ search.scan.added }} clips nuevos{% if search.deferred.n %} · <b style="color:var(--red-ink)">{{ search.deferred.n }} clips sin leer por el tope</b>{% endif %}</span>{% endif %}
     <div><button class="btn sm soft">Guardar</button></div>
@@ -98,11 +98,11 @@
       </tr>
       {% if r.error %}<tr><td colspan="7" class="small" style="color:var(--red-ink)">{{ r.error }}</td></tr>
       {% elif r.rows %}<tr><td colspan="7"><details class="small"><summary>Ver vídeos{% if r.compared %} · {{ r.close }} de {{ r.compared }} cuadran con lo guardado{% endif %}</summary>
-        <table class="ytt"><thead><tr><th>Vídeo</th><th class="r">Vistas yt-dlp</th><th class="r">Me gusta</th><th class="r">Coment.</th><th class="r">Guardadas en la web</th></tr></thead><tbody>
+        <table class="ytt"><thead><tr><th>Vídeo</th><th class="r">{{ "Visitas" if panel_nuevo() else "Vistas" }} yt-dlp</th><th class="r">Me gusta</th><th class="r">Coment.</th><th class="r">Guardadas en la web</th></tr></thead><tbody>
         {% for u, d, yv, lk, cm, sv, ago in r.rows %}<tr><td><a class="link" href="{{ u }}" target="_blank" rel="noopener">{{ d }}</a></td><td class="r tnum">{{ yv|num if yv is not none else "—" }}</td><td class="r tnum">{{ lk|num if lk is not none else "—" }}</td><td class="r tnum">{{ cm|num if cm is not none else "—" }}</td><td class="r tnum">{% if sv is not none %}{{ sv|num }} <span class="muted">{{ ago }}</span>{% else %}<span class="muted">no está</span>{% endif %}</td></tr>{% endfor %}
         </tbody></table></details></td></tr>{% endif %}
       {% endfor %}</tbody></table>
-    <span class="small muted">Probado {{ ta.at|replace("T", " ") }} UTC. «Vídeo a vídeo»: vistas de los dos primeros vídeos leídos uno a uno (✗ = no las dio). Instagram y Facebook se leen con Apify; aquí solo se prueba si yt-dlp podría.</span>
+    <span class="small muted">Probado {{ ta.at|replace("T", " ") }} UTC. «Vídeo a vídeo»: {{ "visitas" if panel_nuevo() else "vistas" }} de los dos primeros vídeos leídos uno a uno (✗ = no las dio). Instagram y Facebook se leen con Apify; aquí solo se prueba si yt-dlp podría.</span>
     {% endif %}
   </div>
   <details class="small"><summary>Prueba antigua (una sola cuenta)</summary>
@@ -117,7 +117,7 @@
       {% if t.with_views == 0 and t.rows %}<span style="color:var(--red-ink)">yt-dlp no trae las visitas de esta cuenta: esas lecturas las hará Apify.</span>
       {% elif t.compared %}<span{% if t.close < t.compared %} style="color:var(--red-ink)"{% endif %}>Comparado con lo que la web ya tenía guardado: {{ t.close }} de {{ t.compared }} cuadran (igual, algo más o menos de un 10 % de diferencia).</span>
       {% else %}<span class="muted">Ninguno de estos vídeos está aún en la web, así que no hay con qué comparar. Prueba con una cuenta de un clipper que ya tenga clips leídos.</span>{% endif %}
-      <table class="ytt"><thead><tr><th>Vídeo</th><th class="r">Vistas yt-dlp</th><th class="r">Me gusta</th><th class="r">Coment.</th><th class="r">Guardadas en la web</th></tr></thead><tbody>
+      <table class="ytt"><thead><tr><th>Vídeo</th><th class="r">{{ "Visitas" if panel_nuevo() else "Vistas" }} yt-dlp</th><th class="r">Me gusta</th><th class="r">Coment.</th><th class="r">Guardadas en la web</th></tr></thead><tbody>
       {% for u, d, yv, lk, cm, sv, ago in t.rows %}<tr>
         <td><a class="link" href="{{ u }}" target="_blank" rel="noopener">{{ d }}</a></td>
         <td class="r tnum">{{ yv|num if yv is not none else "—" }}</td>
@@ -140,7 +140,7 @@
   <details{% if search.apify.rows %} open{% endif %}><summary class="small link">Qué ha gastado Apify (últimas llamadas)</summary>
     <div class="small" style="display:grid;gap:3px;margin-top:8px">
       {% if search.apify.by %}<span><b>Últimos 7 días:</b> {% for k, v in search.apify.by.items() %}{{ k }}: {{ v.calls }} llamadas · {{ v.items }} resultados{{ " · " if not loop.last }}{% endfor %}</span>{% endif %}
-      <span class="muted">Apify cobra sobre todo por resultado devuelto. «perfiles» = buscar clips en cuentas · «vistas» = leer cifras · «descarga» = vídeo para Bunny (lo más caro) · «bio» = verificar cuenta.</span>
+      <span class="muted">Apify cobra sobre todo por resultado devuelto. «perfiles» = buscar clips en cuentas · «{{ "visitas" if panel_nuevo() else "vistas" }}» = leer cifras · «descarga» = vídeo para Bunny (lo más caro) · «bio» = verificar cuenta.</span>
       {% for at, kind, pl, n_in, n_out, code in search.apify.rows %}<span><time data-local data-local-full datetime="{{ at }}Z">{{ at }}</time> · <b>{{ kind }}</b> {{ pl }} · {{ n_in }} pedidos → {{ n_out }} resultados{% if code >= 400 %} · <b style="color:var(--red-ink)">error {{ code }}</b>{% if code == 401 %} (clave de Apify no válida){% elif code == 402 %} (sin saldo en Apify){% elif code == 403 %} (Apify no deja: límite o permiso){% endif %}{% endif %}</span>
       {% else %}<span class="muted">Aún no hay llamadas apuntadas (se apuntan desde ahora).</span>{% endfor %}
       {% if search.apify.rows %}<form method="post" action="{{ url_for('admin_search', accion='borrar_registro') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm soft">Vaciar registro</button></form>{% endif %}
@@ -155,7 +155,7 @@
 <div class="tp" id="videos" hidden>
 <div class="card tight form-stack">
   <h3>Copias de vídeo para revisar (Bunny)</h3>
-  <p class="small muted">Cuando un clip llega al mínimo de vistas y pasa a Revisar, se guarda una copia en Bunny para verlo sin la interfaz de TikTok/Instagram (y aunque lo borren). Los clips en «Contando» no se copian.</p>
+  <p class="small muted">Cuando un clip llega al mínimo de {{ "visitas" if panel_nuevo() else "vistas" }} y pasa a Revisar, se guarda una copia en Bunny para verlo sin la interfaz de TikTok/Instagram (y aunque lo borren). Los clips en «Contando» no se copian.</p>
   {% if bunny_info.ready %}<span class="small"><span class="status aprobado">Variables puestas</span> Librería <code>{{ bunny_info.lib }}</code>{% if bunny_info.cdn %} · CDN <code>{{ bunny_info.cdn }}</code>{% else %} · <b>falta BUNNY_CDN_HOST</b> (solo para portadas){% endif %}</span>
   {% else %}<span class="small"><span class="status pausada">Sin configurar</span> Faltan <code>BUNNY_LIBRARY_ID</code> y/o <code>BUNNY_API_KEY</code> en Railway.</span>{% endif %}
   <span class="small">Clips en revisión: <b>{{ bunny_info.listo }}</b> con copia lista · <b>{{ bunny_info.subiendo }}</b> procesándose · <b>{{ bunny_info.waiting }}</b> esperando copia{% if bunny_info.error %} · <b style="color:var(--red-ink)">{{ bunny_info.error }} con error</b>{% endif %}</span>
@@ -177,7 +177,7 @@
 <div class="tp" id="apis" hidden>
 <div class="card tight form-stack api-card">
   <h3>APIs oficiales (TikTok, Instagram, YouTube)</h3>
-  <p class="small muted">Cuando un clipper conecta su cuenta, sus vídeos y vistas se leen de la red (gratis) y se guarda su audiencia (país, edad, sexo). Las cuentas sin conectar se siguen leyendo con Apify.</p>
+  <p class="small muted">Cuando un clipper conecta su cuenta, sus vídeos y {{ "visitas" if panel_nuevo() else "vistas" }} se leen de la red (gratis) y se guarda su audiencia (país, edad, sexo). Las cuentas sin conectar se siguen leyendo con Apify.</p>
   <form method="post" action="{{ url_for('admin_api_mode') }}" class="inline" style="flex-wrap:wrap;gap:8px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <select name="mode" aria-label="Modo de las APIs">{% for k, label in api_info.modes.items() %}<option value="{{ k }}"{% if api_info.mode == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     <button class="btn sm soft">Guardar</button></form>
@@ -291,7 +291,7 @@
 <div class="card tight toolbar">
   <div>
     <h3>Demo como clipper de los administradores</h3>
-    <p class="small muted">{% if my_demo_n %}Todos los administradores tienen la misma demo como clipper ({{ my_demo_n }} clips cada uno, con vistas, ganancias y avisos), también los que entren por primera vez. Al quitarla se borra solo esto: la demo de la plataforma y lo real siguen igual.{% else %}Llena la cuenta de todos los administradores con los mismos datos, como si fueran clippers: campañas, cuentas, clips con vistas, ganancias y avisos. Va aparte de la demo de la plataforma. Se ve con «Ver la web como clipper».{% endif %}</p>
+    <p class="small muted">{% if my_demo_n %}Todos los administradores tienen la misma demo como clipper ({{ my_demo_n }} clips cada uno, con {{ "visitas" if panel_nuevo() else "vistas" }}, ganancias y avisos), también los que entren por primera vez. Al quitarla se borra solo esto: la demo de la plataforma y lo real siguen igual.{% else %}Llena la cuenta de todos los administradores con los mismos datos, como si fueran clippers: campañas, cuentas, clips con {{ "visitas" if panel_nuevo() else "vistas" }}, ganancias y avisos. Va aparte de la demo de la plataforma. Se ve con «Ver la web como clipper».{% endif %}</p>
   </div>
   <form method="post" action="{{ url_for('admin_my_demo') }}"{% if my_demo_n %} data-confirm="¿Quitar la demo como clipper a todos los administradores?"{% endif %}>
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="{{ 'quitar' if my_demo_n else 'cargar' }}">

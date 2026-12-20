@@ -564,3 +564,25 @@
   & .v2-plot.pn-hov .pn-cross,& .v2-plot.pn-hov .pn-cdot{opacity:1}
   @media (prefers-reduced-motion:reduce){ & :is(.pn-ink,.pn-tg-th,.pn-cross,.pn-cdot){transition:none} }
 }
+
+/* 20 dic (14): botones con el peso de letra de la web, desplegables cortos como botones en fila y los largos como el menú de clientes */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .btn,& .btn span{font-family:var(--font);font-weight:500;letter-spacing:normal}
+  & .pn-sel-hide{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden;clip:rect(0 0 0 0);opacity:0;pointer-events:none}
+  & .pn-selchips{display:flex;flex-wrap:wrap;gap:6px}
+  & .pn-chip{height:32px;padding:0 12px;border-radius:9px;border:0;background:#fff;box-shadow:inset 0 0 0 1px #e3e4e8;color:#4a4f5a;font:500 13px/1 var(--font);cursor:pointer;
+    transition:background-color .15s,box-shadow .15s,color .15s}
+  & .pn-chip:hover{box-shadow:inset 0 0 0 1px #c9ccd3;color:var(--ink)}
+  & .pn-chip.on{background:#f0f4ff;color:#2f5be0;box-shadow:inset 0 0 0 1.5px #3566f0}
+  & .pn-chip:focus-visible{outline:2px solid #3566f0;outline-offset:2px}
+  & .pn-chip:disabled{opacity:.45;cursor:default}
+  & .dd-btn{height:40px;padding:0 12px;border-radius:12px;background:#fff;border:1px solid #e6e7ea;box-shadow:0 1px 2px rgba(15,23,42,.04);font:500 14px/1 var(--font)}
+  & .dd-btn:hover{background:#fff;border-color:#d4d6db}
+  & .dd-btn:focus-visible,& .dd.open .dd-btn{background:#fff;border-color:var(--pn-blue);box-shadow:0 0 0 3px rgba(53,102,240,.12)}
+  & .dd-btn::after{width:7px;height:7px;border-width:0 1.6px 1.6px 0;border-color:#8a8f99}
+  & .dd-list{padding:6px;background:#fff;border:1px solid #ececea;border-radius:14px;box-shadow:0 12px 32px rgba(15,23,42,.12)}
+  & .dd-list li{padding:8px 10px;border-radius:9px;color:var(--ink)}
+  & .dd-list li.hi,& .dd-list li:hover{background:#f4f5f7}
+  & .dd-list li.on{background:#f4f7ff;color:var(--pn-blue);font-weight:600}
+  & .dd-list li.on::after{color:var(--pn-blue)}
+}
