@@ -27,7 +27,7 @@
         <defs>{% for i in range(n) %}<linearGradient id="fn2g{{ i }}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{{ COL[i] }}"/><stop offset="1" stop-color="{{ COL[i + 1] if i + 1 < COL|length else COL[i] }}"/></linearGradient>{% endfor %}</defs>
         {% for i in range(n) %}
           {% set y0, y1 = i * H, (i + 1) * H - G %}{% set ym = (y0 + y1) / 2 %}
-          {% set h0 = 78 + 122 * (1 - y0 / TOT) ** 1.35 %}{% set h1 = 78 + 122 * (1 - y1 / TOT) ** 1.35 %}{% set hm = 78 + 122 * (1 - ym / TOT) ** 1.35 %}
+          {% set h0 = 94 + 106 * (1 - y0 / TOT) ** 1.35 %}{% set h1 = 94 + 106 * (1 - y1 / TOT) ** 1.35 %}{% set hm = 94 + 106 * (1 - ym / TOT) ** 1.35 %}
           {% set qm = 2 * hm - (h0 + h1) / 2 %}
           <path fill="url(#fn2g{{ i }})" d="M{{ (200 - h0)|round(1) }},{{ y0 }} L{{ (200 + h0)|round(1) }},{{ y0 }} Q{{ (200 + qm)|round(1) }},{{ ym }} {{ (200 + h1)|round(1) }},{{ y1 }} L{{ (200 - h1)|round(1) }},{{ y1 }} Q{{ (200 - qm)|round(1) }},{{ ym }} {{ (200 - h0)|round(1) }},{{ y0 }} Z"/>
         {% endfor %}

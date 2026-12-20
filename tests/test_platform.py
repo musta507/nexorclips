@@ -6253,7 +6253,7 @@ def test_ajustes_lista_larga(monkeypatch):
     monkeypatch.setattr(A, "STAGING", True)
     c = A.app.test_client(); c.get("/")
     html = c.get("/admin/ajustes").get_data(as_text=True)
-    assert "st-list" in html and "Cuánto vale un cliente" in html and "Web de los enlaces de las cuentas" in html
+    assert "st-list" in html and "Lo que paga cada cliente" in html and "Web de los enlaces de las cuentas" in html
     tok = re.search(r'name="_csrf" value="([^"]+)"', html).group(1)
     c.post("/admin/ajustes/datos", data={"_csrf": tok, "act": "valor", "value": "750"})
     c.post("/admin/ajustes/datos", data={"_csrf": tok, "act": "go_default", "url": "miweb.com/oferta"})
@@ -6292,3 +6292,18 @@ def test_enlaces_por_red_editables(monkeypatch):
             assert A.db.session.get(A.CampaignAccount, accs[1]).go_code not in ("mi-cuenta-tt", "año!")
     r = c.get("/go/mi-cuenta-tt")
     assert r.status_code in (301, 302) and "utm_content=" in r.headers["Location"]
+
+
+def test_valor_cliente_mensual_y_mejor_campana(monkeypatch):
+    """20 dic: el cliente paga al mes; su valor es la cuota por los meses de media. Mejor campaña compara todas."""
+    monkeypatch.setattr(A, "STAGING", True)
+    c = A.app.test_client(); c.get("/")
+    html = c.get("/admin/anuncios").get_data(as_text=True)
+    assert "Lo que paga cada cliente" in html and 'name="months"' in html and 'class="ad-cmp"' in html
+    tok = re.search(r'name="_csrf" value="([^"]+)"', html).group(1)
+    c.post("/admin/anuncios", data={"_csrf": tok, "act": "valor", "month": "150", "months": "4"})
+    with A.app.app_context():
+        assert A.ads_client_value() == 600 and A.ads_client_plan() == (150, 4)
+    c.post("/admin/ajustes/datos", data={"_csrf": tok, "act": "valor", "month": "200", "months": "3"})
+    with A.app.app_context():
+        assert A.ads_client_value() == 600 and A.ads_client_plan() == (200, 3)

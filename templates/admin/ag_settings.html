@@ -43,9 +43,11 @@
   {% else %}<span class="st-pill off">Sin activar</span>{% endif %}
   {% endcall %}
 
-  {% call row("cash", "Cuánto vale un cliente", "Lo que deja de media un cliente nuevo. Con esto Anuncios calcula ingresos y retorno.") %}
+  {% set cm, cmo = client_plan %}
+  {% call row("cash", "Lo que paga cada cliente", "Cuota al mes y cuántos meses se queda de media. Con eso Anuncios calcula ingresos y retorno" ~ ((" (ahora un cliente vale " ~ ("%.0f"|format(client_value)) ~ " €).") if client_value else ".")) %}
   <form method="post" action="{{ url_for('admin_ag_data') }}" class="st-inl">{{ csrf() }}<input type="hidden" name="act" value="valor">
-    <span class="st-num"><input name="value" inputmode="decimal" value="{{ '%.0f'|format(client_value) if client_value else '' }}" placeholder="0" aria-label="Valor de un cliente en euros"><i>€</i></span>
+    <span class="st-num"><input name="month" inputmode="decimal" value="{{ '%.0f'|format(cm) if cm else '' }}" placeholder="150" aria-label="Cuota al mes en euros"><i>€/mes</i></span>
+    <span class="st-num"><input name="months" inputmode="decimal" value="{{ '%g'|format(cmo) if cmo else '' }}" placeholder="4" aria-label="Meses que se queda de media" class="st-mo"><i>meses</i></span>
     <button class="btn soft">Guardar</button></form>
   {% endcall %}
 

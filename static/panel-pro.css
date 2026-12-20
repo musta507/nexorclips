@@ -929,3 +929,32 @@
     & .gl-tab b{font-size:19px}
   }
 }
+/* 20 dic (29): Anuncios. Mejor campaña con la comparación debajo; embudo algo a la derecha; «Lo que paga cada cliente» centrado */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .ad-best{display:flex;flex-direction:column}
+  & .ad-best-n{flex-wrap:wrap;gap:14px 26px}
+  & .ad-cmp{display:flex;flex-direction:column;gap:4px;margin-top:auto;padding-top:18px;border-top:1px solid #f0f0ef}
+  & .ad-cmp-t{font-size:13px;color:var(--muted);margin-bottom:6px}
+  & .ad-cmp-r{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(60px,1fr) 96px;align-items:center;gap:14px;padding:8px 10px;margin:0 -10px;border-radius:10px;color:inherit;text-decoration:none;transition:background-color .15s}
+  & .ad-cmp-r:hover{background:#f7f7f8}
+  & .ad-cmp-n{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  & .ad-cmp-b{display:block;height:8px;border-radius:5px;background:#f0f1f4;overflow:hidden}
+  & .ad-cmp-b i{display:block;height:100%;border-radius:5px;background:#9dbaf8}
+  & .ad-cmp-r.best .ad-cmp-b i{background:#3566f0}
+  & .ad-cmp-r.best .ad-cmp-n{font-weight:600}
+  & .ad-cmp-r b{text-align:right;font-size:14px;font-weight:600}
+  & .ad-cmp-r:not(.best) b{font-weight:500;color:#4a4f5a}
+  & .ad-funcard .fn2{padding-left:20px}
+  & .ad-tools .adm-head,& .ad-tools .adm-actions{justify-content:center}
+  & .ad-tools .adm-head{width:100%}
+  & .st-num input.st-mo{width:64px}
+  @media (max-width:760px){
+    & .ad-funcard .fn2{padding-left:0}
+    & .ad-cmp-r{grid-template-columns:minmax(0,1fr) 84px;gap:4px 10px}
+    & .ad-cmp-b{grid-column:1 / -1;grid-row:2}
+  }
+}
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .ad-tools{display:flex;justify-content:center}
+  & .ad-tools .adm-head{width:auto;margin:0}
+}

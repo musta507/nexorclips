@@ -15,6 +15,14 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 16:32 · Claude Code
+Anuncios (panel nuevo, ya el de todos):
+- «Mejor campaña» ya no se ve vacía: añade lo gastado y debajo «Coste por reserva de cada campaña», con una barra por campaña (la mejor resaltada; las que no tienen reservas, al final).
+- Embudo algo más a la derecha y un poco más ancho por abajo (no corta «Llamadas reservadas»).
+- «Cuánto vale un cliente» pasa a «Lo que paga cada cliente», centrado: cuota al mes y meses que se queda de media; el valor del cliente es cuota × meses (`ads_client_month`, `ads_client_months`; `ads_client_value` se guarda igual con el total). También en Ajustes. Si solo había el valor de antes, cuenta como un mes.
+- Comprobado: PC (1366) y móvil (375) sin desbordes; el formulario abre y guarda. Test nuevo `test_valor_cliente_mensual_y_mejor_campana`.
+- Ojo: en la web real el valor que hubiera se lee como «X € al mes, 1 mes» hasta que se ponga la cuota y los meses.
+
 ### 20 dic 2026, 16:19 · Claude Code
 **El cambiazo** (Mustapha: «el panel admin sea el panel de prueba y el panel de prueba sea el panel de admin el que todos ven»). En la web real:
 - El panel nuevo es el de todos los admins y del Equipo. `panel_nuevo()` da sí a cualquier admin; solo el técnico puede pasar al **panel antiguo** desde su perfil («Panel antiguo») o desde abajo del menú («Ver el panel antiguo»); en el antiguo tiene «Volver al panel nuevo». Ajuste `panel_antiguo:<id>` (el `panel_prueba:<id>` de antes ya no se usa).

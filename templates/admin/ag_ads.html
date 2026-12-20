@@ -80,9 +80,27 @@
     {% if best %}
     <a class="ad-best-in" href="{{ url_for('admin_ag_ad', aid=best.ad.id) }}">
       <b>{{ best.ad.name }}</b>
-      <span class="ad-best-n"><span><b class="tnum">{{ f.eur(best.cpl) }}</b><small>por reserva</small></span><span><b class="tnum">{{ best.booked }}</b><small>reservas</small></span><span><b class="tnum">{{ best.won }}</b><small>clientes</small></span></span>
-      {% if t.cpl and best.cpl %}<small class="muted">{{ f.pct((1 - best.cpl / t.cpl) * 100) }} más barata que la media</small>{% endif %}
+      <span class="ad-best-n"><span><b class="tnum">{{ f.eur(best.cpl) }}</b><small>por reserva</small></span><span><b class="tnum">{{ best.booked }}</b><small>reservas</small></span><span><b class="tnum">{{ best.won }}</b><small>clientes</small></span><span><b class="tnum">{{ f.eur(best.spend, 0) }}</b><small>gastado</small></span></span>
+      {% if t.cpl and best.cpl %}<small class="muted">{{ f.pct((1 - best.cpl / t.cpl) * 100) }} más barata que la media ({{ f.eur(t.cpl) }} por reserva)</small>{% endif %}
     </a>
+    {% if PN %}
+    {# 20 dic, Mustapha: la tarjeta se veía casi vacía: debajo, todas las campañas comparadas por lo que cuesta cada reserva #}
+    {% set conr = st.rows|selectattr("cpl")|sort(attribute="cpl")|list %}
+    {% set sinr = st.rows|rejectattr("cpl")|selectattr("spend")|list %}
+    {% if conr|length > 1 or sinr %}
+    <div class="ad-cmp">
+      <span class="ad-cmp-t">Coste por reserva de cada campaña</span>
+      {% set mx = (conr|map(attribute="cpl")|max) or 1 %}
+      {% for r in (conr + sinr)[:6] %}
+      <a class="ad-cmp-r{{ ' best' if r.ad.id == best.ad.id }}" href="{{ url_for('admin_ag_ad', aid=r.ad.id) }}">
+        <span class="ad-cmp-n">{{ r.ad.name }}</span>
+        <span class="ad-cmp-b">{% if r.cpl %}<i style="width:{{ (r.cpl / mx * 100)|round(1) }}%"></i>{% endif %}</span>
+        <b class="tnum">{{ f.eur(r.cpl) if r.cpl else "Sin reservas" }}</b>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% endif %}
     {% else %}<p class="muted">Cuando una campaña tenga reservas, saldrá aquí la que mejor funciona.</p>{% endif %}
   </section>
 </div>
@@ -176,11 +194,16 @@
   </details>
   {% endif %}
 
+  {% set cm, cmo = client_plan %}
   <details class="card tight mods-add" id="valor"{% if not st.value and st.rows %} open{% endif %}>
-    <summary class="mods-add-sum">{{ icon("cash") }} <b>Cuánto vale un cliente</b>{% if st.value %}<span class="small muted">{{ f.eur(st.value, 0) }}</span>{% endif %}</summary>
+    <summary class="mods-add-sum">{{ icon("cash") }} <b>Lo que paga cada cliente</b>{% if st.value %}<span class="small muted">{{ f.eur(cm, 0) }}/mes</span>{% endif %}</summary>
     <form method="post" class="form-stack" style="margin-top:14px">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="valor">
-      <div class="field"><label for="ad-val">Lo que deja de media un cliente nuevo (€)</label><input id="ad-val" name="value" inputmode="decimal" value="{{ ('%.0f'|format(st.value)) if st.value else '' }}" placeholder="600"><span class="hint">Por ejemplo, lo que paga en los primeros meses. Con esto salen los ingresos y el retorno (ROAS) de cada campaña.</span></div>
+      <div class="form-grid">
+        <div class="field"><label for="ad-val">Cuánto paga al mes (€)</label><input id="ad-val" name="month" inputmode="decimal" value="{{ ('%.0f'|format(cm)) if cm else '' }}" placeholder="150"></div>
+        <div class="field"><label for="ad-mo">Cuántos meses se queda de media</label><input id="ad-mo" name="months" inputmode="decimal" value="{{ ('%g'|format(cmo)) if cmo else '' }}" placeholder="4"></div>
+      </div>
+      <p class="hint">Un cliente vale la cuota por los meses{% if st.value %} (ahora {{ f.eur(st.value, 0) }}){% endif %}. Con esto salen los ingresos y el retorno (ROAS) de cada campaña.</p>
       <button class="btn accent" style="align-self:flex-start">Guardar</button>
     </form>
   </details>

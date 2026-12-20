@@ -8280,8 +8280,33 @@ def _div(a, b, k=1):
 
 
 def ads_client_value():
-    """Lo que vale un cliente cerrado para la agencia (€), para calcular ingresos y retorno (ROAS)."""
+    """Lo que vale un cliente cerrado para la agencia (€), para calcular ingresos y retorno (ROAS). 20 dic, Mustapha: el
+    pago es mensual: se apunta lo que paga al mes y cuántos meses se queda de media, y vale la cuota por los meses."""
+    month = parse_float(get_setting("ads_client_month", ""), 0) or 0
+    if month:
+        return month * (parse_float(get_setting("ads_client_months", ""), 0) or 1)
     return parse_float(get_setting("ads_client_value", ""), 0) or 0
+
+
+def ads_client_plan():
+    """(cuota al mes, meses de media) para los formularios; si solo hay el valor de antes, cuenta como un mes."""
+    month = parse_float(get_setting("ads_client_month", ""), 0) or 0
+    months = parse_float(get_setting("ads_client_months", ""), 0) or 0
+    if not month:
+        month, months = parse_float(get_setting("ads_client_value", ""), 0) or 0, (1 if get_setting("ads_client_value", "") else 0)
+    return month, months
+
+
+def save_client_value(form):
+    month = max(0, parse_float(form.get("month", form.get("value")), 0) or 0)
+    months = max(0, min(120, parse_float(form.get("months"), 0) or 0)) or (1 if month else 0)
+    set_setting("ads_client_month", str(month))
+    set_setting("ads_client_months", str(months))
+    set_setting("ads_client_value", str(month * months))
+    db.session.commit()
+    if month:
+        return f"Guardado: cada cliente paga {month:.0f} € al mes y se queda {months:g} meses de media, así que vale {month * months:.0f} €."
+    return "Valor de un cliente borrado: no salen ingresos ni retorno."
 
 
 def ads_days(ad_ids, start, end):
@@ -8510,9 +8535,7 @@ def admin_ag_ads():
             flash("Campaña de anuncios creada. Usa su enlace corto en el anuncio para saber qué trae.", "ok")
             return redirect(url_for("admin_ag_ad", aid=ad.id))
         if act == "valor":
-            set_setting("ads_client_value", str(parse_float(request.form.get("value"), 0) or 0))
-            db.session.commit()
-            flash("Valor de un cliente guardado. Con él salen los ingresos y el retorno.", "ok")
+            flash(save_client_value(request.form), "ok")
         return redirect(url_for("admin_ag_ads", **({"dias": request.args["dias"]} if request.args.get("dias") else {})))
     if panel_nuevo():
         ensure_ad_links()
@@ -8524,7 +8547,7 @@ def admin_ag_ads():
     cands = [r for r in st["rows"] if r["booked"] >= 3 and r["cpl"]]
     best = min(cands, key=lambda r: r["cpl"]) if cands else (max(st["rows"], key=lambda r: r["booked"]) if any(r["booked"] for r in st["rows"]) else None)
     return render_template("admin/ag_ads.html", st=st, dias=dias, period=period, ranges=CLIP_RANGES, sort=sort,
-                           best=best, alerts=ads_alerts(st["rows"]), networks=ADS_NETWORKS,
+                           best=best, client_plan=ads_client_plan(), alerts=ads_alerts(st["rows"]), networks=ADS_NETWORKS,
                            links=LandingLink.query.order_by(LandingLink.name).all(),
                            base=LANDING_URL.split("//")[-1] + "/", meta=meta_ads_state())
 
@@ -9056,7 +9079,7 @@ def load_agency_demo(seed=18):
             imp = int(sp / cpm * 1000)
             db.session.add(AdDay(ad_id=ad.id, day=today - timedelta(days=k), spend=sp, impressions=imp,
                                  clicks=int(imp * ctr / 100 * rnd.uniform(.8, 1.2)), source="archivo"))
-    set_setting("ads_client_value", "600")
+    set_setting("ads_client_value", "600"); set_setting("ads_client_month", "150"); set_setting("ads_client_months", "4")
     # clics de ejemplo en el enlace neutro de cada cuenta (unas cuentas traen bastante más gente que otras)
     AccountClick.query.delete()
     for acc in CampaignAccount.query.join(Campaign).filter(Campaign.status == DIST_STATUS).all():
@@ -12158,7 +12181,7 @@ def ag_settings():
     # 20 dic, Mustapha: Ajustes como una sola lista larga de cosas útiles, sin secciones
     return render_template("admin/ag_settings.html", nets=nets, mode=api_mode(), meta=meta_ads_state(), plans=plans,
                            auds=auds, ages=AUD_AGES, countries=COUNTRIES, last_refresh=get_setting("last_refresh", "Nunca"),
-                           client_value=parse_float(get_setting("ads_client_value", "0"), 0) or 0,
+                           client_value=ads_client_value(), client_plan=ads_client_plan(),
                            go_default=get_setting("go_default", ""), go_domain=GO_DOMAIN, landing_host=urlparse(LANDING_URL).netloc,
                            team_n=User.query.filter(User.team_perms != "", User.team_perms.isnot(None), User.is_admin.is_(False)).count(),
                            demo_on=STAGING and Campaign.query.filter_by(status=DIST_STATUS).count() > 0,
@@ -12173,9 +12196,7 @@ def admin_ag_data():
     datos de ejemplo (solo en la web de pruebas: en la real no hay datos inventados que quitar)."""
     act = request.form.get("act", "")
     if act == "valor":
-        set_setting("ads_client_value", str(parse_float(request.form.get("value"), 0) or 0))
-        db.session.commit()
-        flash("Valor de un cliente guardado. Con él salen los ingresos y el retorno de los anuncios.", "ok")
+        flash(save_client_value(request.form), "ok")
         return redirect(url_for("admin_settings"))
     if act == "go_default":
         url = (request.form.get("url") or "").strip()[:500]
