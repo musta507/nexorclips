@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 19:15 · Claude Code
+- Mustapha pidió volver el panel como antes: se deshace la barra lateral azul noche (entradas de 18:41, 19:00, 19:05 y 19:10). `base.html`, `panel-pro.css` y `tests/test_platform.py` vuelven a como estaban antes de 7494c36: otra vez la barra de arriba con logo, buscador, campana y avatar, y la barra lateral blanca. Se quita el test de la barra nueva. Comprobado en la web de pruebas en PC.
+
 ### 20 dic 2026, 19:10 · Claude Code
 - Barra lateral del panel nuevo más ancha, como pidió Mustapha: de 248 a 284 px en el ordenador (`.adm` en el bloque del final de `panel-pro.css`). Comprobado en la web de pruebas a 943 px de ancho: el contenido cabe sin desbordar. En el móvil no cambia.
 
