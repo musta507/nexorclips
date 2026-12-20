@@ -67,34 +67,6 @@
 </section>
 
 
-{% if panel_nuevo() %}
-{# 20 dic, Mustapha: un enlace neutro por cuenta (en su bio) para ver qué cuentas llevan más gente a la web #}
-<section class="v2-card gl-card" id="enlaces">
-  <div class="pn-card-h gl-h">
-    <div><h2>Clics de cada cuenta</h2><p class="pn-sub">Pon en la bio de cada cuenta su enlace. Todos llevan a la misma web y aquí ves cuál trae más gente ({{ per.label|lower if not per.custom else per.label }}).</p></div>
-    <span class="gl-tot"><b class="tnum">{{ links|sum(attribute="clicks")|num }}</b> clics</span>
-  </div>
-  <form method="post" class="gl-dest"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="destino">
-    <label for="gl-url">Web a la que llevan los enlaces</label>
-    <div class="gl-row"><input id="gl-url" name="go_url" type="url" inputmode="url" value="{{ camp.go_url }}" placeholder="Vacío: tu landing ({{ landing_host }})" autocomplete="off">
-      <button class="btn soft">Guardar</button></div>
-  </form>
-  {% if links %}
-  <div class="gl-list">
-    {% set mx = (links|map(attribute="clicks")|max) or 1 %}
-    {% for l in links %}
-    <div class="gl-r">
-      <span class="gl-acc"><span class="acc-pl p-{{ l.a.platform }}">{{ icon(l.a.platform) }}</span><b>@{{ l.a.handle }}</b></span>
-      <span class="gl-link"><input class="selectable" id="gl-{{ l.a.id }}" value="{{ l.url }}" readonly aria-label="Enlace de @{{ l.a.handle }}"><button type="button" class="btn soft sm" data-copy="gl-{{ l.a.id }}">Copiar</button></span>
-      <span class="gl-bar"><i><s style="width:{{ (l.clicks / mx * 100)|round(1) }}%"></s></i></span>
-      <span class="gl-n"><b class="tnum">{{ l.clicks|num }}</b><small>{{ l.people|num }} {{ "persona" if l.people == 1 else "personas" }}</small></span>
-    </div>
-    {% endfor %}
-  </div>
-  {% else %}<p class="small muted">Cuando añadas cuentas, cada una tendrá aquí su enlace.</p>{% endif %}
-  {% if not go_domain %}<p class="small muted gl-note">Ahora los enlaces usan la dirección de esta web. Cuando tengas el dominio neutro, cambian solos a ese dominio.</p>{% endif %}
-</section>
-{% endif %}
 
 {% if not panel_nuevo() %}{% include "_audience.html" %}{% endif %}
 
@@ -125,6 +97,35 @@
     <button type="button" class="btn soft" data-copy="rep-link">Copiar informe</button>
     <a class="btn soft" href="{{ report_url }}" target="_blank" rel="noopener">{{ icon("ext") }} Ver informe</a>
   </div>
+</section>
+{% endif %}
+
+{% if panel_nuevo() %}
+{# 20 dic, Mustapha: al final de la ficha. Un enlace neutro por cuenta (en su bio) para ver qué cuentas llevan más gente a la web #}
+<section class="v2-card gl-card" id="enlaces">
+  <div class="pn-card-h gl-h">
+    <div><h2>Clics de cada cuenta</h2><p class="pn-sub">Pon en la bio de cada cuenta su enlace. Todos llevan a la misma web y aquí ves cuál trae más gente ({{ per.label|lower if not per.custom else per.label }}).</p></div>
+    <span class="gl-tot"><b class="tnum">{{ links|sum(attribute="clicks")|num }}</b> clics</span>
+  </div>
+  <form method="post" class="gl-dest"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="destino">
+    <label for="gl-url">Web a la que llevan los enlaces</label>
+    <div class="gl-row"><input id="gl-url" name="go_url" type="url" inputmode="url" value="{{ camp.go_url }}" placeholder="Vacío: tu landing ({{ landing_host }})" autocomplete="off">
+      <button class="btn soft">Guardar</button></div>
+  </form>
+  {% if links %}
+  <div class="gl-list">
+    {% set mx = (links|map(attribute="clicks")|max) or 1 %}
+    {% for l in links %}
+    <div class="gl-r">
+      <span class="gl-acc"><span class="acc-pl p-{{ l.a.platform }}">{{ icon(l.a.platform) }}</span><b>@{{ l.a.handle }}</b></span>
+      <span class="gl-link"><input class="selectable" id="gl-{{ l.a.id }}" value="{{ l.url }}" readonly aria-label="Enlace de @{{ l.a.handle }}"><button type="button" class="btn soft sm" data-copy="gl-{{ l.a.id }}">Copiar</button></span>
+      <span class="gl-bar"><i><s style="width:{{ (l.clicks / mx * 100)|round(1) }}%"></s></i></span>
+      <span class="gl-n"><b class="tnum">{{ l.clicks|num }}</b><small>{{ l.people|num }} {{ "persona" if l.people == 1 else "personas" }}</small></span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<p class="small muted">Cuando añadas cuentas, cada una tendrá aquí su enlace.</p>{% endif %}
+  {% if not go_domain %}<p class="small muted gl-note">Ahora los enlaces usan la dirección de esta web. Cuando tengas el dominio neutro, cambian solos a ese dominio.</p>{% endif %}
 </section>
 {% endif %}
 <details class="card tight ds-set" data-pn-btn-in=".pn-foot-acts"><summary class="small link">Ajustes del plan</summary>

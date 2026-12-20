@@ -15,6 +15,16 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 15:22 · Claude Code
+Panel de prueba:
+- Ajustes es una sola lista larga, sin secciones. Cada fila lleva icono, qué es y su botón o campo a la derecha: cómo se leen los datos, última lectura (Leer ahora), estado de cada red, Meta Ads, **cuánto vale un cliente** (nuevo aquí), **web por defecto de los enlaces de las cuentas** (nuevo: `go_default`, la usan las cuentas sin web propia en su ficha), dominio de los enlaces, Equipo, datos de ejemplo, cada cliente (se abre para editar nombre, plan y audiencia), aviso legal y copia de seguridad.
+- Ficha del cliente: «Clics de cada cuenta» pasa al final.
+- Embudo de Anuncios: silueta de embudo de verdad con lados curvos y degradado, chapitas con el % que pasa entre tramos y, abajo, de la primera a la última fase.
+- Gráficas: al cambiar de métrica o de Diario/Acumulado, la línea se transforma moviéndose hasta la nueva (`pnMorph` en app.js), sin animación de entrada. Con «reducir movimiento» cambia sin animar.
+- Equipo: columna «Rol» y más margen a los lados de la tabla.
+- Comprobado: PC (1366) y móvil (375), sin desbordes; la transformación de la gráfica probada en el navegador. Tests en verde (nuevo `test_ajustes_lista_larga`).
+- Pendiente: comprar el dominio neutro y poner `GO_DOMAIN`.
+
 ### 20 dic 2026, 14:46 · Claude Code
 - Panel de prueba (Mustapha):
   - Todos los periodos con el selector de Tráfico (calendario a la izquierda y lista: 7, 14, 30 días, 3 y 6 meses, rango personalizado, todo el tiempo): Resumen y ficha del cliente usan `?dias=` (macro `range_nav` en `_range.html`, `pick_range()` en app.py; los enlaces viejos `?p=` y `?desde/hasta` siguen valiendo).

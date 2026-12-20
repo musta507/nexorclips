@@ -3005,12 +3005,50 @@ document.addEventListener("click", function (e) {
 
 function pnPanes(box) {                                   // enseña la gráfica de la forma de ver (y la métrica) elegidas
   var on = box.querySelector("[data-pn-mode].on"), m = on ? on.getAttribute("data-pn-mode") : "d";
-  var met = box.getAttribute("data-pn-metric-now");
+  var met = box.getAttribute("data-pn-metric-now"), cur = null, nxt = null;
   box.querySelectorAll("[data-pn-pane]").forEach(function (p) {
     var ver = p.getAttribute("data-pn-pane") === m && (!met || !p.hasAttribute("data-pn-m") || p.getAttribute("data-pn-m") === met);
-    if (ver && p.hidden) { p.classList.remove("pn-in"); void p.offsetWidth; p.classList.add("pn-in"); }   // 20 dic: la gráfica entra animada
-    p.hidden = !ver;
+    if (!p.hidden) cur = p;
+    if (ver) nxt = p;
   });
+  if (!nxt || cur === nxt) return;
+  if (!cur || !pnMorph(cur, nxt)) {
+    box.querySelectorAll("[data-pn-pane]").forEach(function (p) { p.hidden = p !== nxt; });
+  }
+}
+
+// 20 dic, Mustapha: al cambiar de gráfica no hay animación de entrada: la línea que se ve se transforma, moviéndose,
+// en la nueva (los mismos días, otros valores). Al acabar se enseña la gráfica nueva, con sus datos para el ratón.
+function pnMorph(cur, nxt) {
+  var a = cur.querySelectorAll(".pn-line svg path"), b = nxt.querySelectorAll(".pn-line svg path");
+  var calma = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (calma || !a.length || a.length !== b.length) return false;
+  var NUM = /-?\d+(?:\.\d+)?/g, pares = [];
+  for (var i = 0; i < a.length; i++) {
+    var da = a[i].getAttribute("d"), db = b[i].getAttribute("d"), na = da.match(NUM) || [], nb = db.match(NUM) || [];
+    if (na.length !== nb.length || da.replace(NUM, "#") !== db.replace(NUM, "#")) return false;
+    pares.push({ el: a[i], orig: da, tpl: db.split(NUM), na: na.map(Number), nb: nb.map(Number) });
+  }
+  if (cur.pnAnim) cancelAnimationFrame(cur.pnAnim);
+  var ya = cur.querySelectorAll(".v2-yax span"), yb = nxt.querySelectorAll(".v2-yax span"), yOrig = [];
+  ya.forEach(function (s, k) { yOrig.push(s.textContent); if (yb[k]) s.textContent = yb[k].textContent; });   // el eje ya con la escala nueva
+  cur.classList.add("pn-morph");
+  var t0 = performance.now(), dur = 520;
+  function paso(now) {
+    var x = Math.min(1, (now - t0) / dur), k = x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;   // entra y sale suave
+    pares.forEach(function (p) {
+      var out = p.tpl[0];
+      for (var j = 0; j < p.na.length; j++) out += (p.na[j] + (p.nb[j] - p.na[j]) * k).toFixed(2) + p.tpl[j + 1];
+      p.el.setAttribute("d", out);
+    });
+    if (x < 1) { cur.pnAnim = requestAnimationFrame(paso); return; }
+    cur.pnAnim = null;
+    nxt.hidden = false; cur.hidden = true; cur.classList.remove("pn-morph");
+    pares.forEach(function (p) { p.el.setAttribute("d", p.orig); });          // la de antes queda como era, por si se vuelve
+    ya.forEach(function (s, k) { s.textContent = yOrig[k]; });
+  }
+  cur.pnAnim = requestAnimationFrame(paso);
+  return true;
 }
 
 // Ficha del cliente: elegir qué se ve en la gráfica (visitas, me gusta, comentarios, compartidos)

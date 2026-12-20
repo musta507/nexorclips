@@ -5638,8 +5638,8 @@ def test_agency_panel_with_demo_data(monkeypatch):
     assert 'd="M' in home and "<polyline" not in home
     st = c.get("/admin/ajustes").get_data(as_text=True)
     assert "Pagos por Whop" not in st and "Demo como clipper" not in st and "APIs oficiales" not in st
-    # 20 dic (documento de cambios): Ajustes simple (Conexiones y Datos), sin notas, errores ni claves
-    assert 'data-tab="conexiones"' in st and 'data-tab="datos"' in st and 'data-tab="notas"' not in st and "Railway" not in st
+    # 20 dic: Ajustes como una sola lista larga, sin secciones, notas, errores ni claves
+    assert 'class="v2-card st-list"' in st and "data-tab=" not in st and "Railway" not in st
     assert "Volver a la audiencia real" not in st and "Guardar audiencia" in st
     # 20 dic: Clientes como lista con mini gráfica y estado
     cl = c.get("/admin/distribucion").get_data(as_text=True)
@@ -6216,7 +6216,7 @@ def test_account_links_and_period_picker(monkeypatch):
         A.db.session.add(A.AdCampaign(name="Leads Navidad", network="Meta", external_id="c77"))
         A.db.session.commit()
     ads = c.get("/admin/anuncios").get_data(as_text=True)
-    assert "Meta Ads: leer los anuncios solo" not in ads and 'class="fn"' in ads and "ad-cp" in ads
+    assert "Meta Ads: leer los anuncios solo" not in ads and 'class="fn2"' in ads and "ad-cp" in ads
     with A.app.app_context():
         assert A.AdCampaign.query.filter_by(external_id="c77").one().link_id
     team = c.get("/admin/equipo").get_data(as_text=True)
@@ -6243,3 +6243,24 @@ def test_account_links_and_period_picker(monkeypatch):
     monkeypatch.setattr(A, "GO_DOMAIN", "enlace.test")
     r = c.get(f"/{code}", base_url="https://enlace.test", headers={"User-Agent": "Mozilla/5.0"})
     assert r.status_code == 302 and r.headers["Location"].startswith(A.LANDING_URL)
+
+
+def test_ajustes_lista_larga(monkeypatch):
+    """20 dic: Ajustes del panel nuevo es una sola lista; guarda el valor de un cliente y la web por defecto de los enlaces."""
+    monkeypatch.setattr(A, "STAGING", True)
+    c = A.app.test_client(); c.get("/")
+    html = c.get("/admin/ajustes").get_data(as_text=True)
+    assert "st-list" in html and "Cuánto vale un cliente" in html and "Web de los enlaces de las cuentas" in html
+    tok = re.search(r'name="_csrf" value="([^"]+)"', html).group(1)
+    c.post("/admin/ajustes/datos", data={"_csrf": tok, "act": "valor", "value": "750"})
+    c.post("/admin/ajustes/datos", data={"_csrf": tok, "act": "go_default", "url": "miweb.com/oferta"})
+    with A.app.app_context():
+        assert A.get_setting("ads_client_value") == "750.0"
+        assert A.get_setting("go_default") == "https://miweb.com/oferta"
+        acc = A.CampaignAccount.query.join(A.Campaign).filter(A.Campaign.status == A.DIST_STATUS).first()
+        acc.campaign.go_url = ""
+        A.db.session.commit()
+        assert A.go_target(acc.campaign, acc).startswith("https://miweb.com/oferta?")
+        A.set_setting("go_default", ""); A.db.session.commit()
+    team = c.get("/admin/equipo").get_data(as_text=True)
+    assert ">Rol<" in team

@@ -2,105 +2,120 @@
 {% from "_icons.html" import icon %}
 {% import "admin/_ui.html" as ui %}
 {% block title %}Ajustes · Admin{% endblock %}
-{# Ajustes del panel nuevo (20 dic, Mustapha: «simplificar y ampliar»): sin información técnica, errores ni notas.
-   Conexiones: cómo van las APIs. Datos: datos de ejemplo, retocar clientes y su audiencia, aviso legal y copia. #}
+{# Ajustes del panel nuevo (20 dic, Mustapha: «una línea larga de un montón de cosas útiles, sin secciones»): una sola
+   lista; cada fila dice qué es y tiene su botón o su campo a la derecha. Lo que tiene más cosas se abre en la fila. #}
+{% macro row(ic, title, sub) %}
+<div class="st-it">
+  <span class="st-ic">{{ icon(ic) }}</span>
+  <span class="st-tx"><b>{{ title }}</b><small>{{ sub }}</small></span>
+  <span class="st-ct">{{ caller() }}</span>
+</div>
+{% endmacro %}
+{% macro csrf() %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% endmacro %}
 {% block content %}
 {% call ui.head("Ajustes") %}{% endcall %}
 
-<nav class="seg" data-tabs data-hash-tabs aria-label="Secciones de Ajustes">
-  <a href="#conexiones" data-tab="conexiones" class="on">Conexiones</a>
-  <a href="#datos" data-tab="datos">Datos</a>
-</nav>
+<div class="v2-card st-list">
 
-<div class="tp" id="conexiones">
-  <section class="v2-card st-card">
-    <div class="pn-card-h"><div><h2>Cómo se leen los datos</h2><p class="pn-sub">Las visitas, los vídeos y la audiencia de cada cuenta salen de la API oficial de cada red, una vez al día a las {{ refresh_at }}.</p></div></div>
-    <form method="post" action="{{ url_for('admin_api_mode') }}" class="st-mode" data-autosubmit><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <div class="pn-chips" role="radiogroup" aria-label="Cómo se leen">
-        {% for k, label, hint in [("solo", "Solo por la API", "Lo recomendado: todo sale de la red"), ("required", "API y, si falla, lectura pública", "Si una cuenta no está conectada, se lee desde fuera")] %}
-        <label title="{{ hint }}"><input type="radio" name="mode" value="{{ k }}"{% if mode == k or (k == "required" and mode not in ("solo", "required")) %} checked{% endif %}><span>{{ label }}</span></label>
-        {% endfor %}
-      </div>
-    </form>
-    <div class="st-read"><span class="small muted">Última lectura: <b>{{ last_refresh }}</b></span>
-      <form method="post" action="{{ url_for('admin_refresh') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn soft sm">{{ icon("pulse") }} Leer ahora</button></form>
+  {% call row("pulse", "Cómo se leen los datos", "Visitas, vídeos y audiencia de cada cuenta. Se leen solos cada día a las " ~ refresh_at ~ " (hora de España).") %}
+  <form method="post" action="{{ url_for('admin_api_mode') }}" data-autosubmit>{{ csrf() }}
+    <div class="pn-chips" role="radiogroup" aria-label="Cómo se leen">
+      {% for k, label in [("solo", "Solo por la API"), ("required", "API y lectura pública")] %}
+      <label><input type="radio" name="mode" value="{{ k }}"{% if mode == k or (k == "required" and mode not in ("solo", "required")) %} checked{% endif %}><span>{{ label }}</span></label>
+      {% endfor %}
     </div>
-  </section>
+  </form>
+  {% endcall %}
 
-  <div class="st-grid">
-    {% for n in nets %}
-    <section class="v2-card st-net">
-      <div class="st-net-h"><span class="st-ico p-{{ n.key }}">{{ icon(n.key) }}</span><b>{{ n.label }}</b>
-        {% if not n.ready %}<span class="st-pill off">Sin activar</span>{% elif n.bad %}<span class="st-pill warn">{{ n.bad }} por reconectar</span>{% else %}<span class="st-pill ok">Lista</span>{% endif %}</div>
-      <div class="st-nums"><span><b class="tnum">{{ n.n }}</b><small>conectadas por la API</small></span><span><b class="tnum">{{ n.accs }}</b><small>cuentas de clientes</small></span></div>
-      <p class="small muted">{% if not n.ready %}Esta red aún no está activada en la web: sus cuentas no se pueden conectar todavía.{% elif n.accs > n.n %}Cada cuenta se conecta desde la ficha de su cliente («Conectar»).{% else %}Todo conectado.{% endif %}</p>
-    </section>
-    {% endfor %}
-    <section class="v2-card st-net">
-      <div class="st-net-h"><span class="st-ico p-facebook">{{ icon("megaphone") }}</span><b>Meta Ads</b>
-        {% if meta.account %}<span class="st-pill ok">Conectado</span>{% elif meta.ready %}<span class="st-pill warn">Sin conectar</span>{% else %}<span class="st-pill off">Sin activar</span>{% endif %}</div>
-      <p class="small muted">{% if meta.account %}Lee cada noche el gasto, las impresiones y los clics de tus campañas{% if meta.synced %} · leído {{ meta.synced|ago }}{% endif %}.{% else %}Conéctalo para que Anuncios se rellene solo.{% endif %}</p>
-      <a class="btn soft sm" href="{{ url_for('admin_ag_ads') }}">Ir a Anuncios</a>
-    </section>
-  </div>
-</div>
+  {% call row("clock", "Última lectura", last_refresh ~ ". Si acabas de añadir cuentas, puedes leer ahora sin esperar a la noche.") %}
+  <form method="post" action="{{ url_for('admin_refresh') }}">{{ csrf() }}<button class="btn soft">Leer ahora</button></form>
+  {% endcall %}
 
-<div class="tp" id="datos" hidden>
+  {% for n in nets %}
+  {% call row(n.key, n.label, (n.n ~ " de " ~ n.accs ~ " cuentas conectadas por la API") if n.ready else "Aún no está activada en la web: sus cuentas no se pueden conectar.") %}
+  {% if not n.ready %}<span class="st-pill off">Sin activar</span>{% elif n.bad %}<span class="st-pill warn">{{ n.bad }} por reconectar</span>{% elif n.accs and n.n < n.accs %}<span class="st-pill warn">Faltan {{ n.accs - n.n }}</span>{% else %}<span class="st-pill ok">Todo conectado</span>{% endif %}
+  {% endcall %}
+  {% endfor %}
+
+  {% call row("megaphone", "Meta Ads", ("Lee cada noche el gasto, las impresiones y los clics de tus campañas" ~ (" · leído " ~ meta.synced|ago if meta.synced else "") ~ ".") if meta.account else "Conéctalo para que Anuncios se rellene solo.") %}
+  {% if meta.account %}<form method="post" action="{{ url_for('admin_meta_ads') }}">{{ csrf() }}<input type="hidden" name="act" value="leer"><button class="btn soft">Leer ahora</button></form>
+  {% elif meta.ready %}<a class="btn accent" href="{{ url_for('admin_meta_ads_connect') }}" data-turbo="false">Conectar</a>
+  {% else %}<span class="st-pill off">Sin activar</span>{% endif %}
+  {% endcall %}
+
+  {% call row("cash", "Cuánto vale un cliente", "Lo que deja de media un cliente nuevo. Con esto Anuncios calcula ingresos y retorno.") %}
+  <form method="post" action="{{ url_for('admin_ag_data') }}" class="st-inl">{{ csrf() }}<input type="hidden" name="act" value="valor">
+    <span class="st-num"><input name="value" inputmode="decimal" value="{{ '%.0f'|format(client_value) if client_value else '' }}" placeholder="0" aria-label="Valor de un cliente en euros"><i>€</i></span>
+    <button class="btn soft">Guardar</button></form>
+  {% endcall %}
+
+  {% call row("link", "Web de los enlaces de las cuentas", "A dónde llevan los enlaces de la bio de las cuentas que no tienen una web propia en su ficha.") %}
+  <form method="post" action="{{ url_for('admin_ag_data') }}" class="st-inl">{{ csrf() }}<input type="hidden" name="act" value="go_default">
+    <input class="st-url" name="url" type="url" inputmode="url" value="{{ go_default }}" placeholder="Tu landing ({{ landing_host }})" aria-label="Web por defecto de los enlaces">
+    <button class="btn soft">Guardar</button></form>
+  {% endcall %}
+
+  {% call row("at", "Dominio de los enlaces", ("Los enlaces de las cuentas usan " ~ go_domain ~ ".") if go_domain else "Aún sin dominio neutro: los enlaces usan la dirección de esta web y funcionan igual.") %}
+  {% if go_domain %}<span class="st-pill ok">{{ go_domain }}</span>{% else %}<span class="st-pill off">Sin dominio</span>{% endif %}
+  {% endcall %}
+
+  {% call row("team", "Equipo", (team_n ~ (" persona entra" if team_n == 1 else " personas entran") ~ " al panel con permisos solo para algunas secciones.") if team_n else "Nadie más entra al panel. Añade a alguien y elige qué puede ver.") %}
+  <a class="btn soft" href="{{ url_for('admin_team') }}">Gestionar</a>
+  {% endcall %}
+
   {% if can_demo %}
-  <section class="v2-card st-card st-row">
-    <div><h2>Datos de ejemplo</h2><p class="pn-sub">{% if demo_on %}Ahora el panel tiene clientes, cuentas, tráfico y anuncios de ejemplo.{% else %}Llena el panel con clientes de ejemplo para enseñarlo.{% endif %}</p></div>
-    <form method="post" action="{{ url_for('admin_ag_data') }}"{% if demo_on %} data-confirm="¿Quitar todos los datos de ejemplo?"{% endif %}><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="ejemplo"><input type="hidden" name="accion" value="{{ 'quitar' if demo_on else 'cargar' }}">
-      <button class="btn {{ 'soft' if demo_on else 'accent' }}">{{ "Quitar datos de ejemplo" if demo_on else "Poner datos de ejemplo" }}</button></form>
-  </section>
+  {% call row("bulb", "Datos de ejemplo", "Ahora el panel tiene clientes, cuentas, tráfico y anuncios de ejemplo." if demo_on else "Llena el panel con clientes de ejemplo para enseñarlo.") %}
+  <form method="post" action="{{ url_for('admin_ag_data') }}"{% if demo_on %} data-confirm="¿Quitar todos los datos de ejemplo?"{% endif %}>{{ csrf() }}<input type="hidden" name="act" value="ejemplo"><input type="hidden" name="accion" value="{{ 'quitar' if demo_on else 'cargar' }}">
+    <button class="btn {{ 'soft' if demo_on else 'accent' }}">{{ "Quitar" if demo_on else "Poner" }}</button></form>
+  {% endcall %}
   {% endif %}
 
-  <section class="v2-card st-card">
-    <div class="pn-card-h"><div><h2>Clientes</h2><p class="pn-sub">Cambia el nombre, el plan o la audiencia de un cliente. Lo que pongas sale en su ficha y en su informe.</p></div></div>
-    {% for c in plans %}{% set a = auds[c.id] %}
-    <details class="st-cl">
-      <summary><span class="st-cl-n"><b>{{ c.artist }}</b><small>{{ c.song }}</small></span>{% if a.fixed %}<span class="st-pill warn">Audiencia retocada</span>{% endif %}<svg class="pn-dd-c" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-      <div class="st-cl-b">
-        <form method="post" action="{{ url_for('admin_ag_data') }}" class="st-f"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="cliente"><input type="hidden" name="cid" value="{{ c.id }}">
-          <div class="form-grid">
-            <div class="field"><label for="st-c-{{ c.id }}">Cliente</label><input id="st-c-{{ c.id }}" name="client" value="{{ c.artist }}" maxlength="200"></div>
-            <div class="field"><label for="st-p-{{ c.id }}">Plan</label><input id="st-p-{{ c.id }}" name="plan" value="{{ c.song }}" maxlength="200"></div>
-          </div>
-          <button class="btn soft sm">Guardar nombre y plan</button>
-        </form>
-        <form method="post" action="{{ url_for('admin_ag_data') }}" class="st-f"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="audiencia"><input type="hidden" name="cid" value="{{ c.id }}">
-          <div class="st-aud">
-            <div><span class="st-l">Sexo</span>
-              {% set men = a.gender.get("male", a.gender.get("M", "")) %}
-              <label class="st-n"><span>Hombres</span><input name="men" inputmode="decimal" value="{{ men }}" placeholder="—"><i>%</i></label>
-              <p class="small muted">Mujeres: el resto hasta 100.</p></div>
-            <div><span class="st-l">Edad</span>
-              {% for k in ages %}<label class="st-n"><span>{{ k.rstrip("-") ~ "+" if k.endswith("-") else k.replace("-", "–") }}</span><input name="age_{{ k }}" inputmode="decimal" value="{{ a.age.get(k, '') }}" placeholder="0"><i>%</i></label>{% endfor %}</div>
-            <div><span class="st-l">Países</span>
-              {% set cs = a.country.items()|list %}
-              {% for i in range(5) %}{% set code, pct = cs[i] if i < cs|length else ("", "") %}
-              <span class="st-n st-c"><select name="c_code" aria-label="País {{ loop.index }}"><option value="">—</option>{% for k, v in countries|dictsort(by="value") %}<option value="{{ k }}"{% if k == code %} selected{% endif %}>{{ v }}</option>{% endfor %}</select><input name="c_pct" inputmode="decimal" value="{{ pct }}" placeholder="0" aria-label="Porcentaje del país {{ loop.index }}"><i>%</i></span>
-              {% endfor %}</div>
-          </div>
-          <div class="st-acts"><button class="btn accent sm">Guardar audiencia</button></div>
-        </form>
-        {% if a.fixed %}<form method="post" action="{{ url_for('admin_ag_data') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="audiencia_real"><input type="hidden" name="cid" value="{{ c.id }}"><button class="btn soft sm">Volver a la audiencia real</button></form>{% endif %}
-      </div>
-    </details>
-    {% else %}<p class="muted">Aún no hay clientes.</p>{% endfor %}
-  </section>
+  {% for c in plans %}{% set a = auds[c.id] %}
+  <details class="st-it st-open">
+    <summary><span class="st-ic">{{ icon("users") }}</span><span class="st-tx"><b>{{ c.artist }}</b><small>{{ c.song }} · cambia su nombre, su plan o su audiencia{% if a.fixed %} · <span class="st-fx">audiencia retocada</span>{% endif %}</small></span><span class="st-ct"><span class="btn soft st-ed">Editar</span></span></summary>
+    <div class="st-body">
+      <form method="post" action="{{ url_for('admin_ag_data') }}" class="st-f">{{ csrf() }}<input type="hidden" name="act" value="cliente"><input type="hidden" name="cid" value="{{ c.id }}">
+        <div class="form-grid">
+          <div class="field"><label for="st-c-{{ c.id }}">Cliente</label><input id="st-c-{{ c.id }}" name="client" value="{{ c.artist }}" maxlength="200"></div>
+          <div class="field"><label for="st-p-{{ c.id }}">Plan</label><input id="st-p-{{ c.id }}" name="plan" value="{{ c.song }}" maxlength="200"></div>
+        </div>
+        <button class="btn soft sm">Guardar nombre y plan</button>
+      </form>
+      <form method="post" action="{{ url_for('admin_ag_data') }}" class="st-f">{{ csrf() }}<input type="hidden" name="act" value="audiencia"><input type="hidden" name="cid" value="{{ c.id }}">
+        <div class="st-aud">
+          <div><span class="st-l">Sexo</span>
+            {% set men = a.gender.get("male", a.gender.get("M", "")) %}
+            <label class="st-n"><span>Hombres</span><input name="men" inputmode="decimal" value="{{ men }}" placeholder="—"><i>%</i></label>
+            <p class="small muted">Mujeres: el resto hasta 100.</p></div>
+          <div><span class="st-l">Edad</span>
+            {% for k in ages %}<label class="st-n"><span>{{ k.rstrip("-") ~ "+" if k.endswith("-") else k.replace("-", "–") }}</span><input name="age_{{ k }}" inputmode="decimal" value="{{ a.age.get(k, '') }}" placeholder="0"><i>%</i></label>{% endfor %}</div>
+          <div><span class="st-l">Países</span>
+            {% set cs = a.country.items()|list %}
+            {% for i in range(5) %}{% set code, pct = cs[i] if i < cs|length else ("", "") %}
+            <span class="st-n st-c"><select name="c_code" aria-label="País {{ loop.index }}"><option value="">—</option>{% for k, v in countries|dictsort(by="value") %}<option value="{{ k }}"{% if k == code %} selected{% endif %}>{{ v }}</option>{% endfor %}</select><input name="c_pct" inputmode="decimal" value="{{ pct }}" placeholder="0" aria-label="Porcentaje del país {{ loop.index }}"><i>%</i></span>
+            {% endfor %}</div>
+        </div>
+        <div class="st-acts"><button class="btn accent sm">Guardar audiencia</button></div>
+      </form>
+      {% if a.fixed %}<form method="post" action="{{ url_for('admin_ag_data') }}">{{ csrf() }}<input type="hidden" name="act" value="audiencia_real"><input type="hidden" name="cid" value="{{ c.id }}"><button class="btn soft sm">Volver a la audiencia real</button></form>{% endif %}
+    </div>
+  </details>
+  {% endfor %}
 
-  <section class="v2-card st-card">
-    <div class="pn-card-h"><div><h2>Aviso legal</h2><p class="pn-sub">Quién es el titular de la web. Sale en el aviso legal y en la política de privacidad.</p></div></div>
-    {% set li = legal_info() %}
-    <form method="post" action="{{ url_for('admin_legal') }}" class="form-stack"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <div class="form-grid">{% for k, label in LEGAL_FIELDS.items() %}<div class="field"><label for="lg-{{ k }}">{{ label }}</label><input id="lg-{{ k }}" name="{{ k }}" value="{{ li[k] }}" maxlength="300" autocomplete="off"></div>{% endfor %}</div>
-      <div><button class="btn soft sm">Guardar</button></div>
-    </form>
-  </section>
+  {% set li = legal_info() %}
+  <details class="st-it st-open">
+    <summary><span class="st-ic">{{ icon("doc") }}</span><span class="st-tx"><b>Aviso legal</b><small>Quién es el titular de la web: sale en el aviso legal y en la política de privacidad.</small></span><span class="st-ct"><span class="btn soft st-ed">Editar</span></span></summary>
+    <div class="st-body">
+      <form method="post" action="{{ url_for('admin_legal') }}" class="form-stack">{{ csrf() }}
+        <div class="form-grid">{% for k, label in LEGAL_FIELDS.items() %}<div class="field"><label for="lg-{{ k }}">{{ label }}</label><input id="lg-{{ k }}" name="{{ k }}" value="{{ li[k] }}" maxlength="300" autocomplete="off"></div>{% endfor %}</div>
+        <div><button class="btn soft sm">Guardar</button></div>
+      </form>
+    </div>
+  </details>
 
-  <section class="v2-card st-card st-row">
-    <div><h2>Copia de seguridad</h2><p class="pn-sub">Cada noche se guarda sola una copia de todos los datos. Aquí puedes bajarte una ahora.</p></div>
-    <a class="btn soft" href="{{ url_for('admin_backup') }}" data-turbo="false">Descargar copia</a>
-  </section>
+  {% call row("folder", "Copia de seguridad", "Cada noche se guarda sola una copia de todos los datos. Puedes bajarte una ahora.") %}
+  <a class="btn soft" href="{{ url_for('admin_backup') }}" data-turbo="false">Descargar</a>
+  {% endcall %}
+
 </div>
 {% endblock %}

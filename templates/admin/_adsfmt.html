@@ -15,21 +15,33 @@
   </div>
 {% endmacro %}
 
-{# Embudo dibujado (20 dic, Mustapha: «un embudo literal bien diseñado»): cada paso es un tramo del embudo, más estrecho
-   que el anterior (el ancho es fijo, no proporcional: las impresiones se comerían el resto), y a la derecha qué parte
-   pasa del paso anterior. #}
+{# Embudo dibujado (20 dic, Mustapha: «un embudo literal, más bonito»): una sola silueta de embudo con los lados curvos,
+   cortada en tramos; el ancho es fijo (no proporcional: las impresiones se comerían el resto). Dentro, la cifra y el
+   nombre; a la derecha, en cada corte, qué parte pasa al paso siguiente; abajo, de la primera a la última. #}
 {% macro funnel_shape(steps) %}
-  {% set n = steps|length %}{% set W = [] %}
-  {% for i in range(n + 1) %}{% set _ = W.append(100 - i * (64 / n)) %}{% endfor %}
-  <div class="fn">
-    {% for k, name, v in steps %}{% set i = loop.index0 %}{% set prev = steps[i - 1][2] if i else None %}
-    {% set a, b = W[i], W[i + 1] %}
-    <div class="fn-r">
-      <div class="fn-band k{{ i }}" style="clip-path:polygon({{ ((100 - a) / 2)|round(2) }}% 0,{{ ((100 + a) / 2)|round(2) }}% 0,{{ ((100 + b) / 2)|round(2) }}% 100%,{{ ((100 - b) / 2)|round(2) }}% 100%)">
-        <b class="tnum">{{ v|num }}</b><small>{{ name }}</small>
-      </div>
-      <span class="fn-c">{% if i %}{% if prev %}<b class="tnum">{{ pct(v / prev * 100) }}</b><small>del paso anterior</small>{% else %}<small>—</small>{% endif %}{% endif %}</span>
+  {% set n = steps|length %}{% set H = 62 %}{% set G = 5 %}{% set TOT = n * H %}
+  {% set COL = ["#1d3fb8", "#2552d8", "#3567ec", "#5585f2", "#7ba2f6", "#9dbaf8"] %}
+  <div class="fn2" style="--h:{{ H }}px;--n:{{ n }}">
+    <div class="fn2-shape">
+      <svg viewBox="0 0 400 {{ TOT }}" preserveAspectRatio="none" aria-hidden="true">
+        <defs>{% for i in range(n) %}<linearGradient id="fn2g{{ i }}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{{ COL[i] }}"/><stop offset="1" stop-color="{{ COL[i + 1] if i + 1 < COL|length else COL[i] }}"/></linearGradient>{% endfor %}</defs>
+        {% for i in range(n) %}
+          {% set y0, y1 = i * H, (i + 1) * H - G %}{% set ym = (y0 + y1) / 2 %}
+          {% set h0 = 78 + 122 * (1 - y0 / TOT) ** 1.35 %}{% set h1 = 78 + 122 * (1 - y1 / TOT) ** 1.35 %}{% set hm = 78 + 122 * (1 - ym / TOT) ** 1.35 %}
+          {% set qm = 2 * hm - (h0 + h1) / 2 %}
+          <path fill="url(#fn2g{{ i }})" d="M{{ (200 - h0)|round(1) }},{{ y0 }} L{{ (200 + h0)|round(1) }},{{ y0 }} Q{{ (200 + qm)|round(1) }},{{ ym }} {{ (200 + h1)|round(1) }},{{ y1 }} L{{ (200 - h1)|round(1) }},{{ y1 }} Q{{ (200 - qm)|round(1) }},{{ ym }} {{ (200 - h0)|round(1) }},{{ y0 }} Z"/>
+        {% endfor %}
+      </svg>
+      {% for k, name, v in steps %}
+      <div class="fn2-lab{{ ' dk' if loop.index0 >= 4 }}" style="top:{{ loop.index0 * H }}px;height:{{ H - G }}px"><b class="tnum">{{ v|num }}</b><small>{{ name }}</small></div>
+      {% endfor %}
     </div>
-    {% endfor %}
+    <div class="fn2-side">
+      {% for k, name, v in steps %}{% if not loop.first %}{% set prev = steps[loop.index0 - 1][2] %}
+      <div class="fn2-rate" style="top:{{ loop.index0 * H - G / 2 }}px">{% if prev %}<b class="tnum">{{ pct(v / prev * 100) }}</b><small>pasan</small>{% else %}<small>—</small>{% endif %}</div>
+      {% endif %}{% endfor %}
+    </div>
   </div>
+  {% set first, last = steps[0][2], steps[-1][2] %}
+  <p class="fn2-foot"><span>De {{ steps[0][1]|lower }} a {{ steps[-1][1]|lower }}</span><b class="tnum">{% if first %}{% set r = last / first * 100 %}{{ (("%.3f" if r < 0.1 else "%.1f")|format(r))|replace(".", ",") }} %{% else %}—{% endif %}</b></p>
 {% endmacro %}

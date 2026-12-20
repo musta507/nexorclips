@@ -12123,8 +12123,12 @@ def ag_settings():
         a = plan_audience(c, audience_for(list(c.submissions))) or {}
         auds[c.id] = {"gender": a.get("gender") or {}, "age": a.get("age") or {}, "country": a.get("country") or {},
                       "fixed": bool(get_setting(f"aud_fix:{c.id}", ""))}
+    # 20 dic, Mustapha: Ajustes como una sola lista larga de cosas útiles, sin secciones
     return render_template("admin/ag_settings.html", nets=nets, mode=api_mode(), meta=meta_ads_state(), plans=plans,
                            auds=auds, ages=AUD_AGES, countries=COUNTRIES, last_refresh=get_setting("last_refresh", "Nunca"),
+                           client_value=parse_float(get_setting("ads_client_value", "0"), 0) or 0,
+                           go_default=get_setting("go_default", ""), go_domain=GO_DOMAIN, landing_host=urlparse(LANDING_URL).netloc,
+                           team_n=User.query.filter(User.team_perms != "", User.team_perms.isnot(None), User.is_admin.is_(False)).count(),
                            demo_on=STAGING and Campaign.query.filter_by(status=DIST_STATUS).count() > 0,
                            can_demo=STAGING, refresh_at=REFRESH_AT)
 
@@ -12136,6 +12140,22 @@ def admin_ag_data():
     """Ajustes → Datos del panel nuevo: retocar el nombre, el plan y la audiencia de un cliente, y poner o quitar los
     datos de ejemplo (solo en la web de pruebas: en la real no hay datos inventados que quitar)."""
     act = request.form.get("act", "")
+    if act == "valor":
+        set_setting("ads_client_value", str(parse_float(request.form.get("value"), 0) or 0))
+        db.session.commit()
+        flash("Valor de un cliente guardado. Con él salen los ingresos y el retorno de los anuncios.", "ok")
+        return redirect(url_for("admin_settings"))
+    if act == "go_default":
+        url = (request.form.get("url") or "").strip()[:500]
+        if url and not url.startswith(("http://", "https://")):
+            url = "https://" + url
+        if url and not urlparse(url).netloc:
+            flash("Esa dirección no vale. Escríbela como https://suweb.com", "error")
+        else:
+            set_setting("go_default", url)
+            db.session.commit()
+            flash("Guardado: los enlaces de las cuentas sin web propia llevan a " + (url or "tu landing") + ".", "ok")
+        return redirect(url_for("admin_settings"))
     if act == "ejemplo" and STAGING:
         if request.form.get("accion") == "quitar":
             n = clear_agency_demo()
@@ -15063,7 +15083,7 @@ def go_link(acc):
 
 def go_target(camp, acc):
     """A dónde lleva el enlace: la web del cliente (o la landing si no tiene), con de qué red y cuenta viene."""
-    base = (camp.go_url if camp and camp.go_url else LANDING_URL) or LANDING_URL
+    base = (camp.go_url if camp and camp.go_url else get_setting("go_default", "") or LANDING_URL) or LANDING_URL
     sep = "&" if "?" in base else "?"
     return f"{base}{sep}utm_source={acc.platform}&utm_medium=bio&utm_content={quote(acc.handle)}"
 
