@@ -15,6 +15,12 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 08:45 · Claude Code
+- Panel de prueba (Mustapha):
+  - Las gráficas (Resumen y ficha del cliente) enseñan arriba el número completo («8.163.589 vistas»), como la web de antes.
+  - «Personalizado» en la ficha del cliente abre el calendario de antes (`selectorFechas`, se tocan dos días) y recarga con `?desde=&hasta=`.
+  - «Nuevo cliente» solo con lo básico: foto obligatoria (círculo con cámara), cliente, nombre del plan y tipo de plan. Tipos de la landing (Para empezar 12 cuentas/360 vídeos al mes, Recomendado 24/720, Máximo alcance 48/1.440) o Personalizado (cuentas × vídeos al día × 30, se calcula solo). Se guarda en el nombre del plan (`dist_create_new()`, `DIST_PLAN_TYPES`). Las cuentas se añaden después desde la ficha. El panel de siempre no cambia.
+
 ### 20 dic 2026, 08:00 · Claude Code
 - Panel de prueba: la página Clientes pasa de tarjetas a lista (Mustapha eligió la opción B): una fila por cliente con su logo o iniciales, redes, cuentas, vídeos y vistas de 30 días, cambio frente al mes anterior, mini gráfica de vistas por día (media de 3 días, `ag_plan_sparks()` en app.py) y estado (Va bien / Atención / Revisar, como en Cuentas). En móvil cada cliente sale como ficha. El panel de siempre sigue con las tarjetas. Muestras en `muestras-dashboards/clipprofit/clientes-*.png`.
 

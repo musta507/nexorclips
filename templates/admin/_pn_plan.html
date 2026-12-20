@@ -16,7 +16,7 @@
 
 <section class="v2-card v2-chart pn-chart">
   {% set labels = per.labels %}{% set vals = per.views %}
-  <div class="pn-card-h"><div><h2>Vistas por día</h2><p class="pn-sub">{{ per.label }}, de todas sus cuentas</p></div><b class="pn-tot tnum">{{ (vals|sum)|int|short }}</b></div>
+  <div class="pn-card-h"><div><h2>Vistas por día</h2><p class="pn-sub">{{ per.label }}, de todas sus cuentas</p></div><b class="pn-tot tnum">{{ (vals|sum)|int|num }}<small>vistas</small></b></div>
   {% if vals and vals|sum %}
   {% set n = vals|length %}{% set pts = [] %}{% set step = [1, (n / 5)|round(0, "ceil")|int]|max %}
   {% for d in labels %}{% set p = d.split("-") %}{% set day = p[2]|int ~ " " ~ MES[p[1]|int - 1] %}
@@ -62,7 +62,7 @@
 
 <section class="v2-card pn-nets">
   {% set tot = (an.by_platform|map(attribute="views")|sum) %}
-  <div class="pn-card-h"><div><h2>Por red</h2><p class="pn-sub">Vistas y audiencia de cada red</p></div><b class="pn-tot tnum">{{ tot|short }}</b></div>
+  <div class="pn-card-h"><div><h2>Por red</h2><p class="pn-sub">Vistas y audiencia de cada red</p></div><b class="pn-tot tnum">{{ tot|int|num }}<small>vistas</small></b></div>
   <div class="pn-net-g">
     {% for r in an.by_platform|sort(attribute="views", reverse=True) %}{% set pct = (r.views / tot * 100) if tot else 0 %}
     {% set a2 = aud_by.get(r.key) %}{% set v2 = audience_view(a2) if a2 else none %}

@@ -2931,3 +2931,41 @@ document.addEventListener("click", function (e) {
   document.addEventListener("DOMContentLoaded", pnDialogs);
   document.addEventListener("turbo:before-cache", function () { document.querySelectorAll("dialog.pn-dlg[open]").forEach(function (d) { d.close(); }); });
 })();
+
+// Panel de prueba (20 dic, Mustapha): en la ficha del cliente, «Personalizado» abre el calendario de antes (el de las
+// gráficas: se tocan dos días) y la página se recarga con ese periodo (?desde=&hasta=).
+(function () {
+  function pnRange() {
+    document.querySelectorAll(".rg[data-pn-range]").forEach(function (rg) {
+      if (rg.pnListo) return;
+      rg.pnListo = true;
+      var url = rg.getAttribute("data-url");
+      selectorFechas(rg, [rg.getAttribute("data-first"), rg.getAttribute("data-last")], function (i0, i1, s) {
+        window.Turbo ? Turbo.visit(url + "?desde=" + s.from + "&hasta=" + s.to) : (location.href = url + "?desde=" + s.from + "&hasta=" + s.to);
+      }, { from: rg.getAttribute("data-from"), to: rg.getAttribute("data-to"), days: rg.getAttribute("data-custom") ? null : 30 });
+      rg.querySelector("[data-pn-range-open]").addEventListener("click", function (e) {
+        e.preventDefault(); rg.querySelector(".rg-btn").click();
+      });
+    });
+  }
+  document.addEventListener("turbo:load", pnRange);
+  document.addEventListener("DOMContentLoaded", pnRange);
+})();
+
+// Panel de prueba · Nuevo cliente: la foto se ve en el círculo al elegirla y el plan personalizado calcula los vídeos al mes
+document.addEventListener("change", function (e) {
+  var f = e.target.closest("[data-nc-logo]");
+  if (f && f.files && f.files[0]) {
+    var img = f.closest(".pn-nc-photo").querySelector("[data-nc-prev]");
+    img.src = URL.createObjectURL(f.files[0]); img.hidden = false; f.closest(".pn-nc-photo").classList.add("has");
+  }
+  var r = e.target.closest(".pn-nc input[name=tipo]");
+  if (r) { var box = r.form.querySelector("[data-nc-custom]"); box.hidden = r.value !== "custom"; pnNcTotal(r.form); }
+});
+document.addEventListener("input", function (e) { if (e.target.closest("[data-nc-calc]")) pnNcTotal(e.target.form); });
+function pnNcTotal(form) {
+  var a = +form.querySelector("[name=cuentas]").value || 0, d = +form.querySelector("[name=por_dia]").value || 0;
+  var t = (a * d * 30).toLocaleString("es-ES");
+  form.querySelector("[data-nc-total]").textContent = t;
+  form.querySelector("[data-nc-total-sm]").textContent = t + " vídeos/mes";
+}

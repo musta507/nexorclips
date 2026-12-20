@@ -5637,6 +5637,25 @@ def test_agency_panel_with_demo_data(monkeypatch):
     # 20 dic: Clientes como lista con mini gráfica y estado
     cl = c.get("/admin/distribucion").get_data(as_text=True)
     assert 'class="v2-card pn-cl"' in cl and "Últimos 30 días" in cl and "Fixcal Asesores" in cl and "ds-card" not in cl
+    # 20 dic: número completo en la gráfica, calendario en «Personalizado» y Nuevo cliente con foto obligatoria y tipo de plan
+    assert "<small>vistas</small></b>" in plan and "data-pn-range" in plan and "rg-pop" in plan
+    assert 'name="tipo" value="custom"' in cl and 'data-nc-logo' in cl and 'name="accounts"' not in cl.split("pn-nc")[1].split("</form>")[0]
+    from PIL import Image
+    with c.session_transaction() as s:
+        s["_csrf"] = "t"
+    r = c.post("/admin/distribucion", data={"_csrf": "t", "nuevo": "1", "client": "Sin Foto", "tipo": "empezar"})
+    with A.app.app_context():
+        assert not A.Campaign.query.filter_by(artist="Sin Foto").first()          # la foto es obligatoria
+    img = io.BytesIO(); Image.new("RGB", (300, 300), (40, 90, 200)).save(img, "PNG"); img.seek(0)
+    r = c.post("/admin/distribucion", data={"_csrf": "t", "nuevo": "1", "client": "Nuevo Cliente", "name": "Plan Navidad",
+               "tipo": "custom", "cuentas": "5", "por_dia": "2", "logo": (img, "f.png", "image/png")},
+               content_type="multipart/form-data")
+    with A.app.app_context():
+        nc = A.Campaign.query.filter_by(artist="Nuevo Cliente").one()
+        assert nc.cover_version == 1 and nc.song == "Plan Navidad · Personalizado · 5 cuentas · 300 vídeos/mes"
+        assert A.CampaignAccount.query.filter_by(campaign_id=nc.id).count() == 0
+        nid = nc.id
+    assert r.headers["Location"].endswith(f"/admin/distribucion/{nid}")
     with c.session_transaction() as s:
         s["_csrf"] = "t"
     post(c, "/admin/anuncios", act="nueva", name="Prueba", slug="meta9", spend="10,5")

@@ -6,6 +6,40 @@
 {% call ui.head("Plan de distribución", "Cuentas de clientes que lleva la agencia y publican a diario. Sus vídeos se detectan solos y ves sus estadísticas como en una campaña.") %}{% endcall %}
 <details class="card tight mods-add"{% if not plans %} open{% endif %}>
   <summary class="mods-add-sum">{{ icon("plus") }} <b>{{ "Nuevo cliente" if panel_nuevo() else "Nuevo plan" }}</b></summary>
+{% if panel_nuevo() %}
+  {# 20 dic, Mustapha: solo lo básico (foto obligatoria, nombre, plan y tipo de plan). Las cuentas se añaden después.
+     Los planes son los de la landing (Equipo de distribución) y uno personalizado: cuentas × vídeos al día × 30. #}
+  <form method="post" enctype="multipart/form-data" class="form-stack pn-nc" data-turbo="false">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="nuevo" value="1">
+    <label class="pn-nc-photo" for="nc-logo" title="Elegir la foto">
+      <img alt="" data-nc-prev hidden><span class="pn-nc-cam">{{ icon("camera") }}</span>
+      <input id="nc-logo" type="file" name="logo" accept="image/png,image/jpeg,image/webp" required data-nc-logo aria-label="Foto del cliente">
+    </label>
+    <p class="pn-nc-ph">Foto del cliente <span>(obligatoria)</span></p>
+    <div class="form-grid">
+      <div class="field"><label for="nc-client">Cliente</label><input id="nc-client" name="client" maxlength="200" required placeholder="Nombre del creador o la marca"></div>
+      <div class="field"><label for="nc-name">Nombre del plan</label><input id="nc-name" name="name" maxlength="120" placeholder="Plan de distribución"></div>
+    </div>
+    <div class="field"><label>Tipo de plan</label>
+      <div class="pn-nc-plans">
+        {% for k, t_, ch, acc, vid in [("empezar", "Para empezar", 3, 12, 360), ("recomendado", "Recomendado", 6, 24, 720), ("maximo", "Máximo alcance", 12, 48, 1440)] %}
+        <label class="pn-nc-plan"><input type="radio" name="tipo" value="{{ k }}"{% if loop.first %} checked{% endif %}><span><b>{{ t_ }}</b><small>{{ ch }} canales · {{ acc }} cuentas</small><em>{{ vid|num }} vídeos/mes</em></span></label>
+        {% endfor %}
+        <label class="pn-nc-plan"><input type="radio" name="tipo" value="custom"><span><b>Personalizado</b><small>Tú pones las cifras</small><em data-nc-total-sm>—</em></span></label>
+      </div>
+    </div>
+    <div class="pn-nc-custom" data-nc-custom hidden>
+      <div class="field"><label for="nc-acc">Cuentas</label><input id="nc-acc" name="cuentas" type="number" min="1" max="500" value="4" inputmode="numeric" data-nc-calc></div>
+      <span class="pn-nc-x">×</span>
+      <div class="field"><label for="nc-vid">Vídeos al día por cuenta</label><input id="nc-vid" name="por_dia" type="number" min="1" max="50" value="1" inputmode="numeric" data-nc-calc></div>
+      <span class="pn-nc-x">× 30 =</span>
+      <div class="pn-nc-tot"><b data-nc-total>120</b><small>vídeos al mes</small></div>
+    </div>
+    {% if is_tech() %}<label class="check" style="align-self:flex-start"><input type="checkbox" name="privado" value="1"> Solo lo veo yo (plan de prueba: nadie más del equipo lo ve)</label>{% endif %}
+    <p class="hint" style="margin:0">Las cuentas del cliente se añaden después, desde su ficha.</p>
+    <button class="btn accent" style="align-self:flex-start">Crear cliente</button>
+  </form>
+{% else %}
   <form method="post" class="form-stack" style="margin-top:14px">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <div class="form-grid">
@@ -18,6 +52,7 @@
     {% if is_tech() %}<label class="check" style="align-self:flex-start"><input type="checkbox" name="privado" value="1"> Solo lo veo yo (plan de prueba: nadie más del equipo lo ve)</label>{% endif %}
     <button class="btn accent" style="align-self:flex-start">{{ "Crear cliente" if panel_nuevo() else "Crear plan" }}</button>
   </form>
+{% endif %}
 </details>
 {% if plans and panel_nuevo() %}
 {% set PAL = ["#3566f0", "#e8577a", "#f08a24", "#14b8a6", "#8b6cf0", "#0ea5e9", "#d946ef", "#65a30d"] %}

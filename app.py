@@ -7516,6 +7516,8 @@ def admin_camp_tech(cid):
 @admin_required
 def admin_dists():
     """Planes de distribución: cuentas de un cliente que lleva la agencia. Se detectan solos sus vídeos y se ven sus estadísticas."""
+    if request.method == "POST" and request.form.get("nuevo") and panel_nuevo():
+        return dist_create_new()
     if request.method == "POST":
         client = " ".join((request.form.get("client") or "").split())[:200]
         name = " ".join((request.form.get("name") or "").split())[:200] or "Plan de distribución"
@@ -7548,6 +7550,51 @@ def admin_dists():
     rows = ag_client_rows(ag_account_rows(plans)) if panel_nuevo() else []
     return render_template("admin/dists.html", plans=[(p, dist_summary(p)) for p in plans], backfills=DIST_BACKFILL,
                            rows=rows, spark=ag_plan_sparks([p.id for p in plans]) if panel_nuevo() else {})
+
+
+DIST_PLAN_TYPES = {"empezar": ("Para empezar", 12, 360), "recomendado": ("Recomendado", 24, 720),
+                   "maximo": ("Máximo alcance", 48, 1440)}           # los de la landing: 3, 6 y 12 canales × 4 redes
+
+
+def dist_create_new():
+    """Nuevo cliente en el panel de prueba (20 dic, Mustapha): foto obligatoria, nombre, nombre del plan y tipo de plan
+    (los de la landing o uno personalizado: cuentas × vídeos al día × 30). Las cuentas se añaden luego desde la ficha.
+    El tipo y sus cifras se guardan en el nombre del plan, que es lo que se ve bajo el nombre del cliente."""
+    client = " ".join((request.form.get("client") or "").split())[:200]
+    name = " ".join((request.form.get("name") or "").split())[:120]
+    file = request.files.get("logo")
+    if not client:
+        flash("Escribe el nombre del cliente.", "error")
+        return redirect(url_for("admin_dists"))
+    if not file or not file.filename:
+        flash("Pon la foto del cliente: es obligatoria.", "error")
+        return redirect(url_for("admin_dists"))
+    data = process_cover(file)
+    if not data:
+        flash("La foto tiene que ser una imagen válida (JPG, PNG o WEBP).", "error")
+        return redirect(url_for("admin_dists"))
+    tipo = request.form.get("tipo", "empezar")
+    if tipo == "custom":
+        accs = max(1, min(500, request.form.get("cuentas", type=int) or 1))
+        per_day = max(1, min(50, request.form.get("por_dia", type=int) or 1))
+        kind = f"Personalizado · {accs} cuentas · {accs * per_day * 30:,} vídeos/mes".replace(",", ".")
+    else:
+        t_, accs, vids = DIST_PLAN_TYPES.get(tipo, DIST_PLAN_TYPES["empezar"])
+        kind = f"{t_} · {accs} cuentas · {vids:,} vídeos/mes".replace(",", ".")
+    camp = Campaign(song=(f"{name} · {kind}" if name else kind)[:200], artist=client, status=DIST_STATUS, budget=0, rate=0,
+                    kind="clipping", platforms=",".join(DIST_PLATFORMS), report_token=secrets.token_urlsafe(18),
+                    backfill_days=0, private_to=current_user.id if (request.form.get("privado") and is_tech()) else None)
+    camp.cover_data, camp.cover_mime, camp.cover_version = data, "image/webp", 1
+    try:
+        camp.cover_tint, camp.cover_lqip = _cover_meta(data)
+        camp.cover_meta_v = 1
+    except Exception:  # noqa: BLE001
+        log.exception("No se pudo preparar la miniatura de la foto del cliente")
+    db.session.add(camp)
+    audit("distribucion_creada", f"«{camp.song}» · {client} · 0 cuentas")
+    db.session.commit()
+    flash("Cliente creado. Ahora añade sus cuentas.", "ok")
+    return redirect(url_for("admin_dist", did=camp.id))
 
 
 def ag_plan_sparks(ids, days=30):
@@ -7691,7 +7738,7 @@ def dist_period(an, subs):
     when = lambda s: _local(s.posted_at or s.created_at).date()  # noqa: E731
     posted = [s for s in subs if s.status == "aprobado" and start <= when(s) <= end]
     tv = sum(views)
-    return {"p": p, "label": label, "start": start, "end": end, "labels": [days[i].isoformat() for i in idx],
+    return {"p": p, "label": label, "start": start, "end": end, "first": first, "today": today, "labels": [days[i].isoformat() for i in idx],
             "views": views, "total": tv, "likes": sum(likes), "comments": sum(comments),
             "eng": ((sum(likes) + sum(comments)) / tv * 100) if tv else 0, "clips": len(posted),
             "active": len({(s.platform, (s.author or "").lower()) for s in posted}),
