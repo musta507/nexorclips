@@ -278,3 +278,19 @@
   & .pn-filters .seg{margin:0}
   & .pn-cli select{min-width:220px;height:40px;border-radius:12px;padding:0 36px 0 14px;font-weight:500}
 }
+
+/* 20 dic (5): barra lateral como la referencia de Hostinger (Mustapha eligió la opción 10): blanca, con iconos, letra más
+   grande, títulos de grupo sin mayúsculas y la sección activa en pastilla gris. El fondo de la página no cambia y los
+   números de aviso siguen en rojo suave. */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .adm{grid-template-columns:272px minmax(0,1fr)}
+  & .adm-side{background:#fff;border-right:1px solid #ececea;padding:16px 14px}
+  & .adm-nav{gap:18px}
+  & .adm-group{display:flex;flex-direction:column;gap:4px}
+  & .adm-gt{text-transform:none;letter-spacing:0;font:500 13px/1 var(--font);color:#6d6b7a;padding:6px 14px 8px}
+  & .adm-link{height:42px;gap:14px;padding:0 14px;border-radius:12px;font-size:15px;font-weight:500;color:#1d1e20;background:none;box-shadow:none}
+  & .adm-link svg{display:block;width:20px;height:20px;color:#36344d;stroke-width:1.7}
+  & .adm-link:not(.on):hover{background:#f4f4f6}
+  & .adm-link.on{background:#f0f1f4;color:#1d1e20;font-weight:600;box-shadow:none}
+  & .adm-link.on svg{color:#1d1e20}
+}

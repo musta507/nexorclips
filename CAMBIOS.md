@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 07:30 · Claude Code
+- Panel de prueba: barra lateral nueva (Mustapha eligió la opción 10, con Hostinger de referencia): blanca, con iconos, letra de 15 px, títulos de grupo sin mayúsculas y la sección activa en pastilla gris. El fondo de la página no cambia y los números de aviso siguen en rojo suave (no azul, lo pidió él). Solo CSS en `static/panel-pro.css` (bloque «20 dic (5)»). Muestras en su carpeta `muestras-dashboards/clipprofit/barra-*.png`.
+
 ### 20 dic 2026, 07:00 · Claude Code
 - Panel de prueba (Mustapha): en la ficha del cliente, arriba se elige el periodo (Últimos 30 días, 7 días, Desde siempre y Personalizado, que abre una ventana con fechas; `?p=` o `?desde=&hasta=`, `dist_period()` en app.py). Las cifras y la gráfica son del periodo. «Copiar informe», «Ver informe» y «Ajustes del plan» van al final, en la tarjeta «Informe del cliente».
 - Cuentas: desplegable para ver todos los clientes o solo uno (`?cliente=`).
