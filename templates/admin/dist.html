@@ -78,7 +78,7 @@
   </div>
 </section>
 
-<details class="card tight ds-set"><summary class="small link">Ajustes del plan</summary>
+<details class="card tight ds-set" data-pn-btn-in=".cn-head .push"><summary class="small link">Ajustes del plan</summary>
   <form method="post" class="form-grid" style="margin-top:10px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="nombre">
     <div class="field"><label for="d-client">Cliente</label><input id="d-client" name="client" value="{{ camp.artist }}"></div>
     <div class="field"><label for="d-name">Nombre del plan</label><input id="d-name" name="name" value="{{ camp.song }}"></div>

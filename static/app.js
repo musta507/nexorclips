@@ -2882,3 +2882,52 @@ document.addEventListener("click", function (e) {
   d.open = true;
   d.scrollIntoView({ behavior: "smooth", block: "start" });
 });
+
+// Panel de prueba (20 dic, Mustapha: «este botón desplegable no me gusta nada, cámbialo en toda la web»):
+// las tarjetas plegables (<details class="card">) pasan a ser un botón que abre una ventana. El botón va donde
+// estaba la tarjeta, o en data-pn-btn-in, y no se pone si la página ya tiene un botón que la abre (data-open-details).
+// Si la tarjeta venía abierta (página vacía), se queda abierta en la página, sin pliegue.
+(function () {
+  function pnDialogs() {
+    if (!document.body.classList.contains("pn-pro")) return;
+    document.querySelectorAll("main details.card:not([data-pn-done])").forEach(function (d, i) {
+      d.setAttribute("data-pn-done", "1");
+      var sum = d.querySelector(":scope > summary");
+      if (!sum) return;
+      if (d.open) { d.classList.add("pn-flat"); return; }
+      var id = d.id || ("pn-dlg-" + i);
+      var dlg = document.createElement("dialog");
+      dlg.className = "wd-dialog pn-dlg"; dlg.id = id; dlg.setAttribute("aria-label", sum.textContent.trim());
+      var head = document.createElement("div"); head.className = "pn-dlg-h";
+      var h = document.createElement("h2"); h.innerHTML = sum.innerHTML; head.appendChild(h);
+      var x = document.createElement("button"); x.type = "button"; x.className = "pn-dlg-x"; x.setAttribute("data-close", ""); x.setAttribute("aria-label", "Cerrar"); x.textContent = "×"; head.appendChild(x);
+      dlg.appendChild(head);
+      Array.prototype.slice.call(d.childNodes).forEach(function (n) { if (n !== sum) dlg.appendChild(n); });
+      d.id = ""; d.replaceWith(dlg);
+      if (!document.querySelector('[data-open-details="' + id + '"]')) {
+        var b = document.createElement("button"); b.type = "button"; b.className = "btn soft pn-dlg-b"; b.setAttribute("data-open", id);
+        b.innerHTML = sum.innerHTML;
+        var slot = d.getAttribute("data-pn-btn-in"), host = slot && document.querySelector(slot);
+        if (!host) {                                     // la tarjeta iba arriba del todo: su botón va a la cabecera
+          var prev = dlg.previousElementSibling, top = true;
+          while (prev) { if (!prev.matches("h1.sr-only,.adm-head,.toasts,dialog,script")) { top = false; break; } prev = prev.previousElementSibling; }
+          if (top) {
+            host = dlg.parentNode.querySelector(":scope > .adm-head .adm-actions");
+            if (!host) {
+              var hd = document.createElement("div"); hd.className = "adm-head adm-head-acts";
+              host = document.createElement("div"); host.className = "adm-actions"; hd.appendChild(host);
+              dlg.parentNode.insertBefore(hd, dlg);
+            }
+          }
+        }
+        if (/^(Nuevo|Nueva|Añadir)/.test(sum.textContent.trim())) b.className = "btn accent pn-dlg-b";   // crear algo = botón principal
+        if (host) host.appendChild(b); else dlg.parentNode.insertBefore(b, dlg);
+      } else {
+        document.querySelectorAll('[data-open-details="' + id + '"]').forEach(function (a) { a.removeAttribute("data-open-details"); a.setAttribute("data-open", id); a.setAttribute("href", "#"); });
+      }
+    });
+  }
+  document.addEventListener("turbo:load", pnDialogs);
+  document.addEventListener("DOMContentLoaded", pnDialogs);
+  document.addEventListener("turbo:before-cache", function () { document.querySelectorAll("dialog.pn-dlg[open]").forEach(function (d) { d.close(); }); });
+})();

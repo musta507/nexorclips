@@ -38,7 +38,7 @@
 {% endmacro %}
 
 <section class="v2-card pn-aud">
-  <div class="pn-card-h"><div><h2>Audiencia</h2><p class="pn-sub">Quién ve los vídeos de todas sus cuentas</p></div>{% if aud and aud.demo %}<span class="pn-tag">Estimación</span>{% endif %}</div>
+  <div class="pn-card-h"><div><h2>Audiencia</h2><p class="pn-sub">Quién ve los vídeos de todas sus cuentas</p></div></div>
   {% if aud %}{% set av = audience_view(aud) %}
   <div class="pn-aud-g">
     <div><span class="pn-al">Sexo</span>

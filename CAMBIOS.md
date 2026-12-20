@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 06:15 · Claude Code
+- Panel de prueba (Mustapha, con capturas): fuera la etiqueta «Estimación» de Audiencia; en el anillo de sexo, «Hombres» pequeño y pegado al número, centrado; los porcentajes de cambio (+7 %, −3 %…) en negrita.
+- **Sin desplegables**: en el panel de prueba, cada tarjeta plegable (`<details class="card">`: Ajustes del plan, Nuevo cliente, Añadir cuentas, Horario de llamadas, Nueva campaña, Importar archivo, Meta Ads, Cuánto vale un cliente…) pasa a ser un botón que abre una ventana. Lo hace `static/app.js` (bloque «Panel de prueba… pnDialogs») solo con `body.pn-pro`; el botón va a la cabecera si la tarjeta estaba arriba, o a `data-pn-btn-in` (Ajustes del plan va junto a «Copiar informe»). Crear algo (Nuevo/Añadir) = botón azul. Si la tarjeta venía abierta (página vacía) se queda abierta en la página. El panel de siempre no cambia.
+- Cuentas: en vez del icono de la red, la foto de perfil de la cuenta (o su inicial) con la red en pequeño.
+
 ### 20 dic 2026, 05:45 · Claude Code
 - Panel de prueba: los selectores (periodo, pestañas de red, filtros) pasan a **subrayado azul sin caja** (Mustapha eligió la opción 1 de 6 maquetas; se oculta la píldora animada `.has-pill .pill`). En el Resumen se quitan «Recargar datos de ejemplo» y «Nuevo cliente»: solo queda el periodo, a la derecha. Los clientes se siguen creando desde «Clientes».
 
