@@ -2,7 +2,7 @@
    area(): línea con relleno suave. Pasa el ratón (o toca) para ver el día; el punto solo sale en el día señalado.
    pts = [{"label": texto bajo el eje o "", "when": título del aviso, "v": valor}], tips = filas extra del aviso. #}
 {# 20 dic, Mustapha: «pon tipo acumulado y diario». Las dos gráficas van en la página y el botón cambia de una a otra. #}
-{% macro modes(pts, uid, total, label="Vistas") %}
+{% macro modes(pts, uid, total, label="Visitas") %}
 {% set acc = [] %}{% set run = namespace(s=0) %}
 {% for p in pts %}{% set run.s = run.s + p.v %}{% set _ = acc.append({"label": p.label, "when": p.when, "v": run.s, "tips": p.tips}) %}{% endfor %}
 <div class="pn-modes" data-pn-modes>
@@ -10,12 +10,12 @@
     <div class="pn-big"><small>{{ label }}</small><b class="tnum">{{ total|int|num }}</b></div>
     <div class="pn-tg" role="group" aria-label="Forma de ver"><button type="button" class="on" data-pn-mode="d" aria-pressed="true">Diario</button><button type="button" data-pn-mode="a" aria-pressed="false">Acumulado</button></div>
   </div>
-  <div data-pn-pane="d">{{ area(pts, "#3566f0", "Vistas", uid) }}</div>
+  <div data-pn-pane="d">{{ area(pts, "#3566f0", "Visitas", uid) }}</div>
   <div data-pn-pane="a" hidden>{{ area(acc, "#3566f0", "Acumuladas", uid ~ "-acc") }}</div>
 </div>
 {% endmacro %}
 
-{% macro area(pts, color="#3566f0", name="Vistas", uid="a", eur=False) %}
+{% macro area(pts, color="#3566f0", name="Visitas", uid="a", eur=False) %}
 {% set mx = (pts|map(attribute="v")|max) or 1 %}{% set top = mx * 1.12 %}{% set n = pts|length %}
 {% set xy = [] %}{% for p in pts %}{% set _ = xy.append((((loop.index0 + 0.5) / n * 100)|round(2), (100 - p.v / top * 100)|round(2))) %}{% endfor %}
 {# Línea curva (20 dic, Mustapha: «tiene muchos picos, cúrvalos un poco»): curva suave entre punto y punto que no se

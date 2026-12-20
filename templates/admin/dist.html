@@ -9,7 +9,7 @@
     <span class="ta-av">{% if a.avatar_url %}<img src="{{ url_for('account_photo', aid=a.id) }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-hide-broken>{% endif %}<span class="ta-ini">{{ (a.display_name or a.handle)[:1]|upper }}</span><span class="ta-pl">{{ icon(a.platform) }}</span></span>
     <a class="ds-h" href="{{ profile_url(a.platform, a.handle) }}" target="_blank" rel="noopener"><b>{{ a.display_name or "@" ~ a.handle }}</b><small class="muted"><i class="ds-pd ps-k-{{ a.platform }}"></i>{{ PLATFORMS[a.platform] }}{% if r.fb_off %} · <span class="ds-off">sin conectar: conecta la página en Ajustes → Redes conectadas</span>{% elif a.last_post_at %} · último vídeo {{ a.last_post_at|ago }}{% elif a.last_scan_at %} · sin vídeos nuevos{% else %} · aún sin leer{% endif %}</small></a>
     <span class="cl-n tnum"><b>{{ r.clips }}</b><small>vídeos</small></span>
-    <span class="cl-n tnum"><b>{{ r.views|short }}</b><small>vistas</small></span>
+    <span class="cl-n tnum"><b>{{ r.views|short }}</b><small>{{ "visitas" if panel_nuevo() else "vistas" }}</small></span>
     <span class="cl-n tnum"><b>{{ r.best|short }}</b><small>mejor vídeo</small></span>
     <form method="post" data-confirm="¿Quitar {{ a.display_name or "@" ~ a.handle }} del plan? También se borran sus vídeos y sus vistas. No se puede deshacer."><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="quitar"><input type="hidden" name="aid" value="{{ a.id }}"><button class="mc-btn" aria-label="Quitar cuenta" title="Quitar cuenta">{{ icon("trash") }}</button></form>
   </div>
@@ -72,10 +72,10 @@
   <div class="table-card">
     {% if clips %}
     <div class="table-scroll"><table class="rt mc-table m-line">
-      <thead><tr><th>Vídeo</th><th class="r">Vistas</th><th class="r">Me gusta</th><th class="r">Comentarios</th><th>Publicado</th></tr></thead>
+      <thead><tr><th>Vídeo</th><th class="r">{{ "Visitas" if panel_nuevo() else "Vistas" }}</th><th class="r">Me gusta</th><th class="r">Comentarios</th><th>Publicado</th></tr></thead>
       <tbody>{% for s in clips %}{% if loop.index == 9 %}</tbody><tbody class="ds-more" hidden>{% endif %}
         <tr><td data-label="Vídeo" class="m-t"><div class="mc-clip">{{ clip_cover(s) }}<div class="mc-ct"><a class="link" href="{{ s.url }}" target="_blank" rel="noopener"><b title="{{ clip_title(s) }}">{{ s.caption or ('@' ~ s.author) }}</b></a><small>@{{ s.author }} · {{ PLATFORMS[s.platform] }}</small><span class="m-s">{{ (s.posted_at or s.created_at)|ago }} · {{ (s.likes or 0)|short }} me gusta</span></div></div></td>
-          <td data-label="Vistas" class="r tnum m-v"><b>{{ s.views|short }}</b><span class="m-s">vistas</span></td>
+          <td data-label="{{ "Visitas" if panel_nuevo() else "Vistas" }}" class="r tnum m-v"><b>{{ s.views|short }}</b><span class="m-s">{{ "visitas" if panel_nuevo() else "vistas" }}</span></td>
           <td data-label="Me gusta" class="r tnum">{{ (s.likes or 0)|short }}</td>
           <td data-label="Comentarios" class="r tnum">{{ (s.comments or 0)|short }}</td>
           <td data-label="Publicado" class="small muted">{{ (s.posted_at or s.created_at)|ago }}</td></tr>

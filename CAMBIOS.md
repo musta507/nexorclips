@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 11:30 · Claude Code
+- Panel de prueba (Mustapha):
+  - «Vistas» pasa a «Visitas» en todo el panel de prueba (Resumen, Clientes, ficha, Cuentas, Informes, gráficas y avisos de la gráfica; estado «Sin visitas»). El panel de siempre y el informe del cliente siguen con «vistas».
+  - Animaciones de deslizamiento: la raya azul de las pestañas se desliza a la pestaña pulsada (todas las `.seg` del panel); el fondo blanco de Diario/Acumulado se desliza; en las gráficas de línea, la línea vertical y el punto se deslizan de un día a otro al mover el ratón. Respetan «reducir movimiento».
+
 ### 20 dic 2026, 11:00 · Claude Code
 - Panel de prueba (Mustapha: «tampoco tan alto»): gráficas de ancho completo a 280 px de alto (antes 340). Solo CSS.
 

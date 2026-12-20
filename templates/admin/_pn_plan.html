@@ -1,4 +1,4 @@
-{# Ficha del plan en el panel de prueba (20 dic, Mustapha): una fila de cifras, una gráfica de línea de vistas por día,
+{# Ficha del plan en el panel de prueba (20 dic, Mustapha): una fila de cifras, una gráfica de línea de visitas por día,
    audiencia como su referencia (anillo de sexo, barras de edad y de países, sin frase de resumen) y debajo cada red
    con su reparto de sexo, edad y país principales. Necesita sm, an, aud, aud_by. #}
 {% import "admin/_pn_charts.html" as pc with context %}
@@ -6,8 +6,8 @@
 {% set NET_C = {"tiktok": "#14b8a6", "instagram": "#8b6cf0", "youtube": "#f08a24", "facebook": "#e8577a"} %}
 <div class="v2-kpis">
   {% for label, val, sub in [
-      ("Vistas", per.total|int|short, per.label),
-      ("Vídeos publicados", per.clips|num, (per.per_clip|int|short) ~ " vistas de media"),
+      ("Visitas", per.total|int|short, per.label),
+      ("Vídeos publicados", per.clips|num, (per.per_clip|int|short) ~ " visitas de media"),
       ("Engagement", ("%.1f"|format(per.eng))|replace(".", ",") ~ " %", per.likes|int|short ~ " me gusta · " ~ per.comments|int|short ~ " comentarios"),
       ("Cuentas activas", per.active ~ " / " ~ sm.n_accounts, "publicaron en el periodo")] %}
   <div class="v2-card v2-kpi pn-kpi"><small class="pn-kl">{{ label }}</small><b class="pn-kv tnum">{{ val }}</b><small class="pn-ks">{{ sub }}</small></div>
@@ -16,13 +16,13 @@
 
 <section class="v2-card v2-chart pn-chart">
   {% set labels = per.labels %}{% set vals = per.views %}
-  {% if not (vals and vals|sum) %}<div class="pn-modes-h"><div class="pn-big"><small>Vistas</small><b class="tnum">0</b></div></div>{% endif %}
+  {% if not (vals and vals|sum) %}<div class="pn-modes-h"><div class="pn-big"><small>Visitas</small><b class="tnum">0</b></div></div>{% endif %}
   {% if vals and vals|sum %}
   {% set n = vals|length %}{% set pts = [] %}{% set step = [1, (n / 5)|round(0, "ceil")|int]|max %}
   {% for d in labels %}{% set p = d.split("-") %}{% set day = p[2]|int ~ " " ~ MES[p[1]|int - 1] %}
     {% set _ = pts.append({"label": day if (n - 1 - loop.index0) % step == 0 else "", "when": day, "v": vals[loop.index0]}) %}{% endfor %}
   {{ pc.modes(pts, "plan", vals|sum) }}
-  {% else %}<p class="muted pn-empty">La gráfica aparece en cuanto haya vídeos con vistas.</p>{% endif %}
+  {% else %}<p class="muted pn-empty">La gráfica aparece en cuanto haya vídeos con visitas.</p>{% endif %}
 </section>
 
 {% macro sexo(av, size=150) %}
@@ -62,14 +62,14 @@
 
 <section class="v2-card pn-nets">
   {% set tot = (an.by_platform|map(attribute="views")|sum) %}
-  <div class="pn-card-h"><div><h2>Por red</h2><p class="pn-sub">Vistas y audiencia de cada red</p></div><b class="pn-tot tnum">{{ tot|int|num }}<small>vistas</small></b></div>
+  <div class="pn-card-h"><div><h2>Por red</h2><p class="pn-sub">Visitas y audiencia de cada red</p></div><b class="pn-tot tnum">{{ tot|int|num }}<small>visitas</small></b></div>
   <div class="pn-net-g">
     {% for r in an.by_platform|sort(attribute="views", reverse=True) %}{% set pct = (r.views / tot * 100) if tot else 0 %}
     {% set a2 = aud_by.get(r.key) %}{% set v2 = audience_view(a2) if a2 else none %}
     {% set accs = sm.accounts|selectattr("a.platform", "equalto", r.key)|list|length %}
     <div class="pn-net-c">
       <div class="pn-net-t"><i style="background:{{ NET_C.get(r.key, '#9ba0a8') }}"></i><b>{{ r.name }}</b></div>
-      <div class="pn-net-v"><b class="tnum">{{ r.views|short }}</b><small class="tnum">{{ ("<1" if 0 < pct < 1 else pct|round|int) }} % de las vistas</small></div>
+      <div class="pn-net-v"><b class="tnum">{{ r.views|short }}</b><small class="tnum">{{ ("<1" if 0 < pct < 1 else pct|round|int) }} % de las visitas</small></div>
       {% if v2 and v2.gender %}{% set m = (v2.gender|selectattr("label", "equalto", "Hombres")|first) %}{% set mp = m.pct if m else 0 %}
       <div class="pn-split"><span style="flex:{{ mp }}" class="on"></span><span style="flex:{{ 100 - mp }}" class="f"></span></div>
       <div class="pn-split-l"><span><i class="on"></i>Hombres {{ "%.0f"|format(mp) }} %</span><span><i class="f"></i>Mujeres {{ "%.0f"|format(100 - mp) }} %</span></div>

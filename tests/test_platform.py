@@ -5605,7 +5605,7 @@ def test_agency_panel_with_demo_data(monkeypatch):
         assert A.AdCampaign.query.count() == 4
         rows = A.ag_account_rows()
         states = {r["a"].handle: r["st"][1] for r in rows}
-        assert states["gamingpablo.clips"] == "Sin vistas" and states["anacocina.recetas"] == "Sin publicar"
+        assert states["gamingpablo.clips"] == "Sin visitas" and states["anacocina.recetas"] == "Sin publicar"
         assert states["fixcal.clips"] == "Al día"
         assert A.CampaignLead.query.count() == A.LandingVisit.query.filter_by(booked=True).count()
     assert c.get("/admin/avisos-clientes").headers["Location"].endswith("/admin/cuentas")
@@ -5614,7 +5614,7 @@ def test_agency_panel_with_demo_data(monkeypatch):
         r = c.get(url)
         assert r.status_code == 200, url
     home = c.get("/admin").get_data(as_text=True)
-    assert "Fixcal Asesores" in home and "Vistas de todos tus clientes" in home
+    assert "Fixcal Asesores" in home and "Visitas de todos tus clientes" in home
     # 20 dic: sin avisos, una sola gráfica y sin pestañas de gráficas
     assert "se ha quedado sin vistas" not in home and "data-ov-tab" not in home and "Avisos" not in home
     assert "data-ov-tab" not in c.get("/admin/anuncios").get_data(as_text=True)

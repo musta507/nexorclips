@@ -7839,7 +7839,7 @@ def ag_account_rows(plans=None):
         if days is None or days >= 3:
             st = ("warn", "Sin publicar")
         elif avg_now is not None and avg_prev and avg_prev >= 300 and avg_now < avg_prev * 0.4:
-            st = ("bad", "Sin vistas")
+            st = ("bad", "Sin visitas")
         else:
             st = ("ok", "Al día")
         rows.append({"a": a, "plan": by_id[a.campaign_id], "v30": r["v30"], "p30": r.get("p30", 0), "n30": r["n30"],
@@ -7853,8 +7853,8 @@ def ag_alerts(rows=None):
     out = []
     for r in rows if rows is not None else ag_account_rows():
         a, plan = r["a"], r["plan"]
-        if r["st"][1] == "Sin vistas":
-            out.append(("bad", f"@{a.handle} se ha quedado sin vistas",
+        if r["st"][1] == "Sin visitas":
+            out.append(("bad", f"@{a.handle} se ha quedado sin visitas",
                         f"{AG_NET.get(a.platform, a.platform)} · {plan.artist}: sus vídeos tienen un {r['drop']} % menos de vistas "
                         "que los de la semana anterior. Puede ser un bloqueo de la red.", plan.id))
         elif r["st"][1] == "Sin publicar":
@@ -7988,7 +7988,7 @@ def agency_home_data(period="30"):
         return _pct_change(now_v, prev_v) if cmp else None
 
     kpis = [
-        {"key": "views", "icon": "eye", "label": "Vistas de los clientes", "value": sum(views), "change": ch(sum(views), pv), "spark": views},
+        {"key": "views", "icon": "eye", "label": "Visitas de los clientes", "value": sum(views), "change": ch(sum(views), pv), "spark": views},
         {"key": "sent", "icon": "film", "label": "Vídeos publicados", "value": sum(vids), "change": ch(sum(vids), pn), "spark": vids},
         {"key": "users", "icon": "phone", "label": "Llamadas reservadas", "value": sum(books), "change": ch(sum(books), pb), "spark": books},
         {"key": "spent", "icon": "cash", "label": "Gastado en anuncios", "value": spend, "money": True, "change": None,

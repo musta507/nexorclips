@@ -3,7 +3,7 @@
 {% import "admin/_pn_charts.html" as pc with context %}
 {% block title %}Resumen · Admin{% endblock %}
 {% block content %}
-{# 20 dic, Mustapha: una sola gráfica en el inicio (vistas por día); sin avisos; estructura de la maqueta de barra lateral. #}
+{# 20 dic, Mustapha: una sola gráfica en el inicio (visitas por día); sin avisos; estructura de la maqueta de barra lateral. #}
 {% macro ylabels(mx) %}<div class="v2-yax">{% for i in range(4, -1, -1) %}<span>{{ (mx * i / 4)|int|short }}</span>{% endfor %}</div>{% endmacro %}
 {% macro grid() %}{% for i in range(5) %}<i class="g" style="bottom:calc(22px + (100% - 22px) * {{ i / 4 }});margin:0"></i>{% endfor %}{% endmacro %}
 
@@ -28,14 +28,14 @@
 
 <section class="v2-card v2-chart pn-chart">
   {% set pts = [] %}{% for r in chart %}{% set _ = pts.append({"label": r.label, "when": r.when, "v": r.views, "tips": [["Vídeos publicados", r.vids, "#9ba0a8"]]}) %}{% endfor %}
-  {{ pc.modes(pts, "home", chart|map(attribute="views")|sum, "Vistas de todos tus clientes") }}
+  {{ pc.modes(pts, "home", chart|map(attribute="views")|sum, "Visitas de todos tus clientes") }}
 </section>
 
 <div class="pn-row">
   <section class="v2-card">
     <div class="pn-card-h"><h2>Clientes</h2><a class="pn-link" href="{{ url_for('admin_dists') }}">Ver todos</a></div>
     <table class="pn-table">
-      <thead><tr><th>Cliente</th><th class="r">Vistas</th><th class="r">Cambio</th></tr></thead>
+      <thead><tr><th>Cliente</th><th class="r">Visitas</th><th class="r">Cambio</th></tr></thead>
       <tbody>
       {% for c in clients[:8] %}
       <tr>

@@ -2986,3 +2986,74 @@ document.addEventListener("click", function (e) {
   box.querySelectorAll("[data-pn-mode]").forEach(function (x) { var on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
   box.querySelectorAll("[data-pn-pane]").forEach(function (p) { p.hidden = p.getAttribute("data-pn-pane") !== m; });
 });
+
+// Panel de prueba (20 dic, Mustapha: «animación de deslizamiento»):
+// 1) pestañas (.seg): una raya que se desliza a la pestaña marcada; 2) Diario/Acumulado: el fondo blanco se desliza;
+// 3) gráficas de línea: la línea vertical y el punto se deslizan de un día a otro al mover el ratón.
+(function () {
+  var calma = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function izq(box, el) { return el.getBoundingClientRect().left - box.getBoundingClientRect().left + box.scrollLeft - box.clientLeft; }
+  function mover(box, sel, mark, anim) {
+    var on = box.querySelector(sel);
+    if (!on) { mark.style.opacity = "0"; return; }
+    if (!anim) mark.style.transition = "none";
+    mark.style.opacity = "1";
+    mark.style.width = on.offsetWidth + "px";
+    mark.style.transform = "translateX(" + izq(box, on) + "px)";
+    if (!anim) { void mark.offsetWidth; mark.style.transition = ""; }
+  }
+  function preparar() {
+    if (!document.body.classList.contains("pn-pro")) return;
+    document.querySelectorAll("main .seg").forEach(function (nav) {
+      var ink = nav.querySelector(":scope > .pn-ink");
+      if (!ink) { ink = document.createElement("span"); ink.className = "pn-ink"; ink.setAttribute("aria-hidden", "true"); nav.appendChild(ink); nav.classList.add("pn-has-ink"); }
+      mover(nav, ":scope > a.on, :scope > button.on, :scope > .rg > a.on", ink, false);
+      if (!nav.pnObs) {
+        nav.pnObs = new MutationObserver(function () { mover(nav, ":scope > a.on, :scope > button.on, :scope > .rg > a.on", ink, !calma); });
+        nav.pnObs.observe(nav, { subtree: true, attributes: true, attributeFilter: ["class"] });
+      }
+    });
+    document.querySelectorAll(".pn-tg").forEach(function (g) {
+      var th = g.querySelector(":scope > .pn-tg-th");
+      if (!th) { th = document.createElement("span"); th.className = "pn-tg-th"; th.setAttribute("aria-hidden", "true"); g.insertBefore(th, g.firstChild); }
+      mover(g, ":scope > button.on", th, false);
+    });
+  }
+  // al pulsar una pestaña que cambia de página, la raya ya se desliza mientras carga la siguiente
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest("main .seg.pn-has-ink > a, main .seg.pn-has-ink > .rg > a");
+    if (!a || a.hasAttribute("data-pn-range-open")) return;
+    var nav = a.closest(".seg"), ink = nav.querySelector(":scope > .pn-ink");
+    if (!calma) { ink.style.width = a.offsetWidth + "px"; ink.style.transform = "translateX(" + izq(nav, a) + "px)"; }
+    nav.querySelectorAll(":scope > a, :scope > .rg > a").forEach(function (x) { x.classList.toggle("pn-go", x === a); });
+  }, true);
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest(".pn-tg > button");
+    if (!b) return;
+    requestAnimationFrame(function () { var g = b.parentNode; mover(g, ":scope > button.on", g.querySelector(".pn-tg-th"), !calma); });
+  });
+  // línea y punto que siguen al ratón en las gráficas de línea
+  document.addEventListener("mouseover", function (e) {
+    var wk = e.target.closest(".pn-lc .v2-wk");
+    if (!wk) return;
+    var plot = wk.parentNode, line = plot.querySelector(":scope > .pn-cross"), lc = plot.querySelector(".ovc-line");
+    if (!line) { line = document.createElement("i"); line.className = "pn-cross"; plot.appendChild(line); }
+    var dot = lc && lc.querySelector(":scope > .pn-cdot");
+    if (lc && !dot) { dot = document.createElement("i"); dot.className = "pn-cdot"; lc.appendChild(dot); }
+    var i = Array.prototype.indexOf.call(plot.querySelectorAll(":scope > .v2-wk"), wk);
+    var x = wk.offsetLeft + wk.offsetWidth / 2, nuevo = !plot.classList.contains("pn-hov");
+    if (nuevo) { line.style.transition = "none"; if (dot) dot.style.transition = "none"; }
+    line.style.transform = "translateX(" + x + "px)";
+    var p = lc && lc.querySelector('.ovc-dot[data-i="' + i + '"]');
+    if (dot && p) { dot.style.left = p.style.left; dot.style.top = p.style.top; dot.style.setProperty("--c", p.style.getPropertyValue("--c") || "#3566f0"); }
+    plot.classList.add("pn-hov");
+    if (nuevo) { void line.offsetWidth; line.style.transition = ""; if (dot) dot.style.transition = ""; }
+  });
+  document.addEventListener("mouseout", function (e) {
+    var plot = e.target.closest(".pn-lc .v2-plot");
+    if (plot && !plot.contains(e.relatedTarget)) plot.classList.remove("pn-hov");
+  });
+  document.addEventListener("turbo:load", preparar);
+  document.addEventListener("DOMContentLoaded", preparar);
+  window.addEventListener("resize", preparar);
+})();

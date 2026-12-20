@@ -58,14 +58,14 @@
 {% set PAL = ["#3566f0", "#e8577a", "#f08a24", "#14b8a6", "#8b6cf0", "#0ea5e9", "#d946ef", "#65a30d"] %}
 {% set NETN = {"tiktok": "TikTok", "instagram": "Instagram", "youtube": "YouTube", "facebook": "Facebook"} %}
 <div class="v2-card pn-cl">
-  <div class="pn-cl-r pn-cl-h"><span>Cliente</span><span>Redes</span><span class="r">Cuentas</span><span class="r">Vídeos 30 d</span><span class="r">Vistas 30 d</span><span class="r">Cambio</span><span>Últimos 30 días</span><span>Estado</span><span></span></div>
+  <div class="pn-cl-r pn-cl-h"><span>Cliente</span><span>Redes</span><span class="r">Cuentas</span><span class="r">Vídeos 30 d</span><span class="r">Visitas 30 d</span><span class="r">Cambio</span><span>Últimos 30 días</span><span>Estado</span><span></span></div>
   {% for c in rows %}{% set p = c.plan %}{% set col = PAL[p.id % PAL|length] %}{% set sv = spark.get(p.id, []) %}
   <a class="pn-cl-r" href="{{ url_for('admin_dist', did=p.id) }}">
     <span class="pn-cl-who"><span class="pn-cl-av" style="background:{{ col }}">{% if p.cover_version %}<img src="{{ cover_src(p, 160) }}" alt="">{% else %}{{ (p.artist.split()|map("first")|select("upper")|join)[:2] or p.artist[:1]|upper }}{% endif %}</span><span><b>{{ p.artist }}</b><small>{{ p.song }}</small></span></span>
     <span class="pn-cl-nets" data-label="Redes">{% for n in c.nets %}<i class="ps-k-{{ n }}" title="{{ NETN.get(n, n) }}">{{ icon(n) }}</i>{% else %}<small class="muted">—</small>{% endfor %}</span>
     <span class="r tnum" data-label="Cuentas">{{ c.accs }}</span>
     <span class="r tnum" data-label="Vídeos 30 d">{{ c.n30|num }}</span>
-    <span class="r tnum" data-label="Vistas 30 d"><b>{{ c.v30|short }}</b></span>
+    <span class="r tnum" data-label="Visitas 30 d"><b>{{ c.v30|short }}</b></span>
     <span class="r" data-label="Cambio">{% if c.ch is not none %}<span class="pn-delta {{ 'up' if c.ch >= 0 else 'down' }}">{{ "+" if c.ch >= 0 else "−" }}{{ c.ch|abs }} %</span>{% else %}<small class="muted">—</small>{% endif %}</span>
     <span class="pn-cl-sp">{% if sv and sv|sum %}{% set mx = sv|max or 1 %}{% set n = sv|length %}
       {% set pts = [] %}{% for v in sv %}{% set _ = pts.append(((loop.index0 / (n - 1) * 100)|round(1)) ~ "," ~ ((34 - v / mx * 30)|round(1))) %}{% endfor %}
