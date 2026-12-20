@@ -15,6 +15,26 @@
 </div>
 {% endmacro %}
 
+{# Varias métricas en una gráfica (20 dic, Mustapha: «en cliente elegir qué ver: visitas, likes, compartidos…»):
+   arriba se elige la métrica y Diario/Acumulado; cada métrica trae su número grande. sets: [{key, label, pts, total}] #}
+{% macro multi(sets, uid) %}
+<div class="pn-modes" data-pn-modes data-pn-metric-now="{{ sets[0].key }}">
+  <div class="pn-modes-h">
+    <div class="pn-big">{% for s in sets %}<span data-pn-mx="{{ s.key }}"{% if not loop.first %} hidden{% endif %}><small>{{ s.label }}</small><b class="tnum">{{ s.total|int|num }}</b></span>{% endfor %}</div>
+    <div class="pn-mh-r">
+      <div class="pn-tg pn-tg-m" role="group" aria-label="Qué ver">{% for s in sets %}<button type="button"{% if loop.first %} class="on"{% endif %} data-pn-metric="{{ s.key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ s.label }}</button>{% endfor %}</div>
+      <div class="pn-tg" role="group" aria-label="Forma de ver"><button type="button" class="on" data-pn-mode="d" aria-pressed="true">Diario</button><button type="button" data-pn-mode="a" aria-pressed="false">Acumulado</button></div>
+    </div>
+  </div>
+  {% for s in sets %}
+  {% set acc = [] %}{% set run = namespace(s=0) %}
+  {% for p in s.pts %}{% set run.s = run.s + p.v %}{% set _ = acc.append({"label": p.label, "when": p.when, "v": run.s}) %}{% endfor %}
+  <div data-pn-pane="d" data-pn-m="{{ s.key }}"{% if not loop.first %} hidden{% endif %}>{{ area(s.pts, "#3566f0", s.label, uid ~ "-" ~ s.key) }}</div>
+  <div data-pn-pane="a" data-pn-m="{{ s.key }}" hidden>{{ area(acc, "#3566f0", s.label ~ " (acumulado)", uid ~ "-" ~ s.key ~ "-acc") }}</div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
 {% macro area(pts, color="#3566f0", name="Visitas", uid="a", eur=False) %}
 {% set mx = (pts|map(attribute="v")|max) or 1 %}{% set top = mx * 1.12 %}{% set n = pts|length %}
 {% set xy = [] %}{% for p in pts %}{% set _ = xy.append((((loop.index0 + 0.5) / n * 100)|round(2), (100 - p.v / top * 100)|round(2))) %}{% endfor %}

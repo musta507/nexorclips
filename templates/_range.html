@@ -14,3 +14,15 @@
   </div>
 </div>
 {% endmacro %}
+
+{# Periodo que recarga la página (`?dias=`), con el mismo calendario y lista que Tráfico y Anuncios (20 dic, Mustapha:
+   «todos los desplegables de días de esta forma»). `r` trae dias, label, first, today, start y end. #}
+{% macro range_nav(r, keep={}) %}
+<form method="get" class="pn-rgf" data-autosubmit>
+  {% for k, v in keep.items() if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <div class="rg" data-range-nav data-dias="{{ r.dias }}" data-first="{{ r.first }}" data-last="{{ r.today }}" data-from="{{ r.start }}" data-to="{{ r.end }}">
+    <input type="hidden" name="dias" value="{{ r.dias }}">
+    {{ range_ui(r.label) }}
+  </div>
+</form>
+{% endmacro %}

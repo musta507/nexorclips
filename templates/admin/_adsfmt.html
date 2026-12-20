@@ -14,3 +14,22 @@
     {% endfor %}
   </div>
 {% endmacro %}
+
+{# Embudo dibujado (20 dic, Mustapha: «un embudo literal bien diseñado»): cada paso es un tramo del embudo, más estrecho
+   que el anterior (el ancho es fijo, no proporcional: las impresiones se comerían el resto), y a la derecha qué parte
+   pasa del paso anterior. #}
+{% macro funnel_shape(steps) %}
+  {% set n = steps|length %}{% set W = [] %}
+  {% for i in range(n + 1) %}{% set _ = W.append(100 - i * (64 / n)) %}{% endfor %}
+  <div class="fn">
+    {% for k, name, v in steps %}{% set i = loop.index0 %}{% set prev = steps[i - 1][2] if i else None %}
+    {% set a, b = W[i], W[i + 1] %}
+    <div class="fn-r">
+      <div class="fn-band k{{ i }}" style="clip-path:polygon({{ ((100 - a) / 2)|round(2) }}% 0,{{ ((100 + a) / 2)|round(2) }}% 0,{{ ((100 + b) / 2)|round(2) }}% 100%,{{ ((100 - b) / 2)|round(2) }}% 100%)">
+        <b class="tnum">{{ v|num }}</b><small>{{ name }}</small>
+      </div>
+      <span class="fn-c">{% if i %}{% if prev %}<b class="tnum">{{ pct(v / prev * 100) }}</b><small>del paso anterior</small>{% else %}<small>—</small>{% endif %}{% endif %}</span>
+    </div>
+    {% endfor %}
+  </div>
+{% endmacro %}

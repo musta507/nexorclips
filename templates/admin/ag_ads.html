@@ -73,7 +73,7 @@
 <div class="pn-row pn-row-eq">
   <section class="v2-card ad-funcard">
     <div class="pn-card-h"><h2>Embudo</h2><span class="pn-sub">de ver el anuncio a cliente</span></div>
-    {{ f.funnel(st.funnel) }}
+    {% if PN %}{{ f.funnel_shape(st.funnel) }}{% else %}{{ f.funnel(st.funnel) }}{% endif %}
   </section>
   <section class="v2-card ad-best">
     <div class="pn-card-h"><h2>Mejor campaña</h2><span class="pn-sub">menor coste por reserva</span></div>
@@ -95,7 +95,7 @@
     <tbody>
     {% for r in st.rows %}
     <tr class="{{ 'ad-off' if not r.ad.active }}">
-      <td data-label="Campaña" class="m-t"><a class="adm-camp-cell" href="{{ url_for('admin_ag_ad', aid=r.ad.id) }}"><span class="dthumb sm ag-ini">{{ icon("megaphone") }}</span><span><b>{{ r.ad.name }}</b><span class="small muted" style="display:block">{{ r.ad.network }}{% if not r.ad.active %} · pausada{% endif %}{% if r.link %} · {{ base }}{{ r.link.slug }}{% else %} · <span class="ad-warn">sin enlace corto</span>{% endif %}</span><span class="m-s"><span class="m-dot {{ 'ok' if r.ad.active else '' }}"></span>{{ r.booked }} reservas · {{ f.eur(r.cpl) }} cada una</span></span></a></td>
+      <td data-label="Campaña" class="m-t"><a class="adm-camp-cell" href="{{ url_for('admin_ag_ad', aid=r.ad.id) }}"><span class="dthumb sm ag-ini">{{ icon("megaphone") }}</span><span><b>{{ r.ad.name }}</b><span class="small muted" style="display:block">{{ r.ad.network }}{% if not r.ad.active %} · pausada{% endif %}{% if r.link %} · {{ base }}{{ r.link.slug }}{% else %} · <span class="ad-warn">sin enlace corto</span>{% endif %}</span><span class="m-s"><span class="m-dot {{ 'ok' if r.ad.active else '' }}"></span>{{ r.booked }} reservas · {{ f.eur(r.cpl) }} cada una</span></span></a>{% if PN and r.link %}<button type="button" class="btn soft sm ad-cp" data-copy-text="https://{{ base }}{{ r.link.slug }}" title="Copiar su enlace para ponerlo en el anuncio de Meta" aria-label="Copiar el enlace de {{ r.ad.name }}">{{ icon("link") }}<span class="ad-cp-t"> Copiar enlace</span></button>{% endif %}</td>
       <td data-label="Gastado" class="r tnum m-v"><b>{{ f.eur(r.spend) }}</b><span class="m-s">{{ r.won }} clientes</span></td>
       <td data-label="Impr." class="r tnum">{{ r.impressions|short if r.impressions else "—" }}</td>
       <td data-label="Clics" class="r tnum">{{ r.clicks|num if r.clicks else "—" }}</td>
@@ -149,6 +149,8 @@
 
   {% endif %}
 
+  {# 20 dic, Mustapha: en el panel nuevo fuera esta tarjeta; solo sale para elegir la cuenta publicitaria al conectar #}
+  {% if not PN or (meta.accounts and not meta.account) %}
   <details class="card tight mods-add" id="meta"{% if meta.accounts and not meta.account %} open{% endif %}>
     <summary class="mods-add-sum">{{ icon("link") }} <b>Meta Ads: leer los anuncios solo</b>{% if meta.account %}<span class="status aprobado">Conectado</span>{% endif %}</summary>
     <div class="form-stack" style="margin-top:14px">
@@ -172,6 +174,7 @@
       {% endif %}
     </div>
   </details>
+  {% endif %}
 
   <details class="card tight mods-add" id="valor"{% if not st.value and st.rows %} open{% endif %}>
     <summary class="mods-add-sum">{{ icon("cash") }} <b>Cuánto vale un cliente</b>{% if st.value %}<span class="small muted">{{ f.eur(st.value, 0) }}</span>{% endif %}</summary>

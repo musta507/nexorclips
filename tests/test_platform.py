@@ -5627,7 +5627,7 @@ def test_agency_panel_with_demo_data(monkeypatch):
     assert "pn-modes" in plan and "data-chart-metric" not in plan and "Quién ve los clips" not in plan and "aud-ring" not in plan
     assert "pn-donut" in plan and "Edad principal" in plan and 'class="ovc-line pn-line"' in home
     # 20 dic: periodo en la ficha (7 días, personalizado), informe abajo, filtro por cliente en Cuentas, línea curva
-    assert "Personalizado" in plan and "Informe del cliente" in plan and "Estimación</span>" not in plan
+    assert "Rango personalizado" in plan and "Informe del cliente" in plan and "Estimación</span>" not in plan
     p7 = c.get(f"/admin/distribucion/{did}?p=7").get_data(as_text=True)
     assert '<small class="pn-ks">Últimos 7 días</small>' in p7
     pc = c.get(f"/admin/distribucion/{did}?desde=2026-11-01&hasta=2026-11-10").get_data(as_text=True)
@@ -5645,7 +5645,7 @@ def test_agency_panel_with_demo_data(monkeypatch):
     cl = c.get("/admin/distribucion").get_data(as_text=True)
     assert 'class="v2-card pn-cl"' in cl and "Últimos 30 días" in cl and "Fixcal Asesores" in cl and "ds-card" not in cl
     # 20 dic: número completo en la gráfica, calendario en «Personalizado» y Nuevo cliente con foto obligatoria y tipo de plan
-    assert 'class="pn-big"' in plan and "data-pn-range" in plan and "rg-pop" in plan
+    assert 'class="pn-big"' in plan and "data-range-nav" in plan and "rg-pop" in plan
     assert 'data-pn-mode="a"' in plan and 'data-pn-pane="a"' in plan and 'class="pn-sexo"' in plan   # Diario / Acumulado
     home = c.get("/admin").get_data(as_text=True)
     assert 'data-pn-mode="a"' in home and 'class="pn-big"' in home
@@ -6152,9 +6152,9 @@ def test_agency_panel_doc_changes(monkeypatch):
     with A.app.app_context():
         did = A.Campaign.query.filter_by(status=A.DIST_STATUS).order_by(A.Campaign.id).first().id
     home = c.get("/admin").get_data(as_text=True)
-    assert 'class="pn-dd pn-per-dd" id="pn-ag-per"' in home and 'menuitem' in home
+    assert "data-range-nav" in home and "Rango personalizado" in home
     plan = c.get(f"/admin/distribucion/{did}").get_data(as_text=True)
-    assert "pn-per-dd" in plan and "data-pn-range-open" in plan and ">Cuentas</h3>" in plan
+    assert "data-range-nav" in plan and ">Cuentas</h3>" in plan
     acc = c.get(f"/admin/cuentas?cliente={did}").get_data(as_text=True)
     assert 'type="search"' in acc                       # el buscador ya no desaparece al elegir un cliente
     ads = c.get("/admin/anuncios").get_data(as_text=True)
@@ -6195,3 +6195,51 @@ def test_agency_panel_doc_changes(monkeypatch):
     assert c.get("/admin/anuncios").status_code in (302, 403, 404)
     assert c.get("/admin/ajustes").status_code in (302, 403, 404)
     assert c.get("/admin/equipo").status_code in (302, 403, 404)
+
+
+def test_account_links_and_period_picker(monkeypatch):
+    """20 dic, Mustapha: el periodo con calendario en Resumen y en la ficha, elegir métrica en la gráfica del cliente y
+    un enlace neutro por cuenta que cuenta clics y lleva a la web del cliente (o a la landing si no tiene)."""
+    monkeypatch.setattr(A, "STAGING", True)
+    c = A.app.test_client()
+    c.get("/")
+    with A.app.app_context():
+        camp = A.Campaign.query.filter_by(status=A.DIST_STATUS).order_by(A.Campaign.id).first()
+        did = camp.id
+    home = c.get("/admin?dias=90").get_data(as_text=True)
+    assert "data-range-nav" in home and "Últimos 3 meses" in home and "pn-per-dd" not in home
+    plan = c.get(f"/admin/distribucion/{did}?dias=14").get_data(as_text=True)
+    assert "data-range-nav" in plan and "Últimos 14 días" in plan
+    assert 'data-pn-metric="likes"' in plan and 'data-pn-metric="shares"' in plan and "Clics de cada cuenta" in plan
+    assert c.get(f"/admin/distribucion/{did}?dias=2026-12-01_2026-12-10").status_code == 200
+    with A.app.app_context():                     # una campaña que llega de Meta sin enlace recibe el suyo
+        A.db.session.add(A.AdCampaign(name="Leads Navidad", network="Meta", external_id="c77"))
+        A.db.session.commit()
+    ads = c.get("/admin/anuncios").get_data(as_text=True)
+    assert "Meta Ads: leer los anuncios solo" not in ads and 'class="fn"' in ads and "ad-cp" in ads
+    with A.app.app_context():
+        assert A.AdCampaign.query.filter_by(external_id="c77").one().link_id
+    team = c.get("/admin/equipo").get_data(as_text=True)
+    assert "Última conexión" in team and "En línea" in team
+    with c.session_transaction() as s:
+        s["_csrf"] = "t"
+    with A.app.app_context():
+        acc = A.CampaignAccount.query.filter_by(campaign_id=did).first()
+        code, aid = acc.go_code, acc.id
+        before = A.AccountClick.query.filter_by(account_id=aid).count()
+    assert code
+    r = c.get(f"/go/{code}", headers={"User-Agent": "Mozilla/5.0 (iPhone)"})
+    assert r.status_code == 302 and r.headers["Location"].startswith(A.LANDING_URL) and "utm_source=" in r.headers["Location"]
+    c.get(f"/go/{code}", headers={"User-Agent": "facebookexternalhit/1.1"})          # las vistas previas no cuentan
+    with A.app.app_context():
+        assert A.AccountClick.query.filter_by(account_id=aid).count() == before + 1
+    c.post(f"/admin/distribucion/{did}", data={"_csrf": "t", "act": "destino", "go_url": "cliente.es/oferta"})
+    r = c.get(f"/go/{code}", headers={"User-Agent": "Mozilla/5.0"})
+    assert r.headers["Location"].startswith("https://cliente.es/oferta?utm_source=")
+    c.post(f"/admin/distribucion/{did}", data={"_csrf": "t", "act": "destino", "go_url": ""})
+    assert c.get(f"/go/{code}").headers["Location"].startswith(A.LANDING_URL)
+    assert c.get("/go/nonexiste").headers["Location"].startswith(A.LANDING_URL)
+    # dominio neutro: <dominio>/<código>
+    monkeypatch.setattr(A, "GO_DOMAIN", "enlace.test")
+    r = c.get(f"/{code}", base_url="https://enlace.test", headers={"User-Agent": "Mozilla/5.0"})
+    assert r.status_code == 302 and r.headers["Location"].startswith(A.LANDING_URL)

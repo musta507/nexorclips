@@ -8,16 +8,19 @@
   {% for k, (label, hint, _) in perms.items() %}<label title="{{ hint }}"><input type="checkbox" name="perm" value="{{ k }}"{% if k in sel %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
 </div>
 {% endmacro %}
+{# 20 dic, Mustapha: ver la última vez que entró cada persona #}
+{% macro seen(u) %}{% if u.last_seen_at and (now_utc - u.last_seen_at).total_seconds() < 300 %}<span class="tm-seen on"><i></i>En línea</span>{% elif u.last_seen_at %}<span class="tm-seen"><i></i>{{ u.last_seen_at|ago }}</span>{% else %}<span class="tm-seen off">Nunca</span>{% endif %}{% endmacro %}
 {% block content %}
 {% call ui.head("Equipo") %}{% endcall %}
 
 <div class="table-card">
   <div class="table-scroll"><table class="rt m-line tm-table">
-    <thead><tr><th>Persona</th><th>Puede ver</th><th></th></tr></thead>
+    <thead><tr><th>Persona</th><th>Última conexión</th><th>Puede ver</th><th></th></tr></thead>
     <tbody>
     {% for u in owners %}
     <tr>
       <td data-label="Persona" class="m-t"><span class="tm-p"><span class="tm-av">{% if u.avatar_url %}<img src="{{ u.avatar_url }}" alt="" width="36" height="36" referrerpolicy="no-referrer">{% else %}{{ (u.name or u.email)[:1]|upper }}{% endif %}</span><span><b>{{ u.name }}</b><small>{{ u.email }}</small></span></span></td>
+      <td data-label="Última conexión">{{ seen(u) }}</td>
       <td data-label="Puede ver"><span class="tm-tag tm-all">Todo el panel</span></td>
       <td data-label="" class="r"><span class="small muted">Administrador</span></td>
     </tr>
@@ -25,6 +28,7 @@
     {% for u in members %}{% set ks = team_keys(u) %}
     <tr>
       <td data-label="Persona" class="m-t"><span class="tm-p"><span class="tm-av">{% if u.avatar_url %}<img src="{{ u.avatar_url }}" alt="" width="36" height="36" referrerpolicy="no-referrer">{% else %}{{ (u.name or u.email)[:1]|upper }}{% endif %}</span><span><b>{{ u.name }}</b><small>{{ u.email }}{% if not u.google_sub and not u.password_hash %} · aún no ha entrado{% endif %}</small></span></span></td>
+      <td data-label="Última conexión">{{ seen(u) }}</td>
       <td data-label="Puede ver"><span class="tm-tags">{% for k in ks %}<span class="tm-tag">{{ perms[k][0] }}</span>{% endfor %}</span></td>
       <td data-label="" class="r">
         <details class="tm-edit">
@@ -41,7 +45,7 @@
       </td>
     </tr>
     {% endfor %}
-    {% if not members %}<tr><td colspan="3"><div class="empty"><h3>Aún no hay nadie más en el equipo</h3><p class="muted">Añade a alguien con «Añadir persona» y elige qué secciones puede ver.</p></div></td></tr>{% endif %}
+    {% if not members %}<tr><td colspan="4"><div class="empty"><h3>Aún no hay nadie más en el equipo</h3><p class="muted">Añade a alguien con «Añadir persona» y elige qué secciones puede ver.</p></div></td></tr>{% endif %}
     </tbody>
   </table></div>
 </div>

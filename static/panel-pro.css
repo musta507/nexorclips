@@ -722,3 +722,82 @@
     & table.tm-table .tm-pop{right:auto;left:0}
   }
 }
+/* 20 dic (22): elegir métrica en la gráfica del cliente */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .pn-mh-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+  & .pn-rgf{display:contents}
+  @media (max-width:760px){
+    & .pn-modes-h:has(.pn-mh-r){flex-direction:column;align-items:stretch}
+    & .pn-mh-r{justify-content:flex-start}
+    & .pn-tg-m{max-width:100%;overflow-x:auto;scrollbar-width:none}
+    & .pn-tg-m button{white-space:nowrap}
+  }
+}
+/* el calendario se abre pegado a su botón (Resumen y ficha: a la derecha; Anuncios: a la izquierda) */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & :is(.pn-rgf,.ad-bar) .rg{position:relative}
+  & .pn-rgf .rg-pop{right:0;left:auto}
+  & .ad-bar .rg-pop{right:auto;left:0}
+  @media (max-width:760px){ & .pn-rgf .rg-pop{right:auto;left:0;max-width:calc(100vw - 32px)} }
+}
+/* 20 dic (23): clics del enlace neutro de cada cuenta */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .gl-card{margin-top:16px}
+  & .gl-h{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+  & .gl-tot{white-space:nowrap;color:var(--muted);font-size:14px}
+  & .gl-tot b{font-size:22px;font-weight:650;color:var(--ink);letter-spacing:-.02em;margin-right:4px}
+  & .gl-dest{display:flex;flex-direction:column;gap:6px;margin:14px 0 6px}
+  & .gl-dest label{font-size:13px;color:#7a7f8a}
+  & .gl-row{display:flex;gap:8px;max-width:560px}
+  & .gl-row input{flex:1;min-width:0;height:40px;border-radius:11px}
+  & .gl-list{display:flex;flex-direction:column;margin-top:12px}
+  & .gl-r{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(220px,1.6fr) minmax(80px,1fr) 92px;align-items:center;gap:16px;padding:12px 0;border-top:1px solid #f0f0ef}
+  & .gl-acc{display:flex;align-items:center;gap:10px;min-width:0}
+  & .gl-acc b{font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  & .gl-link{display:flex;gap:6px;min-width:0}
+  & .gl-link input{flex:1;min-width:0;height:34px;border-radius:9px;font-size:13px;color:#4a4f5a;background:#f7f7f8}
+  & .gl-bar i{display:block;height:6px;border-radius:4px;background:#f0f1f4;overflow:hidden}
+  & .gl-bar s{display:block;height:100%;border-radius:4px;background:#3566f0}
+  & .gl-n{display:flex;flex-direction:column;align-items:flex-end}
+  & .gl-n b{font-size:16px;font-weight:650}
+  & .gl-n small{color:var(--muted);font-size:12px}
+  & .gl-note{margin:12px 0 0}
+  @media (max-width:900px){
+    & .gl-r{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px}
+    & .gl-link{grid-column:1 / -1;grid-row:2}
+    & .gl-bar{grid-column:1 / -1;grid-row:3}
+    & .gl-n{grid-column:2;grid-row:1}
+  }
+}
+/* 20 dic (24): embudo dibujado en Anuncios */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .fn{display:flex;flex-direction:column;gap:5px;margin-top:6px}
+  & .fn-r{display:grid;grid-template-columns:minmax(0,1fr) 108px;align-items:center;gap:14px}
+  & .fn-band{height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;line-height:1.15}
+  & .fn-band b{font-size:17px;font-weight:650;letter-spacing:-.01em}
+  & .fn-band small{font-size:12px;font-weight:500;opacity:.9;margin-top:2px;white-space:nowrap}
+  & .fn-band.k0{background:linear-gradient(180deg,#1d44c2,#2450d8)}
+  & .fn-band.k1{background:linear-gradient(180deg,#2753dc,#2f5fe8)}
+  & .fn-band.k2{background:linear-gradient(180deg,#3363ea,#3d6ef0)}
+  & .fn-band.k3{background:linear-gradient(180deg,#3f6ff0,#4a79f2)}
+  & .fn-band.k4,& .fn-band.k5{background:linear-gradient(180deg,#4a78f1,#5582f3)}
+  & .fn-c{display:flex;flex-direction:column;justify-content:center;min-height:56px;border-left:1px dashed #e4e6eb;padding-left:12px}
+  & .fn-c b{font-size:15px;font-weight:650}
+  & .fn-c small{font-size:12px;color:var(--muted)}
+  & .ad-cp{margin-top:8px}
+  @media (min-width:761px){ & .ad-table td.m-t{white-space:nowrap} & .ad-table td.m-t>.adm-camp-cell{display:inline-flex;vertical-align:middle} & .ad-cp{margin:0 0 0 10px;vertical-align:middle} }
+  @media (max-width:480px){ & .fn-r{grid-template-columns:minmax(0,1fr) 84px;gap:10px} & .fn-band small{font-size:11px} }
+}
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .tm-seen{display:inline-flex;align-items:center;gap:7px;font-size:14px;color:#4a4f5a;white-space:nowrap}
+  & .tm-seen i{width:7px;height:7px;border-radius:50%;background:#c5c8cf}
+  & .tm-seen.on{color:#16794a;font-weight:500}
+  & .tm-seen.on i{background:#22a55b;box-shadow:0 0 0 3px rgba(34,165,91,.15)}
+  & .tm-seen.off{color:var(--muted)}
+}
+@media (min-width:761px){
+  :root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+    & .ad-cp{width:32px;height:32px;padding:0;justify-content:center;margin-left:8px}
+    & .ad-cp-t{display:none}
+  }
+}

@@ -496,7 +496,8 @@ function graficas() {
       var go = draw(true); requestAnimationFrame(function () { requestAnimationFrame(go); });
     });
     var nav = box.querySelector("[data-range-nav]");         // Mis clips: el periodo también cambia las cifras, así que se pide al servidor
-    if (nav) {
+    if (nav && !nav.rgListo) {
+      nav.rgListo = true;
       var inp = nav.querySelector("input[name=dias]"), dias = nav.getAttribute("data-dias");
       inp.value = dias;                                      // (al volver con «atrás» el campo trae lo último que se eligió)
       selectorFechas(nav, [nav.getAttribute("data-first"), nav.getAttribute("data-last")], function (i0, i1, s) {
@@ -2937,6 +2938,17 @@ document.addEventListener("click", function (e) {
 // gráficas: se tocan dos días) y la página se recarga con ese periodo (?desde=&hasta=).
 (function () {
   function pnRange() {
+    // 20 dic: el periodo con calendario fuera de una gráfica (Resumen, ficha del cliente, Anuncios): recarga la página
+    document.querySelectorAll(".rg[data-range-nav]").forEach(function (nav) {
+      if (nav.rgListo) return;
+      nav.rgListo = true;
+      var inp = nav.querySelector("input[name=dias]"), dias = nav.getAttribute("data-dias");
+      inp.value = dias;
+      selectorFechas(nav, [nav.getAttribute("data-first"), nav.getAttribute("data-last")], function (i0, i1, s) {
+        inp.value = s.days === null ? s.from + "_" + s.to : s.days;
+        inp.form.requestSubmit ? inp.form.requestSubmit() : inp.form.submit();
+      }, { from: nav.getAttribute("data-from"), to: nav.getAttribute("data-to"), days: dias.indexOf("_") < 0 ? +dias : null });
+    });
     document.querySelectorAll(".rg[data-pn-range]").forEach(function (rg) {
       if (rg.pnListo) return;
       rg.pnListo = true;
@@ -2988,11 +3000,28 @@ document.addEventListener("click", function (e) {
   if (!b) return;
   var box = b.closest("[data-pn-modes]"), m = b.getAttribute("data-pn-mode");
   box.querySelectorAll("[data-pn-mode]").forEach(function (x) { var on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+  pnPanes(box);
+});
+
+function pnPanes(box) {                                   // enseña la gráfica de la forma de ver (y la métrica) elegidas
+  var on = box.querySelector("[data-pn-mode].on"), m = on ? on.getAttribute("data-pn-mode") : "d";
+  var met = box.getAttribute("data-pn-metric-now");
   box.querySelectorAll("[data-pn-pane]").forEach(function (p) {
-    var ver = p.getAttribute("data-pn-pane") === m;
+    var ver = p.getAttribute("data-pn-pane") === m && (!met || !p.hasAttribute("data-pn-m") || p.getAttribute("data-pn-m") === met);
     if (ver && p.hidden) { p.classList.remove("pn-in"); void p.offsetWidth; p.classList.add("pn-in"); }   // 20 dic: la gráfica entra animada
     p.hidden = !ver;
   });
+}
+
+// Ficha del cliente: elegir qué se ve en la gráfica (visitas, me gusta, comentarios, compartidos)
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-pn-metric]");
+  if (!b) return;
+  var box = b.closest("[data-pn-modes]"), k = b.getAttribute("data-pn-metric");
+  box.setAttribute("data-pn-metric-now", k);
+  box.querySelectorAll("[data-pn-metric]").forEach(function (x) { var on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+  box.querySelectorAll("[data-pn-mx]").forEach(function (x) { x.hidden = x.getAttribute("data-pn-mx") !== k; });
+  pnPanes(box);
 });
 
 // Panel de prueba (20 dic, Mustapha: «animación de deslizamiento»):

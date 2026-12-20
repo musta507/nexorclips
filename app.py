@@ -399,6 +399,7 @@ class Campaign(db.Model):
     stats_note = db.Column(db.String(300), default="")        # qué países se piden (lo lee el clipper antes de grabar)
     channels_ready = db.Column(db.Boolean, default=False)    # ya tiene sus canales (se crean la primera vez)
     report_token = db.Column(db.String(40), unique=True, nullable=True)
+    go_url = db.Column(db.String(500), default="")     # web a la que llevan los enlaces de sus cuentas (vacío = la landing)
     ended_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     submissions = db.relationship("Submission", backref="campaign", lazy=True)
@@ -706,6 +707,7 @@ class CampaignAccount(db.Model):
     display_name = db.Column(db.String(200), default="")      # nombre que da la red (páginas de Facebook: su id no dice nada)
     avatar_data = db.deferred(db.Column(db.LargeBinary, nullable=True))  # foto guardada (las de las redes caducan)
     avatar_ok = db.Column(db.Boolean, default=False)
+    go_code = db.Column(db.String(12), default="", index=True)    # su enlace neutro: <dominio>/<go_code>
     user = db.relationship("User")
     campaign = db.relationship("Campaign")
 
@@ -857,6 +859,15 @@ class LandingEvent(db.Model):
     visit_id = db.Column(db.Integer, nullable=True, index=True)
     kind = db.Column(db.String(12), index=True)
     key = db.Column(db.String(80), default="")
+    at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+
+class AccountClick(db.Model):
+    """Clic en el enlace neutro de una cuenta de un cliente (20 dic, Mustapha: «trackear los clics de cada cuenta»)."""
+    id = db.Column(db.Integer, primary_key=True)
+    account_id = db.Column(db.Integer, index=True)
+    campaign_id = db.Column(db.Integer, index=True)
+    visitor = db.Column(db.String(16), default="")      # huella del día (IP + navegador, cifrada): para contar personas
     at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
 
 
@@ -4092,6 +4103,19 @@ def _canonical_host():
         return redirect(BASE_URL + request.full_path.rstrip("?"), code=301)
 
 
+GO_DOMAIN = (os.environ.get("GO_DOMAIN", "") or "").strip().lower().removeprefix("https://").removeprefix("http://").strip("/")
+
+
+@app.before_request
+def _go_domain():
+    """Dominio neutro de los enlaces de las cuentas (20 dic, Mustapha): en ese dominio, /<código> cuenta el clic y lleva
+    a la web del cliente; cualquier otra cosa lleva a la landing. No enseña nada de la web."""
+    if not GO_DOMAIN or request.host.split(":")[0].lower() != GO_DOMAIN or request.endpoint in ("health",):
+        return None
+    code = request.path.strip("/").split("/")[0]
+    return go_redirect(code) if code else redirect(LANDING_URL)
+
+
 @app.before_request
 def _staging_auto_admin():
     """Web de pruebas (18 dic, Mustapha: «que sea abrir el enlace y ya, directo al panel»): sin pantalla de entrar;
@@ -6832,8 +6856,7 @@ def admin_kpis(camps):
 @admin_required
 def admin_home():
     if panel_nuevo():
-        p = request.args.get("p", "30")
-        return render_template("admin/ag_home.html", **agency_home_data(p if p in AG_PERIODS else "30"))
+        return render_template("admin/ag_home.html", **agency_home_data(request.args.get("dias") or request.args.get("p", "30")))
     return admin_home_old()
 
 
@@ -7733,6 +7756,16 @@ def admin_dist(did):
                 flash("Logo guardado.", "ok")
             else:
                 flash("Elige una imagen.", "error")
+        elif act == "destino":
+            # 20 dic, Mustapha: a qué web llevan los enlaces neutros de sus cuentas (se puede dejar vacío: la landing)
+            url = (request.form.get("go_url") or "").strip()[:500]
+            if url and not url.startswith(("http://", "https://")):
+                url = "https://" + url
+            if url and not urlparse(url).netloc:
+                flash("Esa dirección no vale. Escríbela como https://suweb.com", "error")
+            else:
+                camp.go_url = url
+                flash("Guardado: los enlaces de sus cuentas llevan a " + (url or "la landing") + ".", "ok")
         elif act == "nombre":
             camp.song = " ".join((request.form.get("name") or "").split())[:200] or camp.song
             camp.artist = " ".join((request.form.get("client") or "").split())[:200] or camp.artist
@@ -7764,8 +7797,16 @@ def admin_dist(did):
     aud_by = ({k: audience_for([s for s in subs if s.platform == k]) for k in {s.platform for s in subs}}
               if panel_nuevo() else {})
     an = campaign_analytics(camp)
-    return render_template("admin/dist.html", camp=camp, sm=dist_summary(camp), an=an, clips=clips,
-                           aud=plan_audience(camp, audience_for(subs)), aud_by=aud_by, per=dist_period(an, subs) if panel_nuevo() else None,
+    per = dist_period(an, subs) if panel_nuevo() else None
+    links = []
+    if per:                                       # 20 dic: el enlace neutro de cada cuenta y sus clics en el periodo
+        gs = go_stats(camp, per["start"], per["end"])
+        for a in CampaignAccount.query.filter_by(campaign_id=camp.id).order_by(CampaignAccount.platform, CampaignAccount.handle):
+            links.append({"a": a, "url": go_link(a), **gs.get(a.id, {"clicks": 0, "people": 0})})
+        links.sort(key=lambda x: -x["clicks"])
+    return render_template("admin/dist.html", camp=camp, sm=dist_summary(camp), an=an, clips=clips, links=links,
+                           go_domain=GO_DOMAIN, landing_host=urlparse(LANDING_URL).netloc,
+                           aud=plan_audience(camp, audience_for(subs)), aud_by=aud_by, per=per,
                            report_url=report_url, dist=True, backfills=DIST_BACKFILL,
                            pending_api=[x for x in (request.args.get("conectar") or "").split(",") if x in official.SCOPES]
                            if panel_nuevo() else [])
@@ -7779,23 +7820,20 @@ def dist_period(an, subs):
     ser = an.get("series") or {"labels": [], "daily": {m: [] for m in METRICS}}
     days = [datetime.fromisoformat(x).date() for x in ser["labels"]]
     first = days[0] if days else today
-    p = request.args.get("p", "30")
-    try:
-        start, end = sorted(datetime.strptime(request.args[k], "%Y-%m-%d").date() for k in ("desde", "hasta"))
-        start, end, p = max(start, first), min(end, today), "custom"
-        label = f"{start:%d/%m/%Y} – {end:%d/%m/%Y}"
-    except (KeyError, ValueError):
-        p = p if p in ("7", "30", "todo") else "30"
-        start, end = (first if p == "todo" else today - timedelta(days=int(p) - 1)), today
-        label = {"7": "Últimos 7 días", "30": "Últimos 30 días", "todo": "Desde siempre"}[p]
+    raw = request.args.get("dias") or request.args.get("p", "30")
+    if request.args.get("desde") and request.args.get("hasta"):          # enlaces de antes
+        raw = f"{request.args['desde']}_{request.args['hasta']}"
+    rng = pick_range(raw, first, today)
+    start, end, label, p = rng["start"], rng["end"], rng["label"], rng["dias"]
+    first = rng["first"]
     idx = [i for i, d in enumerate(days) if start <= d <= end]
     pick = lambda m: [ser["daily"].get(m, [0] * len(days))[i] for i in idx]  # noqa: E731
-    views, likes, comments = pick("views"), pick("likes"), pick("comments")
+    views, likes, comments, shares = pick("views"), pick("likes"), pick("comments"), pick("shares")
     when = lambda s: _local(s.posted_at or s.created_at).date()  # noqa: E731
     posted = [s for s in subs if s.status == "aprobado" and start <= when(s) <= end]
     tv = sum(views)
-    return {"p": p, "label": label, "start": start, "end": end, "first": first, "today": today, "labels": [days[i].isoformat() for i in idx],
-            "views": views, "total": tv, "likes": sum(likes), "comments": sum(comments),
+    return {"p": p, "dias": p, "custom": rng["custom"], "label": label, "start": start, "end": end, "first": first, "today": today, "labels": [days[i].isoformat() for i in idx],
+            "views": views, "series": {"views": views, "likes": likes, "comments": comments, "shares": shares}, "total": tv, "likes": sum(likes), "comments": sum(comments),
             "eng": ((sum(likes) + sum(comments)) / tv * 100) if tv else 0, "clips": len(posted),
             "active": len({(s.platform, (s.author or "").lower()) for s in posted}),
             "per_clip": (tv / len(posted)) if posted else 0}
@@ -7974,7 +8012,25 @@ def ag_ads_rows(start=None):
 AG_PERIODS = {"7": "Últimos 7 días", "30": "Últimos 30 días", "todo": "Desde siempre"}
 
 
-def agency_home_data(period="30"):
+def pick_range(raw, first, today):
+    """Periodo del panel nuevo con el selector de calendario (20 dic, Mustapha: «todos los desplegables de días de esta
+    forma»): `?dias=` es un número de CLIP_RANGES (0 = todo el tiempo) o dos fechas «AAAA-MM-DD_AAAA-MM-DD»."""
+    first = min(first or today, today)
+    try:
+        a, b = sorted(datetime.strptime(x, "%Y-%m-%d").date() for x in (raw or "").split("_"))
+        a, b = (min(max(d, first), today) for d in (a, b))
+        return {"dias": f"{a}_{b}", "start": a, "end": b, "label": f"{a:%d/%m/%Y} – {b:%d/%m/%Y}", "custom": True,
+                "first": first, "today": today, "days": (b - a).days + 1}
+    except ValueError:
+        legacy = {"7": "7", "30": "30", "todo": "0"}
+        raw = legacy.get(raw, raw)
+        dias = next((d for d in CLIP_RANGES if str(d) == raw), 30)
+        start = first if dias == 0 else today - timedelta(days=dias - 1)
+        return {"dias": dias, "start": start, "end": today, "label": CLIP_RANGES[dias], "custom": False,
+                "first": min(first, start), "today": today, "days": (today - start).days + 1}
+
+
+def agency_home_data(raw="30"):
     """Resumen del panel nuevo, con la misma estructura que el Resumen de siempre: periodo, cuatro cifras con
     minigráfica y cambio, gráficas por pestañas, avisos, clientes y captación."""
     now = datetime.utcnow()
@@ -7983,12 +8039,13 @@ def agency_home_data(period="30"):
     rows = ag_account_rows()
     clients = ag_client_rows(rows)
     plan_ids = [c["plan"].id for c in clients]
-    first = None
-    if period == "todo":
-        first = (db.session.query(db.func.min(db.func.coalesce(Submission.posted_at, Submission.created_at)))
-                 .filter(Submission.campaign_id.in_(plan_ids)).scalar() if plan_ids else None)
-    days = 7 if period == "7" else 30 if period != "todo" else max(7, ((now - first).days + 1) if first else 30)
-    step = 1 if days <= 31 else 7                     # «Desde siempre»: por semanas
+    first = (db.session.query(db.func.min(db.func.coalesce(Submission.posted_at, Submission.created_at)))
+             .filter(Submission.campaign_id.in_(plan_ids)).scalar() if plan_ids else None)
+    rng = pick_range(raw, _local(first).date() if first else today - timedelta(days=29), today)
+    period = rng["dias"]
+    today = rng["end"]                                # un rango personalizado puede acabar antes de hoy
+    days = max(7, rng["days"]) if period == 0 else rng["days"]
+    step = 1 if days <= 31 else 7                     # periodos largos: por semanas
     n = -(-days // step)
     start = today - timedelta(days=n * step - 1)
     labels, edges = [], []
@@ -8043,14 +8100,14 @@ def agency_home_data(period="30"):
     # campo a mano de la campaña y salía «0 €» aunque Anuncios mostrara el gasto
     spend_d, ps = [0.0] * n, 0.0
     for d, sp in db.session.query(AdDay.day, AdDay.spend).filter(AdDay.day >= start - timedelta(days=n * step)):
-        if d >= start:
+        if start <= d <= today:
             k = (d - start).days // step
             if 0 <= k < n:
                 spend_d[k] += sp or 0
         else:
             ps += sp or 0
     spend = round(sum(spend_d), 2)
-    cmp = period != "todo"
+    cmp = period != 0
 
     def ch(now_v, prev_v):
         return _pct_change(now_v, prev_v) if cmp else None
@@ -8068,7 +8125,7 @@ def agency_home_data(period="30"):
     top = sorted(((c["plan"], by_client.get(c["plan"].id, 0)) for c in clients), key=lambda x: -x[1])
     won = CampaignLead.query.filter(CampaignLead.status == "convertida",
                                     CampaignLead.created_at >= datetime.combine(start, datetime.min.time())).count()
-    return {"period": period, "periods": AG_PERIODS, "kpis": kpis, "chart": chart, "top": top, "clients": clients,
+    return {"period": period, "rng": rng, "periods": AG_PERIODS, "kpis": kpis, "chart": chart, "top": top, "clients": clients,
             "alerts": ag_alerts(rows), "n_accounts": len(rows), "visits": sum(visits), "books": sum(books),
             "won": won, "spend": spend, "pvis": pvis}
 
@@ -8159,7 +8216,8 @@ def admin_team():
         return redirect(url_for("admin_team"))
     members = User.query.filter(User.team_perms.isnot(None), User.team_perms != "", User.is_admin.is_(False)).order_by(User.name).all()
     owners = User.query.filter_by(is_admin=True).order_by(User.name).limit(30).all()
-    return render_template("admin/team.html", members=members, owners=owners, perms=TEAM_PERMS, team_keys=team_keys)
+    return render_template("admin/team.html", members=members, owners=owners, perms=TEAM_PERMS, team_keys=team_keys,
+                           now_utc=datetime.utcnow())
 
 
 @app.route("/admin/informes")
@@ -8360,6 +8418,20 @@ def _ad_link(name, slug, network):
     return link, ""
 
 
+def ensure_ad_links():
+    """Panel nuevo (20 dic, Mustapha: «en cada anuncio un link diferente»): las campañas que llegan solas de Meta Ads
+    reciben su propio enlace corto, para saber qué visitas, reservas y clientes trae cada una (Meta solo cuenta clics)."""
+    made = False
+    for ad in AdCampaign.query.filter(AdCampaign.link_id.is_(None)).all():
+        base = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", ad.name or "").encode("ascii", "ignore").decode().lower()).strip("-")[:24] or "anuncio"
+        slug = base if not LandingLink.query.filter_by(slug=base).first() and base not in SHORT_LINK_RESERVED else f"{base}-{ad.id}"
+        link, err = _ad_link(ad.name, slug, ad.network)
+        if link and not err:
+            ad.link_id, made = link.id, True
+    if made:
+        db.session.commit()
+
+
 def ad_set_day(ad, day, spend=None, impressions=None, clicks=None, source="mano"):
     row = AdDay.query.filter_by(ad_id=ad.id, day=day).first()
     if not row:
@@ -8410,6 +8482,8 @@ def admin_ag_ads():
             db.session.commit()
             flash("Valor de un cliente guardado. Con él salen los ingresos y el retorno.", "ok")
         return redirect(url_for("admin_ag_ads", **({"dias": request.args["dias"]} if request.args.get("dias") else {})))
+    if panel_nuevo():
+        ensure_ad_links()
     dias, period = ads_period()
     st = ads_stats(period["start"], period["end"])
     sort = request.args.get("orden", "gasto")
@@ -8792,7 +8866,7 @@ def clear_agency_demo():
         CampaignAccount.query.filter(CampaignAccount.campaign_id.in_(old)).delete(synchronize_session=False)
         Notice.query.filter(Notice.campaign_id.in_(old)).delete(synchronize_session=False)
         Campaign.query.filter(Campaign.id.in_(old)).delete(synchronize_session=False)
-    for m in (LandingEvent, LandingVisit, AdDay, AdCampaign, LandingLink, CampaignLead):
+    for m in (LandingEvent, LandingVisit, AdDay, AdCampaign, LandingLink, CampaignLead, AccountClick):
         m.query.delete()
     set_setting("agency_demo", "quitado")          # que no se vuelva a cargar sola
     db.session.commit()
@@ -8951,6 +9025,15 @@ def load_agency_demo(seed=18):
             db.session.add(AdDay(ad_id=ad.id, day=today - timedelta(days=k), spend=sp, impressions=imp,
                                  clicks=int(imp * ctr / 100 * rnd.uniform(.8, 1.2)), source="archivo"))
     set_setting("ads_client_value", "600")
+    # clics de ejemplo en el enlace neutro de cada cuenta (unas cuentas traen bastante más gente que otras)
+    AccountClick.query.delete()
+    for acc in CampaignAccount.query.join(Campaign).filter(Campaign.status == DIST_STATUS).all():
+        acc.go_code = acc.go_code or "".join(rnd.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(6))
+        rate = rnd.choice([0.4, 1, 2, 4, 7])
+        for day in range(59, -1, -1):
+            for k in range(max(0, int(rnd.gauss(rate, rate / 2)))):
+                db.session.add(AccountClick(account_id=acc.id, campaign_id=acc.campaign_id, visitor=f"d{day}v{rnd.randint(1, 40)}",
+                                            at=now - timedelta(days=day, hours=rnd.randint(0, 20))))
     set_setting("agency_demo", now.isoformat())
     db.session.commit()
     return len(AG_DEMO)
@@ -14963,6 +15046,52 @@ SHORT_LINK_RESERVED = {
     "cgi-bin", "public-html", "well-known", "404", "casos-de-estudio", "equipo-distribucion", "plan-personalizado",
     "vsl", "vsl-preview-casos", "og", "apple-touch-icon", "campana-masiva",
 }
+
+
+def go_link(acc):
+    """El enlace neutro de una cuenta (lo crea la primera vez). Con GO_DOMAIN puesto, https://<dominio>/<código>; hasta
+    entonces, el de esta web: /go/<código>."""
+    if not acc.go_code:
+        for _ in range(20):
+            code = "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(6))
+            if not CampaignAccount.query.filter_by(go_code=code).first():
+                acc.go_code = code
+                break
+        db.session.commit()
+    return f"https://{GO_DOMAIN}/{acc.go_code}" if GO_DOMAIN else (BASE_URL or request.host_url.rstrip("/")) + f"/go/{acc.go_code}"
+
+
+def go_target(camp, acc):
+    """A dónde lleva el enlace: la web del cliente (o la landing si no tiene), con de qué red y cuenta viene."""
+    base = (camp.go_url if camp and camp.go_url else LANDING_URL) or LANDING_URL
+    sep = "&" if "?" in base else "?"
+    return f"{base}{sep}utm_source={acc.platform}&utm_medium=bio&utm_content={quote(acc.handle)}"
+
+
+@app.route("/go/<code>")
+def go_redirect(code):
+    acc = CampaignAccount.query.filter_by(go_code=(code or "").lower()[:12]).first() if code else None
+    if not acc:
+        return redirect(LANDING_URL)
+    ua = request.headers.get("User-Agent", "")
+    if not _BOT_UA.search(ua) and not re.search(r"whatsapp|telegram|discord|slack|twitter|skype", ua, re.I):
+        ip = (request.headers.get("X-Forwarded-For", "") or request.remote_addr or "").split(",")[0].strip()
+        day = datetime.utcnow().date().isoformat()
+        vis = hashlib.sha256(f"{app.secret_key}|{day}|{ip}|{ua}".encode()).hexdigest()[:16]
+        db.session.add(AccountClick(account_id=acc.id, campaign_id=acc.campaign_id, visitor=vis))
+        db.session.commit()
+    return redirect(go_target(acc.campaign, acc))
+
+
+def go_stats(camp, start, end):
+    """Clics del enlace de cada cuenta de un cliente entre dos días (hora de España): clics y personas."""
+    tz = ZoneInfo(APP_TZ)
+    a = datetime.combine(start, datetime.min.time()).replace(tzinfo=tz).astimezone(timezone.utc).replace(tzinfo=None)
+    b = datetime.combine(end + timedelta(days=1), datetime.min.time()).replace(tzinfo=tz).astimezone(timezone.utc).replace(tzinfo=None)
+    rows = (db.session.query(AccountClick.account_id, db.func.count(AccountClick.id), db.func.count(db.distinct(AccountClick.visitor)))
+            .filter(AccountClick.campaign_id == camp.id, AccountClick.at >= a, AccountClick.at < b)
+            .group_by(AccountClick.account_id).all())
+    return {aid: {"clicks": n, "people": u} for aid, n, u in rows}
 
 
 @app.route("/l/<slug>")

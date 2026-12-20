@@ -64,7 +64,7 @@
   </section>
   <section class="v2-card ad-funcard">
     <div class="v2-ch-head"><h3>Embudo</h3><span class="small muted">de ver el anuncio a cliente</span></div>
-    {{ f.funnel(st.funnel) }}
+    {% if panel_nuevo() %}{{ f.funnel_shape(st.funnel) }}{% else %}{{ f.funnel(st.funnel) }}{% endif %}
     {% if r.budget %}
     <div class="ad-budbox">
       <div class="v2-ch-head"><h3>Presupuesto de este mes</h3></div>

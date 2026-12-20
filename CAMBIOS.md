@@ -15,6 +15,20 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 14:46 · Claude Code
+- Panel de prueba (Mustapha):
+  - Todos los periodos con el selector de Tráfico (calendario a la izquierda y lista: 7, 14, 30 días, 3 y 6 meses, rango personalizado, todo el tiempo): Resumen y ficha del cliente usan `?dias=` (macro `range_nav` en `_range.html`, `pick_range()` en app.py; los enlaces viejos `?p=` y `?desde/hasta` siguen valiendo).
+  - Anuncios: el selector de periodo no se abría (solo se activaba dentro de una gráfica). Arreglado en `pnRange()` de app.js para cualquier `[data-range-nav]`; el calendario se abre pegado a su botón.
+  - Anuncios: fuera la tarjeta «Meta Ads: leer los anuncios solo» (solo sale para elegir la cuenta publicitaria justo al conectar).
+  - Ficha del cliente: la gráfica deja elegir qué ver (Visitas, Me gusta, Comentarios, Compartidos), además de Diario/Acumulado (macro `multi` en `_pn_charts.html`).
+  - Ficha del cliente, «Clics de cada cuenta»: cada cuenta tiene un enlace neutro para su bio que cuenta clics (y personas) y lleva a la web que se elija para ese cliente (campo opcional; vacío = la landing), con `utm_source/utm_content` de la red y la cuenta. Modelo nuevo `AccountClick`, columnas `Campaign.go_url` y `CampaignAccount.go_code`. Las vistas previas de redes y apps de mensajes no cuentan.
+  - Dominio neutro: con la variable `GO_DOMAIN` en Railway (p. ej. `enlace.xyz`), los enlaces pasan a `https://<dominio>/<código>`; hasta entonces usan esta web (`/go/<código>`), que sigue funcionando después.
+- Comprobado: Resumen, ficha y Anuncios en PC (1366) y móvil (375), periodo que recarga bien, métricas, enlaces (redirección y clics en las pruebas). Pruebas nuevas en `test_account_links_and_period_picker`.
+  - Equipo: columna «Última conexión» (En línea / hace X / Nunca).
+  - Anuncios: el Embudo es un embudo dibujado (tramos que se estrechan, cifra y nombre dentro y, a la derecha, qué parte pasa del paso anterior); también en la página de cada campaña. Macro `funnel_shape` en `_adsfmt.html`.
+  - Anuncios: cada campaña tiene su enlace corto propio (las que llegan de Meta sin él lo reciben solas, `ensure_ad_links()`), con botón para copiarlo y ponerlo como URL del anuncio en Meta. Meta solo cuenta clics; con el enlace se ven visitas, reservas y clientes de cada anuncio.
+- Pendiente: comprar el dominio neutro, apuntarlo a Railway y poner `GO_DOMAIN`.
+
 ### 20 dic 2026, 13:20 · Claude Code
 - Panel de prueba (Mustapha):
   - Reservas: fuera la tarjeta «Reservas por plan / Reservas por botón» (`leads.html`, solo en el panel de prueba; el de siempre la sigue teniendo).

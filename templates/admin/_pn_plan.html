@@ -18,10 +18,15 @@
   {% set labels = per.labels %}{% set vals = per.views %}
   {% if not (vals and vals|sum) %}<div class="pn-modes-h"><div class="pn-big"><small>Visitas</small><b class="tnum">0</b></div></div>{% endif %}
   {% if vals and vals|sum %}
-  {% set n = vals|length %}{% set pts = [] %}{% set step = [1, (n / 5)|round(0, "ceil")|int]|max %}
-  {% for d in labels %}{% set p = d.split("-") %}{% set day = p[2]|int ~ " " ~ MES[p[1]|int - 1] %}
-    {% set _ = pts.append({"label": day if (n - 1 - loop.index0) % step == 0 else "", "when": day, "v": vals[loop.index0]}) %}{% endfor %}
-  {{ pc.modes(pts, "plan", vals|sum) }}
+  {% set n = vals|length %}{% set step = [1, (n / 5)|round(0, "ceil")|int]|max %}
+  {% set sets = [] %}
+  {% for key, name in [("views", "Visitas"), ("likes", "Me gusta"), ("comments", "Comentarios"), ("shares", "Compartidos")] %}
+    {% set sv = per.series[key] %}{% set pts = [] %}
+    {% for d in labels %}{% set p = d.split("-") %}{% set day = p[2]|int ~ " " ~ MES[p[1]|int - 1] %}
+      {% set _ = pts.append({"label": day if (n - 1 - loop.index0) % step == 0 else "", "when": day, "v": sv[loop.index0]}) %}{% endfor %}
+    {% set _ = sets.append({"key": key, "label": name, "pts": pts, "total": sv|sum}) %}
+  {% endfor %}
+  {{ pc.multi(sets, "plan") }}
   {% else %}<p class="muted pn-empty">La gráfica aparece en cuanto haya vídeos con visitas.</p>{% endif %}
 </section>
 

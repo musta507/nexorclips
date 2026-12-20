@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
+{% from "_range.html" import range_nav %}
 {% import "admin/_ag.html" as ag with context %}
 {% import "admin/_pn_charts.html" as pc with context %}
 {% block title %}Resumen · Admin{% endblock %}
@@ -9,15 +10,9 @@
 {% macro grid() %}{% for i in range(5) %}<i class="g" style="bottom:calc(22px + (100% - 22px) * {{ i / 4 }});margin:0"></i>{% endfor %}{% endmacro %}
 
 <div class="pn-head">
-  <div><h1>Resumen</h1><p class="pn-sub">Así van tus {{ clients|length }} clientes {{ {"7": "en los últimos 7 días", "30": "en los últimos 30 días", "todo": "desde el principio"}[period] }}</p></div>
+  <div><h1>Resumen</h1><p class="pn-sub">Así van tus {{ clients|length }} clientes {{ "desde el principio" if period == 0 else ("del " ~ rng.label) if rng.custom else ("en los " ~ rng.label|lower) }}</p></div>
   <div class="pn-head-r">
-    {# 20 dic, Mustapha: el periodo en un desplegable como el de Anuncios, cuadrado #}
-    <details class="pn-dd pn-per-dd" id="pn-ag-per">
-      <summary class="pn-dd-b">{{ icon("clock") }}{{ periods[period] }}<svg class="pn-dd-c" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-      <div class="pn-dd-m" role="menu">
-        {% for k, label in periods.items() %}<a role="menuitem" class="{{ 'on' if period == k }}" href="{{ url_for('admin_home', p=None if k == '30' else k) }}">{{ label }}</a>{% endfor %}
-      </div>
-    </details>
+    {{ range_nav(rng) }}
   </div>
 </div>
 
@@ -26,7 +21,7 @@
   <div class="v2-card v2-kpi pn-kpi">
     <small class="pn-kl">{{ k.label }}</small>
     <b class="pn-kv tnum">{% if k.money %}{{ "%.0f"|format(k.value) }} €{% else %}{{ k.value|int|short }}{% endif %}</b>
-    {% if k.change is not none %}<small class="pn-ks"><span class="pn-delta {{ 'up' if k.change >= 0 else 'down' }}">{{ "+" if k.change >= 0 else "−" }}{{ k.change|abs }} %</span> vs. {{ "semana" if period == "7" else "mes" }} anterior</small>{% elif k.note %}<small class="pn-ks">{{ k.note }}</small>{% else %}<small class="pn-ks">{{ "Desde el principio" if period == "todo" else "Sin datos del periodo anterior" }}</small>{% endif %}
+    {% if k.change is not none %}<small class="pn-ks"><span class="pn-delta {{ 'up' if k.change >= 0 else 'down' }}">{{ "+" if k.change >= 0 else "−" }}{{ k.change|abs }} %</span> vs. {{ "semana anterior" if period == 7 else "mes anterior" if period == 30 else "periodo anterior" }}</small>{% elif k.note %}<small class="pn-ks">{{ k.note }}</small>{% else %}<small class="pn-ks">{{ "Desde el principio" if period == 0 else "Sin datos del periodo anterior" }}</small>{% endif %}
   </div>
   {% endfor %}
 </div>

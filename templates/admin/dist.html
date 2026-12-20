@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% from "_clip.html" import clip_cover, clip_title with context %}
-{% from "_range.html" import range_ui %}
+{% from "_range.html" import range_ui, range_nav %}
 {% block title %}{{ camp.artist }} · Distribución{% endblock %}
 {% block content %}
 {% macro acc_row(r) %}{% set a = r.a %}
@@ -20,16 +20,7 @@
   <div class="cn-title"><h1>{{ camp.artist }}</h1><span class="small muted">{{ camp.song }} · {{ sm.n_accounts }} cuentas · desde {{ camp.created_at|date }}</span></div>
   {% if panel_nuevo() %}
   <div class="push inline pn-per" style="gap:8px">
-    {# 20 dic, Mustapha: el periodo en un desplegable cuadrado; «Personalizado» abre el calendario #}
-    {% set per_lab = {"30": "Últimos 30 días", "7": "Últimos 7 días", "todo": "Desde siempre"} %}
-    <details class="pn-dd pn-per-dd">
-      <summary class="pn-dd-b">{{ icon("clock") }}{{ per.label if per.p == "custom" else per_lab[per.p] }}<svg class="pn-dd-c" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-      <div class="pn-dd-m" role="menu">
-        {% for k, lab in per_lab.items() %}<a role="menuitem" href="{{ url_for('admin_dist', did=camp.id, p=None if k == '30' else k) }}"{% if per.p == k %} class="on" aria-current="page"{% endif %}>{{ lab }}</a>{% endfor %}
-        <a role="menuitem" href="#" data-pn-range-open{% if per.p == "custom" %} class="on" aria-current="page"{% endif %}>Personalizado…</a>
-      </div>
-    </details>
-    <div class="rg pn-rg" data-pn-range data-first="{{ per.first }}" data-last="{{ per.today }}" data-from="{{ per.start }}" data-to="{{ per.end }}" data-custom="{{ 1 if per.p == 'custom' else '' }}" data-url="{{ url_for('admin_dist', did=camp.id) }}">{{ range_ui() }}</div>
+    {{ range_nav(per) }}
   </div>
   {% else %}
   <div class="push inline" style="gap:8px">
@@ -75,6 +66,35 @@
   {% endif %}
 </section>
 
+
+{% if panel_nuevo() %}
+{# 20 dic, Mustapha: un enlace neutro por cuenta (en su bio) para ver qué cuentas llevan más gente a la web #}
+<section class="v2-card gl-card" id="enlaces">
+  <div class="pn-card-h gl-h">
+    <div><h2>Clics de cada cuenta</h2><p class="pn-sub">Pon en la bio de cada cuenta su enlace. Todos llevan a la misma web y aquí ves cuál trae más gente ({{ per.label|lower if not per.custom else per.label }}).</p></div>
+    <span class="gl-tot"><b class="tnum">{{ links|sum(attribute="clicks")|num }}</b> clics</span>
+  </div>
+  <form method="post" class="gl-dest"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="destino">
+    <label for="gl-url">Web a la que llevan los enlaces</label>
+    <div class="gl-row"><input id="gl-url" name="go_url" type="url" inputmode="url" value="{{ camp.go_url }}" placeholder="Vacío: tu landing ({{ landing_host }})" autocomplete="off">
+      <button class="btn soft">Guardar</button></div>
+  </form>
+  {% if links %}
+  <div class="gl-list">
+    {% set mx = (links|map(attribute="clicks")|max) or 1 %}
+    {% for l in links %}
+    <div class="gl-r">
+      <span class="gl-acc"><span class="acc-pl p-{{ l.a.platform }}">{{ icon(l.a.platform) }}</span><b>@{{ l.a.handle }}</b></span>
+      <span class="gl-link"><input class="selectable" id="gl-{{ l.a.id }}" value="{{ l.url }}" readonly aria-label="Enlace de @{{ l.a.handle }}"><button type="button" class="btn soft sm" data-copy="gl-{{ l.a.id }}">Copiar</button></span>
+      <span class="gl-bar"><i><s style="width:{{ (l.clicks / mx * 100)|round(1) }}%"></s></i></span>
+      <span class="gl-n"><b class="tnum">{{ l.clicks|num }}</b><small>{{ l.people|num }} {{ "persona" if l.people == 1 else "personas" }}</small></span>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<p class="small muted">Cuando añadas cuentas, cada una tendrá aquí su enlace.</p>{% endif %}
+  {% if not go_domain %}<p class="small muted gl-note">Ahora los enlaces usan la dirección de esta web. Cuando tengas el dominio neutro, cambian solos a ese dominio.</p>{% endif %}
+</section>
+{% endif %}
 
 {% if not panel_nuevo() %}{% include "_audience.html" %}{% endif %}
 
