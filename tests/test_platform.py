@@ -5608,12 +5608,20 @@ def test_agency_panel_with_demo_data(monkeypatch):
         assert states["gamingpablo.clips"] == "Sin vistas" and states["anacocina.recetas"] == "Sin publicar"
         assert states["fixcal.clips"] == "Al día"
         assert A.CampaignLead.query.count() == A.LandingVisit.query.filter_by(booked=True).count()
-    for url in ("/admin", "/admin/distribucion", "/admin/cuentas", "/admin/avisos-clientes", "/admin/informes",
+    assert c.get("/admin/avisos-clientes").headers["Location"].endswith("/admin/cuentas")
+    for url in ("/admin", "/admin/distribucion", "/admin/cuentas", "/admin/informes",
                 "/admin/anuncios", "/admin/trafico", "/admin/solicitudes"):
         r = c.get(url)
         assert r.status_code == 200, url
     home = c.get("/admin").get_data(as_text=True)
-    assert "Fixcal Asesores" in home and "se ha quedado sin vistas" in home
+    assert "Fixcal Asesores" in home and "Vistas por día" in home
+    # 20 dic: sin avisos, una sola gráfica y sin pestañas de gráficas
+    assert "se ha quedado sin vistas" not in home and "data-ov-tab" not in home and "Avisos" not in home
+    assert "data-ov-tab" not in c.get("/admin/anuncios").get_data(as_text=True)
+    with A.app.app_context():
+        did = A.Campaign.query.filter_by(status=A.DIST_STATUS, artist="Fixcal Asesores").first().id
+    plan = c.get(f"/admin/distribucion/{did}").get_data(as_text=True)
+    assert "Vistas por día" in plan and "data-chart-metric" not in plan and "Quién ve los clips" not in plan and "aud-ring" not in plan
     with c.session_transaction() as s:
         s["_csrf"] = "t"
     post(c, "/admin/anuncios", act="nueva", name="Prueba", slug="meta9", spend="10,5")

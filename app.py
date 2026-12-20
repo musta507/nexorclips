@@ -7935,7 +7935,8 @@ def admin_ag_accounts():
 @admin_required
 @test_panel_only
 def admin_ag_alerts():
-    return render_template("admin/ag_alerts.html", alerts=ag_alerts())
+    # 20 dic, Mustapha: «eliminar la sección de avisos». El estado de cada cuenta («Sin vistas», «Sin publicar») sigue en Cuentas.
+    return redirect(url_for("admin_ag_accounts"))
 
 
 @app.route("/admin/informes")

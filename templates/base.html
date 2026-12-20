@@ -92,7 +92,6 @@
           ("Clientes", [
             ("admin_dists", ["admin_dists", "admin_dist"], "Clientes", "users", 0),
             ("admin_ag_accounts", ["admin_ag_accounts"], "Cuentas", "phone", 0),
-            ("admin_ag_alerts", ["admin_ag_alerts"], "Avisos", "bell", ag_alert_count()),
             ("admin_ag_reports", ["admin_ag_reports"], "Informes", "doc", 0)]),
           ("Captación", [
             ("admin_leads", ["admin_leads"], "Reservas", "phone", nc.leads),
@@ -143,7 +142,7 @@
       {% for e, eps, label, ico, n in ([("admin_home", ["admin_home"], "Resumen", "grid", 0), ("admin_dists", ["admin_dists", "admin_dist"], "Clientes", "users", 0), ("admin_leads", ["admin_leads"], "Reservas", "phone", nc.leads)] if panel_nuevo() else [("admin_home", ["admin_home"], "Resumen", "grid", 0), ("admin_campaigns", camp_eps + ["admin_clips", "admin_requests"], "Campañas", "flag", 0), ("admin_inbox", ["admin_inbox", "admin_chat"], "Mensajes", "chat", nc.messages)]) %}
       {% if admin_can(e) %}{% if bar_eps.extend(eps) %}{% endif %}<a class="adm-bi{% if ep in eps %} on{% endif %}" href="{{ url_for(e) }}"{% if ep in eps %} aria-current="page"{% endif %}>{{ icon(ico) }}<span>{{ label }}</span>{% if n %}<b class="adm-n">{{ n }}</b>{% endif %}</a>{% endif %}
       {% endfor %}
-      {% set more_n = ((nc.tech or 0) + ag_alert_count()) if panel_nuevo() else ((nc.payouts or 0) + (nc.tech or 0) + (nc.creators_alert or 0)) %}
+      {% set more_n = (nc.tech or 0) if panel_nuevo() else ((nc.payouts or 0) + (nc.tech or 0) + (nc.creators_alert or 0)) %}
       <button type="button" class="adm-bi{% if ep not in bar_eps %} on{% endif %}" data-adm-more aria-expanded="false" aria-controls="adm-side"><svg class="adm-ud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/></svg>{{ icon("menu") }}<span>Más</span>{% if more_n %}<b class="adm-n">{{ more_n }}</b>{% endif %}</button>
     </nav>
     <div class="adm-shade" data-adm-shade hidden></div>

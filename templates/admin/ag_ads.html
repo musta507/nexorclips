@@ -58,55 +58,19 @@
 </div>
 {% if not st.has_clicks and st.rows %}<p class="small muted ad-note">Las impresiones, los clics y el CTR salen al importar el archivo del administrador de anuncios o al conectar Meta Ads.</p>{% endif %}
 
-<div class="v2-row">
-  <section class="v2-card v2-chart" data-ov-charts>
-    <div class="v2-ch-head"><h3 class="sr-only">Gráficas de anuncios</h3>
-      <div class="an-tg ov-tg" role="tablist" aria-label="Qué gráfica ver">
-        {% for k, label, short in [("gr", "Gasto y reservas", "Gasto"), ("vi", "Clics y visitas", "Visitas"), ("cpl", "Coste por reserva", "€/reserva"), ("pc", "Por campaña", "Campañas")] %}
-        <button type="button" role="tab" class="{{ 'on' if loop.first }}" data-ov-tab="{{ k }}" aria-selected="{{ 'true' if loop.first else 'false' }}"><span class="m-h">{{ label }}</span><span class="m-only">{{ short }}</span></button>
-        {% endfor %}
-      </div>
-    </div>
-    <div class="ov-pane" data-ov-pane="gr">
-      <div class="v2-legend"><span><i style="background:#12b76a"></i>Gastado</span><span><i style="background:#14b8a6"></i>Llamadas reservadas</span></div>
-      {{ c.bars(st.chart, "spend", "#12b76a", "booked", "#14b8a6", [("Gastado", "spend", "#12b76a", True), ("Reservas", "booked", "#14b8a6", False), ("Clientes", "won", "#8b6cf0", False)], eur=True) }}
-    </div>
-    <div class="ov-pane" data-ov-pane="vi" hidden>
-      <div class="v2-legend"><span><i style="background:#f08a24"></i>Visitas a la landing</span><span><i style="background:#8b6cf0"></i>Clics</span></div>
-      {{ c.bars(st.chart, "visits", "#f08a24", "clicks", "#8b6cf0", [("Visitas", "visits", "#f08a24", False), ("Clics", "clicks", "#8b6cf0", False), ("Impresiones", "impressions", "#9a9a9e", False)]) }}
-    </div>
-    <div class="ov-pane" data-ov-pane="cpl" hidden>
-      <div class="v2-legend"><span><i style="background:#9a9a9e"></i>Coste por reserva ese día</span></div>
-      {{ c.bars(st.chart, "cpl", "#9a9a9e", None, None, [("Coste por reserva", "cpl", "#9a9a9e", True), ("Reservas", "booked", "#14b8a6", False)], eur=True) }}
-      <p class="ov-foot">Media del periodo: {{ f.eur(t.cpl) }} por reserva. Los días sin reservas salen a cero.</p>
-    </div>
-    <div class="ov-pane" data-ov-pane="pc" hidden>
-      <div class="v2-legend"><span><i style="background:#12b76a"></i>Gastado en el periodo</span></div>
-      {% set mx = (st.rows|map(attribute="spend")|max) if st.rows else 1 %}
-      <div class="ov-top">
-        {% for r in st.rows|sort(attribute="spend", reverse=True) %}
-        <a class="ov-trow" href="{{ url_for('admin_ag_ad', aid=r.ad.id) }}" data-tip-t="{{ r.ad.name }}" data-tip='{{ [["Gastado", f.eur(r.spend)|trim, "#12b76a"], ["Reservas", r.booked|string, "#14b8a6"], ["Por reserva", f.eur(r.cpl)|trim, "#9a9a9e"]]|tojson }}'><span class="ov-tname">{{ r.ad.name }}</span><span class="ov-ttrack"><i style="width:{{ ((r.spend / (mx or 1)) * 100)|round(1) }}%;background:#12b76a"></i></span><b class="tnum">{{ f.eur(r.spend, 0) }}</b></a>
-        {% else %}<p class="muted">Aún no hay campañas.</p>{% endfor %}
-      </div>
-    </div>
-  </section>
+{# 20 dic, Mustapha: una sola gráfica por pantalla, sin pestañas encima, y sin avisos #}
+<section class="v2-card v2-chart pn-chart">
+  <div class="pn-card-h"><div><h2>Gasto por día</h2><p class="pn-sub">Lo gastado cada día en todas las campañas</p></div><b class="pn-tot tnum">{{ f.eur(t.spend) }}</b></div>
+  {{ c.bars(st.chart, "spend", "#3566f0", None, None, [("Gastado", "spend", "#3566f0", True), ("Reservas", "booked", "#9ba0a8", False), ("Clientes", "won", "#9ba0a8", False)], eur=True) }}
+</section>
+
+<div class="pn-row pn-row-eq">
   <section class="v2-card ad-funcard">
-    <div class="v2-ch-head"><h3>Embudo</h3><span class="small muted">de ver el anuncio a cliente</span></div>
+    <div class="pn-card-h"><h2>Embudo</h2><span class="pn-sub">de ver el anuncio a cliente</span></div>
     {{ f.funnel(st.funnel) }}
   </section>
-</div>
-
-<div class="v2-row">
-  <section class="v2-card v2-act ag-alerts">
-    <div class="v2-ch-head"><h3>Avisos</h3></div>
-    <ul>
-      {% for lvl, ttl, sub, aid in alerts %}
-      <li><span class="v2-aico">{{ icon("bell" if lvl == "bad" else "clock") }}</span><span><b><a href="{{ url_for('admin_ag_ad', aid=aid) }}">{{ ttl }}</a></b><small>{{ sub }}</small></span><span class="status {{ 'rechazado' if lvl == 'bad' else 'estadisticas' }}">{{ "Revisar" if lvl == "bad" else "Atención" }}</span></li>
-      {% else %}<li><span class="v2-aico">{{ icon("ok") }}</span><span><b>Todo en orden</b><small>Ningún presupuesto pasado y el coste por reserva estable.</small></span></li>{% endfor %}
-    </ul>
-  </section>
   <section class="v2-card ad-best">
-    <div class="v2-ch-head"><h3>Mejor campaña</h3><span class="small muted">menor coste por reserva</span></div>
+    <div class="pn-card-h"><h2>Mejor campaña</h2><span class="pn-sub">menor coste por reserva</span></div>
     {% if best %}
     <a class="ad-best-in" href="{{ url_for('admin_ag_ad', aid=best.ad.id) }}">
       <b>{{ best.ad.name }}</b>

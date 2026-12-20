@@ -24,6 +24,7 @@
   </div>
 </div>
 
+{% if panel_nuevo() %}{% include "admin/_pn_plan.html" %}{% else %}
 <div class="ov-kpis ds-kpis">
   <div class="ov-k"><span>Vistas totales</span><b class="tnum">{{ sm.views|short }}</b><small class="muted">{{ sm.clips }} vídeos</small></div>
   <div class="ov-k"><span>Últimos 30 días</span><b class="tnum">{{ sm.recent_views|short }}</b><small class="muted">{{ sm.recent_clips }} vídeos</small></div>
@@ -32,6 +33,7 @@
 </div>
 
 {% set hide_kpis = true %}{% include "_analytics.html" %}
+{% endif %}
 
 {% if pending_api %}
 <section class="card tight ds-pend" aria-label="Redes por conectar">
@@ -55,7 +57,7 @@
 </section>
 
 
-{% include "_audience.html" %}
+{% if not panel_nuevo() %}{% include "_audience.html" %}{% endif %}
 
 <section>
   <div class="section-head"><h2>Últimos vídeos</h2><p class="muted">Se añaden solos cada día a las {{ REFRESH_AT or "03:00" }} (hora de España).</p></div>

@@ -15,6 +15,14 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 04:30 · Claude Code
+- Panel de prueba reestructurado (Mustapha: «quiero estructurarla mejor y eliminar la sección de avisos… solo una gráfica en el inicio de visitas»; «no pongas la descripción de demográficas»). Solo con `panel_nuevo()`; el panel de siempre, el informe del cliente y las campañas no cambian.
+- Fuera «Avisos»: sale del menú y del Resumen; `/admin/avisos-clientes` lleva a Cuentas (el estado de cada cuenta sigue allí). Anuncios tampoco tiene ya el cuadro de avisos.
+- Resumen nuevo (`admin/ag_home.html`): título con periodo, 4 cifras, **una sola gráfica** «Vistas por día» (sin pestañas Captación / Por cliente), tabla de clientes con su cambio y bloque de captación.
+- Ficha del plan (`admin/_pn_plan.html`, solo en el de prueba): 4 cifras en una fila (vistas, 30 días, engagement, cuentas activas), una sola gráfica de vistas por día sin «Me gusta / Comentarios / Acumulado», reparto por red sin pestañas y audiencia con barras de país, edad y sexo, **sin anillo y sin la frase «Quién ve los clips»**.
+- Anuncios: una gráfica «Gasto por día» sin pestañas; Embudo y Mejor campaña juntos debajo. Tráfico: se ocultan las pestañas de métrica de la gráfica (queda visitantes por día).
+- Tests: `test_agency_panel_with_demo_data` comprueba lo de arriba.
+
 ### 20 dic 2026, 03:30 · Claude Code
 - Panel de prueba con acabado nuevo (Mustapha: «quiero que solo se aplique en el panel de prueba… en toda la página»; diseño hecho antes como maquetas en `videos ia/muestras-dashboards/clipprofit/`). Hoja aparte `static/panel-pro.css`, que solo se carga con `panel_nuevo()` (y clase `pn-pro` en el cuerpo): el panel de siempre y lo que ven Felipe, los demás admins y los clippers no cambia.
 - Qué cambia en sus 9 pantallas: tarjetas con sombra suave en vez de borde y esquinas de 18 px; fuera iconos de adorno (menú, cifras, cabeceras) y los minigráficos de las cifras; cifras grandes con la etiqueta arriba; sin botones negros (opción activa = píldora blanca sobre gris; botón principal azul `#3566f0`; la acción repetida en cada fila, blanca); botones de 40 px; cabeceras de tabla en mayúsculas pequeñas; etiquetas de estado redondas; números de ancho fijo. En móvil las etiquetas de las cifras pueden ir en dos líneas.
