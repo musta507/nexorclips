@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 13:20 · Claude Code
+- Panel de prueba (Mustapha):
+  - Reservas: fuera la tarjeta «Reservas por plan / Reservas por botón» (`leads.html`, solo en el panel de prueba; el de siempre la sigue teniendo).
+  - Menos espacio entre el título de cada página y lo de debajo: 16 px en todas (antes 36–42), también en la ficha del cliente (`.cn-head`).
+
 ### 20 dic 2026, 13:00 · Claude Code
 - Panel de prueba (Mustapha): la sombra de los botones azules pasa de azul a negra suave (`panel-pro.css`, regla de `.btn.accent`). El borde fino del botón sigue azul.
 

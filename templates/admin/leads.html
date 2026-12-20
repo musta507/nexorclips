@@ -38,7 +38,7 @@
   </form>
 {% endif %}
 </details>
-{% if by_plan %}
+{% if by_plan and not panel_nuevo() %}{# 20 dic, Mustapha: fuera del panel de prueba #}
 <div class="card lead-stats">
   <div><span class="small muted">Reservas por plan</span>
     <ul>{% for k, n in by_plan %}<li><span>{{ k }}</span><b class="tnum">{{ n }}</b></li>{% endfor %}</ul></div>

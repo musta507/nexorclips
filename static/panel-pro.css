@@ -586,3 +586,9 @@
   & .dd-list li.on{background:#f4f7ff;color:var(--pn-blue);font-weight:600}
   & .dd-list li.on::after{color:var(--pn-blue)}
 }
+
+/* 20 dic (15): menos espacio entre el título de la página y lo de debajo (Mustapha) */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .pn-head{margin-bottom:16px}
+  & .page > :is(.pn-head,.cn-head){margin-bottom:-8px}
+}
