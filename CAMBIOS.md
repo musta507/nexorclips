@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 19:00 · Claude Code
+- Logo de la barra lateral del panel nuevo mucho más pequeño, como pidió Mustapha: icono de 18×14 px y nombre a 12,5 px (antes 34×26 y 18 px). Solo CSS en `panel-pro.css` (`.pn-brand`). Comprobado en la web de pruebas en PC; en el móvil no cambia.
+
 ### 20 dic 2026, 18:41 · Claude Code
 - Barra lateral nueva del panel (opción A de las maquetas `muestras-dashboards/clipprofit/barras-sin-arriba`, elegida por Mustapha). En el ordenador ya no hay barra de arriba: la barra lateral ocupa toda la altura en azul noche (#101a2e), con el logo arriba, la sección activa con raya blanca a la izquierda y fondo degradado, y abajo su perfil (avatar, nombre y correo), que abre el mismo menú de la cuenta hacia arriba. Se quitan el buscador y la campana, como pidió.
 - `base.html`: el menú de la cuenta se guarda en `pm_body` y se usa en la barra de arriba y en el perfil de la barra lateral (`.pn-me`); el logo va en `.pn-brand`. Solo en el panel nuevo. Estilos al final de `panel-pro.css`, solo a partir de 901 px: en el móvil sigue la cabecera de siempre y la barra de abajo.
