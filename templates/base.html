@@ -132,9 +132,6 @@
         </div>
         {% endif %}
         {% endfor %}
-        {% if panel_nuevo() %}{% if not STAGING and is_tech() and current_user.is_admin %}<div class="adm-group adm-foot"><a class="adm-link" href="{{ url_for('admin_panel_test', antiguo=1) }}">{{ icon("out") }}<span>Ver el panel antiguo</span></a></div>{% endif %}
-        {% else %}        <div class="adm-group adm-foot">{% if not STAGING and is_tech() and current_user.is_admin %}<a class="adm-link" href="{{ url_for('admin_panel_test') }}">{{ icon("out") }}<span>Volver al panel nuevo</span></a>{% endif %}<a class="adm-link" href="{{ url_for('index') }}">{{ icon("out") }}<span>Ver la web como clipper</span></a></div>
-        {% endif %}
       </nav>
     </aside>
     {# En el móvil: barra de abajo con lo principal y «Más», que abre el menú completo #}

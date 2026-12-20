@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 17:15 · chat
+- Menú del panel (Mustapha): fuera los enlaces del final del menú lateral: «Ver el panel antiguo» (panel nuevo) y «Volver al panel nuevo» / «Ver la web como clipper» (panel antiguo). El técnico sigue pudiendo cambiar desde el menú de su perfil («Panel antiguo» / «Panel nuevo»).
+
 ### 20 dic 2026, 17:05 · chat
 TikTok con varias sandbox (Mustapha, solo mientras TikTok revisa la app; cada sandbox admite 10 cuentas, hasta 5 sandbox = 50):
 - Claves de la sandbox 1 en `TIKTOK_CLIENT_KEY/SECRET` (como siempre); las demás en `TIKTOK_CLIENT_KEY_2`/`TIKTOK_CLIENT_SECRET_2` … `_5` (las pone Mustapha en Railway).

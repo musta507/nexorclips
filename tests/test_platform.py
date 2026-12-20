@@ -5685,13 +5685,13 @@ def test_test_panel_only_for_the_tech_admin(monkeypatch):
     monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
     admin = client_for("admin@test.com", panel="nuevo")
     page = admin.get("/admin").get_data(as_text=True)
-    assert "Captación" in page and "Panel antiguo" in page and "Ver el panel antiguo" in page
+    assert "Captación" in page and "Panel antiguo" in page and "Ver el panel antiguo" not in page
     assert admin.get("/").headers["Location"].endswith("/admin")
     with A.app.app_context():
         assert A.Campaign.query.filter_by(status=A.DIST_STATUS).count() == 0      # nunca carga datos de ejemplo en la real
     admin.get("/admin/panel-prueba?antiguo=1")
     page = admin.get("/admin").get_data(as_text=True)
-    assert "Captación" not in page and "Campañas" in page and "Volver al panel nuevo" in page
+    assert "Captación" not in page and "Campañas" in page and "Volver al panel nuevo" not in page and "Ver la web como clipper" not in page
     admin.get("/admin/panel-prueba")
     assert "Captación" in admin.get("/admin").get_data(as_text=True)
     other = client_for("otro@test.com")
