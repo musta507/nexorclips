@@ -5412,6 +5412,17 @@ def report(token):
         by_platform[s.platform]["clips"] += 1
         by_platform[s.platform]["views"] += s.views or 0
     best = [(s, public_clip_cover(s)) for s in approved[:3] if (s.views or 0) > 0]   # solo la portada (2 dic, Mustapha)
+    if camp.status == DIST_STATUS:
+        # 20 dic, Mustapha: «el informe del cliente hazlo también al estilo de la página»: las mismas piezas que la
+        # ficha del cliente en el panel nuevo (cifras, gráfica, audiencia y redes, con su periodo), sin menú ni ajustes.
+        subs = list(camp.submissions)
+        an = campaign_analytics(camp)
+        resp = Response(render_template(
+            "report_plan.html", camp=camp, sm=dist_summary(camp), an=an, per=dist_period(an, subs), best=best,
+            top=approved[:20], aud=plan_audience(camp, audience_for(subs)), report=True, pn_public=True,
+            aud_by={k: audience_for([s for s in subs if s.platform == k]) for k in {s.platform for s in subs}}))
+        resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+        return resp
     resp = Response(render_template("report.html", camp=camp, st=st, top=approved[:20], by_platform=by_platform, best=best,
                                     creators=len({s.user_id for s in approved}), an=campaign_analytics(camp),
                                     dist=camp.status == DIST_STATUS,

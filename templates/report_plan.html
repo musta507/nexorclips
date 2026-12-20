@@ -1,0 +1,62 @@
+{% extends "_plain.html" %}
+{% from "_icons.html" import icon %}
+{% from "_range.html" import range_nav %}
+{# Informe del cliente de un plan de distribución con el estilo del panel nuevo (20 dic, Mustapha: «el informe del cliente
+   hazlo también al estilo de la página»). Usa las mismas piezas que su ficha (admin/_pn_plan.html), sin menú ni ajustes. #}
+{% block title %}Informe · {{ camp.artist }} · {{ APP_NAME }}{% endblock %}
+{% block extra_head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block body_class %} admin-shell pn-pro rp-plan{% endblock %}
+{% block top_right %}<span class="report-tag">Informe · en directo</span>{% endblock %}
+{% block content %}
+<div class="cn-head rp-head">
+  <span class="ds-ico lg{% if camp.cover_version %} ds-logo{% endif %}">{% if camp.cover_version %}<img src="{{ cover_src(camp, 160) }}" alt="Logo de {{ camp.artist }}">{% else %}{{ (camp.artist or "?")[:1]|upper }}{% endif %}</span>
+  <div class="cn-title"><h1>{{ camp.artist }}</h1><span class="small muted">{{ camp.song }} · {{ sm.n_accounts }} cuentas · desde {{ camp.created_at|date }}</span></div>
+  <div class="push inline pn-per no-print" style="gap:8px">
+    {{ range_nav(per) }}
+    <button type="button" class="btn soft sm" data-print>Descargar PDF</button>
+  </div>
+</div>
+
+{% include "admin/_pn_plan.html" %}
+
+{% if best %}
+<section class="v2-card rp-best">
+  <div class="pn-card-h"><div><h2>Lo mejor del plan</h2><p class="pn-sub">Los {{ best|length }} vídeos con más visitas</p></div></div>
+  <div class="best-grid">
+    {% for s, cov in best %}
+    <figure class="best">
+      <a class="best-cover" href="{{ s.url }}" target="_blank" rel="noopener" aria-label="Ver el vídeo de @{{ s.author or PLATFORMS[s.platform] }}">
+        {% if cov %}<img src="{{ cov }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-hide-broken>{% endif %}
+        <span class="best-play" aria-hidden="true">{{ icon("play") }}</span><span class="best-pl ps-k-{{ s.platform }}" aria-hidden="true">{{ icon(s.platform) }}</span></a>
+      <figcaption><b>#{{ loop.index }} · {% if s.author %}@{{ s.author }}{% else %}{{ PLATFORMS[s.platform] }}{% endif %}</b>
+        <span class="tnum muted">{{ s.views|num }} visitas{% if s.likes is not none %} · {{ s.likes|short }} me gusta{% endif %}</span></figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="v2-card rp-top">
+  <div class="pn-card-h"><div><h2>Vídeos con más visitas</h2><p class="pn-sub">Enlaces directos a cada vídeo publicado</p></div></div>
+  {% if top %}
+  <div class="table-scroll"><table class="rt rep-top m-line">
+    <thead><tr><th>#</th><th>Cuenta</th><th>Red</th><th>Publicado</th><th class="r">Visitas</th><th></th></tr></thead>
+    <tbody>
+    {% for s in top %}
+    <tr>
+      <td data-label="#" class="tnum muted">{{ loop.index }}</td>
+      <td data-label="Cuenta" class="m-t"><span class="rep-n">{{ loop.index }}</span><b>{% if s.author %}@{{ s.author }}{% else %}—{% endif %}</b><span class="m-s">{{ PLATFORMS[s.platform] }} · {{ (s.posted_at or s.created_at)|date }}</span></td>
+      <td data-label="Red">{{ PLATFORMS[s.platform] }}</td>
+      <td data-label="Publicado" class="small muted">{{ (s.posted_at or s.created_at)|date }}</td>
+      <td data-label="Visitas" class="r tnum m-v"><b>{{ s.views|short }}</b><span class="m-s">visitas</span></td>
+      <td data-label="" class="r m-a"><a class="link" href="{{ s.url }}" target="_blank" rel="noopener">Ver vídeo</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty"><h3>Aún no hay vídeos</h3><p class="muted">En cuanto se publiquen los primeros, aparecerán aquí con sus visitas.</p></div>
+  {% endif %}
+</section>
+<p class="small muted rp-note">Las visitas se actualizan solas varias veces al día. Página privada: solo la ven quienes tienen este enlace.</p>
+{% endblock %}

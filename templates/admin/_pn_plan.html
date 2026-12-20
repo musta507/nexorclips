@@ -61,7 +61,7 @@
     </div>
   </div>
   {% else %}
-  <p class="small muted">Aquí verás de qué países, qué edad y qué sexo es quien ve los vídeos. Aparece cuando las cuentas se conectan con su red (Ajustes → Redes conectadas).</p>
+  <p class="small muted">{% if report %}Aquí verás de qué países, qué edad y qué sexo es quien ve los vídeos, en cuanto las redes lo den.{% else %}Aquí verás de qué países, qué edad y qué sexo es quien ve los vídeos. Aparece cuando las cuentas se conectan con su red (Ajustes → Redes conectadas).{% endif %}</p>
   {% endif %}
 </section>
 

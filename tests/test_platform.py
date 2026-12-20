@@ -2825,7 +2825,7 @@ def test_distribution_plan_auto_detect_and_hidden_from_clippers(monkeypatch):
     with A.app.app_context():
         tok = get(A.Campaign, did).report_token
     rep = a.get(f"/informe/{tok}").get_data(as_text=True) if tok else ""
-    assert "Plan de distribución" in rep
+    assert "Marca X" in rep and "Vídeos con más visitas" in rep          # 20 dic: informe con el estilo del panel nuevo
 
 
 def test_official_api_connect_verify_read_and_delete(monkeypatch):
@@ -6344,3 +6344,26 @@ def test_tiktok_several_sandboxes(monkeypatch):
     monkeypatch.delenv("TIKTOK_CLIENT_KEY_2")
     r = a.get(f"/conectar/tiktok?cid={cid}")
     assert r.status_code == 302 and "client_key=k1" in r.headers["Location"]
+
+
+def test_informe_del_plan_con_estilo_del_panel():
+    """20 dic, Mustapha: «el informe del cliente hazlo también al estilo de la página». El informe de un plan usa las
+    piezas de la ficha del panel nuevo (cifras, gráfica, audiencia, redes y periodo), sin menú ni nada del admin, y se
+    ve así aunque quien lo abra no tenga cuenta. El de las campañas de creadores sigue como estaba."""
+    admin = client_for("admin@test.com")
+    post(admin, "/admin/distribucion", client="Informe SL", name="Plan informe", accounts="tiktok @informe.sl")
+    with A.app.app_context():
+        token = A.Campaign.query.filter_by(artist="Informe SL").one().report_token
+    r = A.app.test_client().get(f"/informe/{token}")
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200 and r.headers.get("X-Robots-Tag") == "noindex, nofollow"
+    assert "panel-pro.css" in html and "pn-pro" in html and "rp-plan" in html
+    for txt in ("Informe SL", "Vídeos publicados", "Cuentas activas", "Audiencia", "Por red", "Vídeos con más visitas"):
+        assert txt in html, txt
+    assert "Descargar PDF" in html and "data-range-nav" in html
+    assert "adm-side" not in html and "Ajustes del plan" not in html and "Quitar cuenta" not in html
+    assert "Ajustes → Redes conectadas" not in html and "admin@test.com" not in html
+    assert "Últimos 7 días" in A.app.test_client().get(f"/informe/{token}?dias=7").get_data(as_text=True)
+    cid = make_campaign(report_token="camp-informe")                       # campañas de creadores: el de siempre
+    old = A.app.test_client().get("/informe/camp-informe").get_data(as_text=True)
+    assert "Informe de campaña" in old and "rp-plan" not in old

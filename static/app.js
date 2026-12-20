@@ -3011,7 +3011,7 @@ function pnPanes(box) {                                   // enseña la gráfica
     if (!p.hidden) cur = p;
     if (ver) nxt = p;
   });
-  if (!nxt || cur === nxt) return;
+  if (!nxt || (cur === nxt && !cur.pnSt)) return;      // (si está a medio moverse y se vuelve a la de antes, da la vuelta)
   if (!cur || !pnMorph(cur, nxt)) {
     box.querySelectorAll("[data-pn-pane]").forEach(function (p) { p.hidden = p !== nxt; });
   }
@@ -3019,19 +3019,30 @@ function pnPanes(box) {                                   // enseña la gráfica
 
 // 20 dic, Mustapha: al cambiar de gráfica no hay animación de entrada: la línea que se ve se transforma, moviéndose,
 // en la nueva (los mismos días, otros valores). Al acabar se enseña la gráfica nueva, con sus datos para el ratón.
+// Arreglo (vídeo de Mustapha, «se bugguea cuando cambias rápido»): si se cambia a mitad, la línea sale desde donde está
+// hacia la gráfica marcada ahora (también de vuelta a la de antes), y la línea y el eje de antes se guardan una sola vez.
 function pnMorph(cur, nxt) {
-  var a = cur.querySelectorAll(".pn-line svg path"), b = nxt.querySelectorAll(".pn-line svg path");
+  var st = cur.pnSt, a = cur.querySelectorAll(".pn-line svg path"), b = nxt.querySelectorAll(".pn-line svg path");
+  var ya = cur.querySelectorAll(".v2-yax span"), yb = nxt.querySelectorAll(".v2-yax span");
   var calma = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (calma || !a.length || a.length !== b.length) return false;
-  var NUM = /-?\d+(?:\.\d+)?/g, pares = [];
-  for (var i = 0; i < a.length; i++) {
-    var da = a[i].getAttribute("d"), db = b[i].getAttribute("d"), na = da.match(NUM) || [], nb = db.match(NUM) || [];
-    if (na.length !== nb.length || da.replace(NUM, "#") !== db.replace(NUM, "#")) return false;
-    pares.push({ el: a[i], orig: da, tpl: db.split(NUM), na: na.map(Number), nb: nb.map(Number) });
+  if (cur.pnAnim) { cancelAnimationFrame(cur.pnAnim); cur.pnAnim = null; }
+  function limpiar() {                                    // la de antes queda como era, por si se vuelve
+    if (!cur.pnSt) return;
+    cur.pnSt.orig.forEach(function (d, i) { if (a[i]) a[i].setAttribute("d", d); });
+    ya.forEach(function (s, k) { s.textContent = cur.pnSt.yOrig[k]; });
+    cur.pnSt = null; cur.classList.remove("pn-morph");
   }
-  if (cur.pnAnim) cancelAnimationFrame(cur.pnAnim);
-  var ya = cur.querySelectorAll(".v2-yax span"), yb = nxt.querySelectorAll(".v2-yax span"), yOrig = [];
-  ya.forEach(function (s, k) { yOrig.push(s.textContent); if (yb[k]) s.textContent = yb[k].textContent; });   // el eje ya con la escala nueva
+  var orig = st ? st.orig : Array.prototype.map.call(a, function (x) { return x.getAttribute("d"); });
+  var yOrig = st ? st.yOrig : Array.prototype.map.call(ya, function (s) { return s.textContent; });
+  var NUM = /-?\d+(?:\.\d+)?/g, pares = [];
+  if (calma || !a.length || a.length !== b.length) { limpiar(); return false; }
+  for (var i = 0; i < a.length; i++) {
+    var da = a[i].getAttribute("d"), db = nxt === cur ? orig[i] : b[i].getAttribute("d"), na = da.match(NUM) || [], nb = db.match(NUM) || [];
+    if (na.length !== nb.length || da.replace(NUM, "#") !== db.replace(NUM, "#")) { limpiar(); return false; }
+    pares.push({ el: a[i], tpl: db.split(NUM), na: na.map(Number), nb: nb.map(Number) });
+  }
+  cur.pnSt = { orig: orig, yOrig: yOrig };
+  ya.forEach(function (s, k) { s.textContent = nxt === cur ? yOrig[k] : (yb[k] ? yb[k].textContent : yOrig[k]); });   // el eje ya con la escala nueva
   cur.classList.add("pn-morph");
   var t0 = performance.now(), dur = 520;
   function paso(now) {
@@ -3043,9 +3054,8 @@ function pnMorph(cur, nxt) {
     });
     if (x < 1) { cur.pnAnim = requestAnimationFrame(paso); return; }
     cur.pnAnim = null;
-    nxt.hidden = false; cur.hidden = true; cur.classList.remove("pn-morph");
-    pares.forEach(function (p) { p.el.setAttribute("d", p.orig); });          // la de antes queda como era, por si se vuelve
-    ya.forEach(function (s, k) { s.textContent = yOrig[k]; });
+    if (nxt !== cur) { nxt.hidden = false; cur.hidden = true; }
+    limpiar();
   }
   cur.pnAnim = requestAnimationFrame(paso);
   return true;

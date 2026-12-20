@@ -15,6 +15,15 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 17:38 · Claude Code
+- Arreglo de las gráficas que se transforman (Diario/Acumulado y Visitas/Me gusta/…). Mustapha mandó un vídeo: al pulsar rápido, quedaba marcada una pestaña con la gráfica de la otra, y la línea podía quedarse deformada. Ahora, si se cambia a mitad, la línea sale desde donde está hacia la pestaña marcada (también de vuelta a la de antes), y la línea y el eje originales se guardan una sola vez (`pnMorph`/`pnPanes` en `app.js`).
+- Comprobado con 16 rondas de 12 pulsaciones al azar en la ficha del cliente: siempre se ve la gráfica marcada y ninguna línea cambia. Solo JS (sin test de pytest).
+
+### 20 dic 2026, 17:26 · Claude Code
+- El informe que se manda a cada cliente (`/informe/<token>` de un plan) tiene ya el estilo del panel nuevo (lo pidió Mustapha). Usa las mismas piezas que la ficha del cliente (`admin/_pn_plan.html`): cifras, gráfica azul con sus pestañas, audiencia, «Por red» y selector de periodo. Debajo, «Lo mejor del plan» y «Vídeos con más visitas». No lleva menú ni nada del admin, y se ve igual sin iniciar sesión (`report_plan.html`, `pn_public` carga `panel-pro.css`).
+- El informe de las campañas de creadores (`report.html`) sigue como estaba.
+- Comprobado en PC (1152 px) y en móvil (375 px), sin desbordes, y el periodo cambia las cifras. Test nuevo `test_informe_del_plan_con_estilo_del_panel`.
+
 ### 20 dic 2026, 17:05 · Claude Code
 - Arreglo (Mustapha mandó un vídeo: la ficha del cliente se movía de lado a lado). Los radios ocultos de las pestañas de «Clics de cada cuenta» heredaban `width:100%` y salían por la derecha: la página era más ancha que la pantalla. Ahora miden 1 px. Repasadas todas las páginas del panel a 1440 px y la ficha en móvil: ninguna se sale. Solo CSS (sin tests nuevos).
 
