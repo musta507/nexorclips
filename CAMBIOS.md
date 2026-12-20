@@ -15,6 +15,13 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 09:30 · Claude Code
+- Panel de prueba (Mustapha):
+  - Cuentas: redes, menú de clientes, buscador y «Añadir cuenta» en una sola fila arriba, sin huecos. El desplegable de clientes ahora es un menú propio (`details.pn-dd`) con la foto o inicial de cada cliente.
+  - Cabeceras de tabla y listas sin mayúsculas ni espacio entre letras (13px normal).
+  - Clientes: columnas fijas para que la cabecera cuadre con las filas; iconos de redes más pequeños y solapados.
+  - Arreglado el test `test_new_plan_with_api_networks_connects_after_creating`, que se quedó rojo en el commit anterior: «Nuevo cliente» del panel de prueba ya no pide cuentas.
+
 ### 20 dic 2026, 08:45 · Claude Code
 - Panel de prueba (Mustapha):
   - Las gráficas (Resumen y ficha del cliente) enseñan arriba el número completo («8.163.589 vistas»), como la web de antes.

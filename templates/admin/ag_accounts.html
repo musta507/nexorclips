@@ -4,7 +4,7 @@
 {% from "_icons.html" import icon %}
 {% block title %}Cuentas · Admin{% endblock %}
 {% block content %}
-{% call ui.head("Cuentas") %}<a class="btn" href="#anadir" data-open-details="anadir">{{ icon("plus") }} Añadir cuenta</a>{% endcall %}
+{{ ui.head("Cuentas") }}
 <details class="card tight mods-add" id="anadir"{% if not rows %} open{% endif %}>
   <summary class="mods-add-sum">{{ icon("plus") }} <b>Añadir cuentas a un cliente</b></summary>
   {% if plans %}
@@ -24,16 +24,19 @@
   <a href="{{ url_for('admin_ag_accounts', red=k or None, cliente=cli) }}" class="{% if red == k %}on{% endif %}" data-tab data-f="{{ k }}"{% if red == k %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>
-{% if plans|length > 1 %}<form method="get" action="{{ url_for('admin_ag_accounts') }}" class="pn-cli" data-autosubmit>
-  {% if red %}<input type="hidden" name="red" value="{{ red }}">{% endif %}
-  <label class="sr-only" for="acc-cli">Cliente</label>
-  <select id="acc-cli" name="cliente">
-    <option value="">Todos los clientes</option>
-    {% for p in plans %}<option value="{{ p.id }}"{% if cli == p.id %} selected{% endif %}>{{ p.artist }}</option>{% endfor %}
-  </select>
-</form>{% endif %}
+<div class="pn-bar-r">
+{% if plans|length > 1 %}{% set cur = (plans|selectattr("id", "equalto", cli)|first) if cli else None %}
+<details class="pn-dd">
+  <summary class="pn-dd-b">{% if cur %}<span class="pn-dd-av" style="background:{{ ["#e2537a","#f08c2e","#7c5ce0","#1fa57a","#2f8fd8","#d9469b","#4a63e6","#c0841a"][cur.id % 8] }}">{% if cur.cover_version %}<img src="{{ cover_src(cur, 80) }}" alt="">{% else %}{{ cur.artist[:1]|upper }}{% endif %}</span>{{ cur.artist }}{% else %}{{ icon("users") }} Todos los clientes{% endif %}<svg class="pn-dd-c" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+  <div class="pn-dd-m" role="menu">
+    <a role="menuitem" href="{{ url_for('admin_ag_accounts', red=red or None) }}" class="{% if not cli %}on{% endif %}"><span class="pn-dd-av pn-dd-all">{{ icon("users") }}</span>Todos los clientes</a>
+    {% for p in plans %}<a role="menuitem" href="{{ url_for('admin_ag_accounts', red=red or None, cliente=p.id) }}" class="{% if cli == p.id %}on{% endif %}"><span class="pn-dd-av" style="background:{{ ["#e2537a","#f08c2e","#7c5ce0","#1fa57a","#2f8fd8","#d9469b","#4a63e6","#c0841a"][p.id % 8] }}">{% if p.cover_version %}<img src="{{ cover_src(p, 80) }}" alt="">{% else %}{{ p.artist[:1]|upper }}{% endif %}</span>{{ p.artist }}</a>{% endfor %}
+  </div>
+</details>{% endif %}
+{% if rows|length > 8 %}<label class="cr-q mc-q pn-q">{{ icon("search") }}<input type="search" placeholder="Buscar @cuenta" aria-label="Buscar cuenta" data-live-search="#acc-rows"></label>{% endif %}
+<a class="btn accent" href="#anadir" data-open-details="anadir">{{ icon("plus") }} Añadir cuenta</a>
 </div>
-{% if rows|length > 8 %}<div class="mc-tools"><label class="cr-q mc-q">{{ icon("search") }}<input type="search" placeholder="Buscar @cuenta o cliente" aria-label="Buscar cuenta" data-live-search="#acc-rows"></label></div>{% endif %}
+</div>
 <div class="table-card">
   <div class="table-scroll"><table class="rt m-line">
     <thead><tr><th>Cuenta</th><th>Cliente</th><th class="r">Vistas 30 días</th><th class="r">Vídeos 30 días</th><th>Último vídeo</th><th>Estado</th></tr></thead>

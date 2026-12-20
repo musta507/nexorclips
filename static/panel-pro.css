@@ -370,3 +370,40 @@
   & .pn-nc-tot b{display:block;font-size:22px;letter-spacing:-.02em}
   & .pn-nc-tot small{font-size:12px;color:var(--muted)}
 }
+
+/* 20 dic (9): Cuentas en una sola fila; menú de clientes; cabeceras de tabla sin mayúsculas; redes juntas */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .pn-filters{flex-wrap:nowrap;margin:0}
+  & .pn-bar-r{display:flex;align-items:center;gap:10px;flex:none}
+  & .pn-q{width:220px;height:40px;margin:0}
+  & .pn-bar-r .btn{height:40px;white-space:nowrap}
+  & .pn-dd{position:relative}
+  & .pn-dd-b{list-style:none;display:flex;align-items:center;gap:8px;height:40px;padding:0 12px 0 10px;border-radius:12px;background:#fff;border:1px solid #e6e7ea;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+  & .pn-dd-b::-webkit-details-marker{display:none}
+  & .pn-dd-b:hover{border-color:#d4d6db}
+  & .pn-dd-b>svg:first-child{width:16px;height:16px;color:#6b7080}
+  & .pn-dd-c{width:16px;height:16px;color:#8a8f99;transition:transform .15s}
+  & .pn-dd[open] .pn-dd-c{transform:rotate(180deg)}
+  & .pn-dd-m{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:240px;max-height:320px;overflow:auto;padding:6px;background:#fff;border:1px solid #ececea;border-radius:14px;box-shadow:0 12px 32px rgba(15,23,42,.12)}
+  & .pn-dd-m a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;color:inherit;text-decoration:none;font-size:14px}
+  & .pn-dd-m a:hover{background:#f4f5f7}
+  & .pn-dd-m a.on{background:#f4f7ff;color:#3566f0;font-weight:600}
+  & .pn-dd-av{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;flex:none;color:#fff;font-size:11px;font-weight:700;overflow:hidden}
+  & .pn-dd-av img{width:100%;height:100%;object-fit:cover;background:#fff}
+  & .pn-dd-all{background:#f1f2f5;color:#6b7080}
+  & .pn-dd-all svg{width:14px;height:14px}
+  /* cabeceras: letra normal, sin mayúsculas ni espaciado */
+  & table th,& .pn-cl-h,& .pn-al{font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:#7a7f8a}
+  /* lista de clientes: columnas fijas para que cabecera y filas cuadren */
+  & .pn-cl-r{grid-template-columns:minmax(200px,1fr) 104px 72px 92px 100px 76px 150px 96px 16px;gap:16px}
+  & .pn-cl-nets{gap:0}
+  & .pn-cl-nets i{width:24px;height:24px;margin-left:-6px;box-shadow:0 0 0 2px #fff}
+  & .pn-cl-nets i:first-child{margin-left:0}
+  & .pn-cl-nets svg{width:12px;height:12px}
+  @media (max-width:1100px){
+    & .pn-filters{flex-wrap:wrap}
+    & .pn-bar-r{width:100%;flex-wrap:wrap}
+    & .pn-q{flex:1;width:auto;min-width:160px}
+  }
+  @media (max-width:860px){ & .pn-cl-r{grid-template-columns:1fr auto} }
+}

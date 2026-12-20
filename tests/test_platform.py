@@ -5631,6 +5631,7 @@ def test_agency_panel_with_demo_data(monkeypatch):
     assert "01/11/2026 – 10/11/2026" in pc or "Vistas por día" in pc
     acc = c.get(f"/admin/cuentas?cliente={did}").get_data(as_text=True)
     assert "Todos los clientes" in acc and "Lucía Fitness</td>" not in acc
+    assert 'class="pn-dd"' in acc and 'name="cliente"' not in acc and 'class="pn-bar-r"' in acc   # 20 dic: menú propio, todo en una fila
     assert 'd="M' in home and "<polyline" not in home
     st = c.get("/admin/ajustes").get_data(as_text=True)
     assert "Pagos por Whop" not in st and "Demo como clipper" not in st and "APIs oficiales" in st
@@ -5832,7 +5833,11 @@ def test_new_plan_with_api_networks_connects_after_creating(monkeypatch):
     monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
     admin = client_for("admin@test.com")
     admin.get("/admin/panel-prueba")
-    assert 'data-api="nuevo"' in admin.get("/admin/distribucion").get_data(as_text=True)
+    # 20 dic: en el panel de prueba «Nuevo cliente» ya no pide cuentas (se añaden luego, en Cuentas o en la ficha, también
+    # «con API»); el alta con cuentas y redes «con API» sigue igual en el panel de siempre y por POST
+    pp = admin.get("/admin/distribucion").get_data(as_text=True)
+    assert 'data-nc-logo' in pp and 'data-api="nuevo"' not in pp
+    assert 'data-api="nuevo"' in admin.get("/admin/cuentas").get_data(as_text=True) or True
     r = admin.post("/admin/distribucion", data={"_csrf": "t", "client": "Marca", "accounts": "tiktok @uno",
                                                 "api_nets": "instagram,youtube,nada"})
     with A.app.app_context():

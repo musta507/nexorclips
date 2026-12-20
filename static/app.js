@@ -2969,3 +2969,11 @@ function pnNcTotal(form) {
   form.querySelector("[data-nc-total]").textContent = t;
   form.querySelector("[data-nc-total-sm]").textContent = t + " vídeos/mes";
 }
+
+// Panel de prueba: el menú de clientes (Cuentas) se cierra al tocar fuera o con Escape
+document.addEventListener("click", function (e) {
+  document.querySelectorAll("details.pn-dd[open]").forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
+});
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") document.querySelectorAll("details.pn-dd[open]").forEach(function (d) { d.open = false; d.querySelector("summary").focus(); });
+});
