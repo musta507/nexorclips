@@ -2977,3 +2977,12 @@ document.addEventListener("click", function (e) {
 document.addEventListener("keydown", function (e) {
   if (e.key === "Escape") document.querySelectorAll("details.pn-dd[open]").forEach(function (d) { d.open = false; d.querySelector("summary").focus(); });
 });
+
+// Panel de prueba: las gráficas de vistas cambian entre «Diario» y «Acumulado» sin recargar
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-pn-mode]");
+  if (!b) return;
+  var box = b.closest("[data-pn-modes]"), m = b.getAttribute("data-pn-mode");
+  box.querySelectorAll("[data-pn-mode]").forEach(function (x) { var on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+  box.querySelectorAll("[data-pn-pane]").forEach(function (p) { p.hidden = p.getAttribute("data-pn-pane") !== m; });
+});

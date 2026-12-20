@@ -1,9 +1,13 @@
 {# Piezas comunes del panel de admin #}
 {# Sin título ni frase a la vista (lo pidió Mustapha): solo los botones de la cabecera, si los hay #}
 {% macro head(title, sub="") -%}
-<h1 class="sr-only">{{ title }}</h1>
 {%- set acts = (caller() if caller else "")|trim %}
+{%- if panel_nuevo() %}{# 20 dic, Mustapha: en todas las páginas, título a la izquierda y botones a la derecha, a la misma altura #}
+<div class="adm-head pn-head"><div><h1>{{ title }}</h1></div><div class="pn-head-r adm-actions">{{ acts }}</div></div>
+{%- else %}
+<h1 class="sr-only">{{ title }}</h1>
 {%- if acts %}<div class="adm-head adm-head-acts"><div class="adm-actions">{{ acts }}</div></div>{% endif %}
+{%- endif %}
 {%- endmacro %}
 
 {# Gráfico de barras de los últimos 30 días, dibujado en el servidor (sin librerías) #}

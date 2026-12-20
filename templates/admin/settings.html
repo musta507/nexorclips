@@ -3,7 +3,7 @@
 {% import "admin/_ui.html" as ui %}
 {% block title %}Panel técnico · Admin{% endblock %}
 {% block content %}
-{% call ui.head("Panel técnico", "Solo lo ves tú: conexiones, errores, claves y herramientas.") %}{% endcall %}
+{% call ui.head("Ajustes" if panel_nuevo() else "Panel técnico", "Solo lo ves tú: conexiones, errores, claves y herramientas.") %}{% endcall %}
 
 <nav class="seg" data-tabs data-hash-tabs aria-label="Secciones del panel técnico">
   <a href="#salud" data-tab="salud" class="on">Salud</a>

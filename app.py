@@ -7769,6 +7769,9 @@ def panel_nuevo():
         return False
 
 
+app.jinja_env.globals["panel_nuevo"] = panel_nuevo   # también en los macros importados sin contexto (admin/_ui.html)
+
+
 def ag_alert_count():
     return ttl_cache("ag_alerts_n", 120, lambda: sum(1 for a in ag_alerts() if a[0] == "bad")) if panel_nuevo() else 0
 

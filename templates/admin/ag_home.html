@@ -27,9 +27,8 @@
 </div>
 
 <section class="v2-card v2-chart pn-chart">
-  <div class="pn-card-h"><div><h2>Vistas por día</h2><p class="pn-sub">De todas las cuentas de tus clientes, según el día en que se publicó cada vídeo</p></div><b class="pn-tot tnum">{{ chart|map(attribute="views")|sum|int|num }}<small>vistas</small></b></div>
   {% set pts = [] %}{% for r in chart %}{% set _ = pts.append({"label": r.label, "when": r.when, "v": r.views, "tips": [["Vídeos publicados", r.vids, "#9ba0a8"]]}) %}{% endfor %}
-  {{ pc.area(pts, "#3566f0", "Vistas", "home") }}
+  {{ pc.modes(pts, "home", chart|map(attribute="views")|sum, "Vistas de todos tus clientes") }}
 </section>
 
 <div class="pn-row">

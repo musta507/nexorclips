@@ -16,12 +16,12 @@
 
 <section class="v2-card v2-chart pn-chart">
   {% set labels = per.labels %}{% set vals = per.views %}
-  <div class="pn-card-h"><div><h2>Vistas por día</h2><p class="pn-sub">{{ per.label }}, de todas sus cuentas</p></div><b class="pn-tot tnum">{{ (vals|sum)|int|num }}<small>vistas</small></b></div>
+  {% if not (vals and vals|sum) %}<div class="pn-modes-h"><div class="pn-big"><small>Vistas</small><b class="tnum">0</b></div></div>{% endif %}
   {% if vals and vals|sum %}
   {% set n = vals|length %}{% set pts = [] %}{% set step = [1, (n / 5)|round(0, "ceil")|int]|max %}
   {% for d in labels %}{% set p = d.split("-") %}{% set day = p[2]|int ~ " " ~ MES[p[1]|int - 1] %}
     {% set _ = pts.append({"label": day if (n - 1 - loop.index0) % step == 0 else "", "when": day, "v": vals[loop.index0]}) %}{% endfor %}
-  {{ pc.area(pts, "#3566f0", "Vistas", "plan") }}
+  {{ pc.modes(pts, "plan", vals|sum) }}
   {% else %}<p class="muted pn-empty">La gráfica aparece en cuanto haya vídeos con vistas.</p>{% endif %}
 </section>
 
@@ -41,7 +41,7 @@
   <div class="pn-card-h"><div><h2>Audiencia</h2><p class="pn-sub">Quién ve los vídeos de todas sus cuentas</p></div></div>
   {% if aud %}{% set av = audience_view(aud) %}
   <div class="pn-aud-g">
-    <div><span class="pn-al">Sexo</span>
+    <div class="pn-sexo"><span class="pn-al">Sexo</span>
       {% if av.gender %}{{ sexo(av) }}
       <div class="pn-leg">{% for g in av.gender[:2] %}<div{% if loop.first %} class="on"{% endif %}><i style="background:{{ '#3566f0' if g.label == 'Hombres' else '#8b6cf0' }}"></i>{{ g.label }}<b class="tnum">{{ "%.0f"|format(g.pct) }} %</b></div>{% endfor %}</div>
       {% else %}<p class="small muted">Esta red no da este dato.</p>{% endif %}
@@ -75,10 +75,10 @@
       <div class="pn-split-l"><span><i class="on"></i>Hombres {{ "%.0f"|format(mp) }} %</span><span><i class="f"></i>Mujeres {{ "%.0f"|format(100 - mp) }} %</span></div>
       {% endif %}
       <dl>
-        <dt>Edad principal</dt><dd>{% if v2 and v2.age %}{{ v2.top_age.label }} · {{ "%.0f"|format(v2.top_age.pct) }} %{% else %}—{% endif %}</dd>
-        <dt>País principal</dt><dd>{% if v2 and v2.country %}{{ v2.top_country.name }} · {{ "%.0f"|format(v2.top_country.pct) }} %{% else %}—{% endif %}</dd>
-        <dt>Vídeos</dt><dd class="tnum">{{ r.posts|num }}</dd>
-        <dt>Cuentas</dt><dd class="tnum">{{ accs }}</dd>
+        <dt>Edad principal</dt><dd data-l="Edad principal">{% if v2 and v2.age %}{{ v2.top_age.label }} <small>{{ "%.0f"|format(v2.top_age.pct) }} %</small>{% else %}—{% endif %}</dd>
+        <dt>País principal</dt><dd data-l="País principal">{% if v2 and v2.country %}{{ v2.top_country.name }} <small>{{ "%.0f"|format(v2.top_country.pct) }} %</small>{% else %}—{% endif %}</dd>
+        <dt>Vídeos</dt><dd class="tnum" data-l="Vídeos">{{ r.posts|num }}</dd>
+        <dt>Cuentas</dt><dd class="tnum" data-l="Cuentas">{{ accs }}</dd>
       </dl>
     </div>
     {% else %}<p class="small muted">Aún no hay vídeos.</p>{% endfor %}

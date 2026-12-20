@@ -5614,21 +5614,21 @@ def test_agency_panel_with_demo_data(monkeypatch):
         r = c.get(url)
         assert r.status_code == 200, url
     home = c.get("/admin").get_data(as_text=True)
-    assert "Fixcal Asesores" in home and "Vistas por día" in home
+    assert "Fixcal Asesores" in home and "Vistas de todos tus clientes" in home
     # 20 dic: sin avisos, una sola gráfica y sin pestañas de gráficas
     assert "se ha quedado sin vistas" not in home and "data-ov-tab" not in home and "Avisos" not in home
     assert "data-ov-tab" not in c.get("/admin/anuncios").get_data(as_text=True)
     with A.app.app_context():
         did = A.Campaign.query.filter_by(status=A.DIST_STATUS, artist="Fixcal Asesores").first().id
     plan = c.get(f"/admin/distribucion/{did}").get_data(as_text=True)
-    assert "Vistas por día" in plan and "data-chart-metric" not in plan and "Quién ve los clips" not in plan and "aud-ring" not in plan
+    assert "pn-modes" in plan and "data-chart-metric" not in plan and "Quién ve los clips" not in plan and "aud-ring" not in plan
     assert "pn-donut" in plan and "Edad principal" in plan and 'class="ovc-line pn-line"' in home
     # 20 dic: periodo en la ficha (7 días, personalizado), informe abajo, filtro por cliente en Cuentas, línea curva
     assert "Personalizado" in plan and "Informe del cliente" in plan and "Estimación</span>" not in plan
     p7 = c.get(f"/admin/distribucion/{did}?p=7").get_data(as_text=True)
-    assert "Últimos 7 días, de todas sus cuentas" in p7
+    assert '<small class="pn-ks">Últimos 7 días</small>' in p7
     pc = c.get(f"/admin/distribucion/{did}?desde=2026-11-01&hasta=2026-11-10").get_data(as_text=True)
-    assert "01/11/2026 – 10/11/2026" in pc or "Vistas por día" in pc
+    assert "01/11/2026 – 10/11/2026" in pc or "pn-modes" in pc
     acc = c.get(f"/admin/cuentas?cliente={did}").get_data(as_text=True)
     assert "Todos los clientes" in acc and "Lucía Fitness</td>" not in acc
     assert 'class="pn-dd"' in acc and 'name="cliente"' not in acc and 'class="pn-bar-r"' in acc   # 20 dic: menú propio, todo en una fila
@@ -5639,7 +5639,13 @@ def test_agency_panel_with_demo_data(monkeypatch):
     cl = c.get("/admin/distribucion").get_data(as_text=True)
     assert 'class="v2-card pn-cl"' in cl and "Últimos 30 días" in cl and "Fixcal Asesores" in cl and "ds-card" not in cl
     # 20 dic: número completo en la gráfica, calendario en «Personalizado» y Nuevo cliente con foto obligatoria y tipo de plan
-    assert "<small>vistas</small></b>" in plan and "data-pn-range" in plan and "rg-pop" in plan
+    assert 'class="pn-big"' in plan and "data-pn-range" in plan and "rg-pop" in plan
+    assert 'data-pn-mode="a"' in plan and 'data-pn-pane="a"' in plan and 'class="pn-sexo"' in plan   # Diario / Acumulado
+    home = c.get("/admin").get_data(as_text=True)
+    assert 'data-pn-mode="a"' in home and 'class="pn-big"' in home
+    leads = c.get("/admin/solicitudes").get_data(as_text=True)
+    assert 'class="pn-hr"' in leads and 'name="slot" value="30"' in leads and '<select id="bk-l"' not in leads
+    assert '<h1>Reservas</h1>' in leads and '<h1>Clientes</h1>' in cl
     assert 'name="tipo" value="custom"' in cl and 'data-nc-logo' in cl and 'name="accounts"' not in cl.split("pn-nc")[1].split("</form>")[0]
     from PIL import Image
     with c.session_transaction() as s:

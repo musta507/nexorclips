@@ -407,3 +407,131 @@
   }
   @media (max-width:860px){ & .pn-cl-r{grid-template-columns:1fr auto} }
 }
+
+/* 20 dic (10): más compacto para portátil, cabeceras alineadas, botones azules iguales, Diario/Acumulado,
+   horario de llamadas con estructura y Nuevo cliente con foto cuadrada */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .adm-main{padding-top:18px}
+  & .adm-main h1{font-size:24px;line-height:1.2}
+  & .pn-head{align-items:center;min-height:44px;margin:0 0 18px}
+  & .pn-head .pn-sub{margin-top:2px}
+  & .pn-head-r .seg{margin:0}
+  & .pn-head-r:empty{display:none}
+  & .pn-kpi{padding:16px 18px;gap:6px}
+  & .pn-kv{font-size:26px}
+  & .v2-kpis{margin-bottom:14px}
+  & .v2-card{padding:18px 20px}
+  & .pn-chart .v2-bars{min-height:220px}
+  & .pn-card-h{margin-bottom:12px}
+  & .pn-cl{padding:0}
+  & .pn-cl-r{padding:11px 20px}
+  & .pn-cl-av{width:38px;height:38px;border-radius:11px;font-size:14px}
+  & table td{padding-top:10px;padding-bottom:10px}
+
+  /* Botones azules: todos con la misma letra, alto y forma */
+  & .btn{font-family:var(--font);font-size:14px;font-weight:600;letter-spacing:-.005em;line-height:1;gap:8px}
+  & .btn:not(.sm){height:40px;min-height:40px;padding:0 18px}
+  & .btn svg{width:16px;height:16px}
+  & .btn.accent{background:linear-gradient(180deg,var(--pn-blue-2),var(--pn-blue));color:#fff}
+
+  /* Diario / Acumulado y total grande */
+  & .pn-chart{position:relative}
+  & .pn-modes-h{position:absolute;top:18px;right:20px;display:flex;align-items:center;gap:16px}
+  & .pn-modes-h .pn-tot{font-size:30px;letter-spacing:-.035em;line-height:1}
+  & .pn-modes-h .pn-tot small{font-size:14px}
+  & .pn-tg{display:inline-flex;padding:3px;border-radius:10px;background:#f1f2f4}
+  & .pn-tg button{border:0;background:none;font:500 13px var(--font);color:#6b7080;padding:6px 12px;border-radius:8px;cursor:pointer}
+  & .pn-tg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(15,23,42,.1)}
+  & .pn-chart .pn-card-h{padding-right:340px;min-height:44px}
+  @media (max-width:760px){
+    & .pn-modes-h{position:static;justify-content:space-between;margin:-4px 0 10px}
+    & .pn-chart .pn-card-h{padding-right:0}
+    & .pn-modes-h .pn-tot{font-size:24px}
+  }
+
+  /* Horario de llamadas */
+  & .pn-hr{display:flex;flex-direction:column}
+  & .pn-hr-row{display:grid;grid-template-columns:170px 1fr;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid #f0f0ee}
+  & .pn-hr-row:first-of-type{padding-top:4px}
+  & .pn-hr-l b{display:block;font-size:14px;font-weight:600}
+  & .pn-hr-l small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+  & .pn-chips{display:flex;flex-wrap:wrap;gap:6px}
+  & .pn-chips label{position:relative;cursor:pointer}
+  & .pn-chips input{position:absolute;opacity:0;pointer-events:none}
+  & .pn-chips span{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 12px;border-radius:9px;background:#fff;box-shadow:inset 0 0 0 1px #e3e4e8;font-size:13px;font-weight:500;color:#4b5060;transition:background-color .15s,color .15s,box-shadow .15s}
+  & .pn-chips label:hover span{box-shadow:inset 0 0 0 1px #c9ccd3}
+  & .pn-chips input:checked+span{background:#f0f4ff;color:#2f5be0;box-shadow:inset 0 0 0 1.5px #3566f0}
+  & .pn-chips input:focus-visible+span{outline:2px solid #3566f0;outline-offset:2px}
+  & .pn-days span{width:36px;padding:0}
+  & .pn-hr-time{display:flex;align-items:center;gap:10px}
+  & .pn-hr-time input{width:130px;height:36px;padding:0 10px;font-size:14px}
+  & .pn-hr-time span{color:var(--muted);font-size:13px}
+  & .pn-hr-f{display:flex;justify-content:flex-end;gap:8px;padding-top:18px}
+  @media (max-width:560px){ & .pn-hr-row{grid-template-columns:1fr;gap:8px} }
+
+  /* Nuevo cliente: foto con la forma de los logos de cliente (cuadrado suave) y personalizado en una línea fina */
+  & .pn-nc-photo{border-radius:26px;width:104px;height:104px}
+  & .pn-nc-photo .pn-nc-cam{border-radius:12px}
+  & .pn-nc-custom{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:12px;background:#fff;border:1px solid #e6e7ea}
+  & .pn-nc-n{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#4b5060}
+  & .pn-nc-n input{width:52px;height:30px;padding:0 6px;text-align:center;font-size:14px;font-weight:600;border-radius:8px}
+  & .pn-nc-x{padding:0;font-size:13px;color:var(--muted);font-weight:500}
+  & .pn-nc-tot{margin-left:auto;padding:0;font-size:13px;color:#4b5060}
+  & .pn-nc-tot b{display:inline;font-size:15px;color:#3566f0}
+}
+
+/* 20 dic (11): cifra grande arriba a la izquierda en las gráficas; donut grande y centrado con la leyenda abajo;
+   datos de cada red en casillas */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .pn-modes-h{position:static;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin:0 0 14px}
+  & .pn-big small{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-bottom:6px}
+  & .pn-big b{display:block;font-size:34px;font-weight:650;letter-spacing:-.04em;line-height:1}
+  & .pn-chart .pn-card-h{padding-right:0}
+  @media (max-width:560px){ & .pn-big b{font-size:28px} }
+
+  & .pn-sexo{display:flex;flex-direction:column;min-height:100%}
+  & .pn-sexo .pn-donut{width:min(100%,230px);height:auto;aspect-ratio:1;margin:8px auto 16px}
+  & .pn-sexo .pn-donut b{font-size:clamp(26px,3vw,34px)}
+  & .pn-sexo .pn-leg{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  & .pn-sexo .pn-leg div{background:#f6f6f5}
+  & .pn-sexo .pn-leg div.on{background:#eef2ff}
+
+  & .pn-net-c dl{grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+  & .pn-net-c dl>dt{display:none}
+  & .pn-net-c dl>dd{display:flex;flex-direction:column;gap:3px;text-align:left;padding:9px 11px;border-radius:10px;background:#f7f7f6;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  & .pn-net-c dl>dd::before{content:attr(data-l);font-size:11.5px;font-weight:500;color:var(--muted)}
+}
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .pn-net-c dl>dd{display:block;font-size:15px}
+  & .pn-net-c dl>dd::before{display:block;margin-bottom:3px}
+  & .pn-net-c dl>dd small{font-size:12px;font-weight:500;color:var(--muted);margin-left:2px}
+  & .pn-sexo .pn-leg div{white-space:nowrap;font-size:13px;padding:8px 10px;gap:7px}
+}
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .pn-dlg:has(.pn-hr){width:min(640px,calc(100vw - 24px))}
+  & .pn-hr-row{grid-template-columns:150px 1fr}
+  & .pn-chips span{height:30px;padding:0 10px}
+  & .pn-days span{width:34px;padding:0}
+}
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .pn-net-c dl>dd:nth-of-type(1),& .pn-net-c dl>dd:nth-of-type(2){grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  & .pn-net-c dl>dd:nth-of-type(1)::before,& .pn-net-c dl>dd:nth-of-type(2)::before{margin:0;flex:1}
+  @media (max-width:640px){
+    & .pn-per .seg{overflow-x:auto;max-width:100%}
+    & .pn-rg .rg-pop{position:fixed;left:12px!important;right:12px;width:auto!important;top:50%;transform:translateY(-50%)}
+  }
+}
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .pn-net-c dl>dd:nth-of-type(1),& .pn-net-c dl>dd:nth-of-type(2){flex-direction:row}
+  @media (max-width:640px){ & .pn-per{min-width:0;max-width:100%;width:100%} }
+  @media (max-width:560px){
+    & .pn-hr-row{grid-template-columns:1fr;gap:8px}
+    & .pn-hr-time input{width:auto;flex:1;min-width:0}
+  }
+}
+/* Redes de cada cliente: círculos blancos con borde fino, montados uno sobre otro (referencia de Mustapha) */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  & .pn-cl-nets i{width:28px;height:28px;margin-left:-7px;background:#fff;color:#111;box-shadow:0 0 0 1px #e4e5e8;border:2px solid #fff;box-sizing:border-box}
+  & .pn-cl-nets i:first-child{margin-left:0}
+  & .pn-cl-nets svg{width:13px;height:13px}
+}

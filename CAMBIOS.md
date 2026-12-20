@@ -15,6 +15,17 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 10:30 · Claude Code
+- Panel de prueba (Mustapha):
+  - Todas las páginas: cabecera igual (título a la izquierda, botones a la derecha, a la misma altura; `ui.head` con `panel_nuevo()`, ahora global de Jinja). Títulos como en la barra: Clientes, Reservas, Ajustes. Todo más compacto para portátil.
+  - Botones azules con la misma letra, alto y forma.
+  - Gráficas de vistas (Resumen y ficha): cifra grande arriba a la izquierda, sin texto de periodo, y botón Diario / Acumulado (`pc.modes`).
+  - Ficha: donut de sexo grande y centrado con la leyenda abajo; datos de cada red en casillas.
+  - Horario de llamadas (Reservas): ventana nueva por filas, con botones en vez de desplegables y Cancelar / Guardar.
+  - Nuevo cliente: foto en cuadrado suave, sin «(obligatoria)», y el personalizado en una línea fina.
+  - Clientes: iconos de redes en círculos blancos con borde fino, montados.
+  - Arreglado: en móvil la ficha del cliente se salía de ancho por las pestañas de periodo.
+
 ### 20 dic 2026, 09:30 · Claude Code
 - Panel de prueba (Mustapha):
   - Cuentas: redes, menú de clientes, buscador y «Añadir cuenta» en una sola fila arriba, sin huecos. El desplegable de clientes ahora es un menú propio (`details.pn-dd`) con la foto o inicial de cada cliente.
