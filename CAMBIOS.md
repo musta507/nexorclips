@@ -15,6 +15,15 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 20 dic 2026, 16:19 · Claude Code
+**El cambiazo** (Mustapha: «el panel admin sea el panel de prueba y el panel de prueba sea el panel de admin el que todos ven»). En la web real:
+- El panel nuevo es el de todos los admins y del Equipo. `panel_nuevo()` da sí a cualquier admin; solo el técnico puede pasar al **panel antiguo** desde su perfil («Panel antiguo») o desde abajo del menú («Ver el panel antiguo»); en el antiguo tiene «Volver al panel nuevo». Ajuste `panel_antiguo:<id>` (el `panel_prueba:<id>` de antes ya no se usa).
+- Los mods y los clippers siguen como estaban (los mods con sus pantallas de siempre).
+- Cuentas, Informes, Anuncios y Equipo ya no son solo del técnico: los abre cualquier admin dueño. **Ajustes sigue siendo solo del técnico**, con lo que cuelga de él (datos de ejemplo, conectar Meta Ads).
+- Tests: `client_for` deja a cada admin en el panel antiguo para las pruebas de siempre (`panel="nuevo"` para lo contrario). Actualizados los tests del interruptor.
+- Ojo: si `TECH_EMAILS` no está puesto en Railway, todos los dueños cuentan como técnico (ven Ajustes y pueden volver al antiguo).
+- Comprobado: tests en verde. No comprobado en el navegador sobre la web real (la de pruebas siempre enseña el nuevo).
+
 ### 20 dic 2026, 15:54 · Claude Code
 Panel de prueba:
 - Clientes: fuera la columna «Estado» (Va bien / Atención / Revisar) y más aire antes de la mini gráfica.

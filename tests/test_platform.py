@@ -32,7 +32,7 @@ def clean_db():
     yield
 
 
-def client_for(email, verify=True, onboarded=True, **handles):
+def client_for(email, verify=True, onboarded=True, panel="antiguo", **handles):
     c = A.app.test_client()
     with c.session_transaction() as s:
         s["_csrf"] = "t"
@@ -44,6 +44,10 @@ def client_for(email, verify=True, onboarded=True, **handles):
                 u.onboarded_at = A.datetime.utcnow(); A.db.session.commit()
             if u and u.terms_version != A.TERMS_VERSION:     # y los Términos ya aceptados con la casilla
                 u.terms_version, u.accepted_terms_at = A.TERMS_VERSION, A.datetime.utcnow(); A.db.session.commit()
+            # 20 dic («el cambiazo»): el panel nuevo es el de todos; las pruebas de siempre miran el panel antiguo (que el
+            # técnico puede seguir abriendo) y las del nuevo lo encienden con /admin/panel-prueba o panel="nuevo"
+            if u:
+                A.set_setting(f"panel_antiguo:{u.id}", "1" if panel == "antiguo" else ""); A.db.session.commit()
     with c.session_transaction() as s:      # el login renueva el código; fijamos uno conocido para las pruebas
         s["_csrf"] = "t"
     if handles:
@@ -4832,7 +4836,7 @@ def test_tech_deletes_own_real_clipper_data(monkeypatch):
     assert felipe.get("/admin/ajustes").status_code == 403
     assert post(felipe, "/admin/ajustes/borrar-mis-datos", confirm="ELIMINAR").status_code == 403
     home = felipe.get("/admin").get_data(as_text=True)
-    assert "Actividad reciente" in home and "/admin/actividad" not in home    # su «Ver todo» le daría error: no sale
+    assert "Captación" in home and "/admin/actividad" not in home    # 20 dic: un admin normal ya ve el panel nuevo
     assert "/admin/actividad" in admin.get("/admin").get_data(as_text=True)
     # los clips del plan de distribución son del cliente: no salen en «Mis clips» del admin ni cuentan en Clippers
     with A.app.app_context():
@@ -5677,38 +5681,38 @@ def test_agency_panel_with_demo_data(monkeypatch):
 
 
 def test_test_panel_only_for_the_tech_admin(monkeypatch):
-    """Web real: «Panel de prueba» solo lo ve y lo enciende el técnico; los demás admins siguen con el panel de siempre."""
+    """Web real, 20 dic («el cambiazo»): todos los admins ven el panel nuevo; solo el técnico puede pasar al antiguo."""
     monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
-    admin = client_for("admin@test.com")
+    admin = client_for("admin@test.com", panel="nuevo")
     page = admin.get("/admin").get_data(as_text=True)
-    assert "Panel de prueba" in page and "Campañas" in page
-    admin.get("/admin/panel-prueba")
-    page = admin.get("/admin").get_data(as_text=True)
-    assert "Captación" in page and "Volver al panel de siempre" in page
+    assert "Captación" in page and "Panel antiguo" in page and "Ver el panel antiguo" in page
     assert admin.get("/").headers["Location"].endswith("/admin")
     with A.app.app_context():
         assert A.Campaign.query.filter_by(status=A.DIST_STATUS).count() == 0      # nunca carga datos de ejemplo en la real
-    admin.get("/admin/panel-prueba?salir=1")
-    assert "Captación" not in admin.get("/admin").get_data(as_text=True)
+    admin.get("/admin/panel-prueba?antiguo=1")
+    page = admin.get("/admin").get_data(as_text=True)
+    assert "Captación" not in page and "Campañas" in page and "Volver al panel nuevo" in page
+    admin.get("/admin/panel-prueba")
+    assert "Captación" in admin.get("/admin").get_data(as_text=True)
     other = client_for("otro@test.com")
     assert other.get("/admin/panel-prueba").status_code == 404
 
 
 def test_premium_look_only_in_the_test_panel(monkeypatch):
-    """Acabado nuevo del panel de prueba (20 dic, Mustapha: «solo en el panel de prueba»): su hoja de estilos y la clase
-    del cuerpo solo salen con el panel de prueba encendido; el panel de siempre y los demás admins no cambian."""
+    """El acabado nuevo (panel-pro.css, pn-pro) sale en el panel nuevo, que ya es el de todos los admins; no en el antiguo
+    ni para los clippers."""
     monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
-    tech = client_for("admin@test.com")
-    page = tech.get("/admin").get_data(as_text=True)
-    assert "panel-pro.css" not in page and "pn-pro" not in page
-    tech.get("/admin/panel-prueba")
+    tech = client_for("admin@test.com", panel="nuevo")
     page = tech.get("/admin").get_data(as_text=True)
     assert "panel-pro.css" in page and "pn-pro" in page
+    tech.get("/admin/panel-prueba?antiguo=1")
+    page = tech.get("/admin").get_data(as_text=True)
+    assert "panel-pro.css" not in page and "pn-pro" not in page
     other = client_for("felipe@test.com")
-    with A.app.app_context():
-        u = A.User.query.filter_by(email="felipe@test.com").first()
-        u.is_admin = True; A.db.session.commit()
-    assert "panel-pro.css" not in other.get("/admin").get_data(as_text=True)
+    assert "panel-pro.css" not in other.get("/").get_data(as_text=True)          # clipper
+    monkeypatch.setattr(A, "ADMIN_EMAILS", A.ADMIN_EMAILS | {"felipe@test.com"})
+    other = client_for("felipe@test.com")
+    assert "panel-pro.css" in other.get("/admin").get_data(as_text=True)
 
 
 def test_instagram_connects_through_facebook(monkeypatch):
@@ -5773,24 +5777,23 @@ def test_instagram_account_info_and_gender_through_facebook(monkeypatch):
 
 
 def test_normal_admin_can_never_reach_the_test_panel(monkeypatch):
-    """Un admin que no es el técnico no puede abrir el panel de prueba ni sus pantallas, ni con el enlace ni con el ajuste
-    puesto a mano; y el técnico tampoco las ve mientras tiene el panel de siempre."""
+    """20 dic («el cambiazo»): un admin normal ve el panel nuevo y sus pantallas, pero no Ajustes (solo el técnico) ni
+    puede pasar al panel antiguo."""
     monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
-    felipe = client_for("felipe@test.com")
-    with A.app.app_context():
-        u = A.User.query.filter_by(email="felipe@test.com").first()
-        u.is_admin = True; A.db.session.commit()
-        A.set_setting(f"panel_prueba:{u.id}", "1")              # aunque alguien lo encendiera por error
+    monkeypatch.setattr(A, "ADMIN_EMAILS", A.ADMIN_EMAILS | {"felipe@test.com"})
+    felipe = client_for("felipe@test.com")                    # deja puesto el «panel antiguo»: a él no le vale
     assert felipe.get("/admin/panel-prueba").status_code == 404
     page = felipe.get("/admin").get_data(as_text=True)
-    assert "Captación" not in page and "Panel de prueba" not in page
-    for path in ("/admin/cuentas", "/admin/avisos-clientes", "/admin/informes", "/admin/anuncios"):
-        assert felipe.get(path).status_code in (403, 404), path
+    assert "Captación" in page and "Panel antiguo" not in page and 'href="/admin/ajustes"' not in page
+    for path in ("/admin/cuentas", "/admin/informes", "/admin/anuncios", "/admin/equipo"):
+        assert felipe.get(path).status_code == 200, path
+    assert felipe.get("/admin/ajustes").status_code in (403, 404)
     tech = client_for("admin@test.com")
+    tech.get("/admin/panel-prueba?antiguo=1")
     for path in ("/admin/cuentas", "/admin/informes"):
-        assert tech.get(path).status_code == 404               # con el panel de siempre, tampoco existen
+        assert tech.get(path).status_code == 404               # con el panel antiguo, no existen
     tech.get("/admin/panel-prueba")
-    assert tech.get("/admin/cuentas").status_code == 200
+    assert tech.get("/admin/cuentas").status_code == 200 and tech.get("/admin/ajustes").status_code == 200
 
 
 def test_plan_account_connected_with_api(monkeypatch):
@@ -5833,7 +5836,7 @@ def test_plan_account_connected_with_api(monkeypatch):
         assert A.AudienceStat.query.filter_by(platform="tiktok", handle="dos", submission_id=None).count() == 1
     assert abs((now - timedelta(days=30) - asked["since"]).total_seconds()) < 60
     # 19 dic: con el panel de siempre, el plan también ofrece la opción con API
-    admin.get("/admin/panel-prueba?salir=1")
+    admin.get("/admin/panel-prueba?antiguo=1")
     assert "data-api=" in admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
 
 
@@ -5856,7 +5859,7 @@ def test_new_plan_with_api_networks_connects_after_creating(monkeypatch):
     assert "/conectar/instagram" in loc and f"cid={did}" in loc and "conectar%3Dyoutube" in loc
     page = admin.get(f"/admin/distribucion/{did}?conectar=youtube").get_data(as_text=True)
     assert "Falta conectar con la API" in page and "/conectar/youtube" in page
-    admin.get("/admin/panel-prueba?salir=1")                 # 19 dic: también con el panel de siempre
+    admin.get("/admin/panel-prueba?antiguo=1")                 # 19 dic: también con el panel de siempre
     assert 'data-api="nuevo"' in admin.get("/admin/distribucion").get_data(as_text=True)
     assert "/conectar/__RED__" in admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
     r = admin.post("/admin/distribucion", data={"_csrf": "t", "client": "Otra", "accounts": "tiktok @dos", "api_nets": "instagram"})
@@ -5881,7 +5884,7 @@ def test_accounts_page_adds_normal_and_api_accounts(monkeypatch):
     with A.app.app_context():
         assert [a.handle for a in A.CampaignAccount.query.filter_by(campaign_id=did)] == ["uno"]
     assert admin.post("/admin/cuentas", data={"_csrf": "t", "did": 999, "accounts": "tiktok @x"}).status_code == 302
-    admin.get("/admin/panel-prueba?salir=1")
+    admin.get("/admin/panel-prueba?antiguo=1")
     assert admin.post("/admin/cuentas", data={"_csrf": "t", "did": did, "accounts": "tiktok @dos"}).status_code == 404
 
 
@@ -6110,7 +6113,7 @@ def test_ads_daily_stats_import_and_campaign_page(monkeypatch):
                                               "impressions": "0", "clicks": "0"})
     with A.app.app_context():
         assert A.AdDay.query.filter_by(ad_id=aid, day=today).one().spend == 40      # el día no se cambia a mano
-    admin.get("/admin/panel-prueba?salir=1")
+    admin.get("/admin/panel-prueba?antiguo=1")
     assert admin.get(f"/admin/anuncios/{aid}").status_code == 404
 
 

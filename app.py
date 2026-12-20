@@ -4469,10 +4469,9 @@ ROLE_ENDPOINTS = {
 
 TECH_ENDPOINTS = {"admin_settings", "admin_backups_ok", "admin_backup_now", "admin_delete_test_users", "admin_delete_my_data", "admin_errors", "admin_notes", "admin_probe", "admin_refresh", "admin_whop_app_test", "admin_vapid_keys", "admin_backup",
                   "admin_demo", "admin_my_demo", "admin_wipe", "admin_activity", "admin_activity_delete", "admin_creators", "admin_creator_form",
-                  # panel nuevo de la agencia: en la web real solo lo abre el técnico (18 dic)
-                  "admin_ag_accounts", "admin_ag_alerts", "admin_ag_reports", "admin_ag_ads", "admin_agency_demo",
-                  "admin_ag_ad", "admin_ag_ads_import", "admin_meta_ads_connect", "admin_meta_ads_back", "admin_meta_ads",
-                  "admin_team", "admin_ag_data"}
+                  # 20 dic (Mustapha: «el cambiazo»): el panel nuevo es el de todos; solo Ajustes y lo que cuelga de
+                  # él (datos de ejemplo, conectar Meta Ads) sigue siendo del técnico
+                  "admin_agency_demo", "admin_meta_ads_connect", "admin_meta_ads_back", "admin_meta_ads", "admin_ag_data"}
 
 
 def is_tech(user=None):
@@ -7877,18 +7876,23 @@ AG_ENDPOINTS = {"admin_ag_accounts", "admin_ag_alerts", "admin_ag_reports", "adm
 
 
 def panel_nuevo():
-    """¿Se enseña el panel nuevo? En la web de pruebas, siempre. En la web real, solo al técnico que lo ha encendido
-    desde su perfil → «Panel de prueba» (18 dic, Mustapha: «un panel que solo vea yo»). Los demás ven el de siempre."""
+    """¿Se enseña el panel nuevo? 20 dic, Mustapha: «el cambiazo»: el panel nuevo pasa a ser el de todos los admins y el
+    Equipo. El de siempre queda como «panel antiguo»: solo lo ve el técnico que lo pide desde su perfil, y los mods
+    (que trabajan con las pantallas de siempre: clips, retiros, clippers)."""
     if STAGING:
         return True
     try:
-        if has_request_context() and current_user.is_authenticated and team_keys():
-            return True                                         # el Equipo solo conoce el panel nuevo
-        if not (has_request_context() and current_user.is_authenticated and is_tech()):
+        if not (has_request_context() and current_user.is_authenticated):
             return False
+        if team_keys():
+            return True                                         # el Equipo solo conoce el panel nuevo
+        if not current_user.is_admin:
+            return False                                        # clippers y mods: lo de siempre
+        if not is_tech():
+            return True
         # Se guarda en la base de datos, no en la cookie: con la cookie, una petición que ya estaba en marcha (los avisos
-        # se piden cada 20 s) volvía a escribir la sesión de antes y el panel saltaba al de siempre (18 dic, Mustapha).
-        return _per_request("panel_nuevo", lambda: get_setting(f"panel_prueba:{current_user.id}") == "1")
+        # se piden cada 20 s) volvía a escribir la sesión de antes y el panel saltaba al otro (18 dic, Mustapha).
+        return _per_request("panel_nuevo", lambda: get_setting(f"panel_antiguo:{current_user.id}") != "1")
     except Exception:  # noqa: BLE001
         return False
 
@@ -7916,7 +7920,7 @@ def test_panel_only(f):
 def admin_panel_test():
     if not is_tech():
         abort(404)
-    set_setting(f"panel_prueba:{current_user.id}", "" if request.args.get("salir") else "1")
+    set_setting(f"panel_antiguo:{current_user.id}", "1" if request.args.get("antiguo") else "")
     return redirect(url_for("admin_home"))
 
 

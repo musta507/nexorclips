@@ -16,7 +16,7 @@ Mustapha trabaja esta web con más de un chat de Claude a la vez (el chat de cla
 - Di siempre qué has comprobado y qué no.
 - Nunca pidas ni repitas claves. Las claves van en las variables de Railway.
 - Lo técnico (Panel técnico) solo lo ve Mustapha.
-- **Desde el 18 dic, todo cambio va solo al panel de prueba** (el panel nuevo de la agencia, `panel_nuevo()`), salvo que Mustapha diga expresamente que toque el original. Lo que ven Felipe, los demás admins y los clippers no se cambia sin su orden.
+- **«El cambiazo» (20 dic, Mustapha):** el panel nuevo de la agencia (`panel_nuevo()`) es ya el panel de admin de todos (admins y Equipo). El de siempre queda como «panel antiguo»: solo lo abre el técnico desde su perfil (ajuste `panel_antiguo:<id>`) y lo siguen usando los mods. Ajustes es solo del técnico (`TECH_ENDPOINTS`). Los cambios del panel ya los ve todo el que entra al panel: no tocar el antiguo sin que Mustapha lo pida.
 
 ## El negocio
 
