@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 21 dic 2026, 14:51 · Claude Code
+- Panel nuevo: al pasar el ratón por la barra lateral ya no sale la URL abajo a la izquierda (Mustapha: «quita esto»). Esa barrita la pinta el navegador con cualquier enlace con `href`, así que `app.js` quita el `href` de los enlaces de la barra (y del logo) al cargar, lo guarda en `data-cp-href` y navega con Turbo al pulsar. Siguen siendo enlaces (`role="link"`, Tab y Enter) y Ctrl/Cmd/Mayús-clic o clic central abren en otra pestaña. Solo en la barra lateral; el resto de enlaces de la web siguen igual. Test: `test_panel_nuevo_barra_sin_url_al_pasar_raton`.
+
 ### 21 dic 2026, 12:46 · Claude Code
 - El resto del panel nuevo se ajusta a la barra flotante (Mustapha: «un ligero margen arriba y ese tipo de cosas»): el contenido tiene más aire arriba (34 px) para que el título case con el logo, la barra tiene las mismas esquinas que las tarjetas (18 px), y los grises cálidos de `panel-pro.css` pasan a sus equivalentes fríos (fondo #eef1f6, líneas #e6e9ef/#eceff4/#e8ebf0, fondos suaves #f7f9fc/#f1f4f8) para que todo vaya con el azul.
 - Lo que se quedaba pegado debajo de la antigua barra de arriba (menús laterales y cajas fijas a 84-92 px) ahora se pega a 24 px en el ordenador.

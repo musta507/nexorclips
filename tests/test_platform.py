@@ -6381,3 +6381,11 @@ def test_informe_del_plan_con_estilo_del_panel():
     cid = make_campaign(report_token="camp-informe")                       # campañas de creadores: el de siempre
     old = A.app.test_client().get("/informe/camp-informe").get_data(as_text=True)
     assert "Informe de campaña" in old and "rp-plan" not in old
+
+
+def test_panel_nuevo_barra_sin_url_al_pasar_raton():
+    """Panel nuevo (21 dic): la barra lateral quita el href al cargar para que el navegador no enseñe la URL abajo a la
+    izquierda; navega por JS, sigue siendo enlace con teclado y abre en otra pestaña con Ctrl o clic central."""
+    js = open(os.path.join(os.path.dirname(A.__file__), "static", "app.js"), encoding="utf-8").read()
+    assert 'a.removeAttribute("href")' in js and "data-cp-href" in js and 'classList.contains("pn-pro")' in js
+    assert '"auxclick"' in js and 'setAttribute("role", "link")' in js and 'e.key === "Enter"' in js

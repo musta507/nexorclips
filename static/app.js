@@ -2470,6 +2470,42 @@ document.addEventListener("close", function (e) {           // al cerrar, la pr�
   document.addEventListener("turbo:before-cache", function () { set(false); });
 })();
 
+// Panel nuevo: la barra lateral navega sin href para que el navegador no pinte la URL abajo a la izquierda al pasar el ratón.
+// Siguen siendo enlaces (role=link, Tab, Enter) y Ctrl/Cmd/Mayús-clic o clic central abren en otra pestaña.
+(function () {
+  function init() {
+    if (!document.body.classList.contains("pn-pro")) return;
+    document.querySelectorAll("#adm-side a.adm-link[href], #adm-side a.pn-brand[href]").forEach(function (a) {
+      a.setAttribute("data-cp-href", a.getAttribute("href"));
+      a.removeAttribute("href");
+      a.setAttribute("role", "link");
+      a.setAttribute("tabindex", "0");
+      a.style.cursor = "pointer";
+    });
+  }
+  function ir(a, nueva) {
+    var url = a.getAttribute("data-cp-href");
+    if (nueva) window.open(url, "_blank", "noopener");
+    else if (window.Turbo) window.Turbo.visit(url); else location.href = url;
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[data-cp-href]");
+    if (!a) return;
+    e.preventDefault();
+    ir(a, e.ctrlKey || e.metaKey || e.shiftKey);
+  });
+  document.addEventListener("auxclick", function (e) {
+    var a = e.button === 1 && e.target.closest && e.target.closest("a[data-cp-href]");
+    if (a) { e.preventDefault(); ir(a, true); }
+  });
+  document.addEventListener("keydown", function (e) {
+    var a = e.key === "Enter" && e.target.closest && e.target.closest("a[data-cp-href]");
+    if (a) { e.preventDefault(); ir(a, e.ctrlKey || e.metaKey); }
+  });
+  document.addEventListener("turbo:load", init);
+  if (document.readyState !== "loading") init(); else document.addEventListener("DOMContentLoaded", init);
+})();
+
 // Pagos de la campaña: «marcar todos» y el total del botón «Pagar …» según las casillas marcadas
 (function () {
   function money(v) {
