@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 21 dic 2026, 12:46 · Claude Code
+- El resto del panel nuevo se ajusta a la barra flotante (Mustapha: «un ligero margen arriba y ese tipo de cosas»): el contenido tiene más aire arriba (34 px) para que el título case con el logo, la barra tiene las mismas esquinas que las tarjetas (18 px), y los grises cálidos de `panel-pro.css` pasan a sus equivalentes fríos (fondo #eef1f6, líneas #e6e9ef/#eceff4/#e8ebf0, fondos suaves #f7f9fc/#f1f4f8) para que todo vaya con el azul.
+- Lo que se quedaba pegado debajo de la antigua barra de arriba (menús laterales y cajas fijas a 84-92 px) ahora se pega a 24 px en el ordenador.
+- Comprobado en la web de pruebas a 1280×800 (Resumen, Clientes, Ajustes) y en el móvil (375 px, sin desbordes).
+
 ### 21 dic 2026, 12:33 · Claude Code
 - Barra lateral nueva del panel: opción 2 de las maquetas `muestras-dashboards/clipprofit/barras-referencias` (barra flotante), elegida por Mustapha. Vuelve lo de 81c8a73 (sin barra de arriba en el ordenador, barra azul noche con el logo mediano arriba y su perfil abajo, sin buscador ni campana, test `test_panel_nuevo_barra_lateral_con_logo_y_perfil`) y además la barra es una tarjeta flotante: 12 px de margen, esquinas de 16 px y sombra, sobre un fondo gris frío (#eef1f6) en vez del gris cálido. Columna de 272 px.
 - En el móvil, la hoja «Más» ya no enseña el logo ni el perfil de la barra (salían sin estilo); la cabecera del móvil sigue igual.
