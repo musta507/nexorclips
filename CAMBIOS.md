@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 21 dic 2026, 12:33 · Claude Code
+- Barra lateral nueva del panel: opción 2 de las maquetas `muestras-dashboards/clipprofit/barras-referencias` (barra flotante), elegida por Mustapha. Vuelve lo de 81c8a73 (sin barra de arriba en el ordenador, barra azul noche con el logo mediano arriba y su perfil abajo, sin buscador ni campana, test `test_panel_nuevo_barra_lateral_con_logo_y_perfil`) y además la barra es una tarjeta flotante: 12 px de margen, esquinas de 16 px y sombra, sobre un fondo gris frío (#eef1f6) en vez del gris cálido. Columna de 272 px.
+- En el móvil, la hoja «Más» ya no enseña el logo ni el perfil de la barra (salían sin estilo); la cabecera del móvil sigue igual.
+- Comprobado en la web de pruebas a 1280×800 (resumen, al bajar la barra se queda fija, menú del perfil abierto) y en el móvil (375 px, hoja «Más» abierta, sin desbordes).
+
 ### 20 dic 2026, 19:15 · Claude Code
 - Mustapha pidió volver el panel como antes: se deshace la barra lateral azul noche (entradas de 18:41, 19:00, 19:05 y 19:10). `base.html`, `panel-pro.css` y `tests/test_platform.py` vuelven a como estaban antes de 7494c36: otra vez la barra de arriba con logo, buscador, campana y avatar, y la barra lateral blanca. Se quita el test de la barra nueva. Comprobado en la web de pruebas en PC.
 

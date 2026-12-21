@@ -5698,6 +5698,20 @@ def test_test_panel_only_for_the_tech_admin(monkeypatch):
     assert other.get("/admin/panel-prueba").status_code == 404
 
 
+def test_panel_nuevo_barra_lateral_con_logo_y_perfil(monkeypatch):
+    """Opción A (20 dic): en el panel nuevo la barra lateral lleva el logo arriba y el perfil abajo, que abre el menú de
+    la cuenta; en el antiguo no."""
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    tech = client_for("admin@test.com", panel="nuevo")
+    page = tech.get("/admin").get_data(as_text=True)
+    side = page.split('id="adm-side"', 1)[1].split("</aside>", 1)[0]
+    assert 'class="pn-brand"' in side and 'class="user-menu pn-me"' in side and "admin@test.com" in side
+    assert "Mensajes del panel" in side                                        # el mismo menú de la cuenta
+    tech.get("/admin/panel-prueba?antiguo=1")
+    page = tech.get("/admin").get_data(as_text=True)
+    assert "pn-brand" not in page and "pn-me" not in page
+
+
 def test_premium_look_only_in_the_test_panel(monkeypatch):
     """El acabado nuevo (panel-pro.css, pn-pro) sale en el panel nuevo, que ya es el de todos los admins; no en el antiguo
     ni para los clippers."""
