@@ -6589,3 +6589,12 @@ def test_plan_audience_real_with_estimate_for_networks_without_data(monkeypatch)
         assert x["instagram"]["followers"] == 1200 and x["instagram"]["likes"] == 50 and x["tiktok"]["followers"] is None
     page = admin.get(f"/admin/distribucion/{pid}").get_data(as_text=True)
     assert "se estima con la media de las demás redes" in page and "Estimación" in page and "1,2K" in page
+
+
+def test_purge_demo_audience_keeps_real_one():
+    with A.app.app_context():
+        A.db.session.add_all([A.AudienceStat(platform="tiktok", handle="a", data="{}", demo=True),
+                              A.AudienceStat(platform="instagram", handle="b", data='{"country": {"ES": 100}}')])
+        A.db.session.commit()
+        assert A.purge_demo_audience() == 1
+        assert A.AudienceStat.query.count() == 1 and not A.AudienceStat.query.one().demo

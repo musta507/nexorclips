@@ -4107,6 +4107,13 @@ def _auto_refresh_loop():
                     set_setting("dist_api_backfill_20dic", "1")
                     db.session.commit()
                     dist_import_start(dist_api_backfill_all)
+                if get_setting("aud_demo_off_21dic") != "1":     # una sola vez (21 dic, Mustapha): fuera la audiencia de demostración
+                    try:
+                        log.info("Audiencia de demostración borrada: %s filas", purge_demo_audience())
+                    except Exception:  # noqa: BLE001
+                        db.session.rollback()
+                        log.exception("Fallo borrando la audiencia de demostración")
+                    set_setting("aud_demo_off_21dic", "1")
                 if get_setting("dist_orphans_19dic") != "1":     # una sola vez: restos de cuentas quitadas de planes
                     try:
                         log.info("Restos de planes borrados: %s vídeos", purge_dist_orphans())
@@ -7670,6 +7677,13 @@ def dist_demo_audience(camp, main_pct=89.0, main="ES"):
         if not AudienceStat.query.filter_by(platform=a.platform, handle=a.handle, submission_id=None).first():   # la real, si hay, manda
             db.session.add(AudienceStat(platform=a.platform, handle=a.handle, data=data, demo=True))
     return len(accs)
+
+
+def purge_demo_audience():
+    """21 dic, Mustapha: «quita los datos de demostración por defecto»: borra toda la audiencia inventada."""
+    n = AudienceStat.query.filter(AudienceStat.demo.is_(True)).delete(synchronize_session=False)
+    db.session.commit()
+    return n
 
 
 def dist_demo_audience_off(camp):

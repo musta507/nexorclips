@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 21 dic 2026, 19:30 · chat
+- Mustapha: «quita los datos de demostración por defecto». Al arrancar, una sola vez (ajuste `aud_demo_off_21dic`), se borra toda la audiencia inventada (`AudienceStat.demo`, `purge_demo_audience`), también la del 89 % de España de Fixcal. La audiencia de las APIs y el retoque manual de Ajustes no se tocan. El botón de Panel técnico → Datos → «Por campaña» para ponerla sigue existiendo (solo el técnico).
+
 ### 21 dic 2026, 18:40 · chat
 Ficha del cliente e informe (panel nuevo), Mustapha: «muestra los datos reales que da cada API; las redes sin esos datos, con la media de las que sí; sin cuentas conectadas, vacío»:
 - Audiencia solo con lo que dan las APIs (`audience_real`, `audience_for(real_only=True)`): ya no cuenta la audiencia de demostración (la de Fixcal deja de verse si no tiene cuentas con API de Instagram o YouTube). El retoque manual de Ajustes (`aud_fix`) sigue mandando.
