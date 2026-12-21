@@ -30,7 +30,7 @@
   & .ds-card:hover{box-shadow:0 0 0 1px rgba(15,23,42,.09),0 2px 4px -1px rgba(15,23,42,.08),0 18px 34px -20px rgba(15,23,42,.24)}
 
   /* Fuera iconos de adorno y minigráficos repetidos */
-  & :is(.v2-ico,.v2-spark,.ds-ico,.v2-aico,.m-ic,.sl-ic,.tf-ki,.tf-si,.adm-camp-cell .ag-ini:has(svg)){display:none}
+  & :is(.v2-ico,.v2-spark,.ds-ico,.v2-aico,.sl-ic,.tf-ki,.tf-si,.adm-camp-cell .ag-ini:has(svg)){display:none}
 
   /* Cifras grandes: etiqueta arriba, número debajo */
   & .v2-kpi{padding:22px 24px;gap:10px}
@@ -1009,3 +1009,61 @@
 }
 /* En el móvil el logo y el perfil ya están en la cabecera: fuera de la hoja «Más» */
 @media (max-width:900px){ body.admin-shell.pn-pro .pn-brand, body.admin-shell.pn-pro .pn-me{display:none} }
+
+/* 21 dic (auditoría): fallos vistos al repasar el panel entero en PC y móvil */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  /* Tráfico en el móvil: sin el icono (escondido en este panel) la cifra caía en su hueco de 30 px y pisaba la etiqueta */
+  @media (max-width:640px){ & .tf-kpi{display:flex;flex-direction:column;align-items:flex-start;gap:2px} }
+  /* Cuentas: entre 1101 y 1400 px el buscador ancho cortaba la última red («You…») */
+  @media (min-width:1101px) and (max-width:1400px){ & .pn-q{flex:0 1 168px;width:168px;min-width:140px} }
+  /* Ficha del cliente, «Por red»: «Hombres 57 %» no se parte en dos líneas */
+  & .pn-split-l span{white-space:nowrap}
+  /* Campaña de anuncios: la tabla de días ocupa su tarjeta, la fecha en una línea y Ajustes no se estira vacío */
+  & .ad-two{align-items:start}
+  & .ad-days{width:100%}
+  & .ad-days td.m-t b{white-space:nowrap}
+  & .ad-daycard .ds-more-b{display:flex;justify-content:center;padding-top:12px}
+  /* Tráfico, «Por red»: el nombre y «por vuestros enlaces» no se parten a medias */
+  & .tf-nt>small{white-space:nowrap}
+  @media (min-width:641px){ & .tf-nt>small{display:block;margin:1px 0 2px} & .tf-nt .tf-sep{display:none} }
+  /* «Web de pruebas»: abajo a la derecha, sin tapar el perfil de la barra ni el menú del móvil */
+  & .stg-badge{left:auto;right:14px;bottom:14px}
+  @media (max-width:900px){ & .stg-badge{bottom:calc(84px + env(safe-area-inset-bottom,0px))} }
+
+  /* --- Segunda tanda: lo que encontró el repaso de plantillas y estilos --- */
+  /* Lista de clientes: entre 861 y 1340 px la fila pedía 982 px y se cortaban la flecha y la gráfica pequeña */
+  @media (min-width:1041px) and (max-width:1340px){
+    & .pn-cl-r{grid-template-columns:minmax(160px,1fr) 96px 64px 84px 92px 70px 16px;gap:12px}
+    & .pn-cl-sp,& .pn-cl-sph{display:none}
+  }
+  @media (min-width:861px) and (max-width:1040px){
+    & .pn-cl-r{grid-template-columns:minmax(150px,1fr) 64px 84px 92px 70px 16px;gap:12px}
+    & .pn-cl-sp,& .pn-cl-sph,& .pn-cl-nets,& .pn-cl-h>span:nth-child(2){display:none}
+  }
+  /* Dos columnas que apretaban el embudo en pantallas medianas: una debajo de otra */
+  @media (min-width:901px) and (max-width:1180px){ & :is(.pn-row,.pn-row-eq,.v2-row){grid-template-columns:minmax(0,1fr)} }
+  /* Ajustes en pantallas medianas: el texto no se queda en 90 px */
+  @media (min-width:761px) and (max-width:1080px){ & .st-url{width:180px} & .st-list .pn-chips{flex-wrap:wrap} }
+  /* Foco con el teclado: que se vea dónde estás (antes era negro sobre azul marino, o no había) */
+  @media (min-width:901px){ & .adm-side :is(a,summary):focus-visible{outline:2px solid #fff;outline-offset:-2px} }
+  & .rg-btn:focus-visible,& .rg.open .rg-btn{box-shadow:0 0 0 1px var(--pn-blue),0 0 0 4px rgba(53,102,240,.14)}
+  & .pn-dlg-x:focus-visible{outline:2px solid var(--pn-blue);outline-offset:2px}
+  & :is(input:not([type=checkbox]):not([type=radio]),select,textarea):focus{border-color:var(--pn-blue);box-shadow:0 0 0 3px rgba(53,102,240,.12)}
+  & .check input{accent-color:var(--pn-blue)}
+  /* Avisos y calendario: aún eran negros, como en el panel viejo */
+  & .toasts .flash{background:#101a2e;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.25)}
+  & .rg-grid .rg-d:is(.rg-a,.rg-b) span{background:var(--pn-blue);color:#fff}
+  & .rg-list button.on::after{color:var(--pn-blue)}
+  & .rg-pop{border-radius:14px;border-color:#e6e9ef;box-shadow:0 12px 32px rgba(15,23,42,.12)}
+  /* Letra gris demasiado clara para leerse bien (contraste por debajo de 4,5) */
+  & :is(.v2-ch,.v2-ch span,.pn-ks){color:#6a6f78}
+  & :is(table th,.pn-cl-h,.pn-al,.pn-cl-who small,.st-l,.gl-dest label){color:#6a6f78}
+  & .gl-pre{color:#6b7080}
+  @media (min-width:901px){ & .adm-side .adm-gt{color:#8391ad} }
+  /* Cifras grandes igual en todas las páginas (Anuncios las tenía a 34 px y el resto a 26) */
+  & .v2-kpi-top b{font-size:26px}
+  /* Ajustes en el móvil: «mes + meses + Guardar» no cabían en una línea y la página se movía de lado */
+  @media (max-width:640px){ & .st-inl{flex-wrap:wrap} }
+  /* Botones pequeños en el móvil: más fáciles de tocar */
+  @media (max-width:900px){ & :is(.pn-chips span,.pn-chip){min-height:38px} & .pn-dlg-x{width:40px;height:40px} }
+}

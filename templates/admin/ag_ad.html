@@ -43,9 +43,9 @@
 <div class="v2-row">
   <section class="v2-card v2-chart" data-ov-charts>
     <div class="v2-ch-head"><h3 class="sr-only">Gráficas de la campaña</h3>
-      <div class="an-tg ov-tg" role="tablist" aria-label="Qué gráfica ver">
+      <div class="an-tg ov-tg" role="group" aria-label="Qué gráfica ver">
         {% for k, label, short in [("gr", "Gasto y reservas", "Gasto"), ("vi", "Clics y visitas", "Visitas"), ("cpl", "Coste por reserva", "€/reserva")] %}
-        <button type="button" role="tab" class="{{ 'on' if loop.first }}" data-ov-tab="{{ k }}" aria-selected="{{ 'true' if loop.first else 'false' }}"><span class="m-h">{{ label }}</span><span class="m-only">{{ short }}</span></button>
+        <button type="button" class="{{ 'on' if loop.first }}" data-ov-tab="{{ k }}" aria-pressed="{{ 'true' if loop.first else 'false' }}"><span class="m-h">{{ label }}</span><span class="m-only">{{ short }}</span></button>
         {% endfor %}
       </div>
     </div>
@@ -81,7 +81,7 @@
 {% endif %}
 
 <div class="v2-row ad-two">
-  <section class="v2-card">
+  <section class="v2-card table-card ad-daycard">
     <div class="v2-ch-head"><h3>Día a día</h3><span class="small muted">{{ days|length }} {{ "día" if days|length == 1 else "días" }} en el periodo</span></div>
     {% set PN = panel_nuevo() %}{# 20 dic, Mustapha: los días los trae Meta Ads por la API; no se apuntan ni se borran a mano #}
     {% if not PN %}
@@ -97,7 +97,7 @@
     <div class="table-scroll"><table class="rt m-line ad-days">
       <thead><tr><th>Día</th><th class="r">Gastado</th><th class="r">Impresiones</th><th class="r">Clics</th><th>De dónde</th><th></th></tr></thead>
       <tbody>
-      {% for d in days %}
+      {% for d in days %}{% if PN and loop.index == 11 %}</tbody><tbody class="ds-more" hidden>{% endif %}
       <tr>
         <td data-label="Día" class="m-t"><b>{{ d.day.day }} {{ ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][d.day.month - 1] }} {{ d.day.year }}</b><span class="m-s">{{ d.impressions|num }} impresiones · {{ d.clicks|num }} clics</span></td>
         <td data-label="Gastado" class="r tnum m-v"><b>{{ f.eur(d.spend) }}</b></td>
@@ -109,6 +109,7 @@
       {% else %}<tr><td colspan="6"><div class="empty"><p class="muted">{% if PN %}Sin días en este periodo. Meta Ads los trae cada noche.{% else %}Sin días en este periodo. Apunta el gasto arriba o importa el archivo en Anuncios.{% endif %}</p></div></td></tr>{% endfor %}
       </tbody>
     </table></div>
+    {% if PN and days|length > 10 %}<div class="ds-more-b"><button type="button" class="btn soft sm" data-show-more>Ver más días ({{ days|length - 10 }})</button></div>{% endif %}
   </section>
   <section class="v2-card">
     <div class="v2-ch-head"><h3>Ajustes</h3></div>

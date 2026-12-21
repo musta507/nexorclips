@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Creadores interesados · Admin{% endblock %}
+{% block title %}{{ 'Reservas' if panel_nuevo() else 'Creadores interesados' }} · Admin{% endblock %}
 {% import "admin/_ui.html" as ui %}
 {% from "_icons.html" import icon %}
 {% block content %}

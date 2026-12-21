@@ -41,6 +41,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload, selectinload
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
+from PIL import Image as _PILImage
+import warnings as _warnings
+# 21 dic (auditoría): una foto de pocos KB puede pedir cientos de MB al abrirse; por encima de 40 megapíxeles no se abre
+# (Pillow da el error al doble del límite; entre 20 y 40 solo avisa, y ese aviso también se trata como error)
+_PILImage.MAX_IMAGE_PIXELS = 20_000_000
+_warnings.simplefilter("error", _PILImage.DecompressionBombWarning)
+IMG_BOMB = (_PILImage.DecompressionBombError, _PILImage.DecompressionBombWarning)
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import push as webpush
@@ -61,8 +68,16 @@ if not secret:
     if PRODUCTION:
         raise RuntimeError("Falta la variable SECRET_KEY en Railway. Añádela y vuelve a desplegar.")
     secret = "solo-para-pruebas-en-local"
+TOKEN_SECRET = secret                                     # las claves guardadas (cifradas) siguen con la de siempre
+if STAGING:
+    # 21 dic (auditoría): la web de pruebas entra sola como admin; si Railway le copió la SECRET_KEY de la real, su
+    # cookie valía también allí. Aquí se firma con otra clave y con otro nombre de cookie: nunca sirven en la real.
+    import hashlib as _hl
+    secret = _hl.sha256(("staging|" + secret).encode()).hexdigest()
 app.config.update(
     SECRET_KEY=secret,
+    SESSION_COOKIE_NAME="stg_session" if STAGING else "session",
+    REMEMBER_COOKIE_NAME="stg_remember" if STAGING else "remember_token",
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SECURE=PRODUCTION,
@@ -1169,8 +1184,7 @@ TEAM_PERMS = {
     "informes": ("Informes", "Los enlaces de informe de cada cliente", {"admin_ag_reports"}),
     "reservas": ("Reservas", "Las llamadas reservadas y el horario", {"admin_leads", "admin_lead_whatsapp", "admin_book_hours"}),
     "trafico": ("Tráfico de la landing", "Visitas y conversión de la web", {"admin_traffic"}),
-    "anuncios": ("Anuncios", "Las campañas de Meta Ads", {"admin_ag_ads", "admin_ag_ad", "admin_meta_ads", "admin_meta_ads_connect",
-                                                         "admin_meta_ads_back"}),
+    "anuncios": ("Anuncios", "Las campañas de Meta Ads", {"admin_ag_ads", "admin_ag_ad"}),   # conectar Meta Ads: solo el técnico
 }
 TEAM_HOME = {"resumen": "admin_home", "clientes": "admin_dists", "cuentas": "admin_ag_accounts", "informes": "admin_ag_reports",
              "reservas": "admin_leads", "trafico": "admin_traffic", "anuncios": "admin_ag_ads"}
@@ -2902,7 +2916,7 @@ def api_required():
 def _fernet():
     from cryptography.fernet import Fernet
     import hashlib
-    key = os.environ.get("TOKEN_KEY") or app.secret_key or "dev"
+    key = os.environ.get("TOKEN_KEY") or TOKEN_SECRET or "dev"
     return Fernet(base64.urlsafe_b64encode(hashlib.sha256(str(key).encode()).digest()))
 
 
@@ -4171,7 +4185,7 @@ def before():
             return render_template("banned.html"), 403
         # Cuenta nueva: hasta completar «Crea tu perfil» (nombre, @usuario y país) no se entra en la web (Mustapha)
         if (not current_user.onboarded_at and not current_user.is_admin and request.endpoint not in ONBOARDING_FREE
-                and not mod_campaigns(current_user) and not staff_keys(current_user)):
+                and not mod_campaigns(current_user) and not staff_keys(current_user) and not team_keys(current_user)):
             if request.method == "GET" and not request.path.startswith("/api/"):
                 return redirect(url_for("onboarding"))
     return None
@@ -4271,6 +4285,23 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
        "frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 
 
+def _url_ok(url):
+    """¿Es una dirección con dominio? (una mal escrita, como «https://[::1», ya no da error 500)."""
+    try:
+        return bool(urlparse(url).netloc)
+    except ValueError:
+        return False
+
+
+CLIENT_COLORS = ["#3566f0", "#e8577a", "#f08a24", "#14b8a6", "#8b6cf0", "#0ea5e9", "#d946ef", "#65a30d"]
+
+
+@app.template_global()
+def client_color(plan_id):
+    """El color del círculo de cada cliente: el mismo en Clientes, Cuentas, Resumen e Informes (antes había dos paletas)."""
+    return CLIENT_COLORS[int(plan_id or 0) % len(CLIENT_COLORS)]
+
+
 @app.after_request
 def security_headers(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -4293,6 +4324,9 @@ def security_headers(resp):
                      errors=int(resp.status_code >= 500))
     if PRODUCTION:
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    # 21 dic (auditoría): las páginas del panel (teléfonos, correos, cifras) no se quedan guardadas en el navegador
+    if request.path.startswith("/admin") and resp.mimetype == "text/html":
+        resp.headers.setdefault("Cache-Control", "no-store")
     return resp
 
 
@@ -4484,9 +4518,11 @@ def is_tech(user=None):
 def admin_can(endpoint, user=None):
     user = user or current_user
     if not getattr(user, "is_admin", False):
+        if endpoint in TECH_ENDPOINTS:                          # lo del técnico no lo abre nadie más, tenga el permiso que tenga
+            return False
         if endpoint in team_endpoints(user):                    # persona del Equipo del panel nuevo
             return True
-        return endpoint not in TECH_ENDPOINTS and endpoint in staff_endpoints(user)     # mod con funciones generales
+        return endpoint in staff_endpoints(user)                # mod con funciones generales
     if endpoint in ("admin_creators", "admin_creator_form") and not creators_on():
         return False
     if endpoint in TECH_ENDPOINTS:
@@ -4495,12 +4531,22 @@ def admin_can(endpoint, user=None):
     return role == "owner" or endpoint in ROLE_ENDPOINTS.get(role, set())
 
 
+def _private_guard(kw):
+    """Un plan «solo lo veo yo» no existe para los demás tampoco por las rutas de campaña (21 dic, auditoría)."""
+    cid = kw.get("cid")
+    if cid:
+        c = db.session.get(Campaign, cid)
+        if c is not None and c.private_to and c.private_to != current_user.id:
+            abort(404)
+
+
 def admin_required(f):
     @wraps(f)
     @login_required
     def wrapper(*a, **kw):
         if not admin_can(request.endpoint):          # admin según su rol, o mod con esa función general
             abort(403)
+        _private_guard(kw)
         return f(*a, **kw)
     return wrapper
 
@@ -4511,6 +4557,7 @@ def staff_required(campaign_of):
         @wraps(f)
         @login_required
         def wrapper(*a, **kw):
+            _private_guard(kw)
             if current_user.is_admin:
                 if not admin_can(request.endpoint):
                     abort(403)
@@ -4811,8 +4858,18 @@ def sign_in(email, name, avatar="", sub=None, password_user=None):
     return user
 
 
+def _gcode_fresh(done):
+    """La vuelta de Google repetida solo vale 2 minutos (21 dic, auditoría: antes un código viejo servía de llave)."""
+    try:
+        return time.time() - int(done.split("|")[1]) <= 120
+    except (IndexError, ValueError):
+        return False
+
+
 def safe_next(nxt):
-    return nxt if nxt and nxt.startswith("/") and not nxt.startswith("//") and "\\" not in nxt else url_for("index")
+    # 21 dic (auditoría): «/<tabulador>/otra.web» pasaba el filtro y el navegador lo leía como «//otra.web»
+    nxt = re.sub(r"[\x00-\x20\x7f]", "", nxt or "")
+    return nxt if nxt.startswith("/") and not nxt.startswith("//") and "\\" not in nxt else url_for("index")
 
 
 @app.route("/login")
@@ -5271,7 +5328,7 @@ def google_callback():
     gcode = request.args.get("code", "")
     if st is not None and gcode:
         done = get_setting(_gcode_key(gcode), "")              # el navegador repite la vuelta: el código ya se usó bien
-        if done:
+        if done and _gcode_fresh(done):
             u = db.session.get(User, int(done.split("|")[0]))
             if u:
                 login_user(u, remember=True)
@@ -5300,7 +5357,7 @@ def google_callback():
             time.sleep(0.5)
             db.session.expire_all()
             done = get_setting(_gcode_key(gcode), "")
-            if done and (u := db.session.get(User, int(done.split("|")[0]))):
+            if done and _gcode_fresh(done) and (u := db.session.get(User, int(done.split("|")[0]))):
                 login_user(u, remember=True)
                 return redirect(safe_next(st.get("next", "")))
     if not info.get("email") or not info.get("email_verified"):
@@ -5317,7 +5374,7 @@ def google_callback():
             db.session.commit()
     except Exception:
         db.session.rollback()
-    if u and not u.is_admin and not u.onboarded_at and not u.submissions:
+    if u and not u.is_admin and not u.onboarded_at and not u.submissions and not team_keys(u):
         return redirect(url_for("onboarding"))
     return redirect(safe_next(st.get("next", "")))
 
@@ -5479,6 +5536,8 @@ def index():
     if not current_user.is_authenticated:
         return landing()
     if panel_nuevo():                             # panel nuevo (18 dic): la web es la herramienta de la agencia
+        if not current_user.is_admin and team_keys(current_user) and not admin_can("admin_home"):
+            return redirect(staff_home_url())     # equipo sin «Resumen»: a su primera sección, no a un 403
         return redirect(url_for("admin_home"))
     return render_template("home.html", **home_data(current_user))
 
@@ -6416,7 +6475,7 @@ def process_avatar(file):
         img.verify()
         file.stream.seek(0)
         img = ImageOps.exif_transpose(Image.open(file.stream, formats=IMG_FORMATS)).convert("RGB")
-    except (UnidentifiedImageError, OSError, ValueError):
+    except (UnidentifiedImageError, OSError, ValueError) + IMG_BOMB:
         return None
     img = ImageOps.fit(img, (256, 256))
     out = io.BytesIO()
@@ -7772,10 +7831,11 @@ def admin_dist(did):
                 flash("Elige una imagen.", "error")
         elif act == "destino":
             # 20 dic, Mustapha: a qué web llevan los enlaces neutros de sus cuentas (se puede dejar vacío: la landing)
-            url = (request.form.get("go_url") or "").strip()[:500]
+            url = (request.form.get("go_url") or "").strip()
             if url and not url.startswith(("http://", "https://")):
                 url = "https://" + url
-            if url and not urlparse(url).netloc:
+            url = url[:500]
+            if url and not _url_ok(url):
                 flash("Esa dirección no vale. Escríbela como https://suweb.com", "error")
             else:
                 camp.go_url = url
@@ -7799,13 +7859,16 @@ def admin_dist(did):
             camp.artist = " ".join((request.form.get("client") or "").split())[:200] or camp.artist
             flash("Guardado.", "ok")
         elif act == "borrar":
-            sids = [s.id for s in camp.submissions]
+            # 21 dic (auditoría): se piden solo los números; cargando los vídeos enteros, el borrado fallaba siempre con error 500
+            sids = [i for (i,) in db.session.query(Submission.id).filter_by(campaign_id=did)]
             if sids:
                 ViewSnapshot.query.filter(ViewSnapshot.submission_id.in_(sids)).delete(synchronize_session=False)
                 AudienceStat.query.filter(AudienceStat.submission_id.in_(sids)).delete(synchronize_session=False)
             Submission.query.filter_by(campaign_id=did).delete(synchronize_session=False)
+            AccountClick.query.filter_by(campaign_id=did).delete(synchronize_session=False)
             CampaignAccount.query.filter_by(campaign_id=did).delete(synchronize_session=False)
             Notice.query.filter_by(campaign_id=did).delete(synchronize_session=False)
+            db.session.expire(camp)
             audit("distribucion_borrada", f"«{camp.song}» · {camp.artist}")
             db.session.delete(camp)
             db.session.commit()
@@ -8147,7 +8210,7 @@ def agency_home_data(raw="30"):
             k = (d - start).days // step
             if 0 <= k < n:
                 spend_d[k] += sp or 0
-        else:
+        elif d < start:                               # 21 dic (auditoría): lo gastado DESPUÉS del periodo no cuenta como «antes»
             ps += sp or 0
     spend = round(sum(spend_d), 2)
     cmp = period != 0
@@ -8167,7 +8230,8 @@ def agency_home_data(raw="30"):
              for k in range(n)]
     top = sorted(((c["plan"], by_client.get(c["plan"].id, 0)) for c in clients), key=lambda x: -x[1])
     won = CampaignLead.query.filter(CampaignLead.status == "convertida",
-                                    CampaignLead.created_at >= datetime.combine(start, datetime.min.time())).count()
+                                    CampaignLead.created_at >= datetime.combine(start, datetime.min.time()),
+                                    CampaignLead.created_at < datetime.combine(start + timedelta(days=n * step), datetime.min.time())).count()
     return {"period": period, "rng": rng, "periods": AG_PERIODS, "kpis": kpis, "chart": chart, "top": top, "clients": clients,
             "alerts": ag_alerts(rows), "n_accounts": len(rows), "visits": sum(visits), "books": sum(books),
             "won": won, "spend": spend, "pvis": pvis}
@@ -8229,7 +8293,7 @@ def admin_team():
         if act == "nuevo":
             email = (request.form.get("email") or "").strip().lower()
             name = " ".join((request.form.get("name") or "").split())[:120]
-            if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or len(email) > 255:
                 flash("Pon un correo válido (el de Google con el que va a entrar).", "error")
             elif not keys:
                 flash("Marca al menos una sección que pueda ver.", "error")
@@ -8239,11 +8303,12 @@ def admin_team():
                     flash(f"{email} ya es administrador: ve todo el panel.", "error")
                 else:
                     if not u:
-                        u = User(email=email, name=name or email.split("@")[0])
+                        u = User(email=email, name=(name or email.split("@")[0])[:120])
                         db.session.add(u)
                     elif name:
                         u.name = name
                     u.team_perms = ",".join(keys)
+                    audit("equipo_nuevo", f"{email} · {', '.join(keys)}")
                     db.session.commit()
                     flash(f"{u.name} ya está en el equipo. Entra con Google con {email}.", "ok")
         elif act in ("editar", "quitar"):
@@ -8251,9 +8316,11 @@ def admin_team():
             if u and not u.is_admin:
                 if act == "quitar" or not keys:
                     u.team_perms = ""
+                    audit("equipo_quitado", u.email)
                     flash(f"{u.name} ya no está en el equipo.", "ok")
                 else:
                     u.team_perms = ",".join(keys)
+                    audit("equipo_editado", f"{u.email} · {', '.join(keys)}")
                     flash("Permisos guardados.", "ok")
                 db.session.commit()
         return redirect(url_for("admin_team"))
@@ -8597,7 +8664,7 @@ def admin_ag_ad(aid):
                 ad.name = name
             if request.form.get("network") in ADS_NETWORKS:
                 ad.network = request.form["network"]
-            ad.budget_month = parse_float(request.form.get("budget"), 0) or 0
+            ad.budget_month = max(0, parse_float(request.form.get("budget"), 0) or 0)
             if (request.form.get("slug") or "").strip():
                 link, err = _ad_link(ad.name, request.form.get("slug"), ad.network)
                 if err:
@@ -8823,8 +8890,12 @@ def admin_meta_ads_back():
     audit("meta_ads_conectado", ", ".join(a["name"] for a in d["accounts"])[:200])
     db.session.commit()
     if d["account"]:
-        n = meta_ads_sync()
-        flash(f"Meta Ads conectado: {d['accounts'][0]['name']}. Leídos {n} días de campañas.", "ok")
+        try:
+            n = meta_ads_sync()
+            flash(f"Meta Ads conectado: {d['accounts'][0]['name']}. Leídos {n} días de campañas.", "ok")
+        except (official.ApiError, requests.RequestException):
+            db.session.rollback()
+            flash("Meta Ads conectado, pero aún no se han podido leer las campañas. Pulsa «Actualizar» en un rato.", "error")
     else:
         flash("Meta Ads conectado. Elige qué cuenta publicitaria leer.", "ok")
     return redirect(url_for("admin_ag_ads"))
@@ -8846,14 +8917,21 @@ def admin_meta_ads():
             d["account"] = acc
             set_setting("meta_ads", json.dumps(d))
             db.session.commit()
-            n = meta_ads_sync()
-            flash(f"Cuenta elegida. Leídos {n} días de campañas.", "ok")
+            try:
+                n = meta_ads_sync()
+                flash(f"Cuenta elegida. Leídos {n} días de campañas.", "ok")
+            except (official.ApiError, requests.RequestException) as e:
+                db.session.rollback()
+                flash(f"Cuenta elegida, pero no se ha podido leer Meta Ads: {type(e).__name__ if isinstance(e, requests.RequestException) else e}", "error")
     elif act == "leer":
         try:
-            n = meta_ads_sync(days=int(request.form.get("dias") or 30))
+            n = meta_ads_sync(days=min(max(request.form.get("dias", type=int) or 30, 1), 400))
             flash(f"Meta Ads actualizado: {n} días de campañas.", "ok")
         except official.ApiError as e:
             flash(f"No se ha podido leer Meta Ads: {e}", "error")
+        except requests.RequestException as e:
+            db.session.rollback()
+            flash(f"No se ha podido leer Meta Ads: sin conexión ({type(e).__name__}).", "error")
     elif act == "desconectar":
         set_setting("meta_ads", "")
         audit("meta_ads_desconectado", "")
@@ -8891,8 +8969,8 @@ def meta_ads_sync(days=30):
             ads[cid] = ad
             day = _ads_date(row.get("date_start"))
             if day:
-                ad_set_day(ad, day, spend=parse_float(row.get("spend"), 0) or 0, impressions=int(row.get("impressions") or 0),
-                           clicks=int(row.get("inline_link_clicks") or row.get("clicks") or 0), source="meta")
+                ad_set_day(ad, day, spend=parse_float(row.get("spend"), 0) or 0, impressions=int(parse_float(row.get("impressions"), 0) or 0),
+                           clicks=int(parse_float(row.get("inline_link_clicks") or row.get("clicks"), 0) or 0), source="meta")
                 n += 1
         nxt = (data.get("paging") or {}).get("next")
         if not nxt:
@@ -11273,7 +11351,7 @@ def process_cover(file):
         file.stream.seek(0)
         img = Image.open(file.stream, formats=IMG_FORMATS)
         img = img.convert("RGB")
-    except (UnidentifiedImageError, OSError, ValueError):
+    except (UnidentifiedImageError, OSError, ValueError) + IMG_BOMB:
         return None
     img.thumbnail((1200, 1200))
     out = io.BytesIO()
@@ -12221,10 +12299,11 @@ def admin_ag_data():
         flash(save_client_value(request.form), "ok")
         return redirect(url_for("admin_settings"))
     if act == "go_default":
-        url = (request.form.get("url") or "").strip()[:500]
+        url = (request.form.get("url") or "").strip()
         if url and not url.startswith(("http://", "https://")):
             url = "https://" + url
-        if url and not urlparse(url).netloc:
+        url = url[:500]
+        if url and not _url_ok(url):
             flash("Esa dirección no vale. Escríbela como https://suweb.com", "error")
         else:
             set_setting("go_default", url)
@@ -13029,13 +13108,22 @@ def admin_find():
         like = f"%{term}%"
         if term.isdigit() and len(term) < 10:
             clip = db.session.get(Submission, int(term))
-        users = (User.query.filter(db.or_(db.func.lower(User.email).like(like), db.func.lower(User.name).like(like)))
-                 .order_by(User.name).limit(12).all())
+        # 21 dic (auditoría): quien no puede abrir la ficha de un clipper (Equipo con «Clientes» o «Cuentas») no ve
+        # usuarios, correos ni clips en el buscador; y las cuentas de un plan «solo lo veo yo» no salen a los demás
+        people_ok = admin_can("admin_clipper")
+        if not people_ok:
+            clip = None
+        else:
+            users = (User.query.filter(db.or_(db.func.lower(User.email).like(like), db.func.lower(User.name).like(like)))
+                     .order_by(User.name).limit(12).all())
         seen = {u.id for u in users}
-        accs = [a for a in (CampaignAccount.query.filter(db.func.lower(CampaignAccount.handle).like(like))
-                            .options(joinedload(CampaignAccount.user), joinedload(CampaignAccount.campaign))
-                            .order_by(CampaignAccount.handle).limit(24).all()) if a.user_id not in seen][:12]
-        if admin_can("admin_campaign"):
+        if people_ok:
+            accs = [a for a in (CampaignAccount.query.join(Campaign, Campaign.id == CampaignAccount.campaign_id)
+                                .filter(db.func.lower(CampaignAccount.handle).like(like),
+                                        db.or_(Campaign.private_to.is_(None), Campaign.private_to == current_user.id))
+                                .options(joinedload(CampaignAccount.user), joinedload(CampaignAccount.campaign))
+                                .order_by(CampaignAccount.handle).limit(24).all()) if a.user_id not in seen][:12]
+        if admin_can("admin_campaign") or admin_can("admin_dists"):
             camps = (dist_visible(Campaign.query.filter(db.or_(db.func.lower(Campaign.song).like(like), db.func.lower(Campaign.artist).like(like))))
                      .order_by(Campaign.created_at.desc()).limit(12).all())
     total = len(users) + len(camps) + len(accs) + (1 if clip else 0)
@@ -13248,7 +13336,7 @@ AUDIT_GROUPS = {  # grupo: (nombre, prefijos de la acción)
     "clippers": ("Clippers y mods", ("clipper_", "cuenta_", "solicitud_", "mod_")),
     "campanas": ("Campañas", ("campaña_", "campana_")),
     "contenido": ("Contenido y avisos", ("curso_", "creador_", "publicacion_", "destacado_", "aviso", "whatsapp_")),
-    "sistema": ("Sistema", ("demo_", "mi_demo_", "copia_")),
+    "sistema": ("Sistema", ("demo_", "mi_demo_", "copia_", "equipo_")),
 }
 
 
@@ -13590,7 +13678,7 @@ def clip_thumb(s):
     return s.thumb_url or ""
 
 
-_cover_cache, _cover_lock = {}, threading.Lock()
+_tt_cover_cache, _cover_lock = {}, threading.Lock()
 _img_cache = {}                                    # url -> (caduca, bytes, tipo): imágenes de redes servidas desde aquí
 COVER_DIAG = {}                                    # último intento, para la prueba del Panel técnico
 BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -13600,7 +13688,7 @@ BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHT
 def tiktok_cover(url):
     """Portada actual de un vídeo de TikTok con su oEmbed público (gratis, sin clave). Se guarda 6 horas."""
     now = time.time()
-    hit = _cover_cache.get(url)
+    hit = _tt_cover_cache.get(url)
     if hit and hit[0] > now:
         return hit[1]
     thumb = ""
@@ -13616,10 +13704,10 @@ def tiktok_cover(url):
     except Exception as e:  # noqa: BLE001
         COVER_DIAG["oembed"] = type(e).__name__
     with _cover_lock:
-        _cover_cache[url] = (now + (6 * 3600 if thumb else 900), thumb)
-        if len(_cover_cache) > 4000:
-            for k in [k for k, v in _cover_cache.items() if v[0] <= now] or list(_cover_cache)[:1000]:
-                _cover_cache.pop(k, None)
+        _tt_cover_cache[url] = (now + (6 * 3600 if thumb else 900), thumb)
+        if len(_tt_cover_cache) > 4000:
+            for k in [k for k, v in _tt_cover_cache.items() if v[0] <= now] or list(_tt_cover_cache)[:1000]:
+                _tt_cover_cache.pop(k, None)
     return thumb
 
 
@@ -13628,7 +13716,7 @@ def shrink_image(raw, size):
     from PIL import Image, ImageOps, UnidentifiedImageError
     try:
         img = ImageOps.fit(Image.open(io.BytesIO(raw), formats=IMG_FORMATS).convert("RGB"), size)
-    except (UnidentifiedImageError, OSError, ValueError):
+    except (UnidentifiedImageError, OSError, ValueError) + IMG_BOMB:
         return None
     out = io.BytesIO()
     img.save(out, "JPEG", quality=80, optimize=True)
@@ -13669,10 +13757,21 @@ def public_host(url):
     if u.scheme not in ("http", "https") or not host or host == "localhost" or host.endswith((".internal", ".local", ".localhost")):
         return False
     try:
-        ip = ipaddress.ip_address(host)
+        return ipaddress.ip_address(host).is_global
     except ValueError:
-        return True                                  # un nombre normal (cdn.tiktok…)
-    return ip.is_global
+        pass
+    # 21 dic (auditoría): un nombre también puede apuntar dentro (127.0.0.1.nip.io, 2130706433, 0x7f.1): se mira a dónde va
+    if re.fullmatch(r"(0x[0-9a-f]+|\d+)(\.(0x[0-9a-f]+|\d+))*", host):
+        return False                                 # una IP escrita «rara» (número entero, hexadecimal): nunca es una red
+    import socket
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except (OSError, UnicodeError):
+        return True                                  # no existe: la descarga fallará sola
+    try:
+        return all(ipaddress.ip_address(i[4][0].split("%")[0]).is_global for i in infos)
+    except ValueError:
+        return False
 
 
 def fetch_image(url):
@@ -13724,6 +13823,8 @@ def fetch_image_guarded(url):
 
 def image_response(data):
     body, ct = data
+    if ct not in ("image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"):
+        ct = "application/octet-stream"                      # un SVG de fuera no se sirve como imagen desde esta web
     resp = Response(body, mimetype=ct)
     resp.headers["Cache-Control"] = "private, max-age=21600"
     return resp
@@ -13832,7 +13933,7 @@ def admin_probe_covers():
         flash("No hay clips de TikTok para probar.", "error")
         return redirect(url_for("admin_settings", _anchor="lectura"))
     COVER_DIAG.clear()
-    _cover_cache.pop(s.url, None)
+    _tt_cover_cache.pop(s.url, None)
     th = tiktok_cover(s.url)
     if th:
         _img_cache.pop(th, None)
@@ -14554,7 +14655,7 @@ def process_photo(file):
         img.verify()
         file.stream.seek(0)
         img = ImageOps.exif_transpose(Image.open(file.stream, formats=IMG_FORMATS)).convert("RGB")
-    except (UnidentifiedImageError, OSError, ValueError):
+    except (UnidentifiedImageError, OSError, ValueError) + IMG_BOMB:
         return None
     img.thumbnail((1600, 1600))
     out = io.BytesIO()
@@ -14862,7 +14963,7 @@ def landing_lead():
     if origin and not allowed:
         return answer({"ok": False, "error": "Origen no permitido."}, 403)
     data = request.get_json(silent=True) if request.is_json else request.form
-    data = data or {}
+    data = data if hasattr(data, "get") else {}              # una lista o un texto suelto ya no dan error 500
     get = lambda k: " ".join(str(data.get(k) or "").split()) if k != "message" else str(data.get(k) or "").strip()
     known = ("name", "email", "brand", "budget", "link", "message", "website")
     form = {k: get(k) for k in known if k != "website"}
@@ -14885,9 +14986,14 @@ WEEKDAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Do
 def book_cfg():
     try:
         cfg = {**BOOK_DEFAULT, **json.loads(get_setting("booking", "") or "{}")}
-    except ValueError:
+        # Un horario guardado mal (hora 25:00, día 12) tumbaba /reservar: si no cuadra, vale el de siempre
+        assert _HM_OK.fullmatch(cfg["start"]) and _HM_OK.fullmatch(cfg["end"]) and all(d in range(7) for d in cfg["days"])
+    except (ValueError, AssertionError, TypeError, KeyError):
         cfg = dict(BOOK_DEFAULT)
     return cfg
+
+
+_HM_OK = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 
 
 def _hm(s):
@@ -14960,14 +15066,14 @@ def source_network(source, link_net=None):
     return "Otras webs"
 
 
-def _traffic_allowed(ip):
+def _traffic_allowed(ip, limit=600):
     """Como mucho 600 avisos por hora y dirección (una visita normal manda unos 20)."""
     now = time.time()
     hits = [t for t in _traffic_hits.get(ip, []) if now - t < 3600]
     if len(_traffic_hits) > 5000:
         _traffic_hits.clear()
     _traffic_hits[ip] = hits + [now]
-    return len(hits) < 600
+    return len(hits) < limit
 
 
 def _visitor_hash(ip, ua):
@@ -15056,10 +15162,12 @@ def traffic_event():
     if not allowed:
         return answer(403)
     ua = request.headers.get("User-Agent", "")[:400]
-    ip = (request.headers.get("X-Forwarded-For", "").split(",")[0].strip() or request.remote_addr or "")[:64]
+    ip = (request.remote_addr or "")[:64]             # 21 dic (auditoría): la de ProxyFix; la cabecera la escribe quien llama
     if _BOT_UA.search(ua) or not _traffic_allowed(ip):
         return answer()
     data = request.get_json(force=True, silent=True) or {}
+    if not isinstance(data, dict):
+        data = {}
     kind, token = str(data.get("t") or ""), str(data.get("v") or "")[:32]
     if not re.fullmatch(r"[A-Za-z0-9]{8,32}", token):
         return answer(400)
@@ -15170,11 +15278,12 @@ def go_redirect(code):
         return redirect(LANDING_URL)
     ua = request.headers.get("User-Agent", "")
     if not _BOT_UA.search(ua) and not re.search(r"whatsapp|telegram|discord|slack|twitter|skype", ua, re.I):
-        ip = (request.headers.get("X-Forwarded-For", "") or request.remote_addr or "").split(",")[0].strip()
-        day = datetime.utcnow().date().isoformat()
-        vis = hashlib.sha256(f"{app.secret_key}|{day}|{ip}|{ua}".encode()).hexdigest()[:16]
-        db.session.add(AccountClick(account_id=acc.id, campaign_id=acc.campaign_id, visitor=vis))
-        db.session.commit()
+        ip = (request.remote_addr or "")[:64]         # la que pone Railway (ProxyFix), no la que diga quien llama
+        if _traffic_allowed("go:" + ip, 60):              # 21 dic (auditoría): un bucle ya no infla los clics ni llena la tabla
+            day = datetime.utcnow().date().isoformat()
+            vis = hashlib.sha256(f"{app.secret_key}|{day}|{ip}|{ua[:300]}".encode()).hexdigest()[:16]
+            db.session.add(AccountClick(account_id=acc.id, campaign_id=acc.campaign_id, visitor=vis))
+            db.session.commit()
     return redirect(go_target(acc.campaign, acc))
 
 
@@ -15195,7 +15304,7 @@ def traffic_link(slug):
     link = LandingLink.query.filter_by(slug=slug.lower()[:40]).first()
     if not link:
         return redirect(LANDING_URL)
-    if not _BOT_UA.search(request.headers.get("User-Agent", "")):
+    if not _BOT_UA.search(request.headers.get("User-Agent", "")) and _traffic_allowed("l:" + (request.remote_addr or ""), 60):
         db.session.add(LandingEvent(kind="enlace", key=link.slug))
         db.session.commit()
     return redirect(f"{LANDING_URL}/?ref={link.slug}")
@@ -15337,6 +15446,7 @@ def admin_traffic():
         if request.form.get("accion") == "borrar":
             link = db.session.get(LandingLink, request.form.get("link_id", type=int) or 0) or abort(404)
             audit("enlace_borrado", link.name)
+            AdCampaign.query.filter_by(link_id=link.id).update({"link_id": None}, synchronize_session=False)
             db.session.delete(link)
             db.session.commit()
             flash("Enlace borrado. Sus visitas siguen contando con su nombre.", "ok")
@@ -15387,6 +15497,10 @@ def _framable(resp):
     return resp
 
 
+BOOK_PER_PERSON = 2        # llamadas futuras por correo o teléfono
+BOOK_HOUR_MAX = 30         # reservas por hora entre todos (lo normal son unas pocas al día)
+
+
 @app.route("/reservar", methods=["GET", "POST"])
 def book_call():
     form, error, done = {}, None, None
@@ -15417,6 +15531,13 @@ def book_call():
             error = "Escribe un correo válido."
         elif recent >= 5:
             error = "Has hecho varias reservas seguidas. Inténtalo más tarde."
+        # 21 dic (auditoría): que nadie llene el calendario con reservas falsas desde varias direcciones
+        elif (CampaignLead.query.filter(CampaignLead.meet_at >= datetime.utcnow(), CampaignLead.status != "descartada",
+                                         db.or_(CampaignLead.email == form["email"][:255].lower(),
+                                                CampaignLead.phone.like(f"%{digits[-9:]}"))).count() >= BOOK_PER_PERSON):
+            error = "Ya tienes una llamada reservada. Si necesitas cambiarla, escríbenos."
+        elif CampaignLead.query.filter(CampaignLead.created_at >= datetime.utcnow() - timedelta(hours=1)).count() >= BOOK_HOUR_MAX:
+            error = "Ahora mismo no podemos apuntar más reservas. Inténtalo en un rato."
         if not error:
             phone = ("+" if form["phone"].startswith("+") or len(digits) > 9 else "") + digits
             link = form["link"] or (form["brand"] if "." in form["brand"] else "")
@@ -15519,6 +15640,8 @@ def browser_error():
     if len(_js_errs) > 5000:
         _js_errs.clear()
     d = request.get_json(silent=True) or {}
+    if not isinstance(d, dict):
+        d = {}
     msg = " ".join(str(d.get("msg") or "").split())[:180]
     if not msg or "ResizeObserver" in msg or "Script error" == msg.strip("."):
         return "", 204
@@ -15660,15 +15783,16 @@ def admin_book_hours():
     f = request.form
     try:
         start, end = f.get("start", ""), f.get("end", "")
-        cfg = {"days": sorted({int(d) for d in f.getlist("days") if d in "0123456"}), "start": start, "end": end,
+        cfg = {"days": sorted({int(d) for d in f.getlist("days") if d in tuple("0123456")}), "start": start, "end": end,
                "slot": int(f.get("slot", 30)), "ahead": int(f.get("ahead", 3)), "horizon": int(f.get("horizon", 14))}
-        assert re.match(r"^\d{2}:\d{2}$", start) and re.match(r"^\d{2}:\d{2}$", end) and _hm(start) < _hm(end)
+        assert _HM_OK.fullmatch(start) and _HM_OK.fullmatch(end) and _hm(start) < _hm(end)
         assert cfg["slot"] in (15, 20, 30, 45, 60) and 0 <= cfg["ahead"] <= 72 and 1 <= cfg["horizon"] <= 60 and cfg["days"]
     except (ValueError, AssertionError):
         flash("Revisa el horario: elige al menos un día y una hora de fin posterior a la de inicio.", "error")
         return redirect(url_for("admin_leads"))
+    audit("horario_llamadas", json.dumps(cfg))        # antes de guardar: set_setting confirma y el apunte se quedaba fuera
     set_setting("booking", json.dumps(cfg))
-    audit("horario_llamadas", json.dumps(cfg))
+    db.session.commit()
     flash("Horario de llamadas guardado.", "ok")
     return redirect(url_for("admin_leads"))
 
@@ -15682,7 +15806,7 @@ def new_leads():
 # ---------------------------------------------------------------- tarea programada
 @app.route("/cron/actualizar")
 def cron_refresh():
-    if not CRON_SECRET or not secrets.compare_digest(request.args.get("key", ""), CRON_SECRET):
+    if not CRON_SECRET or not secrets.compare_digest(request.args.get("key", "").encode(), CRON_SECRET.encode()):
         abort(403)
     whop_sync(Payout.query.filter_by(status="procesando").all())
     if refresh_pending():                    # la lectura de pago solo una vez al día, aunque el aviso externo llame más

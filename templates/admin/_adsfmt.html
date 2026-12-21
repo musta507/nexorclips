@@ -1,4 +1,5 @@
-{% macro eur(v, d=2) %}{% if v is none %}—{% else %}{{ ("%." ~ d ~ "f")|format(v)|replace(".", ",") }} €{% endif %}{% endmacro %}
+{# 21 dic (auditoría): con punto de millar, como el resto de cifras del panel (3.000 €, no 3000 €) #}
+{% macro eur(v, d=2) %}{% if v is none %}—{% else %}{{ ("{:,." ~ d ~ "f}").format(v)|replace(",", "·")|replace(".", ",")|replace("·", ".") }} €{% endif %}{% endmacro %}
 {% macro pct(v) %}{% if v is none %}—{% else %}{{ ("%.1f"|format(v))|replace(".", ",") }} %{% endif %}{% endmacro %}
 {% macro x(v) %}{% if v is none %}—{% else %}{{ ("%.1f"|format(v))|replace(".", ",") }}×{% endif %}{% endmacro %}
 {% macro funnel(steps) %}
@@ -33,7 +34,7 @@
         {% endfor %}
       </svg>
       {% for k, name, v in steps %}
-      <div class="fn2-lab{{ ' dk' if loop.index0 >= 4 }}" style="top:{{ loop.index0 * H }}px;height:{{ H - G }}px"><b class="tnum">{{ v|num }}</b><small>{{ name }}</small></div>
+      <div class="fn2-lab{{ ' dk' if loop.index0 >= 4 }}" style="top:{{ loop.index0 * H }}px;height:{{ H - G }}px"><b class="tnum">{{ v|num }}</b><small>{{ {"booked": "Reservas"}.get(k, name) }}</small></div>
       {% endfor %}
     </div>
     <div class="fn2-side">

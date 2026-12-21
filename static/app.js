@@ -7,7 +7,8 @@
     if (sent >= 10 || !msg) return; sent++;
     try {
       var body = JSON.stringify({ msg: String(msg).slice(0, 300), src: src || "", line: line || 0, col: col || 0,
-                                  stack: String(stack || "").slice(0, 3000), page: location.href });
+                                  stack: String(stack || "").slice(0, 3000),
+                                  page: location.origin + location.pathname.replace(/\/[A-Za-z0-9_.\-]{16,}/g, "/…") });
       if (navigator.sendBeacon) navigator.sendBeacon("/api/error-navegador", new Blob([body], { type: "application/json" }));
       else fetch("/api/error-navegador", { method: "POST", headers: { "Content-Type": "application/json" }, body: body, keepalive: true });
     } catch (e) {}
@@ -65,7 +66,8 @@ document.addEventListener("click", function (e) {
   if (lit) {
     var dd = lit.closest("details"); if (dd) dd.removeAttribute("open");
     var ok = function () { toast("Enlace copiado", "ok"); };
-    if (navigator.clipboard) navigator.clipboard.writeText(lit.getAttribute("data-copy-text")).then(ok, function () {});
+    var mal = function () { toast("No se pudo copiar. Cópialo a mano.", "error"); };
+    if (navigator.clipboard) navigator.clipboard.writeText(lit.getAttribute("data-copy-text")).then(ok, mal); else mal();
     return;
   }
   var btn = e.target.closest("[data-copy]");
@@ -142,7 +144,7 @@ document.addEventListener("click", function (e) {
   var all = e.target.closest(".wd-all");
   if (all) { var i = document.getElementById("wd-amount"); if (i) { i.value = all.getAttribute("data-all"); i.focus(); } return; }
   var o = e.target.closest("[data-open]");
-  if (o) { var d = document.getElementById(o.getAttribute("data-open")); if (d && d.showModal) { d.showModal(); var a = d.querySelector("input[name=amount]"); if (a) a.select();
+  if (o) { if (o.tagName === "A") e.preventDefault(); var d = document.getElementById(o.getAttribute("data-open")); if (d && d.showModal) { d.showModal(); var a = d.querySelector("input[name=amount]"); if (a) a.select();
     d.querySelectorAll("iframe[data-src]").forEach(function (f) { if (!f.src) f.src = f.getAttribute("data-src"); }); } return; }
   var c = e.target.closest("[data-close]");
   if (c) { var dl = c.closest("dialog"); if (dl) dl.close(); return; }
@@ -255,7 +257,7 @@ function pagina() {
 // Aviso flotante creado desde aquí (p. ej. «Enlace copiado»)
 function toast(msg, cat) {
   var box = Array.prototype.find.call(document.querySelectorAll(".toasts"), function (b) { return b.parentNode === document.body; }) || document.querySelector(".toasts");
-  if (!box) { box = document.createElement("div"); box.className = "toasts"; box.setAttribute("aria-live", "polite"); document.body.appendChild(box); }
+  if (!box) { box = document.createElement("div"); box.className = "toasts"; box.setAttribute("aria-live", "polite"); box.setAttribute("data-turbo-temporary", ""); document.body.appendChild(box); }
   var t = document.createElement("div");
   t.className = "flash " + (cat || "info"); t.setAttribute("role", "status"); t.setAttribute("data-toast", "");
   t.textContent = msg;
@@ -278,8 +280,8 @@ function avisosToast() {
     });
   }
   document.querySelectorAll("[data-toast]").forEach(function (t, i) {
-    if (t.dataset.ready) return;
-    t.dataset.ready = "1";
+    if (t._ready) return;
+    t._ready = true;
     var vida = parseInt(t.getAttribute("data-toast-life") || "0", 10) || (t.classList.contains("error") ? 9000 : 5000);
     var quedan = vida, desde = Date.now(), timer = null;
     var bar = t.querySelector(".toast-bar");
@@ -307,8 +309,8 @@ function horasLocales() {
     FMT_FECHA = FMT_FECHA || new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   } catch (err) { return; }
   document.querySelectorAll("time[data-local]").forEach(function (el) {
-    if (el.dataset.ready) return;
-    el.dataset.ready = "1";
+    if (el._ready) return;
+    el._ready = true;
     var d = new Date(el.getAttribute("datetime"));
     if (isNaN(d)) return;
     if (el.hasAttribute("data-local-hm")) {             // solo la hora: 03:00 en España, 21:00 en México…
@@ -334,11 +336,12 @@ function horasLocales() {
 // =============================================================== código en la bio: el resultado aparece solo, sin recargar a mano
 function comprobarBio() {
   document.querySelectorAll("[data-bio-poll]").forEach(function (box) {
-    if (box.dataset.ready) return;
-    box.dataset.ready = "1";
+    if (box._ready) return;
+    box._ready = true;
     var url = box.getAttribute("data-bio-poll"), tries = 0;
     var t = setInterval(function () {
       tries++;
+      if (tries > 60) { clearInterval(t); return; }
       fetch(url, { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
         .then(function (r) { return r.json(); })
         .then(function (d) {
@@ -666,9 +669,9 @@ function graficas() {
 // Chat de soporte
 function iniciarChat(chat) {
   chat = chat || document.querySelector("main [data-chat]");
-  if (!chat || chat.dataset.ready) return;
+  if (!chat || chat._ready) return;
   var enVentanita = !!chat.closest("#chat-pop");      // el chat pequeño sigue abierto al cambiar de página
-  chat.dataset.ready = "1";
+  chat._ready = true;
   var log = chat.querySelector(".chat-log");
   var form = chat.querySelector("[data-chat-form]");
   var box = form.querySelector("textarea");
@@ -1062,6 +1065,7 @@ document.addEventListener("change", function (e) {
 // =============================================================== revisión de clips: atajos de teclado
 // ← / → (o ↑ / ↓, J / K) cambian de clip · A aprueba el clip en el que estás · R abre el rechazo. No hacen nada mientras escribes.
 var clipActual = 0;
+document.addEventListener("turbo:render", function () { clipActual = 0; });   // otra lista: se empieza por el primero, no por el índice de antes
 function irAClip(i) {
   var cards = document.querySelectorAll("[data-card]");
   if (!cards.length) return;
@@ -1072,6 +1076,7 @@ function irAClip(i) {
 }
 document.addEventListener("keydown", function (e) {
   if (!document.querySelector("[data-review]") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (document.querySelector("dialog[open]")) return;      // con una ventana abierta, las teclas no tocan la lista de detrás
   var t = e.target;
   if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable || t.closest(".dd"))) return;
   var k = e.key;
@@ -1168,8 +1173,8 @@ document.addEventListener("change", function (e) {
 // =============================================================== asistente de campaña (5 pasos) con vista previa
 function asistente() {
   var wz = document.querySelector("[data-wizard]");
-  if (!wz || wz.dataset.ready) return;
-  wz.dataset.ready = "1";
+  if (!wz || wz._ready) return;
+  wz._ready = true;
   var steps = Array.prototype.slice.call(wz.querySelectorAll(".wz-step"));
   var pills = Array.prototype.slice.call(wz.querySelectorAll("[data-wz-go]"));
   var back = wz.querySelector("[data-wz-back]"), next = wz.querySelector("[data-wz-next]"), save = wz.querySelector("[data-wz-save]");
@@ -1234,8 +1239,8 @@ function asistente() {
 // =============================================================== avisos en este dispositivo (Web Push)
 function avisosPush() {
   var box = document.querySelector("[data-push]");
-  if (!box || box.dataset.ready) return;
-  box.dataset.ready = "1";
+  if (!box || box._ready) return;
+  box._ready = true;
   var on = box.querySelector("[data-push-on]"), off = box.querySelector("[data-push-off]"), state = box.querySelector("[data-push-state]");
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
     on.hidden = true; state.textContent = "Este navegador no permite avisos. En iPhone: añade la web a la pantalla de inicio y ábrela desde ahí.";
@@ -1273,7 +1278,7 @@ function avisosPush() {
 
 // =============================================================== formación: subir vídeo a Bunny (directo desde el navegador)
 function subidaVideo() {
-  document.querySelectorAll("[data-bunny-upload]").forEach(function (box) { if (!box.dataset.ready) { box.dataset.ready = "1"; subidaUna(box); } });
+  document.querySelectorAll("[data-bunny-upload]").forEach(function (box) { if (!box._ready) { box._ready = true; subidaUna(box); } });
 }
 function subidaUna(box) {
   var file = box.querySelector("[data-file]"), start = box.querySelector("[data-start]"), bar = box.querySelector("[data-bar]"),
@@ -1424,8 +1429,8 @@ function progresoLeccion() {
   listaLecciones();
   // Lección sin vídeo (texto o archivo): cuenta como vista tras 10 s con la página abierta
   var auto = document.querySelector("[data-auto-done]");
-  if (auto && !auto.dataset.ready) {
-    auto.dataset.ready = "1";
+  if (auto && !auto._ready) {
+    auto._ready = true;
     var waited = 0, ti = setInterval(function () {
       if (document.visibilityState === "visible") waited++;
       if (waited < 10) return;
@@ -1437,8 +1442,8 @@ function progresoLeccion() {
     limpiar.push(function () { clearInterval(ti); });
   }
   var box = document.querySelector("[data-lesson-player]");
-  if (!box || box.dataset.ready) return;
-  box.dataset.ready = "1";
+  if (!box || box._ready) return;
+  box._ready = true;
   // Vídeo: se apuntan solo los tramos que se reproducen de verdad (si se salta hacia delante, ese hueco no cuenta).
   // El servidor suma los tramos y la marca como vista al llegar al 90 % del vídeo.
   var frame = box.querySelector("iframe"), url = box.getAttribute("data-url"), csrf = box.getAttribute("data-csrf");
@@ -1733,8 +1738,8 @@ function desplegablesCopia() {
 // Destacado de inicio: enseña solo los campos de la opción elegida
 function destacado() {
   var radios = document.querySelectorAll("[data-feat-mode]");
-  if (!radios.length || radios[0].dataset.ready) return;
-  radios[0].dataset.ready = "1";
+  if (!radios.length || radios[0]._ready) return;
+  radios[0]._ready = true;
   function show() {
     var m = (document.querySelector("[data-feat-mode]:checked") || {}).value;
     document.querySelectorAll("[data-feat]").forEach(function (b) { b.hidden = b.getAttribute("data-feat") !== m; });
@@ -1756,8 +1761,8 @@ function canalVisible() {
 function quitarAcentos(t) { return (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 function buscadoresVivos() {
   document.querySelectorAll("[data-live-search]").forEach(function (inp) {
-    if (inp.dataset.ready) return;
-    inp.dataset.ready = "1";
+    if (inp._ready) return;
+    inp._ready = true;
     var box = document.querySelector(inp.getAttribute("data-live-search"));
     if (!box) return;
     var empty = box.parentNode.querySelector(".live-empty") || box.querySelector(".live-empty");
@@ -1819,8 +1824,8 @@ document.addEventListener("click", function (e) {
 // =============================================================== Ajustes: índice que sigue al scroll y avisos que se guardan solos
 function ajustes() {
   var box = document.querySelector("[data-set]");
-  if (!box || box.dataset.ready) return;
-  box.dataset.ready = "1";
+  if (!box || box._ready) return;
+  box._ready = true;
   var links = box.querySelectorAll(".set-nav a");
   if ("IntersectionObserver" in window) {
     var io = new IntersectionObserver(function (ents) {
@@ -1897,8 +1902,8 @@ document.addEventListener("click", function (e) {
 // =============================================================== Avisos del panel: filtros y mensaje al chat de soporte, con vista previa
 function avisosPanel() {
   var f = document.querySelector("[data-notify]");
-  if (!f || f.dataset.ready) return;
-  f.dataset.ready = "1";
+  if (!f || f._ready) return;
+  f._ready = true;
   var rows = Array.prototype.slice.call(f.querySelectorAll(".nt-row"));
   var q = f.querySelector("[data-nt-q]"), all = f.querySelector("[data-nt-all]"), clear = f.querySelector("[data-nt-clear]");
   var sels = Array.prototype.slice.call(f.querySelectorAll("[data-nt-f]"));
@@ -1962,8 +1967,8 @@ var CAR_MS = 6000;
 function carruseles() {
   document.querySelectorAll("[data-carousel]").forEach(function (box) {
     if (window.matchMedia("(max-width:640px)").matches) return;   // en el móvil no hay carrusel (8 dic): ni se arranca
-    if (box.dataset.ready) return;
-    box.dataset.ready = "1";
+    if (box._ready) return;
+    box._ready = true;
     var track = box.querySelector("[data-car-track]"), dots = box.querySelectorAll("[data-car-dot]");
     var slides = Array.prototype.slice.call(track.children), n = slides.length, cur = 0, timer = null, busy = false;
     box.classList.add("fcar-fx");
@@ -2066,18 +2071,18 @@ function carruseles() {
   function fab() { return document.getElementById("chat-fab"); }
   function cargar(p) {
     var body = p.querySelector("[data-cp-body]");
-    if (!body || body.dataset.loaded === "1" || body.dataset.loaded === "…") return;
-    body.dataset.loaded = "…";
+    if (!body || body._loaded) return;
+    body._loaded = "…";
     fetch(body.getAttribute("data-src"), { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw r; return r.text(); })
       .then(function (html) {
-        body.innerHTML = html; body.dataset.loaded = "1";
+        body.innerHTML = html; body._loaded = "1";
         var chat = body.querySelector("[data-chat]");
         iniciarChat(chat);
         if (chat && chat._scroll) chat._scroll();
         var ta = body.querySelector("textarea"); if (ta && window.matchMedia("(min-width:641px)").matches) ta.focus();
       })
-      .catch(function () { body.dataset.loaded = ""; body.innerHTML = '<p class="cp-err">No se ha podido abrir el chat. <a class="link" href="' + (pop().getAttribute("data-full") || "/soporte") + '">Abrirlo aquí</a></p>'; });
+      .catch(function () { body._loaded = ""; body.innerHTML = '<p class="cp-err">No se ha podido abrir el chat. <a class="link" href="' + (pop().getAttribute("data-full") || "/soporte") + '">Abrirlo aquí</a></p>'; });
   }
   function abrir(on) {
     var p = pop(), f = fab();
@@ -2134,8 +2139,10 @@ document.addEventListener("turbo:before-cache", function () {
 var REDES = [["tiktok", "TikTok"], ["instagram", "Instagram"], ["youtube", "YouTube"], ["facebook", "Facebook"]];
 function listas() {
   document.querySelectorAll("[data-rows]").forEach(function (box) {
-    if (box.dataset.ready) return;
-    box.dataset.ready = "1";
+    if (box._ready) return;
+    box._ready = true;
+    // Página restaurada con «Atrás»: trae la lista ya pintada pero sin sus escuchas; se quita y se rehace del texto
+    box.querySelectorAll(":scope > .ri-list, :scope > .ri-add").forEach(function (x) { x.remove(); });
     var ta = box.querySelector("textarea"), acc = box.getAttribute("data-rows") === "acc";
     // Panel de prueba (19 dic, Mustapha): cada red dos veces, «normal» (se escribe el @) y «con API» (se conecta la
     // cuenta con la red y entra ya verificada), y el desplegable con el diseño de la web en vez del del navegador.
@@ -2347,7 +2354,7 @@ document.addEventListener("click", function (e) {
   var b = e.target.closest("[data-ov-tab]");
   if (!b) return;
   var box = b.closest("[data-ov-charts]"), k = b.getAttribute("data-ov-tab");
-  box.querySelectorAll("[data-ov-tab]").forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b ? "true" : "false"); });
+  box.querySelectorAll("[data-ov-tab]").forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute(x.hasAttribute("aria-pressed") ? "aria-pressed" : "aria-selected", x === b ? "true" : "false"); });
   box.querySelectorAll("[data-ov-pane]").forEach(function (p) {
     var on = p.getAttribute("data-ov-pane") === k;
     p.hidden = !on;
@@ -2360,7 +2367,7 @@ document.addEventListener("click", function (e) {
 function ovReset() {
   document.querySelectorAll("[data-ov-charts]").forEach(function (box) {
     var first = box.querySelector("[data-ov-tab]");
-    box.querySelectorAll("[data-ov-tab]").forEach(function (x) { x.classList.toggle("on", x === first); x.setAttribute("aria-selected", x === first ? "true" : "false"); });
+    box.querySelectorAll("[data-ov-tab]").forEach(function (x) { x.classList.toggle("on", x === first); x.setAttribute(x.hasAttribute("aria-pressed") ? "aria-pressed" : "aria-selected", x === first ? "true" : "false"); });
     box.querySelectorAll("[data-ov-pane]").forEach(function (p, i) { p.hidden = i !== 0; });
   });
 }
@@ -2493,6 +2500,9 @@ document.addEventListener("close", function (e) {           // al cerrar, la pr�
     if (!a) return;
     e.preventDefault();
     ir(a, e.ctrlKey || e.metaKey || e.shiftKey);
+  });
+  document.addEventListener("mousedown", function (e) {
+    if (e.button === 1 && e.target.closest && e.target.closest("a[data-cp-href]")) e.preventDefault();
   });
   document.addEventListener("auxclick", function (e) {
     var a = e.button === 1 && e.target.closest && e.target.closest("a[data-cp-href]");
@@ -3125,6 +3135,7 @@ document.addEventListener("click", function (e) {
   }
   function preparar() {
     if (!document.body.classList.contains("pn-pro")) return;
+    document.querySelectorAll(".pn-go").forEach(function (x) { x.classList.remove("pn-go"); });
     document.querySelectorAll("main :is(.seg,.an-tg,.sortbar)").forEach(function (nav) {
       var ink = nav.querySelector(":scope > .pn-ink");
       if (!ink) { ink = document.createElement("span"); ink.className = "pn-ink"; ink.setAttribute("aria-hidden", "true"); nav.appendChild(ink); nav.classList.add("pn-has-ink"); }
@@ -3176,12 +3187,17 @@ document.addEventListener("click", function (e) {
   });
   document.addEventListener("turbo:load", preparar);
   document.addEventListener("DOMContentLoaded", preparar);
-  window.addEventListener("resize", preparar);
+  var rz; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(preparar, 150); });
 })();
 
 // Panel de prueba (20 dic, Mustapha: «sin desplegables»): los desplegables cortos (hasta 6 opciones de texto corto)
 // pasan a botones en fila; el <select> sigue en el formulario, oculto, y se envía igual. Los largos quedan como menú.
 (function () {
+  document.addEventListener("turbo:before-cache", function () {
+    document.querySelectorAll(".pn-selchips").forEach(function (b) { b.remove(); });
+    document.querySelectorAll("[data-pn-chips]").forEach(function (x) { x.removeAttribute("data-pn-chips"); });
+    document.querySelectorAll(".pn-sel-hide").forEach(function (h) { h.classList.remove("pn-sel-hide"); });
+  });
   function chips() {
     if (!document.body.classList.contains("pn-pro")) return;
     document.querySelectorAll("main select:not([multiple]):not([data-pn-chips]), dialog.pn-dlg select:not([multiple]):not([data-pn-chips])").forEach(function (sel) {
@@ -3201,6 +3217,7 @@ document.addEventListener("click", function (e) {
       function pintar() { box.querySelectorAll(".pn-chip").forEach(function (b) { var on = b.dataset.v === sel.value; b.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false"); }); }
       sel.addEventListener("change", pintar);
       host.classList.add("pn-sel-hide"); host.insertAdjacentElement("afterend", box);
+      sel.tabIndex = -1; host.querySelectorAll("button").forEach(function (b) { b.tabIndex = -1; });   // el foco no se pierde en el desplegable escondido
       pintar();
     });
   }

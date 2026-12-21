@@ -6403,3 +6403,148 @@ def test_panel_nuevo_informe_al_final_y_pestanas_sin_capa_blanca(monkeypatch):
     assert plan.index("Clics de cada cuenta") < plan.index("Informe del cliente")
     css = open(os.path.join(os.path.dirname(A.__file__), "static", "panel-pro.css"), encoding="utf-8").read()
     assert ".has-pill :is(.pill,.pill-sh){display:none}" in css
+
+
+# ------------------------------------------------------------------ 21 dic: auditoría completa del panel
+def _stg(monkeypatch):
+    monkeypatch.setattr(A, "STAGING", True)
+    c = A.app.test_client()
+    c.get("/")
+    with c.session_transaction() as s:
+        s["_csrf"] = "t"
+    with A.app.app_context():
+        did = A.Campaign.query.filter_by(status=A.DIST_STATUS).order_by(A.Campaign.id).first().id
+    return c, did
+
+
+def test_auditoria_borrar_cliente_con_videos(monkeypatch):
+    """Borrar un cliente con vídeos daba siempre error 500 y no borraba nada."""
+    c, did = _stg(monkeypatch)
+    with A.app.app_context():
+        assert A.Submission.query.filter_by(campaign_id=did).count() > 0
+    r = c.post(f"/admin/distribucion/{did}", data={"_csrf": "t", "act": "borrar"})
+    assert r.status_code == 302
+    with A.app.app_context():
+        assert A.db.session.get(A.Campaign, did) is None
+        assert A.Submission.query.filter_by(campaign_id=did).count() == 0
+        assert A.AccountClick.query.filter_by(campaign_id=did).count() == 0
+
+
+def test_auditoria_horario_de_llamadas(monkeypatch):
+    """Un horario mal puesto (25:00, día 12) no se guarda ni tumba /reservar, y el cambio bueno queda apuntado."""
+    c, _ = _stg(monkeypatch)
+    ok = {"_csrf": "t", "days": ["0", "1", "2"], "start": "10:00", "end": "18:00", "slot": "30", "ahead": "3", "horizon": "14"}
+    c.post("/admin/solicitudes/horario", data={**ok, "end": "25:00"})
+    c.post("/admin/solicitudes/horario", data={**ok, "days": ["0", "12"]})
+    with A.app.app_context():
+        cfg = A.book_cfg()
+        assert cfg["end"] != "25:00" and 12 not in cfg["days"]
+        A.set_setting("booking", json.dumps({**cfg, "end": "25:00", "days": [0, 12]})); A.db.session.commit()
+    assert A.app.test_client().get("/reservar").status_code == 200
+    assert c.get("/admin/solicitudes").status_code == 200
+    c.post("/admin/solicitudes/horario", data=ok)
+    with A.app.app_context():
+        assert A.book_cfg()["end"] == "18:00"
+        assert A.AuditLog.query.filter_by(action="horario_llamadas").count() >= 1
+
+
+def test_auditoria_enlaces_solo_de_las_redes():
+    """La red se saca del dominio: un enlace a otra web (o a una dirección interna) con «youtube.com» dentro ya no cuela."""
+    assert V.detect_platform("https://www.tiktok.com/@ana/video/1") == "tiktok"
+    assert V.detect_platform("https://youtu.be/abc") == "youtube" and V.detect_platform("instagram.com/reel/x") == "instagram"
+    assert V.detect_platform("https://m.facebook.com/x") == "facebook"
+    for bad in ("http://postgres.railway.internal:5432/?v=abcdef&youtube.com", "https://evil.example/instagram.com/reel/ABC123/",
+                "https://tiktok.com.evil.example/@a/video/1", "https://youtube.com@evil.example/x", "ftp://youtube.com/x", ""):
+        assert V.detect_platform(bad) is None, bad
+    with pytest.raises(ValueError):
+        V.ytdlp_video_stats("http://169.254.169.254/?v=abcdef&youtube.com")
+    assert not A.public_host("http://2130706433/") and not A.public_host("http://127.0.0.1/x") and not A.public_host("http://0x7f.1/")
+
+
+def test_auditoria_equipo_y_permisos(monkeypatch):
+    """Equipo: entra a su primera sección (no a un 403), no pasa por «Crea tu perfil», no ve clippers en el buscador, no
+    toca Meta Ads ni la página de Equipo, y los cambios de permisos quedan apuntados."""
+    c, did = _stg(monkeypatch)
+    c.post("/admin/equipo", data={"_csrf": "t", "act": "nuevo", "name": "Laura", "email": "laura2@test.com", "perm": ["clientes", "anuncios"]})
+    with A.app.app_context():
+        assert A.AuditLog.query.filter_by(action="equipo_nuevo").count() == 1
+        A.db.session.add(A.User(email="clipper-secreto@test.com", name="Clipper Secreto")); A.db.session.commit()
+    monkeypatch.setattr(A, "STAGING", False)
+    t = client_for("laura2@test.com", onboarded=False, panel="nuevo")
+    r = t.get("/")
+    assert r.status_code == 302 and "/admin/distribucion" in r.headers["Location"]
+    assert t.get(f"/admin/distribucion/{did}").status_code == 200                # sin pasar por el perfil de clipper
+    assert "Clipper Secreto" not in t.get("/admin/buscar?q=secreto").get_data(as_text=True)
+    assert t.get("/admin/anuncios").status_code == 200
+    assert t.post("/admin/anuncios/meta", data={"_csrf": "t", "act": "desconectar"}).status_code in (302, 403, 404)
+    assert t.get("/admin/anuncios/meta/conectar").status_code in (403, 404)
+    assert t.get("/admin/equipo").status_code in (302, 403, 404)
+    with A.app.app_context():
+        assert A.AuditLog.query.filter_by(action="meta_ads_desconectado").count() == 0
+
+
+def test_auditoria_entradas_raras_no_dan_500(monkeypatch):
+    c, did = _stg(monkeypatch)
+    assert c.post(f"/admin/distribucion/{did}", data={"_csrf": "t", "act": "destino", "go_url": "https://[::1"}).status_code == 302
+    assert c.post("/admin/ajustes/datos", data={"_csrf": "t", "act": "go_default", "url": "https://[::1"}).status_code == 302
+    c.post(f"/admin/distribucion/{did}", data={"_csrf": "t", "act": "destino", "go_url": "a" * 600 + ".com"})
+    with A.app.app_context():
+        assert len(A.db.session.get(A.Campaign, did).go_url or "") <= 500
+        ad = A.AdCampaign.query.first(); aid = ad.id
+    c.post(f"/admin/anuncios/{aid}", data={"_csrf": "t", "act": "ajustes", "name": "X", "budget": "-100"})
+    with A.app.app_context():
+        assert (A.db.session.get(A.AdCampaign, aid).budget_month or 0) >= 0
+    assert c.post("/admin/anuncios/meta", data={"_csrf": "t", "act": "leer", "dias": "abc"}).status_code == 302
+    pub = A.app.test_client()
+    for path in ("/api/landing", "/api/creador-interesado", "/api/error-navegador"):
+        r = pub.post(path, data="[1,2]", content_type="application/json", headers={"Origin": next(iter(A.LANDING_ORIGINS))})
+        assert r.status_code < 500, path
+    r = c.get("/admin")
+    assert r.headers.get("Cache-Control") == "no-store"
+    with A.app.test_request_context("/"):
+        assert A.safe_next("/\t/evil.example") == "/" and A.safe_next("/admin/trafico") == "/admin/trafico"
+
+
+def test_auditoria_foto_bomba():
+    """Una imagen de pocos KB y muchísimos píxeles no se abre (antes pedía cientos de MB o daba error 500)."""
+    from PIL import Image
+    from werkzeug.datastructures import FileStorage
+    buf = io.BytesIO()
+    Image.new("1", (7200, 7200)).save(buf, "PNG")
+    assert len(buf.getvalue()) < 200_000
+    buf.seek(0)
+    assert A.process_avatar(FileStorage(stream=buf, filename="x.png")) is None
+
+
+def test_auditoria_reservas_con_tope(monkeypatch):
+    """/reservar: la misma persona no acumula llamadas futuras y hay un tope por hora entre todos."""
+    monkeypatch.setattr(A, "notify_team_booking", lambda lead: None)
+    with A.app.app_context():
+        slots = A.book_slots()[:4]
+    c = A.app.test_client()
+
+    def book(at, email="ana@test.com", phone="+34 600 111 222"):
+        return c.post("/reservar", data={"name": "Ana", "phone": phone, "email": email, "at": at.strftime("%Y-%m-%dT%H:%M")})
+    for at in slots[:A.BOOK_PER_PERSON]:
+        book(at)
+    with A.app.app_context():
+        assert A.CampaignLead.query.count() == A.BOOK_PER_PERSON
+    assert "Ya tienes una llamada reservada" in book(slots[2]).get_data(as_text=True)
+    monkeypatch.setattr(A, "BOOK_HOUR_MAX", A.BOOK_PER_PERSON)
+    assert "no podemos apuntar más" in book(slots[2], "otra@test.com", "+34 611 333 444").get_data(as_text=True)
+    with A.app.app_context():
+        assert A.CampaignLead.query.count() == A.BOOK_PER_PERSON
+
+
+def test_auditoria_estaticos():
+    """Lo que la auditoría arregló en JavaScript y CSS sigue en su sitio."""
+    base = os.path.join(os.path.dirname(A.__file__), "static")
+    js = open(os.path.join(base, "app.js"), encoding="utf-8").read()
+    css = open(os.path.join(base, "panel-pro.css"), encoding="utf-8").read()
+    assert "dataset.ready" not in js and "dataset.loaded" not in js       # al volver con «Atrás» todo se vuelve a enganchar
+    assert 'if (document.querySelector("dialog[open]")) return;' in js and "location.href })" not in js
+    assert 'if (o.tagName === "A") e.preventDefault();' in js and "turbo:before-cache" in js
+    assert ".v2-aico,.m-ic," not in css                                    # el botón «Ver» de Informes ya no está escondido
+    assert ".adm-side :is(a,summary):focus-visible" in css
+    with A.app.app_context():
+        assert A.client_color(3) == A.client_color(3 + len(A.CLIENT_COLORS))

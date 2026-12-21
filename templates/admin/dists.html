@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "admin/_ui.html" as ui %}
 {% from "_icons.html" import icon %}
-{% block title %}Distribución · Admin{% endblock %}
+{% block title %}{{ 'Clientes' if panel_nuevo() else 'Distribución' }} · Admin{% endblock %}
 {% block content %}
 {% call ui.head("Clientes" if panel_nuevo() else "Plan de distribución", "Cuentas de clientes que lleva la agencia y publican a diario. Sus vídeos se detectan solos y ves sus estadísticas como en una campaña.") %}{% endcall %}
 <details class="card tight mods-add"{% if not plans %} open{% endif %}>
@@ -55,11 +55,10 @@
 {% endif %}
 </details>
 {% if plans and panel_nuevo() %}
-{% set PAL = ["#3566f0", "#e8577a", "#f08a24", "#14b8a6", "#8b6cf0", "#0ea5e9", "#d946ef", "#65a30d"] %}
 {% set NETN = {"tiktok": "TikTok", "instagram": "Instagram", "youtube": "YouTube", "facebook": "Facebook"} %}
 <div class="v2-card pn-cl">
   <div class="pn-cl-r pn-cl-h"><span>Cliente</span><span>Redes</span><span class="r">Cuentas</span><span class="r">Vídeos 30 d</span><span class="r">Visitas 30 d</span><span class="r">Cambio</span><span class="pn-cl-sph">Últimos 30 días</span><span></span></div>
-  {% for c in rows %}{% set p = c.plan %}{% set col = PAL[p.id % PAL|length] %}{% set sv = spark.get(p.id, []) %}
+  {% for c in rows %}{% set p = c.plan %}{% set col = client_color(p.id) %}{% set sv = spark.get(p.id, []) %}
   <a class="pn-cl-r" href="{{ url_for('admin_dist', did=p.id) }}">
     <span class="pn-cl-who"><span class="pn-cl-av" style="background:{{ col }}">{% if p.cover_version %}<img src="{{ cover_src(p, 160) }}" alt="">{% else %}{{ (p.artist.split()|map("first")|select("upper")|join)[:2] or p.artist[:1]|upper }}{% endif %}</span><span><b>{{ p.artist }}</b><small>{{ p.song }}</small></span></span>
     <span class="pn-cl-nets" data-label="Redes">{% for n in c.nets %}<i class="ps-k-{{ n }}" title="{{ NETN.get(n, n) }}">{{ icon(n) }}</i>{% else %}<small class="muted">—</small>{% endfor %}</span>

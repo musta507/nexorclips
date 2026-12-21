@@ -11,7 +11,7 @@
     <tbody>
     {% for p, url, c in items %}
     <tr>
-      <td data-label="Cliente" class="m-t"><span class="adm-camp-cell"><span class="dthumb sm ag-ini">{% if p.cover_version %}<img src="{{ cover_src(p, 160) }}" alt="" width="44" height="44" loading="lazy">{% else %}{{ ag.initials(p) }}{% endif %}</span><span><b>{{ p.artist }}</b><span class="small muted" style="display:block">Informe siempre al día · visitas, redes, audiencia y mejores vídeos</span><span class="m-s">{{ (c.v30 if c else 0)|short }} visitas · 30 días</span></span></span></td>
+      <td data-label="Cliente" class="m-t"><span class="adm-camp-cell"><span class="dthumb sm ag-ini"{% if panel_nuevo() and not p.cover_version %} style="background:{{ client_color(p.id) }};color:#fff"{% endif %}>{% if p.cover_version %}<img src="{{ cover_src(p, 160) }}" alt="" width="44" height="44" loading="lazy">{% else %}{{ ag.initials(p) }}{% endif %}</span><span><b>{{ p.artist }}</b><span class="small muted" style="display:block">Informe siempre al día · visitas, redes, audiencia y mejores vídeos</span><span class="m-s">{{ (c.v30 if c else 0)|short }} visitas · 30 días</span></span></span></td>
       <td data-label="Cuentas" class="r tnum">{{ c.accs if c else 0 }}</td>
       <td data-label="Visitas 30 días" class="r tnum">{{ (c.v30 if c else 0)|short }}</td>
       <td data-label="" class="r m-a"><span class="ag-acts"><a class="btn sm soft m-ic" href="{{ url }}" target="_blank" rel="noopener">{{ icon("eye") }}<span class="m-h"> Ver</span></a><button type="button" class="btn sm" data-copy-text="{{ url }}">{{ icon("link") }}<span class="m-h"> Copiar enlace</span></button></span></td>

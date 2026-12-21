@@ -1,7 +1,7 @@
 // Reservar llamada (/reservar): calendario con las horas libres en la hora del visitante.
 window.addEventListener("error", function (e) {
   try { navigator.sendBeacon("/api/error-navegador", new Blob([JSON.stringify({ msg: e.message, src: e.filename, line: e.lineno,
-    col: e.colno, stack: e.error && e.error.stack, page: location.href })], { type: "application/json" })); } catch (x) {}
+    col: e.colno, stack: e.error && e.error.stack, page: location.origin + location.pathname })], { type: "application/json" })); } catch (x) {}
 });
 (function () {
   var root = document.querySelector("[data-book]");
@@ -33,7 +33,7 @@ window.addEventListener("error", function (e) {
       if (hid) { hid.value = v.slice(0, 80); return; }
       var campo = ALIAS[kk];
       var box = campo && root.querySelector('[data-k="' + campo + '"]');
-      if (box) { var inp = box.querySelector("input"); inp.value = v; box.hidden = true; return; }
+      if (box) { var inp = box.querySelector("input"); inp.value = v; box.hidden = inp.checkValidity(); return; }   // si llega mal escrito, se deja a la vista para corregirlo
       var h = document.createElement("input"); h.type = "hidden"; h.value = v;
       h.name = campo ? campo : "x_" + k.replace(/[^\wáéíóúñÁÉÍÓÚÑ ]/g, "").trim().replace(/\s+/g, "_").slice(0, 60);
       extra.appendChild(h);

@@ -74,7 +74,7 @@
         <div class="tf-net">
           <span class="tf-ni{% if r.name in NET_KEY %} ps-k-{{ NET_KEY[r.name] }}{% endif %}" aria-hidden="true">{{ icon(NET_ICON.get(r.name, "link")) }}</span>
           <div class="tf-nt">
-            <b>{{ r.name }}</b>{% if r.from_links %}<small> · {{ r.from_links|num }} por vuestros enlaces</small>{% endif %}
+            <b>{{ r.name }}</b>{% if r.from_links %}<small><span class="tf-sep"> · </span>{{ r.from_links|num }} por tus enlaces</small>{% endif %}
             <div class="tf-track tf-nbar"><i class="{% if r.name in NET_KEY %}ps-k-{{ NET_KEY[r.name] }}{% else %}nb-other{% endif %}" style="width:{{ (100 * r.visits / nmax)|round(1) }}%"></i></div>
             <span class="m-s">{{ pc(r.pct) }} · {{ r.booked }} reservas</span>
           </div>
@@ -88,7 +88,7 @@
       <td data-label="Conversión" class="r tnum"><span class="tf-pill">{{ pc(r.conv) }}</span></td>
     </tr>{% endfor %}</tbody>
   </table></div>
-  <p class="tf-note">«Directo»: quien escribe la dirección a mano o llega desde una app que no dice de dónde viene (WhatsApp, correo…). Con vuestros enlaces esas visitas salen en su red.</p>
+  <p class="tf-note">«Directo»: quien escribe la dirección a mano o llega desde una app que no dice de dónde viene (WhatsApp, correo…). Con tus enlaces esas visitas salen en su red.</p>
   {% else %}{{ empty("Aún no hay visitas en estas fechas.") }}{% endif %}
 </div>
 

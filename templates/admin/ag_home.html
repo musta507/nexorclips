@@ -39,7 +39,7 @@
       <tbody>
       {% for c in clients[:8] %}
       <tr>
-        <td><a class="pn-who" href="{{ url_for('admin_dist', did=c.plan.id) }}"><span class="pn-logo">{% if c.plan.cover_version %}<img src="{{ cover_src(c.plan, 160) }}" alt="" loading="lazy">{% else %}{{ ag.initials(c.plan) }}{% endif %}</span><span><b>{{ c.plan.artist }}</b><small>{{ c.accs }} {{ "cuenta" if c.accs == 1 else "cuentas" }}</small></span></a></td>
+        <td><a class="pn-who" href="{{ url_for('admin_dist', did=c.plan.id) }}"><span class="pn-logo"{% if not c.plan.cover_version %} style="background:{{ client_color(c.plan.id) }};color:#fff"{% endif %}>{% if c.plan.cover_version %}<img src="{{ cover_src(c.plan, 160) }}" alt="" loading="lazy">{% else %}{{ ag.initials(c.plan) }}{% endif %}</span><span><b>{{ c.plan.artist }}</b><small>{{ c.accs }} {{ "cuenta" if c.accs == 1 else "cuentas" }}</small></span></a></td>
         <td class="r tnum"><b>{{ c.v30|short }}</b></td>
         <td class="r tnum">{% if c.ch is not none %}<span class="pn-delta {{ 'up' if c.ch >= 0 else 'down' }}">{{ "+" if c.ch >= 0 else "−" }}{{ c.ch|abs }} %</span>{% else %}<span class="muted">—</span>{% endif %}</td>
       </tr>

@@ -55,13 +55,14 @@
             <span class="avatar">{% if current_user.avatar_url %}<img src="{{ current_user.avatar_url }}" alt="" referrerpolicy="no-referrer">{% else %}{{ current_user.initial }}{% endif %}</span>
             <span class="pm-id"><b>{{ current_user.name }}</b><small>{{ current_user.email }}</small></span>
           </a>
-          <a class="pm-bal" href="{{ url_for('earnings') }}"><span>{{ "Saldo disponible" if CLIPPER_WITHDRAW else "Por cobrar" }}</span><b class="tnum">{{ my_available()|earn }}</b></a>
+          {% set PNM = panel_nuevo() %}{# 21 dic (auditoría): en el panel de la agencia sobran el saldo, Ganancias, Ranking y Soporte del clipper #}
+          {% if not PNM %}<a class="pm-bal" href="{{ url_for('earnings') }}"><span>{{ "Saldo disponible" if CLIPPER_WITHDRAW else "Por cobrar" }}</span><b class="tnum">{{ my_available()|earn }}</b></a>{% endif %}
           <div class="pm-group">
             <a href="{{ url_for('account') }}">{{ icon("gear") }} Ajustes</a>
             {% if DARK_MODE %}<label class="pm-tg">{{ icon("moon") }} Modo oscuro<input type="checkbox" class="tg tg-ink" data-theme-toggle data-url="{{ url_for('set_theme') }}" data-csrf="{{ csrf_token() }}" aria-label="Modo oscuro"{% if current_user.theme == "dark" %} checked{% endif %}></label>{% endif %}
-            <a href="{{ url_for('earnings') }}">{{ icon("wallet") }} Ganancias</a>
+            {% if not PNM %}<a href="{{ url_for('earnings') }}">{{ icon("wallet") }} Ganancias</a>
             <a href="{{ url_for('ranking_page') }}">{{ icon("trophy") }} Ranking</a>
-            <a href="{{ url_for('support') }}">{{ icon("chat") }} Soporte{% if unread and not current_user.is_admin %} <span class="count">{{ unread }}</span>{% endif %}</a>
+            <a href="{{ url_for('support') }}">{{ icon("chat") }} Soporte{% if unread and not current_user.is_admin %} <span class="count">{{ unread }}</span>{% endif %}</a>{% endif %}
             {% if current_user.is_admin %}
             <a href="{{ url_for('admin_home') }}">{{ icon("grid") }} Panel de admin</a>
             {% if is_tech() and not STAGING %}{% if panel_nuevo() %}<a href="{{ url_for('admin_panel_test', antiguo=1) }}">{{ icon("pulse") }} Panel antiguo</a>{% else %}<a href="{{ url_for('admin_panel_test') }}">{{ icon("pulse") }} Panel nuevo</a>{% endif %}{% endif %}
@@ -158,7 +159,7 @@
     <div class="adm-shade" data-adm-shade hidden></div>
     <main class="adm-main" id="contenido">
     {% with msgs = get_flashed_messages(with_categories=true) %}
-      {% set undo = pop_undo() %}{% if msgs or undo %}<div class="toasts" aria-live="polite">{% for cat, m in msgs %}<div class="flash {{ cat }}" role="{{ 'alert' if cat == 'error' else 'status' }}" data-toast>{{ m }}<button type="button" class="toast-x" aria-label="Cerrar aviso" data-toast-x>×</button></div>{% endfor %}
+      {% set undo = pop_undo() %}{% if msgs or undo %}<div class="toasts" aria-live="polite" data-turbo-temporary>{% for cat, m in msgs %}<div class="flash {{ cat }}" role="{{ 'alert' if cat == 'error' else 'status' }}" data-toast>{{ m }}<button type="button" class="toast-x" aria-label="Cerrar aviso" data-toast-x>×</button></div>{% endfor %}
       {% if undo %}<div class="flash info undo" role="status" data-toast data-toast-life="10000">{{ undo.label }}<form method="post" action="{{ url_for('admin_campaign_channels', cid=undo.cid) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="deshacer"><input type="hidden" name="what" value="{{ undo.what }}"><input type="hidden" name="id" value="{{ undo.id }}"><button class="toast-undo">Deshacer</button></form><button type="button" class="toast-x" aria-label="Cerrar aviso" data-toast-x>×</button><span class="toast-bar" aria-hidden="true"></span></div>{% endif %}</div>{% endif %}
     {% endwith %}
     <div class="page">{{ self.content() }}</div>
@@ -167,7 +168,7 @@
   {% else %}
   <main class="wrap" id="contenido">
     {% with msgs = get_flashed_messages(with_categories=true) %}
-      {% set undo = pop_undo() %}{% if msgs or undo %}<div class="toasts" aria-live="polite">{% for cat, m in msgs %}<div class="flash {{ cat }}" role="{{ 'alert' if cat == 'error' else 'status' }}" data-toast>{{ m }}<button type="button" class="toast-x" aria-label="Cerrar aviso" data-toast-x>×</button></div>{% endfor %}
+      {% set undo = pop_undo() %}{% if msgs or undo %}<div class="toasts" aria-live="polite" data-turbo-temporary>{% for cat, m in msgs %}<div class="flash {{ cat }}" role="{{ 'alert' if cat == 'error' else 'status' }}" data-toast>{{ m }}<button type="button" class="toast-x" aria-label="Cerrar aviso" data-toast-x>×</button></div>{% endfor %}
       {% if undo %}<div class="flash info undo" role="status" data-toast data-toast-life="10000">{{ undo.label }}<form method="post" action="{{ url_for('admin_campaign_channels', cid=undo.cid) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="deshacer"><input type="hidden" name="what" value="{{ undo.what }}"><input type="hidden" name="id" value="{{ undo.id }}"><button class="toast-undo">Deshacer</button></form><button type="button" class="toast-x" aria-label="Cerrar aviso" data-toast-x>×</button><span class="toast-bar" aria-hidden="true"></span></div>{% endif %}</div>{% endif %}
     {% endwith %}
     <div class="page">{% block content %}{% endblock %}</div>

@@ -44,16 +44,27 @@ def embed_url(platform, url):
     return ""
 
 
+PLATFORM_HOSTS = {"tiktok": ("tiktok.com",), "instagram": ("instagram.com",), "youtube": ("youtube.com", "youtu.be"),
+                  "facebook": ("facebook.com", "fb.watch")}
+
+
 def detect_platform(url):
-    u = (url or "").lower()
-    if "tiktok.com" in u:
-        return "tiktok"
-    if "instagram.com" in u:
-        return "instagram"
-    if "youtube.com" in u or "youtu.be" in u:
-        return "youtube"
-    if "facebook.com" in u or "fb.watch" in u:
-        return "facebook"
+    """La red de un enlace, mirando SOLO el dominio. 21 dic (auditoría): antes bastaba con que «youtube.com» saliera en
+    cualquier parte, y un enlace a otra web (o a una dirección interna) pasaba por clip y se le pedían las cifras."""
+    from urllib.parse import urlparse
+    u = (url or "").strip().lower()
+    if not u:
+        return None
+    try:
+        p = urlparse(u if "://" in u else "https://" + u)
+        host, port = (p.hostname or ""), p.port
+    except ValueError:
+        return None
+    if p.scheme not in ("http", "https") or port not in (None, 80, 443) or "@" in p.netloc:
+        return None
+    for name, doms in PLATFORM_HOSTS.items():
+        if any(host == d or host.endswith("." + d) for d in doms):
+            return name
     return None
 
 
@@ -706,6 +717,8 @@ def ytdlp_video_cover(url):
     """Portada y vistas de UN vídeo con yt-dlp (gratis). {"thumb": url o "", "views": int o None}. Lanza si falla."""
     url = normalize_url(url)
     platform, vid = detect_platform(url), video_id(url)
+    if not platform:
+        raise ValueError("enlace de una web que no es una red")
     _ytdlp_keep_avatar()
     with _ydl({"noplaylist": True}) as y:
         info = y.extract_info(url, download=False) or {}
@@ -719,6 +732,8 @@ def ytdlp_video_stats(url):
     Para la lectura diaria de TikTok y YouTube (9 dic, Mustapha: «si yt-dlp saca las visitas, Apify no sirve de nada»).
     Lanza si falla o si no trae las vistas."""
     url = normalize_url(url)
+    if not detect_platform(url):
+        raise ValueError("enlace de una web que no es una red")
     with _ydl({"noplaylist": True}) as y:
         info = y.extract_info(url, download=False) or {}
     num = lambda k: int(info[k]) if isinstance(info.get(k), (int, float)) else None   # noqa: E731
@@ -735,6 +750,8 @@ def ytdlp_download(url, max_mb=300):
     """Descarga el vídeo con yt-dlp y devuelve sus bytes."""
     import glob
     import tempfile
+    if not detect_platform(url):
+        raise ValueError("enlace de una web que no es una red")
     with tempfile.TemporaryDirectory() as d:
         with _ydl({"skip_download": False, "outtmpl": f"{d}/v.%(ext)s", "max_filesize": max_mb * 1024 * 1024,
                    "format": "best[ext=mp4][height<=1080]/best[ext=mp4]/best"}) as y:
