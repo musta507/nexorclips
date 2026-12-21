@@ -6389,3 +6389,17 @@ def test_panel_nuevo_barra_sin_url_al_pasar_raton():
     js = open(os.path.join(os.path.dirname(A.__file__), "static", "app.js"), encoding="utf-8").read()
     assert 'a.removeAttribute("href")' in js and "data-cp-href" in js and 'classList.contains("pn-pro")' in js
     assert '"auxclick"' in js and 'setAttribute("role", "link")' in js and 'e.key === "Enter"' in js
+
+
+def test_panel_nuevo_informe_al_final_y_pestanas_sin_capa_blanca(monkeypatch):
+    """21 dic, Mustapha: en la ficha del cliente el informe va al final del todo (después de los clics de cada cuenta), y
+    en las pestañas de las gráficas la capa blanca de la pastilla antigua ya no tapa la pestaña elegida."""
+    monkeypatch.setattr(A, "STAGING", True)
+    c = A.app.test_client()
+    c.get("/")
+    with A.app.app_context():
+        did = A.Campaign.query.filter_by(status=A.DIST_STATUS).order_by(A.Campaign.id).first().id
+    plan = c.get(f"/admin/distribucion/{did}").get_data(as_text=True)
+    assert plan.index("Clics de cada cuenta") < plan.index("Informe del cliente")
+    css = open(os.path.join(os.path.dirname(A.__file__), "static", "panel-pro.css"), encoding="utf-8").read()
+    assert ".has-pill :is(.pill,.pill-sh){display:none}" in css

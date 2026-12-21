@@ -90,17 +90,6 @@
 </section>
 
 {% if panel_nuevo() %}
-<section class="v2-card pn-foot">
-  <div><h2>Informe del cliente</h2><p class="pn-sub">El enlace que le mandas para que vea sus estadísticas</p></div>
-  <div class="pn-foot-acts">
-    <input class="selectable ds-link" id="rep-link" value="{{ report_url }}" readonly aria-label="Enlace del informe para el cliente">
-    <button type="button" class="btn soft" data-copy="rep-link">Copiar informe</button>
-    <a class="btn soft" href="{{ report_url }}" target="_blank" rel="noopener">{{ icon("ext") }} Ver informe</a>
-  </div>
-</section>
-{% endif %}
-
-{% if panel_nuevo() %}
 {# 20 dic, Mustapha: al final de la ficha. Un enlace neutro por cuenta (en su bio) para ver qué cuentas llevan más gente a la web #}
 <section class="v2-card gl-card" id="enlaces">
   <div class="pn-card-h gl-h">
@@ -140,6 +129,18 @@
   {% endfor %}
   {% else %}<p class="small muted">Cuando añadas cuentas, cada una tendrá aquí su enlace.</p>{% endif %}
   {% if not go_domain %}<p class="small muted gl-note">Ahora los enlaces usan la dirección de esta web. Cuando tengas el dominio neutro, cambian solos a ese dominio.</p>{% endif %}
+</section>
+{% endif %}
+
+{% if panel_nuevo() %}
+{# 21 dic, Mustapha: el informe va al final del todo, después de los clics de cada cuenta #}
+<section class="v2-card pn-foot">
+  <div><h2>Informe del cliente</h2><p class="pn-sub">El enlace que le mandas para que vea sus estadísticas</p></div>
+  <div class="pn-foot-acts">
+    <input class="selectable ds-link" id="rep-link" value="{{ report_url }}" readonly aria-label="Enlace del informe para el cliente">
+    <button type="button" class="btn soft" data-copy="rep-link">Copiar informe</button>
+    <a class="btn soft" href="{{ report_url }}" target="_blank" rel="noopener">{{ icon("ext") }} Ver informe</a>
+  </div>
 </section>
 {% endif %}
 <details class="card tight ds-set" data-pn-btn-in=".pn-foot-acts"><summary class="small link">Ajustes del plan</summary>

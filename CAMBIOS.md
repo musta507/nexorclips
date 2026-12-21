@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 21 dic 2026, 15:15 · Claude Code
+- Panel nuevo, pestañas de las gráficas (Anuncios: «Gasto y reservas / Clics y visitas / Coste por reserva»): la pestaña elegida salía en blanco. La capa blanca de la pastilla antigua (`.pill-sh`, la crea `app.js`) seguía encima del texto; `panel-pro.css` solo escondía `.pill`. Ahora esconde las dos.
+- Ficha del cliente (panel nuevo): el «Informe del cliente» va al final del todo, después de «Clics de cada cuenta» (Mustapha). «Ajustes del plan» sigue en su fila de botones.
+- Test: `test_panel_nuevo_informe_al_final_y_pestanas_sin_capa_blanca`.
+
 ### 21 dic 2026, 14:51 · Claude Code
 - Panel nuevo: al pasar el ratón por la barra lateral ya no sale la URL abajo a la izquierda (Mustapha: «quita esto»). Esa barrita la pinta el navegador con cualquier enlace con `href`, así que `app.js` quita el `href` de los enlaces de la barra (y del logo) al cargar, lo guarda en `data-cp-href` y navega con Turbo al pulsar. Siguen siendo enlaces (`role="link"`, Tab y Enter) y Ctrl/Cmd/Mayús-clic o clic central abren en otra pestaña. Solo en la barra lateral; el resto de enlaces de la web siguen igual. Test: `test_panel_nuevo_barra_sin_url_al_pasar_raton`.
 
