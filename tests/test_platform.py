@@ -6548,3 +6548,11 @@ def test_auditoria_estaticos():
     assert ".adm-side :is(a,summary):focus-visible" in css
     with A.app.app_context():
         assert A.client_color(3) == A.client_color(3 + len(A.CLIENT_COLORS))
+
+
+def test_panel_nuevo_barra_adelanta_la_pagina():
+    """21 dic, Mustapha: «tarda en cambiar de sección». Sin href, Turbo no pedía la página al pasar el ratón: ahora se le
+    avisa con un enlace gemelo escondido, y la sección pulsada se marca al instante."""
+    js = open(os.path.join(os.path.dirname(A.__file__), "static", "app.js"), encoding="utf-8").read()
+    assert 'gemelo.dispatchEvent(new MouseEvent("mouseenter"' in js and 'document.addEventListener("mouseover"' in js
+    assert 'a.classList.add("on"); a.setAttribute("aria-current", "page");' in js

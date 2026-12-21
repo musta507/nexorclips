@@ -2495,11 +2495,42 @@ document.addEventListener("close", function (e) {           // al cerrar, la pr�
     if (nueva) window.open(url, "_blank", "noopener");
     else if (window.Turbo) window.Turbo.visit(url); else location.href = url;
   }
+  // 21 dic (Mustapha: «tarda en cambiar de sección»): al quitar el href, Turbo dejó de pedir la página al pasar el ratón.
+  // Se le avisa con un enlace gemelo escondido (ese sí tiene href): la página se pide al pasar el ratón o al tocar, y al
+  // pulsar ya está descargada. Además la sección pulsada se marca al instante, sin esperar al servidor.
+  var gemelo = null, ultimo = "";
+  function adelantar(a) {
+    var url = a.getAttribute("data-cp-href");
+    if (!url || url === ultimo || a.classList.contains("on")) return;
+    ultimo = url;
+    if (!gemelo) { gemelo = document.createElement("a"); gemelo.hidden = true; gemelo.setAttribute("aria-hidden", "true"); gemelo.tabIndex = -1; }
+    gemelo.setAttribute("href", url);
+    if (!gemelo.isConnected) document.body.appendChild(gemelo);
+    gemelo.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }));
+  }
+  document.addEventListener("mouseover", function (e) {
+    var a = e.target.closest && e.target.closest("a[data-cp-href]");
+    if (a) adelantar(a);
+  });
+  document.addEventListener("touchstart", function (e) {
+    var a = e.target.closest && e.target.closest("a[data-cp-href]");
+    if (a) adelantar(a);
+  }, { passive: true });
+  document.addEventListener("focusin", function (e) {
+    var a = e.target.closest && e.target.closest("a[data-cp-href]");
+    if (a) adelantar(a);
+  });
+  document.addEventListener("turbo:load", function () { ultimo = ""; });
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest("a[data-cp-href]");
     if (!a) return;
     e.preventDefault();
-    ir(a, e.ctrlKey || e.metaKey || e.shiftKey);
+    var nueva = e.ctrlKey || e.metaKey || e.shiftKey;
+    if (!nueva && a.classList.contains("adm-link")) {
+      document.querySelectorAll("#adm-side a.adm-link.on").forEach(function (x) { x.classList.remove("on"); x.removeAttribute("aria-current"); });
+      a.classList.add("on"); a.setAttribute("aria-current", "page");
+    }
+    ir(a, nueva);
   });
   document.addEventListener("mousedown", function (e) {
     if (e.button === 1 && e.target.closest && e.target.closest("a[data-cp-href]")) e.preventDefault();

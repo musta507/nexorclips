@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 21 dic 2026, 17:31 · Claude Code
+- Panel nuevo, barra lateral: cambiar de sección tardaba (Mustapha). Al quitar el `href` de los enlaces (para que no salga la dirección abajo), Turbo dejó de pedir la página al pasar el ratón. Ahora `app.js` le avisa con un enlace gemelo escondido (ese sí tiene `href`) al pasar el ratón, al tocar o al llegar con el teclado: al pulsar, la página ya está descargada (una sola petición). La sección pulsada se marca al instante. La dirección sigue sin salir abajo.
+- Test: `test_panel_nuevo_barra_adelanta_la_pagina`. Comprobado en el navegador: una petición, cambio en ~80 ms en local.
+
 ### 21 dic 2026, 16:25 · Claude Code
 **Auditoría completa del panel** (Mustapha: «audita todo: diseño, código, seguridad… y ejecuta los cambios»). Cinco repasos (accesos, datos, código del panel, plantillas/CSS, JavaScript) y un repaso a ojo en PC y móvil.
 - **Fallos gordos:** borrar un cliente con vídeos daba siempre error 500 y no borraba nada (ahora borra, y también sus clics). El botón «Ver» de Informes estaba escondido (`.m-ic` en la lista de iconos ocultos de `panel-pro.css`). Un horario de llamadas mal puesto (25:00, día 12) tumbaba `/reservar` o Reservas: ya no se guarda y `book_cfg()` vuelve al de siempre; el cambio de horario ahora sí queda en Actividad.
