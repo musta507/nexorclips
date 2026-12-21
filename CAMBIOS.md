@@ -15,6 +15,14 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 21 dic 2026, 18:40 · chat
+Ficha del cliente e informe (panel nuevo), Mustapha: «muestra los datos reales que da cada API; las redes sin esos datos, con la media de las que sí; sin cuentas conectadas, vacío»:
+- Audiencia solo con lo que dan las APIs (`audience_real`, `audience_for(real_only=True)`): ya no cuenta la audiencia de demostración (la de Fixcal deja de verse si no tiene cuentas con API de Instagram o YouTube). El retoque manual de Ajustes (`aud_fix`) sigue mandando.
+- Redes sin audiencia (TikTok siempre; Facebook desde que Meta quitó los datos demográficos de las páginas el 12 mar 2026): la media de las que sí, con «Estimación» en su tarjeta y una línea en Audiencia.
+- «Por red» añade seguidores (`CampaignAccount.followers`, se leen una vez al día con la audiencia, `save_followers`; YouTube pide ahora también `statistics` para los suscriptores), me gusta, comentarios, compartidos (YouTube y Facebook: «—», la API no los da) y cuántas cuentas van con API.
+- Web de pruebas: la demo marca Instagram y YouTube como si vinieran de la API, para ver la estimación.
+- Comprobado: tests en verde (nuevo `test_plan_audience_real_with_estimate_for_networks_without_data`), capturas en PC y móvil (375) sin desbordes. Sin comprobar con cuentas reales: los seguidores aparecen tras la próxima lectura de audiencia (o al conectar).
+
 ### 21 dic 2026, 17:31 · Claude Code
 - Panel nuevo, barra lateral: cambiar de sección tardaba (Mustapha). Al quitar el `href` de los enlaces (para que no salga la dirección abajo), Turbo dejó de pedir la página al pasar el ratón. Ahora `app.js` le avisa con un enlace gemelo escondido (ese sí tiene `href`) al pasar el ratón, al tocar o al llegar con el teclado: al pulsar, la página ya está descargada (una sola petición). La sección pulsada se marca al instante. La dirección sigue sin salir abajo.
 - Test: `test_panel_nuevo_barra_adelanta_la_pagina`. Comprobado en el navegador: una petición, cambio en ~80 ms en local.

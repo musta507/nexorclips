@@ -45,6 +45,8 @@
 <section class="v2-card pn-aud">
   <div class="pn-card-h"><div><h2>Audiencia</h2><p class="pn-sub">Quién ve los vídeos de todas sus cuentas</p></div></div>
   {% if aud %}{% set av = audience_view(aud) %}
+  {% set NETN = {"tiktok": "TikTok", "instagram": "Instagram", "youtube": "YouTube", "facebook": "Facebook"} %}
+  {% if aud.est_nets %}<p class="small muted pn-est">Datos de las cuentas conectadas por API. {% for n_ in aud.est_nets %}{{ NETN.get(n_, n_) }}{{ " y " if loop.revindex == 2 else (", " if not loop.last else "") }}{% endfor %} no {{ "da" if aud.est_nets|length == 1 else "dan" }} audiencia: se estima con la media de las demás redes.</p>{% endif %}
   <div class="pn-aud-g">
     <div class="pn-sexo"><span class="pn-al">Sexo</span>
       {% if av.gender %}{{ sexo(av) }}
@@ -61,7 +63,7 @@
     </div>
   </div>
   {% else %}
-  <p class="small muted">{% if report %}Aquí verás de qué países, qué edad y qué sexo es quien ve los vídeos, en cuanto las redes lo den.{% else %}Aquí verás de qué países, qué edad y qué sexo es quien ve los vídeos. Aparece cuando las cuentas se conectan con su red (Ajustes → Redes conectadas).{% endif %}</p>
+  <p class="small muted">{% if report %}Aquí verás de qué países, qué edad y qué sexo es quien ve los vídeos, en cuanto las redes lo den.{% else %}Aquí verás de qué países, qué edad y qué sexo es quien ve los vídeos. Aparece cuando hay cuentas conectadas por API (Instagram o YouTube dan este dato).{% endif %}</p>
   {% endif %}
 </section>
 
@@ -73,7 +75,7 @@
     {% set a2 = aud_by.get(r.key) %}{% set v2 = audience_view(a2) if a2 else none %}
     {% set accs = sm.accounts|selectattr("a.platform", "equalto", r.key)|list|length %}
     <div class="pn-net-c">
-      <div class="pn-net-t"><i style="background:{{ NET_C.get(r.key, '#9ba0a8') }}"></i><b>{{ r.name }}</b></div>
+      <div class="pn-net-t"><i style="background:{{ NET_C.get(r.key, '#9ba0a8') }}"></i><b>{{ r.name }}</b>{% if a2 and a2.est %}<small class="pn-est-t" title="Esta red no da audiencia: media de las demás redes">Estimación</small>{% endif %}</div>
       <div class="pn-net-v"><b class="tnum">{{ r.views|short }}</b><small class="tnum">{{ ("<1" if 0 < pct < 1 else pct|round|int) }} % de las visitas</small></div>
       {% if v2 and v2.gender %}{% set m = (v2.gender|selectattr("label", "equalto", "Hombres")|first) %}{% set mp = m.pct if m else 0 %}
       <div class="pn-split"><span style="flex:{{ mp }}" class="on"></span><span style="flex:{{ 100 - mp }}" class="f"></span></div>
@@ -82,8 +84,13 @@
       <dl>
         <dt>Edad principal</dt><dd data-l="Edad principal">{% if v2 and v2.age %}{{ v2.top_age.label }} <small>{{ "%.0f"|format(v2.top_age.pct) }} %</small>{% else %}—{% endif %}</dd>
         <dt>País principal</dt><dd data-l="País principal">{% if v2 and v2.country %}{{ v2.top_country.name }} <small>{{ "%.0f"|format(v2.top_country.pct) }} %</small>{% else %}—{% endif %}</dd>
+        {% set x = (net_x|default({})).get(r.key, {}) %}
+        <dt>Seguidores</dt><dd class="tnum" data-l="Seguidores">{{ x.followers|short if x.followers is not none and x.followers is defined else "—" }}</dd>
+        <dt>Me gusta</dt><dd class="tnum" data-l="Me gusta">{{ (x.likes or 0)|short }}</dd>
+        <dt>Comentarios</dt><dd class="tnum" data-l="Comentarios">{{ (x.comments or 0)|short }}</dd>
+        <dt>Compartidos</dt><dd class="tnum" data-l="Compartidos">{{ "—" if r.key in ("youtube", "facebook") else (x.shares or 0)|short }}</dd>
         <dt>Vídeos</dt><dd class="tnum" data-l="Vídeos">{{ r.posts|num }}</dd>
-        <dt>Cuentas</dt><dd class="tnum" data-l="Cuentas">{{ accs }}</dd>
+        <dt>Cuentas</dt><dd class="tnum" data-l="Cuentas">{{ accs }}{% if x.api %} <small>{{ x.api }} con API</small>{% endif %}</dd>
       </dl>
     </div>
     {% else %}<p class="small muted">Aún no hay vídeos.</p>{% endfor %}

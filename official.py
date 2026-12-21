@@ -288,12 +288,14 @@ def refresh_token(platform, refresh, access=""):
 def profile(platform, access):
     """{handle, name, avatar, id}: la cuenta que ha dado permiso."""
     if platform == "youtube":
-        d = _check(requests.get("https://www.googleapis.com/youtube/v3/channels", params={"part": "snippet", "mine": "true"},
+        d = _check(requests.get("https://www.googleapis.com/youtube/v3/channels", params={"part": "snippet,statistics", "mine": "true"},
                                 headers={"Authorization": f"Bearer {access}"}, timeout=TIMEOUT), "YouTube")
         it = (d.get("items") or [{}])[0]
-        sn = it.get("snippet") or {}
+        sn, st = it.get("snippet") or {}, it.get("statistics") or {}
+        subs_n = None if st.get("hiddenSubscriberCount") else st.get("subscriberCount")
         return {"id": it.get("id", ""), "handle": (sn.get("customUrl") or "").lstrip("@"), "name": sn.get("title", ""),
-                "avatar": ((sn.get("thumbnails") or {}).get("default") or {}).get("url", "")}
+                "avatar": ((sn.get("thumbnails") or {}).get("default") or {}).get("url", ""),
+                "followers": int(subs_n) if subs_n not in (None, "") else None}
     if platform == "tiktok":
         d = _check(requests.get("https://open.tiktokapis.com/v2/user/info/",
                                 params={"fields": "open_id,username,display_name,avatar_url,follower_count"},

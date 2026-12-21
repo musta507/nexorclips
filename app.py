@@ -720,6 +720,7 @@ class CampaignAccount(db.Model):
     last_scan_at = db.Column(db.DateTime, nullable=True)       # última vez que miramos su perfil
     avatar_url = db.Column(db.String(1000), default="")        # foto de perfil que da Apify (se renueva)
     display_name = db.Column(db.String(200), default="")      # nombre que da la red (páginas de Facebook: su id no dice nada)
+    followers = db.Column(db.Integer, nullable=True)           # seguidores que da la API de la red (21 dic)
     avatar_data = db.deferred(db.Column(db.LargeBinary, nullable=True))  # foto guardada (las de las redes caducan)
     avatar_ok = db.Column(db.Boolean, default=False)
     go_code = db.Column(db.String(40), default="", index=True)    # su enlace neutro: <dominio>/<go_code>
@@ -3008,6 +3009,7 @@ def save_audience(tok, now=None):
     keys = {}
     for s in subs:                                    # el mismo vídeo puede estar en varios planes (20 dic)
         keys.setdefault(vid_of(s.video_key), []).append(s)
+    save_followers(tok)
     data = official.audience(tok.platform, api_access(tok), list(keys))
     n = 0
     if data.get("account"):
@@ -3040,17 +3042,20 @@ def read_audiences():
     return n
 
 
-def audience_for(subs):
-    """Audiencia media (en %) de unos clips, pesada por sus vistas. Usa la del clip y, si no hay, la de su cuenta."""
+def audience_for(subs, real_only=False):
+    """Audiencia media (en %) de unos clips, pesada por sus vistas. Usa la del clip y, si no hay, la de su cuenta.
+    real_only: solo lo que dio la API de la red (sin los datos de demostración)."""
     if not subs:
         return {}
     ids = [s.id for s in subs]
     aud_rows = AudienceStat.query.filter(AudienceStat.submission_id.in_(ids)).all()
+    if real_only:
+        aud_rows = [r for r in aud_rows if not r.demo]
     per_sub = {r.submission_id: json.loads(r.data or "{}") for r in aud_rows}
     demo_only = bool(aud_rows) and all(r.demo for r in aud_rows)      # todo lo que hay es inventado (datos de demostración)
     handles = {(s.platform, (s.author or "").lower()) for s in subs}
     acc_rows = [r for r in AudienceStat.query.filter(AudienceStat.submission_id.is_(None)).all()
-                if (r.platform, r.handle.lower()) in handles]
+                if (r.platform, r.handle.lower()) in handles and not (real_only and r.demo)]
     per_acc = {(r.platform, r.handle.lower()): json.loads(r.data or "{}") for r in acc_rows}
     acc_demo = {(r.platform, r.handle.lower()): bool(r.demo) for r in acc_rows}
     sub_demo = {r.submission_id: bool(r.demo) for r in aud_rows}
@@ -3081,6 +3086,63 @@ def audience_for(subs):
         out["clips"] = sources
         out["demo"] = bool(demo_flags) and all(demo_flags) if demo_flags else demo_only
     return out
+
+
+def audience_real(subs):
+    """21 dic, Mustapha: «los datos reales que da cada API; las redes que no los tengan, con la media de las que sí;
+    sin cuentas conectadas, vacío». Devuelve (audiencia de todo, {red: audiencia}); la de una red sin datos propios
+    lleva est=True. Solo cuenta lo que dio la API (nunca los datos de demostración)."""
+    nets = {s.platform for s in subs}
+    by = {k: audience_for([s for s in subs if s.platform == k], real_only=True) for k in nets}
+    have = [k for k in nets if by.get(k)]
+    if not have:
+        return {}, {}
+    overall = audience_for([s for s in subs if s.platform in have], real_only=True)
+    overall["demo"] = False
+    overall["est_nets"] = sorted(k for k in nets if not by.get(k))
+    for k in nets:
+        if by.get(k):
+            by[k]["demo"] = False
+        else:
+            by[k] = {**{x: overall[x] for x in ("country", "age", "gender") if overall.get(x)}, "clips": 0, "demo": False, "est": True}
+    return overall, by
+
+
+def plan_net_extra(camp, subs):
+    """Por red, lo que dan las APIs además de las visitas: seguidores de las cuentas, me gusta, comentarios y compartidos."""
+    out = {}
+    for a in CampaignAccount.query.filter_by(campaign_id=camp.id).all():
+        r = out.setdefault(a.platform, {"followers": None, "likes": 0, "comments": 0, "shares": 0, "api": 0})
+        if a.followers is not None:
+            r["followers"] = (r["followers"] or 0) + a.followers
+        if _has_api(a.platform, a.handle):
+            r["api"] += 1
+    for x in subs:
+        if x.status == "rechazado":
+            continue
+        r = out.setdefault(x.platform, {"followers": None, "likes": 0, "comments": 0, "shares": 0, "api": 0})
+        r["likes"] += x.likes or 0
+        r["comments"] += x.comments or 0
+        r["shares"] += x.shares or 0
+    return out
+
+
+def _has_api(platform, handle):
+    return ApiToken.query.filter(ApiToken.platform == platform, db.func.lower(ApiToken.handle) == (handle or "").lower(),
+                                 ApiToken.status == "ok").first() is not None
+
+
+def save_followers(tok):
+    """Seguidores de una cuenta conectada (una vez al día, con la audiencia) en sus cuentas de los planes."""
+    try:
+        n = official.profile(tok.platform, api_access(tok)).get("followers")
+    except Exception:  # noqa: BLE001
+        return
+    if n is None:
+        return
+    for a in CampaignAccount.query.filter(CampaignAccount.platform == tok.platform,
+                                          db.func.lower(CampaignAccount.handle) == (tok.handle or "").lower()):
+        a.followers = int(n)
 
 
 AUD_AGES = ["13-17", "18-24", "25-34", "35-44", "45-54", "55-64", "65-"]
@@ -5474,10 +5536,11 @@ def report(token):
         # ficha del cliente en el panel nuevo (cifras, gráfica, audiencia y redes, con su periodo), sin menú ni ajustes.
         subs = list(camp.submissions)
         an = campaign_analytics(camp)
+        aud_real, aud_by = audience_real(subs)
         resp = Response(render_template(
             "report_plan.html", camp=camp, sm=dist_summary(camp), an=an, per=dist_period(an, subs), best=best,
-            top=approved[:20], aud=plan_audience(camp, audience_for(subs)), report=True, pn_public=True,
-            aud_by={k: audience_for([s for s in subs if s.platform == k]) for k in {s.platform for s in subs}}))
+            top=approved[:20], aud=plan_audience(camp, aud_real), report=True, pn_public=True,
+            aud_by=aud_by, net_x=plan_net_extra(camp, subs)))
         resp.headers["X-Robots-Tag"] = "noindex, nofollow"
         return resp
     resp = Response(render_template("report.html", camp=camp, st=st, top=approved[:20], by_platform=by_platform, best=best,
@@ -7888,8 +7951,10 @@ def admin_dist(did):
     clips = sorted(camp.submissions, key=lambda s: s.posted_at or s.created_at, reverse=True)[:60]
     subs = list(camp.submissions)
     # 20 dic, Mustapha: en el panel de prueba, la audiencia también por red (sexo, edad y país de cada una)
-    aud_by = ({k: audience_for([s for s in subs if s.platform == k]) for k in {s.platform for s in subs}}
-              if panel_nuevo() else {})
+    aud_by, net_x = {}, {}
+    if panel_nuevo():                             # 21 dic: solo datos reales de las APIs, con media para las redes sin datos
+        aud_real, aud_by = audience_real(subs)
+        net_x = plan_net_extra(camp, subs)
     an = campaign_analytics(camp)
     per = dist_period(an, subs) if panel_nuevo() else None
     links, link_groups = [], []
@@ -7907,7 +7972,8 @@ def admin_dist(did):
     return render_template("admin/dist.html", camp=camp, sm=dist_summary(camp), an=an, clips=clips, links=links,
                            link_groups=link_groups, go_base=(f"{GO_DOMAIN}/" if GO_DOMAIN else urlparse(BASE_URL or request.host_url).netloc + "/go/"),
                            go_domain=GO_DOMAIN, landing_host=urlparse(LANDING_URL).netloc,
-                           aud=plan_audience(camp, audience_for(subs)), aud_by=aud_by, per=per,
+                           aud=plan_audience(camp, aud_real if panel_nuevo() else audience_for(subs)), aud_by=aud_by,
+                           net_x=net_x, per=per,
                            report_url=report_url, dist=True, backfills=DIST_BACKFILL,
                            pending_api=[x for x in (request.args.get("conectar") or "").split(",") if x in official.SCOPES]
                            if panel_nuevo() else [])
@@ -9089,6 +9155,14 @@ def load_agency_demo(seed=18):
             acc.last_post_at = now - timedelta(days=4 if stale else 0, hours=rnd.randint(1, 8))
         db.session.flush()
         dist_demo_audience(camp, es)
+        # 21 dic: como si Instagram y YouTube estuvieran conectadas por API (las únicas que dan audiencia); TikTok y
+        # Facebook sin datos, para que se vea la estimación con la media de las demás
+        for a in CampaignAccount.query.filter_by(campaign_id=camp.id).all():
+            for r in AudienceStat.query.filter_by(platform=a.platform, handle=a.handle, submission_id=None, demo=True).all():
+                if a.platform in ("instagram", "youtube"):
+                    r.demo = False
+                else:
+                    db.session.delete(r)
     for i in range(0, len(snaps), 2000):
         db.session.bulk_insert_mappings(ViewSnapshot, snaps[i:i + 2000])
     # captación: enlaces, visitas, reservas y anuncios

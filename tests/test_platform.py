@@ -6556,3 +6556,36 @@ def test_panel_nuevo_barra_adelanta_la_pagina():
     js = open(os.path.join(os.path.dirname(A.__file__), "static", "app.js"), encoding="utf-8").read()
     assert 'gemelo.dispatchEvent(new MouseEvent("mouseenter"' in js and 'document.addEventListener("mouseover"' in js
     assert 'a.classList.add("on"); a.setAttribute("aria-current", "page");' in js
+
+
+def test_plan_audience_real_with_estimate_for_networks_without_data(monkeypatch):
+    """21 dic: audiencia solo de las APIs; TikTok (sin datos) va con la media de las demás; sin API, vacío."""
+    admin = client_for("admin@test.com", panel="nuevo")
+    with A.app.app_context():
+        me = A.User.query.filter_by(email="admin@test.com").one()
+        plan = A.Campaign(song="Plan aud", artist="Cliente", status=A.DIST_STATUS, budget=0, rate=0)
+        A.db.session.add(plan); A.db.session.flush()
+        pid = plan.id
+        A.db.session.add_all([
+            A.CampaignAccount(user_id=me.id, campaign_id=pid, platform="instagram", handle="ig_cli", status="aceptada", followers=1200),
+            A.CampaignAccount(user_id=me.id, campaign_id=pid, platform="tiktok", handle="tt_cli", status="aceptada"),
+            A.Submission(user_id=me.id, campaign_id=pid, url="https://instagram.com/reel/a", platform="instagram", author="ig_cli",
+                         video_key="instagram:a", status="aprobado", views=1000, likes=50, comments=4, shares=3),
+            A.Submission(user_id=me.id, campaign_id=pid, url="https://tiktok.com/@tt_cli/video/1", platform="tiktok", author="tt_cli",
+                         video_key="tiktok:1", status="aprobado", views=3000, likes=90),
+            # demo: no cuenta
+            A.AudienceStat(platform="tiktok", handle="tt_cli", data='{"country": {"MX": 100}}', demo=True),
+        ])
+        A.db.session.commit()
+        subs = A.Submission.query.filter_by(campaign_id=pid).all()
+        assert A.audience_real(subs) == ({}, {})                       # sin datos de API: vacío
+        A.db.session.add(A.AudienceStat(platform="instagram", handle="ig_cli",
+                                        data='{"country": {"ES": 80, "MX": 20}, "gender": {"female": 60, "male": 40}}'))
+        A.db.session.commit()
+        overall, by = A.audience_real(subs)
+        assert overall["country"]["ES"] == 80 and overall["est_nets"] == ["tiktok"]
+        assert by["tiktok"]["est"] and by["tiktok"]["country"]["ES"] == 80 and not by["instagram"].get("est")
+        x = A.plan_net_extra(A.db.session.get(A.Campaign, pid), subs)
+        assert x["instagram"]["followers"] == 1200 and x["instagram"]["likes"] == 50 and x["tiktok"]["followers"] is None
+    page = admin.get(f"/admin/distribucion/{pid}").get_data(as_text=True)
+    assert "se estima con la media de las demás redes" in page and "Estimación" in page and "1,2K" in page
