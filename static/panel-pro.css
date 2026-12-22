@@ -1191,11 +1191,13 @@
   & .rp-share{display:flex;gap:3px;height:10px;margin:2px 0 18px} & .rp-share i{border-radius:99px;min-width:6px}
   & .rp-dot{display:inline-block;width:9px;height:9px;border-radius:99px;margin-right:9px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   & .rp-t td small{margin-left:7px;font-size:13px}
-  & .rp-more{margin-top:6px} & .rp-more summary{cursor:pointer;padding:12px 0;font-size:14px;font-weight:600;color:var(--pn-blue)}
   /* filas de cuentas y vídeos, como las de la ficha del cliente en el panel */
   & .rp-ver{flex:none;white-space:nowrap;font-size:14px;font-weight:600;color:var(--pn-blue);text-decoration:none;padding:10px 0 10px 12px;margin:-10px 0} & .rp-ver:hover{text-decoration:underline;text-underline-offset:3px}
   & #videos{scroll-margin-top:20px}
   & .rp-row{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none}
+  & .rp-rest[hidden]{display:none} & .rp-rest .rp-row:first-child{border-top:1px solid var(--line);padding-top:12px} & .rp-rest{margin-top:12px}
+  & .rp-mas{display:block;width:100%;min-height:44px;margin-top:12px;padding:12px 0 0;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:14px;font-weight:600;color:var(--pn-blue);text-align:center;cursor:pointer} & .rp-mas:hover{text-decoration:underline;text-underline-offset:3px}
+  & .rp-cb{flex:0 1 34%;height:8px;border-radius:99px;background:#eef0f3;overflow:hidden} & .rp-cb i{display:block;height:100%;border-radius:99px;-webkit-print-color-adjust:exact;print-color-adjust:exact} @media screen and (max-width:640px){ & .rp-cb{display:none} }
   & .rp-row:first-child{border-top:0;padding-top:4px} & .rp-row:last-child{padding-bottom:0}
   & .rp-n{display:flex;flex-direction:column;gap:2px;flex:1 1 0;min-width:0}
   & .rp-n b{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} & .rp-n small{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1221,5 +1223,5 @@
     & .rp-t td[data-l]::before{content:attr(data-l);display:block;font-size:12.5px;font-weight:400;color:var(--muted)}
   }
   @media (max-width:640px){ &.rp-plan .rp-best .best-grid{grid-template-columns:1fr 1fr;gap:14px} & .rp-bar .pn-per{width:100%;flex-wrap:wrap;gap:8px} & .rp-bar .pn-per > .btn{flex:1 1 auto} }
-  @media print{ & .rp-more:not([open]){display:none} & .rp-row{break-inside:avoid;gap:10px;padding:9px 0} & .rp-c{width:64px} & .rp-c small{font-size:10.5px} & .rp-c b,& .rp-n b{font-size:13px} & .rp-n small{font-size:11.5px} & .rp-cov{width:40px;height:56px} & .rp-last{display:none} & .rp-acc{gap:7px} & .rp-acc .rp-c{width:58px} & .rp-acc .rp-c small{font-size:10px} & .rp-acc .ta-av{width:34px;height:34px} & .rp-acc .rp-n b{white-space:normal;overflow-wrap:anywhere;line-height:1.2} & .rp-t td small{font-size:11px} & .rp-t th{white-space:normal;vertical-align:bottom} & .rp-t :is(th,td){padding-left:5px;padding-right:5px;font-size:12px} & .rp-t tr{break-inside:avoid} & .pn-card-h,& .rp-t thead{break-after:avoid;break-inside:avoid} & .v2-card:is(.rp-top,.rp-accs){break-inside:auto!important} & .rp-ti{margin-top:0;break-after:avoid} & .rp-ti .rp-of{display:block} & .v2-card{break-inside:avoid;box-shadow:none;border:1px solid #ddd} }
+  @media print{ & .rp-row{break-inside:avoid;gap:10px;padding:9px 0} & .rp-c{width:64px} & .rp-c small{font-size:10.5px} & .rp-c b,& .rp-n b{font-size:13px} & .rp-n small{font-size:11.5px} & .rp-cov{width:40px;height:56px} & .rp-last{display:none} & .rp-acc{gap:7px} & .rp-acc .rp-c{width:58px} & .rp-acc .rp-c small{font-size:10px} & .rp-acc .ta-av{width:34px;height:34px} & .rp-acc .rp-n b{white-space:normal;overflow-wrap:anywhere;line-height:1.2} & .rp-t td small{font-size:11px} & .rp-t th{white-space:normal;vertical-align:bottom} & .rp-t :is(th,td){padding-left:5px;padding-right:5px;font-size:12px} & .rp-t tr{break-inside:avoid} & .pn-card-h,& .rp-t thead{break-after:avoid;break-inside:avoid} & .v2-card:is(.rp-top,.rp-accs){break-inside:auto!important} & .rp-ti{margin-top:0;break-after:avoid} & .rp-ti .rp-of{display:block} & .v2-card{break-inside:avoid;box-shadow:none;border:1px solid #ddd} }
 }

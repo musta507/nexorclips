@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 22 dic 2026, 17:08 · Claude Code
+- **Informe: «Clics de tus cuentas»** (Mustapha: «también clics de las cuentas»): sección nueva con los clics y las personas de cada cuenta, de más a menos. Tiene su casilla en «Editar informe» y sale también en el PDF y en móvil. Los clics ya no se repiten en «Tus cuentas». Si en el periodo no hay clics, la sección no sale.
+- **Informe: ver más cuentas** (Mustapha): el botón va al final de la lista, no en medio, y abierto dice «Ver menos».
+- Comprobado: tests en verde, PC, móvil (375) y PDF con datos de prueba.
+
 ### 22 dic 2026, 16:52 · Claude Code
 - **Botón para editar el informe** (Mustapha: «quiero que haya un botón en informe»): «Editar» en cada cliente de la sección Informes y también arriba en el propio informe. Abre la misma ventana de la ficha (`_rep_edit.html`) y al guardar vuelve a donde estabas.
 - El botón solo sale con la sesión abierta y el permiso de Clientes (`can_edit_report()`). El cliente, con su enlace, no lo ve.

@@ -6877,3 +6877,41 @@ def test_boton_editar_informe(monkeypatch):
     assert r.headers["Location"].endswith(f"/informe/{token}")
     html = A.app.test_client().get(f"/informe/{token}").get_data(as_text=True)
     assert "rp-accs" in html and "rp-best" not in html
+
+
+def test_clics_de_las_cuentas_en_el_informe(monkeypatch):
+    """22 dic, Mustapha: «también clics de las cuentas» en el informe, con su casilla para quitarlos."""
+    c, did = _stg(monkeypatch)
+    with A.app.app_context():
+        token = A.db.session.get(A.Campaign, did).report_token
+        A.AccountClick.query.filter_by(campaign_id=did).delete()
+        a, b = A.CampaignAccount.query.filter_by(campaign_id=did).order_by(A.CampaignAccount.id).limit(2)
+        for acc, n in ((a, 1), (b, 3)):
+            for _ in range(n):
+                A.db.session.add(A.AccountClick(account_id=acc.id, campaign_id=did, visitor="x"))
+        A.db.session.commit()
+        ha, hb = a.handle, b.handle
+    see = lambda: c.get(f"/informe/{token}").get_data(as_text=True)
+    sec = see().split('class="v2-card rp-clks"')[1].split("</section>")[0]
+    assert "4 clics en los enlaces" in sec and sec.index(hb) < sec.index(ha) and "<b>3</b><small>clics" in sec and "<b>1</b><small>persona<" in sec
+    post(c, f"/admin/distribucion/{did}", act="informe", ver=[k for k, _ in A.REPORT_SECTIONS if k != "clics"])
+    assert "rp-clks" not in see() and "rp-accs" in see()
+    post(c, f"/admin/distribucion/{did}", act="informe", ver=[k for k, _ in A.REPORT_SECTIONS])
+    with A.app.app_context():
+        A.AccountClick.query.filter_by(campaign_id=did).delete()
+        A.db.session.commit()
+    assert "rp-clks" not in see()                                             # sin clics no se enseña una tarjeta vacía
+
+
+def test_ver_mas_cuentas_al_final_de_la_lista(monkeypatch):
+    """22 dic, Mustapha: «que el ver más acabe al final»: el botón va después de las cuentas escondidas."""
+    c, did = _stg(monkeypatch)
+    with A.app.app_context():
+        token = A.db.session.get(A.Campaign, did).report_token
+        uid = A.CampaignAccount.query.filter_by(campaign_id=did).first().user_id
+        for i in range(12):
+            A.db.session.add(A.CampaignAccount(campaign_id=did, user_id=uid, platform="tiktok", handle=f"extra{i}"))
+        A.db.session.commit()
+    sec = c.get(f"/informe/{token}").get_data(as_text=True).split('class="v2-card rp-accs"')[1].split("</section>")[0]
+    assert sec.count("rp-acc\"") == 16 and 'class="rp-rest" hidden' in sec
+    assert sec.index("data-rp-mas") > sec.rindex("rp-acc\"") and "Ver las 6 cuentas restantes" in sec

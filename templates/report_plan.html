@@ -88,15 +88,35 @@
       <span class="rp-c tnum"><b>{{ r.likes|short }}</b><small>me gusta</small></span>
       <span class="rp-c tnum"><b>{{ r.comments|short }}</b><small>comentarios</small></span>
       {% if fol %}<span class="rp-c tnum"><b>{{ r.followers|short if r.followers is not none else "—" }}</b><small>seguidores</small></span>{% endif %}
-      {% if rx.clicks %}<span class="rp-c tnum"><b>{{ r.clicks|num }}</b><small>{{ "clic" if r.clicks == 1 else "clics" }}</small></span>{% endif %}
     </div>
   {% endfor %}</div>
 {% endmacro %}
 <section class="v2-card rp-accs">
   <div class="pn-card-h"><h2>Tus cuentas</h2></div>
   {{ cuentas(rx.accounts[:10]) }}
-  {% if rx.accounts|length > 10 %}<details class="rp-more"><summary>Ver las {{ rx.accounts|length - 10 }} cuentas restantes</summary>{{ cuentas(rx.accounts[10:]) }}</details>{% endif %}
-  {% if rx.clicks %}<p class="tf-note">Los enlaces de tus cuentas han recibido {{ rx.clicks|num }} {{ "clic" if rx.clicks == 1 else "clics" }} en este periodo.</p>{% endif %}
+  {% if rx.accounts|length > 10 %}<div class="rp-rest" hidden>{{ cuentas(rx.accounts[10:]) }}</div>{% set q = rx.accounts|length - 10 %}<button type="button" class="rp-mas no-print" data-rp-mas aria-expanded="false">{{ "Ver la cuenta restante" if q == 1 else "Ver las " ~ q ~ " cuentas restantes" }}</button>{% endif %}
+</section>
+{% endif %}
+
+{# 22 dic, Mustapha: «también clics de las cuentas»: sección propia, que se quita y se pone en «Editar informe» #}
+{% set cl = rx.accounts|selectattr("clicks")|sort(attribute="clicks", reverse=true)|list %}
+{% if cl and "clics" in ver %}
+{% set cl_t = cl|sum(attribute="clicks") %}
+{% macro clics(filas) %}
+  <div class="rp-rows">{% for r in filas %}
+    <div class="rp-row rp-clk">
+      <span class="ta-av">{% if r.photo %}<img src="{{ url_for('report_photo', token=camp.report_token, aid=r.photo) }}" alt="" data-hide-broken>{% endif %}<span class="ta-ini">{{ r.name.lstrip("@")[:1]|upper }}</span><span class="ta-pl">{{ icon(r.platform) }}</span></span>
+      <span class="rp-n"><b>{{ r.name }}</b><small><i class="ds-pd ps-k-{{ r.platform }}"></i>{{ PLATFORMS[r.platform] }}</small></span>
+      <span class="rp-cb" aria-hidden="true"><i style="width:{{ (100 * r.clicks / cl[0].clicks)|round(1) }}%;background:{{ NET_C.get(r.platform, '#686971') }}"></i></span>
+      <span class="rp-c rp-m tnum"><b>{{ r.clicks|num }}</b><small>{{ "clic" if r.clicks == 1 else "clics" }}</small></span>
+      <span class="rp-c tnum"><b>{{ r.people|num }}</b><small>{{ "persona" if r.people == 1 else "personas" }}</small></span>
+    </div>
+  {% endfor %}</div>
+{% endmacro %}
+<section class="v2-card rp-clks">
+  <div class="pn-card-h"><div><h2>Clics de tus cuentas</h2><p class="pn-sub">{{ cl_t|num }} {{ "clic" if cl_t == 1 else "clics" }} en los enlaces de tus perfiles en este periodo</p></div></div>
+  {{ clics(cl[:10]) }}
+  {% if cl|length > 10 %}<div class="rp-rest" hidden>{{ clics(cl[10:]) }}</div>{% set q = cl|length - 10 %}<button type="button" class="rp-mas no-print" data-rp-mas aria-expanded="false">{{ "Ver la cuenta restante" if q == 1 else "Ver las " ~ q ~ " cuentas restantes" }}</button>{% endif %}
 </section>
 {% endif %}
 

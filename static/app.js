@@ -2957,6 +2957,18 @@ document.addEventListener("click", function (e) {
   to.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 });
 
+// Informe del cliente: el botón de ver más cuentas se queda al final de la lista (22 dic, Mustapha)
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-rp-mas]");
+  if (!b) return;
+  var resto = b.previousElementSibling, abrir = resto.hidden;
+  if (!b.dataset.mas) b.dataset.mas = b.textContent;
+  resto.hidden = !abrir;
+  b.textContent = abrir ? "Ver menos" : b.dataset.mas;
+  b.setAttribute("aria-expanded", abrir ? "true" : "false");
+  if (!abrir) b.scrollIntoView({ block: "center" });     // al cerrar, la página no se queda más abajo de la lista
+});
+
 // Informe del cliente: desplegable de días de la lista de vídeos (22 dic). Las filas ya están en la página
 document.addEventListener("change", function (e) {
   var sel = e.target.closest("[data-vdays]");

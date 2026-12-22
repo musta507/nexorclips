@@ -3143,7 +3143,7 @@ def plan_net_extra(camp, subs):
 
 
 REPORT_SECTIONS = (("grafica", "Gráfica y cifras"), ("mejores", "Los que mejor han funcionado"), ("redes", "En qué red te ven"),
-                   ("cuentas", "Tus cuentas"), ("audiencia", "Quién lo ve"), ("audiencia_redes", "Quién lo ve en cada red"),
+                   ("cuentas", "Tus cuentas"), ("clics", "Clics de tus cuentas"), ("audiencia", "Quién lo ve"), ("audiencia_redes", "Quién lo ve en cada red"),
                    ("videos", "Vídeos con más visitas"))
 
 
@@ -3232,7 +3232,8 @@ def report_extra(camp, an, subs, per):
                      "photo": a.id if a and (a.avatar_ok or a.avatar_url) else None,
                      "views": v[0], "likes": v[1], "comments": v[2], "shares": v[3], "clips": len(mine),
                      "best": max((s.views or 0 for s in mine), default=0), "followers": a.followers if a else None,
-                     "clicks": clicks.get(a.id, {}).get("clicks", 0) if a else 0, "last": max(dates, default=None)})
+                     "clicks": clicks.get(a.id, {}).get("clicks", 0) if a else 0,
+                     "people": clicks.get(a.id, {}).get("people", 0) if a else 0, "last": max(dates, default=None)})
     rows.sort(key=lambda r: (-r["views"], -r["clips"], r["name"]))
     nets = []
     for r in per["nets"]:
