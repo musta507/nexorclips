@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Tráfico de la landing · Admin{% endblock %}
+{% import "admin/_ui.html" as ui %}
+{% from "_icons.html" import icon %}
+{% from "_range.html" import range_ui %}
+{% block content %}
+{# Tráfico del panel nuevo (22 dic, Mustapha eligió la propuesta de diseño): tres cifras que mueven la gráfica, con el
+   periodo anterior en línea de puntos, y todo en el azul del panel. El de siempre: admin/traffic.html. #}
+{% import "admin/_pn_charts.html" as pg with context %}
+<div class="pn-head">
+  <div><h1>Tráfico de la landing</h1><p class="pn-sub{{ ' tf-now' if st.live }}">{% if st.live %}<b class="tnum">{{ st.live }}</b> {{ "persona" if st.live == 1 else "personas" }} en la página ahora{% else %}Nadie en la página ahora mismo{% endif %}</p></div>
+  <div class="pn-head-r">
+    <form method="get" class="pn-rgf" data-autosubmit>
+      <div class="rg" data-range-nav data-dias="{{ dias }}" data-first="{{ period.first }}" data-last="{{ period.last }}" data-from="{{ period.start }}" data-to="{{ period.end }}">
+        <input type="hidden" name="dias" value="{{ dias }}">
+        {{ range_ui(ranges.get(dias, "Rango personalizado")) }}
+      </div>
+    </form>
+  </div>
+</div>
+{# Estadísticas de clipprofit.es (12 dic, Mustapha): página normal, un bloque debajo de otro. Datos de landing_stats(). #}
+{% macro pc(v, d=1) %}{{ ("%." ~ d ~ "f")|format(v)|replace(".", ",") }} %{% endmacro %}
+{% set NET_ICON = {"Instagram": "instagram", "TikTok": "tiktok", "YouTube": "youtube", "Facebook": "facebook", "Google": "google",
+                   "WhatsApp": "chat", "Telegram": "send", "Correo": "inbox", "X": "send", "LinkedIn": "card",
+                   "Otras webs": "link", "Otros buscadores": "search", "Directo": "arrow"} %}
+{% set NET_KEY = {"Instagram": "instagram", "TikTok": "tiktok", "YouTube": "youtube", "Facebook": "facebook"} %}
+{% set PALETTE = ["#3566f0", "#7d9dff", "#b3c6ff", "#8b93a3", "#b9bfca", "#d9dde5"] %}
+
+{% macro sec(ic, title, sub="", right="") -%}
+<div class="tf-sh">
+  <span class="tf-si" aria-hidden="true">{{ icon(ic) }}</span>
+  <div class="tf-st"><h2>{{ title }}</h2>{% if sub %}<p>{{ sub }}</p>{% endif %}</div>
+  {% if right %}<span class="tf-sr tnum">{{ right }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro empty(text) -%}<div class="tf-empty">{{ icon("pulse") }}<span>{{ text }}</span></div>{%- endmacro %}
+
+{% set MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"] %}
+{% set n = st.series.labels|length %}{% set step = [1, (n / 5)|round(0, "ceil")|int]|max %}{% set sets = [] %}
+{% for key, name, val, sub in [
+    ("visitors", "Visitantes", st.visitors, (st.avg_secs|secs) ~ " de media en la página"),
+    ("deep", "Bajan hasta la mitad", st.deep, pc(100 * st.deep / (st.visits or 1)) ~ " de las visitas"),
+    ("bookings", "Reservan llamada", st.bookings, pc(st.conv) ~ " de los que entran")] %}
+  {% set pts = [] %}{% for d in st.series.labels %}{% set p = d.split("-") %}{% set day = p[2]|int ~ " " ~ MES[p[1]|int - 1] %}
+    {% set _ = pts.append({"label": day if (n - 1 - loop.index0) % step == 0 else "", "when": day, "v": st.series.daily[key][loop.index0]}) %}{% endfor %}
+  {% set _ = sets.append({"key": key, "label": name, "value": val|num, "sub": sub, "pts": pts, "prev": prev[key] if prev else none}) %}
+{% endfor %}
+<section class="v2-card v2-chart pn-chart pn-ktc">
+  {{ pg.tabs(sets, "trafico") }}
+  <p class="pn-lg"><span><i></i>Este periodo</span>{% if prev %}<span><i class="p"></i>Periodo anterior</span>{% endif %}<span>{{ pc(st.nothing_pct) }} se va sin hacer nada</span></p>
+</section>
+
+<section class="v2-card tf-from">
+  <div class="pn-card-h"><h2>De dónde vienen</h2></div>
+  {% if st.networks %}{% set nmax = (st.networks|map(attribute="visits")|max) or 1 %}
+  <div class="table-scroll"><table class="pn-bt">
+    <thead><tr><th>Red</th><th class="pn-bt-b"></th><th class="r">Visitas</th><th class="r pn-bt-x">Tiempo</th><th class="r pn-bt-x">Pulsan un botón</th><th class="r">Reservas</th><th class="r pn-bt-x">Reservan</th></tr></thead>
+    <tbody>{% for r in st.networks|sort(attribute="visits", reverse=True) %}
+      <tr><td><b>{{ r.name }}</b></td><td class="pn-bt-b"><i class="pn-bb"><s style="width:{{ (100 * r.visits / nmax)|round(1) }}%"></s></i></td><td class="r tnum"><b>{{ r.visits|num }}</b></td><td class="r tnum pn-bt-x">{{ r.avg|secs }}</td><td class="r tnum pn-bt-x">{{ r.clicked|num }}</td><td class="r tnum">{{ r.booked|num }}</td><td class="r tnum pn-bt-x">{{ pc(r.conv) }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p class="tf-note">«Directo»: quien escribe la dirección a mano o llega desde una app que no dice de dónde viene (WhatsApp, correo…). Con tus enlaces esas visitas salen en su red.</p>
+  {% else %}{{ empty("Aún no hay visitas en estas fechas.") }}{% endif %}
+</section>
+
+<div class="card tf-card">
+  {{ sec("trend", "Del enlace a la reserva", "Cuánta gente sigue en cada paso") }}
+  {% set top = st.funnel[0][1] or 1 %}
+  <ol class="tf-funnel">
+    {% for name, n in st.funnel %}
+    {% set prev = st.funnel[loop.index0 - 1][1] if not loop.first else n %}
+    <li>
+      <span class="tf-fn tnum">{{ loop.index }}</span>
+      <div class="tf-fb">
+        <div class="tf-fl"><span>{{ name }}</span><b class="tnum">{{ n|num }}</b><small class="tnum">{{ pc(100 * n / top) }}</small></div>
+        <div class="tf-track tf-ftrack"><i style="width:{{ (100 * n / top)|round(1) }}%;opacity:{{ 1 - loop.index0 * 0.13 }}"></i></div>
+        {% if not loop.first and prev %}<span class="tf-drop tnum">−{{ pc(100 - 100 * n / prev, 0) }} respecto al paso anterior</span>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% if st.abandoned %}<div class="tf-callout">{{ icon("clock") }}<span><b class="tnum">{{ st.abandoned }}</b> {{ "persona abrió" if st.abandoned == 1 else "personas abrieron" }} el calendario y no {{ "terminó" if st.abandoned == 1 else "terminaron" }} de reservar.</span></div>{% endif %}
+</div>
+
+<div class="card tf-card">
+  {{ sec("link", "Crea un enlace y mira cuántos clics recibe", "Uno por cada sitio donde compartís la web", (st.link_clicks|num) ~ " clics en total") }}
+  <form method="post" class="tf-new">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input name="name" placeholder="Dónde lo vais a poner (p. ej. Bio Instagram)" aria-label="Nombre del enlace" maxlength="60" required>
+    <select name="network" aria-label="Red">
+      <option value="">Red (se adivina por el nombre)</option>
+      {% for n in networks %}<option value="{{ n }}">{{ "Otra web" if n == "Otra" else n }}</option>{% endfor %}
+    </select>
+    <input name="slug" placeholder="clipprofit.es/… (p. ej. ig, yt, 1)" aria-label="Final de la dirección" maxlength="40" pattern="[A-Za-z0-9\-]*">
+    <button class="btn">{{ icon("plus") }} Crear enlace</button>
+  </form>
+  {% if st.links %}
+  <div class="table-scroll"><table class="rt m-line tf-links">
+    <thead><tr><th>Enlace</th><th class="r">Clics</th><th class="r">Visitas</th><th class="r">Tiempo medio</th><th class="r">Pulsaron un botón</th><th class="r">Reservas</th><th></th></tr></thead>
+    <tbody>
+    {% for l in st.links %}
+    {% set nn = "Otras webs" if l.network == "Otra" else l.network %}
+    <tr>
+      <td data-label="Enlace" class="m-t">
+        <div class="tf-net">
+          <span class="tf-ni{% if nn in NET_KEY %} ps-k-{{ NET_KEY[nn] }}{% endif %}" aria-hidden="true">{{ icon(NET_ICON.get(nn, "link")) }}</span>
+          <div class="tf-nt">
+            <b>{{ l.name }}</b>
+            <button type="button" class="tf-url" data-copy-text="{{ link_base }}{{ l.slug }}" title="Copiar enlace">{{ link_base|replace("https://", "") }}{{ l.slug }} {{ icon("link") }}</button>
+            <span class="m-s">{{ nn }} · {{ l.visits|num }} visitas · {{ l.booked }} reservas</span>
+          </div>
+        </div>
+      </td>
+      <td data-label="Clics" class="r tnum m-v"><b>{{ l.clicks|num }}</b><span class="m-s">clics</span></td>
+      <td data-label="Visitas" class="r tnum">{{ l.visits|num }}</td>
+      <td data-label="Tiempo medio" class="r tnum">{{ l.avg|secs }}</td>
+      <td data-label="Pulsaron un botón" class="r tnum">{{ l.clicked|num }}</td>
+      <td data-label="Reservas" class="r tnum">{{ l.booked|num }}</td>
+      <td data-label="" class="r td-ic m-a">
+        <details class="rowmenu">
+          <summary class="mc-btn" aria-label="Más opciones" title="Más opciones">⋯</summary>
+          <div class="rowmenu-list" role="menu">
+            <button type="button" role="menuitem" data-copy-text="{{ link_base }}{{ l.slug }}">{{ icon("link") }} Copiar enlace</button>
+            <form method="post" data-confirm="¿Borrar el enlace «{{ l.name }}»? Dejará de funcionar donde esté puesto."><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="borrar"><input type="hidden" name="link_id" value="{{ l.id }}"><button role="menuitem" class="danger">{{ icon("trash") }} Borrar</button></form>
+          </div>
+        </details>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="tf-note">Crea un enlace por cada sitio donde compartís la web (bio de Instagram, WhatsApp, TikTok…) y usadlo en vez de clipprofit.es: así se ve cuántos clics trae cada uno y cuántos acaban reservando.</p>
+  {% endif %}
+</div>
+
+<div class="card tf-card">
+  {{ sec("search", "De dónde vienen, en detalle", "Cada web, app o enlace por separado") }}
+  {% if st.sources %}
+  <div class="table-scroll"><table class="rt m-line">
+    <thead><tr><th>Procedencia</th><th>Tipo</th><th class="r">Visitas</th><th class="r">%</th><th class="r">Tiempo medio</th><th class="r">Reservas</th></tr></thead>
+    <tbody>{% for r in st.sources %}
+    <tr>
+      <td data-label="Procedencia" class="m-t"><b>{{ r.name }}</b><span class="m-s">{{ r.kind }} · {{ r.avg|secs }}</span></td>
+      <td data-label="Tipo"><span class="tf-tag">{{ r.kind }}</span></td>
+      <td data-label="Visitas" class="r tnum m-v"><b>{{ r.visits|num }}</b><span class="m-s">{{ pc(r.pct, 0) }}</span></td>
+      <td data-label="%" class="r tnum">{{ pc(r.pct) }}</td>
+      <td data-label="Tiempo medio" class="r tnum">{{ r.avg|secs }}</td>
+      <td data-label="Reservas" class="r tnum">{{ r.booked|num }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty("Aún no hay visitas en estas fechas.") }}{% endif %}
+</div>
+
+<div class="tf-two">
+  <div class="card tf-card">
+    {{ sec("ok", "Botones", "Qué pulsan y cuántos acaban reservando") }}
+    {% if st.buttons %}
+    <div class="table-scroll"><table class="rt m-line">
+      <thead><tr><th>Botón</th><th class="r">Clics</th><th class="r">Reservas</th><th class="r">Conversión</th></tr></thead>
+      <tbody>{% for b in st.buttons[:15] %}
+      <tr>
+        <td data-label="Botón" class="m-t"><b>{{ b.name }}</b><span class="m-s">{{ b.bookings }} reservas · {{ pc(b.conv) }}</span></td>
+        <td data-label="Clics" class="r tnum m-v"><b>{{ b.clicks|num }}</b><span class="m-s">clics</span></td>
+        <td data-label="Reservas" class="r tnum">{{ b.bookings|num }}</td>
+        <td data-label="Conversión" class="r tnum"><span class="tf-pill">{{ pc(b.conv) }}</span></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}{{ empty("Aún nadie ha pulsado ningún botón en estas fechas.") }}{% endif %}
+  </div>
+  <div class="card tf-card">
+    {{ sec("card", "Planes", "Qué plan miran y cuál reservan") }}
+    {% if st.plans %}
+    <div class="table-scroll"><table class="rt m-line">
+      <thead><tr><th>Plan</th><th class="r">Lo miran</th><th class="r">Reservas</th></tr></thead>
+      <tbody>{% for p in st.plans %}
+      <tr>
+        <td data-label="Plan" class="m-t"><b>{{ p.name }}</b><span class="m-s">{{ p.bookings }} reservas</span></td>
+        <td data-label="Lo miran" class="r tnum m-v"><b>{{ p.clicks|num }}</b><span class="m-s">clics</span></td>
+        <td data-label="Reservas" class="r tnum">{{ p.bookings|num }}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}{{ empty("Aún no hay clics ni reservas en ningún plan en estas fechas.") }}{% endif %}
+  </div>
+</div>
+
+<div class="tf-two">
+  <div class="card tf-card">
+    {{ sec("down", "Hasta dónde bajan", "Qué parte de la página llegan a ver") }}
+    <ul class="tf-bars">{% for k, n, pct in st.scroll %}
+      <li><span>{{ "Hasta el final" if k == 100 else "El " ~ k ~ " % de la página" }}</span><div class="tf-track"><i style="width:{{ pct }}%"></i></div><b class="tnum">{{ pc(pct, 0) }}</b></li>
+    {% endfor %}</ul>
+  </div>
+  <div class="card tf-card">
+    {{ sec("eye", "Secciones más vistas", "Qué partes de la página ve la gente") }}
+    {% if st.sections %}
+    <ul class="tf-bars">{% for r in st.sections[:8] %}
+      <li><span>{{ r.name }}</span><div class="tf-track"><i style="width:{{ r.pct }}%"></i></div><b class="tnum">{{ pc(r.pct, 0) }}</b></li>
+    {% endfor %}</ul>
+    {% else %}{{ empty("Aún no hay datos de secciones en estas fechas.") }}{% endif %}
+  </div>
+</div>
+
+<div class="card tf-card">
+  {% set top3 = [st.devices[0].name if st.devices else "", st.countries[0].name if st.countries else "", st.browsers[0].name if st.browsers else ""] %}
+  {{ sec("users", "Quién entra", ("Sobre todo desde " ~ top3[0]|lower ~ ", en " ~ top3[1] ~ " y con " ~ top3[2]) if st.devices else "Dispositivo, país y navegador de las visitas") }}
+  <div class="tf-three">
+    {% for title, ic, items in [("Dispositivo", "grid", st.devices), ("País", "pin", st.countries), ("Navegador", "search", st.browsers)] %}
+    <div class="tf-who">
+      <div class="tf-wh"><span class="tf-wi" aria-hidden="true">{{ icon(ic) }}</span><span class="tf-wt">{{ title }}</span></div>
+      {% if items %}
+      <div class="tf-wtop"><b>{{ items[0].name }}</b><span class="tnum">{{ pc(items[0].pct, 0) }}</span></div>
+      <div class="tf-split" aria-hidden="true">{% for r in items %}<i style="width:{{ r.pct }}%;background:{{ PALETTE[loop.index0 % 6] }}"></i>{% endfor %}</div>
+      <ul class="tf-list">{% for r in items %}<li><span class="tf-ln"><i class="tf-sw" style="background:{{ PALETTE[loop.index0 % 6] }}"></i>{{ r.name }}</span><small class="tnum">{{ r.n|num }}</small><b class="tnum">{{ pc(r.pct, 0) }}</b></li>{% endfor %}</ul>
+      {% else %}<p class="tf-note">Sin datos todavía</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card tf-card">
+  {{ sec("clock", "Cuándo entran", "Visitas por día y hora, en hora de España. Más intenso, más visitas") }}
+  <div class="tf-heat" role="table" aria-label="Visitas por día y hora">
+    <div class="tf-hh" role="row"><span></span>{% for h in range(24) %}<span>{{ h if h % 3 == 0 else "" }}</span>{% endfor %}</div>
+    {% for d in range(7) %}
+    <div class="tf-hr" role="row"><span>{{ weekdays[d][:3] }}</span>{% for h in range(24) %}{% set v = st.heat[d][h] %}<i style="--a:{{ (v / st.heat_max)|round(2) if st.heat_max else 0 }}" title="{{ weekdays[d] }} {{ h }}:00 · {{ v }} visitas"></i>{% endfor %}</div>
+    {% endfor %}
+  </div>
+  <div class="tf-legend" aria-hidden="true"><span>Menos</span><i style="--a:0"></i><i style="--a:.25"></i><i style="--a:.5"></i><i style="--a:.75"></i><i style="--a:1"></i><span>Más</span></div>
+</div>
+{% endblock %}

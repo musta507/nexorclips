@@ -3263,3 +3263,40 @@ document.addEventListener("input", function (e) {
   var row = i.closest("[data-gl-row]");
   if (row) row.classList.toggle("dirty", i.value.trim().toLowerCase() !== i.getAttribute("data-gl-code"));
 });
+
+// Reservas (22 dic): al pulsar una de la lista sale su ficha al lado; en pantallas estrechas, debajo de su línea.
+(function () {
+  var mq = window.matchMedia("(max-width:1040px)");
+  function ver(box, id, abrir) {
+    var side = box.querySelector("[data-rs-side]");
+    box.querySelectorAll("[data-rs-r]").forEach(function (r) {
+      var on = abrir && r.getAttribute("data-rs-r") === id, d = document.getElementById("rs-" + r.getAttribute("data-rs-r"));
+      r.classList.toggle("on", on); r.setAttribute("aria-expanded", on ? "true" : "false");
+      if (!d) return;
+      d.hidden = !on;
+      if (on && mq.matches) r.after(d); else if (d.parentNode !== side) side.appendChild(d);
+    });
+  }
+  function colocar() {                                     // en el móvil solo sale abierta la que se acaba de tocar
+    var box = document.querySelector("[data-rs]"), on = box && box.querySelector("[data-rs-r].on");
+    if (on) ver(box, on.getAttribute("data-rs-r"), !mq.matches || /[?&]ver=/.test(location.search));
+    else if (box && !mq.matches) { var r = box.querySelector("[data-rs-r]:not([hidden])"); if (r) ver(box, r.getAttribute("data-rs-r"), true); }
+  }
+  document.addEventListener("click", function (e) {
+    var r = e.target.closest("[data-rs-r]"), f = e.target.closest("[data-rs-f]");
+    if (r) return ver(r.closest("[data-rs]"), r.getAttribute("data-rs-r"), !(mq.matches && r.classList.contains("on")));
+    if (!f) return;
+    var box = f.closest("[data-rs]"), st = f.getAttribute("data-rs-f"), first = null, sel = null;
+    box.querySelectorAll("[data-rs-f]").forEach(function (x) { x.classList.toggle("on", x === f); x.setAttribute("aria-pressed", x === f ? "true" : "false"); });
+    box.querySelectorAll("[data-rs-r]").forEach(function (x) {
+      x.hidden = !!st && x.getAttribute("data-st") !== st;
+      if (!x.hidden) { first = first || x; if (x.classList.contains("on")) sel = x; }
+    });
+    box.querySelectorAll("[data-rs-s]").forEach(function (s) { s.hidden = !s.querySelector("[data-rs-r]:not([hidden])"); });
+    box.querySelector("[data-rs-0]").hidden = !!first;
+    if (!sel) ver(box, first ? first.getAttribute("data-rs-r") : "", !mq.matches);
+  });
+  document.addEventListener("turbo:load", colocar);
+  if (!window.Turbo) document.addEventListener("DOMContentLoaded", colocar);
+  mq.addEventListener("change", colocar);
+})();

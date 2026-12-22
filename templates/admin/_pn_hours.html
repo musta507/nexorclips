@@ -1,0 +1,16 @@
+  {# 20 dic, Mustapha: más cuidado y con estructura; sin desplegables (botones que se marcan) #}
+  {% set WD = ["L", "M", "X", "J", "V", "S", "D"] %}
+  <form method="post" action="{{ url_for('admin_book_hours') }}" class="pn-hr">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="pn-hr-row"><div class="pn-hr-l"><b>Días</b><small>Qué días se puede reservar</small></div>
+      <div class="pn-chips pn-days">{% for d in range(7) %}<label title="{{ weekdays[d] }}"><input type="checkbox" name="days" value="{{ d }}"{% if d in cfg.days %} checked{% endif %}><span>{{ WD[d] }}</span></label>{% endfor %}</div></div>
+    <div class="pn-hr-row"><div class="pn-hr-l"><b>Horario</b><small>Hora de España</small></div>
+      <div class="pn-hr-time"><input id="bk-s" type="time" name="start" value="{{ cfg.start }}" required aria-label="Desde"><span>a</span><input id="bk-e" type="time" name="end" value="{{ cfg.end }}" required aria-label="Hasta"></div></div>
+    <div class="pn-hr-row"><div class="pn-hr-l"><b>Duración</b><small>De cada llamada</small></div>
+      <div class="pn-chips">{% for m in [15, 20, 30, 45, 60] %}<label><input type="radio" name="slot" value="{{ m }}"{% if cfg.slot == m %} checked{% endif %}><span>{{ m }} min</span></label>{% endfor %}</div></div>
+    <div class="pn-hr-row"><div class="pn-hr-l"><b>Antelación mínima</b><small>Margen antes de cada llamada</small></div>
+      <div class="pn-chips">{% for h in [0, 1, 2, 3, 6, 12, 24, 48] %}<label><input type="radio" name="ahead" value="{{ h }}"{% if cfg.ahead == h %} checked{% endif %}><span>{{ h }} h</span></label>{% endfor %}</div></div>
+    <div class="pn-hr-row"><div class="pn-hr-l"><b>Reservar hasta</b><small>Cuántos días por delante</small></div>
+      <div class="pn-chips">{% for d in [7, 14, 21, 30] %}<label><input type="radio" name="horizon" value="{{ d }}"{% if cfg.horizon == d %} checked{% endif %}><span>{{ d }} días</span></label>{% endfor %}</div></div>
+    <div class="pn-hr-f"><button type="button" class="btn soft" data-close>Cancelar</button><button class="btn accent">Guardar horario</button></div>
+  </form>

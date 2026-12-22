@@ -6372,7 +6372,7 @@ def test_informe_del_plan_con_estilo_del_panel():
     html = r.get_data(as_text=True)
     assert r.status_code == 200 and r.headers.get("X-Robots-Tag") == "noindex, nofollow"
     assert "panel-pro.css" in html and "pn-pro" in html and "rp-plan" in html
-    for txt in ("Informe SL", "Vídeos publicados", "Cuentas activas", "Audiencia", "Por red", "Vídeos con más visitas"):
+    for txt in ("Informe de Informe SL, del ", "Aún no hay visitas en estas fechas", "Vídeos publicados", "Quién lo ve", "Aún no hay vídeos"):
         assert txt in html, txt
     assert "Descargar PDF" in html and "data-range-nav" in html
     assert "adm-side" not in html and "Ajustes del plan" not in html and "Quitar cuenta" not in html
@@ -6589,6 +6589,10 @@ def test_plan_audience_real_with_estimate_for_networks_without_data(monkeypatch)
         assert x["instagram"]["followers"] == 1200 and x["instagram"]["likes"] == 50 and x["tiktok"]["followers"] is None
     page = admin.get(f"/admin/distribucion/{pid}").get_data(as_text=True)
     assert "se estima con la media de las demás redes" in page and "Estimación" in page and "1,2K" in page
+    with A.app.app_context():
+        tok = A.Campaign.query.filter(A.Campaign.report_token != "").order_by(A.Campaign.id.desc()).first().report_token
+    rep = A.app.test_client().get(f"/informe/{tok}").get_data(as_text=True)       # 22 dic: el informe guarda lo mismo
+    assert "Quién lo ve" in rep and "se estima con la media de las demás redes" in rep and "Seguidores" in rep and "1,2K" in rep
 
 
 def test_purge_demo_audience_keeps_real_one():
@@ -6598,3 +6602,81 @@ def test_purge_demo_audience_keeps_real_one():
         A.db.session.commit()
         assert A.purge_demo_audience() == 1
         assert A.AudienceStat.query.count() == 1 and not A.AudienceStat.query.one().demo
+
+
+# ------------------------------------------------------------------ 22 dic: propuesta de diseño (Informe, Reservas, Tráfico)
+def test_informe_redes_del_mismo_periodo_que_el_total(monkeypatch):
+    """Las visitas por red del informe son las del periodo elegido (antes eran las de siempre y no cuadraban con el total)."""
+    c, did = _stg(monkeypatch)
+    with A.app.app_context():
+        camp = A.db.session.get(A.Campaign, did)
+        token = camp.report_token
+        subs = A.Submission.query.filter_by(campaign_id=did, status="aprobado").all()
+        an = A.campaign_analytics(camp)
+        with A.app.test_request_context("/?dias=7"):
+            per = A.dist_period(an, subs)
+        assert per["total"] > 0 and abs(sum(r["views"] for r in per["nets"]) - per["total"]) <= len(per["nets"])
+        assert sum(r["clips"] for r in per["nets"]) == per["clips"]
+        assert 1 <= per["read"] <= len(per["views"]) and len(per["best"]) <= 4
+        assert [s.views for s in per["best"]] == sorted((s.views for s in per["best"]), reverse=True)
+    html = A.app.test_client().get(f"/informe/{token}?dias=7").get_data(as_text=True)
+    assert "Tus vídeos se han visto" in html and "en 7 días" in html
+    assert "En qué red te ven" in html and "Vídeos con más visitas".lower() in html.lower()
+    assert "adm-side" not in html and "admin@test.com" not in html
+
+
+def test_reservas_nuevas_lista_y_ficha(monkeypatch):
+    """Reservas del panel nuevo: agrupadas por la fecha de la llamada, con la ficha al lado; al cambiar el estado se vuelve
+    a la misma reserva. Sin token de seguridad no cambia nada."""
+    c, _ = _stg(monkeypatch)
+    now = datetime.utcnow()
+    with A.app.app_context():
+        mk = lambda n, st, at: A.CampaignLead(name=n, email="r22@test.com", brand=n + " SL", budget="", message="<b>hola</b>", status=st, meet_at=at, plan="Pro")  # noqa: E731
+        ls = [mk("Lejana22", "nueva", now + timedelta(days=9)), mk("Cerca22", "nueva", now + timedelta(days=2)),
+              mk("Pasada22", "nueva", now - timedelta(days=3)), mk("Hecha22", "contactada", now - timedelta(days=4)), mk("Sinhora22", "nueva", None)]
+        A.db.session.add_all(ls)
+        A.db.session.commit()
+        g = {k: [l.name for l in v] for k, v in A.lead_groups(ls)}
+        assert g == {"Próximas": ["Cerca22", "Lejana22"], "Falta apuntar qué pasó": ["Pasada22"], "Sin hora de llamada": ["Sinhora22"], "Anteriores": ["Hecha22"]}
+        assert A.lead_groups([]) == []
+        lid = ls[2].id
+    html = c.get("/admin/solicitudes").get_data(as_text=True)
+    for txt in ("Horario de llamadas", "Falta apuntar qué pasó", "Pasada22 SL", "&lt;b&gt;hola&lt;/b&gt;", "data-rs-f=\"nueva\""):
+        assert txt in html, txt
+    r = c.post("/admin/solicitudes", data={"_csrf": "t", "lead_id": lid, "status": "convertida"})
+    assert r.status_code == 302 and r.headers["Location"].endswith(f"?ver={lid}")
+    html = c.get(f"/admin/solicitudes?ver={lid}").get_data(as_text=True)
+    assert f'id="rs-{lid}" data-rs-d="{lid}">' in html                      # la única ficha abierta es la suya
+    assert len(re.findall(r'data-rs-d="\d+">', html)) == 1
+    c.post("/admin/solicitudes", data={"lead_id": lid, "status": "borrar"})
+    with A.app.app_context():
+        assert A.db.session.get(A.CampaignLead, lid).status == "convertida"
+    c.post("/admin/solicitudes", data={"_csrf": "t", "lead_id": lid, "status": "borrar"})
+    with A.app.app_context():
+        assert A.db.session.get(A.CampaignLead, lid) is None
+        A.CampaignLead.query.filter_by(email="r22@test.com").delete()
+        A.db.session.commit()
+    assert c.get("/admin/solicitudes?ver=abc").status_code == 200
+
+
+def test_trafico_nuevo_tres_cifras_y_periodo_anterior(monkeypatch):
+    """Tráfico del panel nuevo: tres cifras que mueven la gráfica; el periodo anterior solo sale si hay datos de él entero."""
+    c, _ = _stg(monkeypatch)
+    hoy = A._local().date()
+    with A.app.app_context():
+        first = A.db.session.query(A.db.func.min(A.LandingVisit.started_at)).scalar()
+        assert A.landing_before(hoy - timedelta(days=3000), hoy) is None
+        A.db.session.add(A.LandingVisit(visitor="v22", token="t22", started_at=(first or datetime.utcnow()) - timedelta(days=60), scroll=80))
+        A.db.session.commit()
+        prev = A.landing_before(hoy - timedelta(days=6), hoy)
+        assert {k: len(v) for k, v in prev.items()} == {"visitors": 7, "deep": 7, "bookings": 7}
+        st = A.landing_stats(hoy - timedelta(days=6), hoy)
+        assert sum(st["series"]["daily"]["deep"]) == st["deep"] <= st["visits"]
+    html = c.get("/admin/trafico?dias=7").get_data(as_text=True)
+    for txt in ('data-pn-metric="visitors"', 'data-pn-metric="deep"', 'data-pn-metric="bookings"', "Periodo anterior",
+                "De dónde vienen", "Del enlace a la reserva"):
+        assert txt in html, txt
+    assert "Periodo anterior" not in c.get("/admin/trafico?dias=0").get_data(as_text=True)
+    with A.app.app_context():
+        A.LandingVisit.query.filter_by(visitor="v22").delete()
+        A.db.session.commit()

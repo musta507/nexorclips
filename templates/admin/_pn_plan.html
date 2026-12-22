@@ -30,42 +30,7 @@
   {% else %}<p class="muted pn-empty">La gráfica aparece en cuanto haya vídeos con visitas.</p>{% endif %}
 </section>
 
-{% macro sexo(av, size=150) %}
-{% set g = av.gender %}{% set m = (g|selectattr("label", "equalto", "Hombres")|first) %}{% set m_pct = m.pct if m else 0 %}
-{% set r = 15.9155 %}
-<div class="pn-donut" style="--s:{{ size }}px">
-  <svg viewBox="0 0 36 36" aria-hidden="true">
-    <circle cx="18" cy="18" r="{{ r }}" fill="none" stroke="#8b6cf0" stroke-width="4.2"/>
-    <circle cx="18" cy="18" r="{{ r }}" fill="none" stroke="#3566f0" stroke-width="4.2" stroke-dasharray="{{ m_pct }} {{ 100 - m_pct }}" stroke-dashoffset="25"/>
-  </svg>
-  <span><small>{{ "Hombres" if m_pct >= 50 else "Mujeres" }}</small><b class="tnum">{{ "%.0f"|format(m_pct if m_pct >= 50 else 100 - m_pct) }} %</b></span>
-</div>
-{% endmacro %}
-
-<section class="v2-card pn-aud">
-  <div class="pn-card-h"><div><h2>Audiencia</h2><p class="pn-sub">Quién ve los vídeos de todas sus cuentas</p></div></div>
-  {% if aud %}{% set av = audience_view(aud) %}
-  {% set NETN = {"tiktok": "TikTok", "instagram": "Instagram", "youtube": "YouTube", "facebook": "Facebook"} %}
-  {% if aud.est_nets %}<p class="small muted pn-est">Datos de las cuentas conectadas por API. {% for n_ in aud.est_nets %}{{ NETN.get(n_, n_) }}{{ " y " if loop.revindex == 2 else (", " if not loop.last else "") }}{% endfor %} no {{ "da" if aud.est_nets|length == 1 else "dan" }} audiencia: se estima con la media de las demás redes.</p>{% endif %}
-  <div class="pn-aud-g">
-    <div class="pn-sexo"><span class="pn-al">Sexo</span>
-      {% if av.gender %}{{ sexo(av) }}
-      <div class="pn-leg">{% for g in av.gender[:2] %}<div{% if loop.first %} class="on"{% endif %}><i style="background:{{ '#3566f0' if g.label == 'Hombres' else '#8b6cf0' }}"></i>{{ g.label }}<b class="tnum">{{ "%.0f"|format(g.pct) }} %</b></div>{% endfor %}</div>
-      {% else %}<p class="small muted">Esta red no da este dato.</p>{% endif %}
-    </div>
-    <div><span class="pn-al">Edad</span>
-      {% for a_ in av.age %}<div class="pn-ab"><span>{{ a_.label }}</span><b class="tnum">{{ "%.0f"|format(a_.pct) }} %</b><i><s style="width:{{ a_.w }}%"></s></i></div>
-      {% else %}<p class="small muted">Esta red no da este dato.</p>{% endfor %}
-    </div>
-    <div><span class="pn-al">Países</span>
-      {% for c in av.country %}<div class="pn-ab"><span>{{ c.name }}</span><b class="tnum">{{ "%.0f"|format(c.pct) }} %</b><i><s style="width:{{ c.pct }}%"></s></i></div>
-      {% else %}<p class="small muted">Esta red no da este dato.</p>{% endfor %}
-    </div>
-  </div>
-  {% else %}
-  <p class="small muted">{% if report %}Aquí verás de qué países, qué edad y qué sexo es quien ve los vídeos, en cuanto las redes lo den.{% else %}Aquí verás de qué países, qué edad y qué sexo es quien ve los vídeos. Aparece cuando hay cuentas conectadas por API (Instagram o YouTube dan este dato).{% endif %}</p>
-  {% endif %}
-</section>
+{% include "admin/_pn_aud.html" %}
 
 <section class="v2-card pn-nets">
   {% set tot = (an.by_platform|map(attribute="views")|sum) %}

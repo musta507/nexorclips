@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Reservas · Admin{% endblock %}
+{% import "admin/_ui.html" as ui %}
+{% from "_icons.html" import icon %}
+{# Reservas del panel nuevo (22 dic, Mustapha eligió la propuesta de diseño): lista por fecha de llamada y, al lado, la ficha
+   de la que se pulsa (en el móvil se abre debajo de su línea). Datos de lead_groups(). #}
+{% set DN = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"] %}
+{% set TAG = {"nueva": "n", "contactada": "c", "convertida": "c", "descartada": "d"} %}
+{% macro dia(d) %}{% set k = (d.date() - today).days %}{{ "Hoy" if k == 0 else "Mañana" if k == 1 else "Ayer" if k == -1 else DN[d.weekday()] ~ " " ~ d.day ~ "/" ~ d.month }}{% endmacro %}
+{% block content %}
+{% call ui.head("Reservas") %}{% endcall %}
+<details class="card bk-cfg">
+  <summary>{{ icon("clock") }} Horario de llamadas <span class="muted">· {% for d in cfg.days %}{{ weekdays[d][:3] }}{{ ", " if not loop.last }}{% endfor %} · {{ cfg.start }}–{{ cfg.end }} · {{ cfg.slot }} min</span></summary>
+  {% include "admin/_pn_hours.html" %}
+</details>
+{% if groups %}
+<div class="rs" data-rs>
+  <div class="seg rs-f" role="group" aria-label="Estado">
+    <button type="button" class="on" data-rs-f="" aria-pressed="true">Todas</button>
+    {% for k, t in [("nueva", "Nuevas"), ("contactada", "Contactadas"), ("convertida", "Clientes"), ("descartada", "Descartadas")] if counts[k] %}<button type="button" data-rs-f="{{ k }}" aria-pressed="false">{{ t }}</button>{% endfor %}
+  </div>
+  <div class="rs-g">
+    <div class="v2-card rs-l">
+      {% for name, ls in groups %}
+      <section data-rs-s>
+        <h2>{{ name }}</h2>
+        {% for l in ls %}{% set w = lead_times(l) %}
+        <button type="button" class="rs-r{% if l.id == sel %} on{% endif %}" data-rs-r="{{ l.id }}" data-st="{{ l.status }}" aria-expanded="{{ 'true' if l.id == sel else 'false' }}" aria-controls="rs-{{ l.id }}">
+          <span class="rs-w">{% if w %}<b>{{ dia(w.spain) }}</b><small class="tnum">{{ w.spain.strftime("%H:%M") }}</small>{% else %}<b>—</b>{% endif %}</span>
+          <span class="rs-n"><b>{{ l.brand or l.name }}</b><small>{{ l.name }}{% if l.plan %}, plan {{ l.plan }}{% endif %}</small></span>
+          <span class="rs-b tnum">{{ l.budget or "" }}</span>
+          <span class="rs-t {{ TAG[l.status] }}">{{ statuses[l.status] }}</span>
+        </button>
+        {% endfor %}
+      </section>
+      {% endfor %}
+      <p class="muted rs-0" data-rs-0 hidden>No hay ninguna en este estado.</p>
+    </div>
+    <div class="rs-side" data-rs-side>
+      {% for name, ls in groups %}{% for l in ls %}{% set w = lead_times(l) %}
+      <article class="v2-card rs-d" id="rs-{{ l.id }}" data-rs-d="{{ l.id }}"{% if l.id != sel %} hidden{% endif %}>
+        <h2>{{ l.brand or l.name }}</h2>
+        {% if l.brand and l.brand != l.name %}<p class="muted">{{ l.name }}</p>{% endif %}
+        {% if w %}<p class="rs-when"><b>{{ dia(w.spain) }}, {{ w.spain.strftime("%H:%M") }}</b><span class="muted">Hora de España{% if w.theirs %}. Para esa persona, {{ (dia(w.theirs)|lower ~ " a las ") if w.theirs.date() != w.spain.date() else "" }}{{ w.theirs.strftime("%H:%M") }} hora de {{ w.place }}{% elif w.same %}, la misma que en {{ w.place }}{% endif %}</span></p>{% endif %}
+        <dl>
+          {% if l.plan %}<dt>Plan</dt><dd>{{ l.plan }}</dd>{% endif %}
+          {% if l.budget %}<dt>Presupuesto</dt><dd>{{ l.budget }}</dd>{% endif %}
+          {% if l.phone %}<dt>WhatsApp</dt><dd class="selectable">{{ l.phone }}</dd>{% endif %}
+          <dt>Correo</dt><dd class="selectable">{{ l.email }}</dd>
+          {% if l.link %}<dt>Enlace</dt><dd><a class="link" href="{{ l.link if l.link.startswith('http') else 'https://' ~ l.link }}" target="_blank" rel="noopener nofollow">{{ l.link|truncate(60) }}</a></dd>{% endif %}
+          {% if l.button %}<dt>Botón</dt><dd>{{ l.button }}</dd>{% endif %}
+          <dt>Reservó</dt><dd>{{ l.created_at|ago }}</dd>
+        </dl>
+        {% if l.message %}<p class="rs-m">{{ l.message }}</p>{% endif %}
+        <form method="post">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="lead_id" value="{{ l.id }}">
+          <span class="rs-k muted">Cómo va</span>
+          <div class="rs-st">{% for k, t in statuses.items() %}<button name="status" value="{{ k }}"{% if l.status == k %} class="on" aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>{{ t }}</button>{% endfor %}</div>
+        </form>
+        {% if l.phone %}<a class="btn accent rs-wa" href="{{ url_for('admin_lead_whatsapp', lid=l.id) }}" target="_blank" rel="noopener" data-turbo="false">Enviar enlace por WhatsApp</a>{% endif %}
+        <form method="post" class="rs-del">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="lead_id" value="{{ l.id }}">
+          <button class="lead-del" name="status" value="borrar" data-confirm="¿Borrar la reserva de {{ l.name }}? La hora vuelve a quedar libre y no se puede deshacer.">Borrar reserva</button>
+        </form>
+      </article>
+      {% endfor %}{% endfor %}
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="table-card"><div class="empty"><h3>Aún no hay reservas</h3><p class="muted">Cuando alguien reserve una llamada en la landing, aparecerá aquí.</p></div></div>
+{% endif %}
+{% endblock %}

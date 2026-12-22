@@ -15,6 +15,15 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 22 dic 2026, 15:15 · Claude Code
+Panel nuevo, Mustapha eligió de la propuesta de diseño: informe del cliente, Tráfico de la landing y Reservas.
+- **Informe del cliente** (`report_plan.html`): arriba, en azul marino, «Tus vídeos se han visto N veces en 30 días» con vídeos, me gusta, comentarios y la gráfica por día; debajo los 4 mejores vídeos publicados en el periodo con su portada, «En qué red te ven», «Quién lo ve» y los 20 vídeos con más visitas, plegados. Las visitas por red son ahora **del periodo elegido** (antes eran las de siempre y no cuadraban con el total). La gráfica acaba en el último día leído, sin caer a cero. Ya no salen aquí cuentas activas, ni me gusta/comentarios/compartidos y audiencia de cada red por separado: siguen en la ficha del cliente, que no cambia.
+- **Reservas** (`admin/ag_leads.html`, `lead_groups`): lista por fecha de llamada (Próximas, «Falta apuntar qué pasó», Sin hora, Anteriores), filtros por estado y la ficha al lado; en el móvil se abre debajo de su línea. Al cambiar el estado se vuelve a la misma reserva. «Cliente» es el estado `convertida` de siempre.
+- **Tráfico** (`admin/ag_traffic.html`, `landing_before`): tres cifras (visitantes, bajan hasta la mitad, reservan) que cambian la gráfica, con el periodo anterior en línea de puntos si hay datos de él entero; «De dónde vienen» con barras; todo en el azul del panel. El resto de bloques siguen.
+- El panel antiguo sigue igual (`leads.html`, `traffic.html`). Piezas nuevas: macro `tabs` y `prev` en `_pn_charts.html`, `_pn_aud.html` (audiencia, la usan ficha e informe) y `_pn_hours.html` (horario de llamadas).
+- Comprobado: todos los tests en verde (3 nuevos), PC y móvil (375) sin desbordes, y el PDF del informe. Sin comprobar: portadas y audiencia reales a la vista (la web de pruebas no tiene).
+- Pendiente: Anuncios, Mustapha solo quiere una parte de la propuesta; falta que diga cuál.
+
 ### 21 dic 2026, 19:30 · chat
 - Mustapha: «quita los datos de demostración por defecto». Al arrancar, una sola vez (ajuste `aud_demo_off_21dic`), se borra toda la audiencia inventada (`AudienceStat.demo`, `purge_demo_audience`), también la del 89 % de España de Fixcal. La audiencia de las APIs y el retoque manual de Ajustes no se tocan. El botón de Panel técnico → Datos → «Por campaña» para ponerla sigue existiendo (solo el técnico).
 

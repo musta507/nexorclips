@@ -35,8 +35,22 @@
 </div>
 {% endmacro %}
 
-{% macro area(pts, color="#3566f0", name="Visitas", uid="a", eur=False) %}
-{% set mx = (pts|map(attribute="v")|max) or 1 %}{% set top = mx * 1.12 %}{% set n = pts|length %}
+{# Cifras que mandan en la gráfica (22 dic, Mustapha eligió la propuesta de diseño): se pulsa una cifra y la gráfica
+   enseña esa. sets: [{key, label, value, sub, pts, prev}]; prev = el periodo anterior, línea de puntos (o none). #}
+{% macro tabs(sets, uid) %}
+<div class="pn-modes pn-ktm" data-pn-modes data-pn-metric-now="{{ sets[0].key }}">
+  <div class="pn-kt" role="group" aria-label="Qué ver en la gráfica">
+    {% for s in sets %}<button type="button"{% if loop.first %} class="on"{% endif %} data-pn-metric="{{ s.key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}"><span>{{ s.label }}</span><b class="tnum">{{ s.value }}</b><small>{{ s.sub }}</small></button>{% endfor %}
+  </div>
+  {% for s in sets %}<div data-pn-pane="d" data-pn-m="{{ s.key }}"{% if not loop.first %} hidden{% endif %}>{{ area(s.pts, "#3566f0", s.label, uid ~ "-" ~ s.key, prev=s.prev) }}</div>{% endfor %}
+</div>
+{% endmacro %}
+
+{# Trazo suave que pasa por todos los puntos sin salirse de ellos (para la línea del periodo anterior). #}
+{% macro soft(vals, top) %}{% set n = vals|length %}{% for v in vals %}{% set x = ((loop.index0 + 0.5) / n * 100) %}{% set y = 100 - v / top * 100 %}{% if loop.first %}M{{ x|round(2) }},{{ y|round(2) }}{% else %}{% set yp = 100 - vals[loop.index0 - 1] / top * 100 %}{% set m = x - 50 / n %} C{{ m|round(2) }},{{ yp|round(2) }} {{ m|round(2) }},{{ y|round(2) }} {{ x|round(2) }},{{ y|round(2) }}{% endif %}{% endfor %}{% endmacro %}
+
+{% macro area(pts, color="#3566f0", name="Visitas", uid="a", eur=False, prev=none) %}
+{% set mx = ([pts|map(attribute="v")|max, (prev or [0])|max]|max) or 1 %}{% set top = mx * 1.12 %}{% set n = pts|length %}
 {% set xy = [] %}{% for p in pts %}{% set _ = xy.append((((loop.index0 + 0.5) / n * 100)|round(2), (100 - p.v / top * 100)|round(2))) %}{% endfor %}
 {# Línea curva (20 dic, Mustapha: «tiene muchos picos, cúrvalos un poco»): curva suave entre punto y punto que no se
    pasa de ninguno de los dos (no baja de cero ni inventa picos). #}
@@ -56,11 +70,12 @@
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <defs><linearGradient id="pn-g-{{ uid }}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{ color }}" stop-opacity=".2"/><stop offset="1" stop-color="{{ color }}" stop-opacity="0"/></linearGradient></defs>
         {% if xy %}<path d="{{ curve }} L{{ xy[-1][0] }},100 L{{ xy[0][0] }},100 Z" fill="url(#pn-g-{{ uid }})"/>{% endif %}
+        {% if prev %}<path class="pn-prev" d="{{ soft(prev, top) }}" fill="none" stroke="#aab2c0" stroke-width="1.5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>{% endif %}
         <path d="{{ curve }}" fill="none" stroke="{{ color }}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
       </svg>
       {% for x, y in xy %}<i class="ovc-dot" data-i="{{ loop.index0 }}" style="left:{{ x }}%;top:{{ y }}%;--c:{{ color }}"></i>{% endfor %}
     </div>
-    {% for p in pts %}<div class="v2-wk" data-tip-t="{{ p.when }}" data-tip='{{ ([[name, (("%.2f"|format(p.v))|replace(".", ",") ~ " €") if eur else p.v|int|short, color]] + (p.tips or []))|tojson }}'><small>{{ p.label }}</small></div>{% endfor %}
+    {% for p in pts %}<div class="v2-wk" data-tip-t="{{ p.when }}" data-tip='{{ ([[name, (("%.2f"|format(p.v))|replace(".", ",") ~ " €") if eur else p.v|int|short, color]] + ([["Periodo anterior", prev[loop.index0]|int|short, "#aab2c0"]] if prev else []) + (p.tips or []))|tojson }}'><small>{{ p.label }}</small></div>{% endfor %}
   </div>
 </div>
 {% endmacro %}

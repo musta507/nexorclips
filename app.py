@@ -2099,6 +2099,8 @@ def campaign_analytics(camp, max_days=730):
     start = max(min(first_day, today - timedelta(days=6)), today - timedelta(days=max_days - 1))
     n = (today - start).days + 1
     diff = [[0] * n for _ in METRICS]
+    net_of = {s.id: s.platform for s in subs}
+    net_diff = {p: [0] * n for p in set(net_of.values())}   # visitas de cada red por día (informe del cliente)
     last = {s.id: [0, 0, 0, 0] for s in subs}
     seen = set()
 
@@ -2117,6 +2119,8 @@ def campaign_analytics(camp, max_days=730):
             d = vals[k] - prev[k]
             if d:
                 diff[k][i] += d
+                if k == 0:
+                    net_diff[net_of[sid]][i] += d
         last[sid] = vals
 
     q = (db.session.query(ViewSnapshot.submission_id, ViewSnapshot.taken_at, ViewSnapshot.views, ViewSnapshot.likes,
@@ -2146,6 +2150,7 @@ def campaign_analytics(camp, max_days=730):
     days = [start + timedelta(days=i) for i in range(n)]
     daily = {m: [max(0, cum[m][i] - (cum[m][i - 1] if i else 0)) for i in range(n)] for m in METRICS}
     out["series"] = {"labels": [d.isoformat() for d in days], "cumulative": cum, "daily": daily}
+    out["net_daily"] = net_diff
     return out
 
 
@@ -5544,8 +5549,10 @@ def report(token):
         subs = list(camp.submissions)
         an = campaign_analytics(camp)
         aud_real, aud_by = audience_real(subs)
+        per = dist_period(an, subs)
+        best = [(s, public_clip_cover(s)) for s in per["best"]]    # los mejores entre los publicados en el periodo
         resp = Response(render_template(
-            "report_plan.html", camp=camp, sm=dist_summary(camp), an=an, per=dist_period(an, subs), best=best,
+            "report_plan.html", camp=camp, sm=dist_summary(camp), an=an, per=per, best=best,
             top=approved[:20], aud=plan_audience(camp, aud_real), report=True, pn_public=True,
             aud_by=aud_by, net_x=plan_net_extra(camp, subs)))
         resp.headers["X-Robots-Tag"] = "noindex, nofollow"
@@ -8013,7 +8020,19 @@ def dist_period(an, subs):
     when = lambda s: _local(s.posted_at or s.created_at).date()  # noqa: E731
     posted = [s for s in subs if s.status == "aprobado" and start <= when(s) <= end]
     tv = sum(views)
-    return {"p": p, "dias": p, "custom": rng["custom"], "label": label, "start": start, "end": end, "first": first, "today": today, "labels": [days[i].isoformat() for i in idx],
+    # Por red, en el mismo periodo que el total (antes el informe mezclaba 30 días arriba y «desde siempre» abajo)
+    nd = an.get("net_daily") or {}
+    nets = [{"key": k, "name": PLATFORMS[k], "views": max(0, sum(nd[k][i] for i in idx)) if k in nd else 0,
+             "clips": sum(1 for s in posted if s.platform == k)} for k in (r["key"] for r in an.get("by_platform") or [])]
+    nets.sort(key=lambda r: (-r["views"], -r["clips"]))
+    # Los últimos días sin leer todavía no son «cero visitas»: la gráfica del informe acaba en el último día leído
+    read = len(views)
+    while end >= today - timedelta(days=1) and read > 1 and len(views) - read < 3 and not views[read - 1]:
+        read -= 1
+    if not any(views):
+        read = len(views)
+    return {"nets": nets, "read": read, "best": sorted((s for s in posted if s.views), key=lambda s: -s.views)[:4],
+            "p": p, "dias": p, "custom": rng["custom"], "label": label, "start": start, "end": end, "first": first, "today": today, "labels": [days[i].isoformat() for i in idx],
             "views": views, "series": {"views": views, "likes": likes, "comments": comments, "shares": shares}, "total": tv, "likes": sum(likes), "comments": sum(comments),
             "eng": ((sum(likes) + sum(comments)) / tv * 100) if tv else 0, "clips": len(posted),
             "active": len({(s.platform, (s.author or "").lower()) for s in posted}),
@@ -14948,6 +14967,7 @@ def admin_campaign_member(mid, accion):
 
 # ---------------------------------------------------------------- portada y solicitudes de campaña
 BUDGETS = ["Menos de $500", "$500 – $2.000", "$2.000 – $10.000", "Más de $10.000", "Aún no lo sé"]
+LEAD_SHORT = {"nueva": "Nueva", "contactada": "Contactada", "convertida": "Cliente", "descartada": "Descartada"}   # panel nuevo
 LEAD_STATUSES = {"nueva": "Nueva", "contactada": "Contactada", "convertida": "Campaña creada", "descartada": "Descartada"}
 
 
@@ -15417,6 +15437,7 @@ def landing_stats(start, end, now=None):
     days = [start + timedelta(days=i) for i in range((end - start).days + 1)]
     idx = {d: i for i, d in enumerate(days)}
     vis_day, visits_day, book_day = [set() for _ in days], [0] * len(days), [0] * len(days)
+    deep_day = [0] * len(days)
     heat = [[0] * 24 for _ in range(7)]
     by_source = defaultdict(lambda: {"visits": 0, "secs": 0, "clicked": 0, "booked": 0})
     by_link = defaultdict(lambda: {"visits": 0, "secs": 0, "clicked": 0, "booked": 0})
@@ -15441,6 +15462,7 @@ def landing_stats(start, end, now=None):
         if not r.clicks and sc < 25 and (r.seconds or 0) < 10:
             nothing += 1
         deep += sc >= 50
+        deep_day[i] += sc >= 50
         clicked += bool(r.clicks)
         opened += bool(r.booking_opened or r.booked)
         booked_v += bool(r.booked)
@@ -15499,10 +15521,10 @@ def landing_stats(start, end, now=None):
     heat_max = max([max(r) for r in heat] + [0])
     live = LandingVisit.query.filter(LandingVisit.last_at >= now - timedelta(seconds=45)).count()
     cum = lambda xs: [sum(xs[:i + 1]) for i in range(len(xs))]
-    daily = {"visitors": [len(x) for x in vis_day], "visits": visits_day, "bookings": book_day}
+    daily = {"visitors": [len(x) for x in vis_day], "visits": visits_day, "bookings": book_day, "deep": deep_day}
     top = lambda c: [{"name": k, "n": v, "pct": _pct(v, n)} for k, v in c.most_common(6)]
     return {
-        "visitors": visitors, "visits": n, "avg_secs": round(secs_total / n) if n else 0, "nothing_pct": _pct(nothing, n),
+        "visitors": visitors, "visits": n, "deep": deep, "avg_secs": round(secs_total / n) if n else 0, "nothing_pct": _pct(nothing, n),
         "bookings": bookings, "conv": _pct(bookings, visitors), "live": live,
         "series": {"labels": [d.isoformat() for d in days], "daily": daily, "cumulative": {k: cum(v) for k, v in daily.items()}},
         "totals": {"visitors": visitors, "visits": n, "bookings": bookings},
@@ -15517,6 +15539,32 @@ def landing_stats(start, end, now=None):
         "devices": top(dev), "countries": top(ctry), "browsers": top(brw),
         "heat": heat, "heat_max": heat_max, "link_clicks": sum(l["clicks"] for l in links),
     }
+
+
+def landing_before(start, end):
+    """Visitantes, los que bajan hasta la mitad y reservas de cada día del periodo anterior (la línea de puntos de
+    Tráfico). None si en ese periodo aún no se contaban las visitas."""
+    n = (end - start).days + 1
+    ini = start - timedelta(days=n)
+    tz = ZoneInfo(APP_TZ)
+    utc = lambda d: datetime.combine(d, datetime.min.time()).replace(tzinfo=tz).astimezone(timezone.utc).replace(tzinfo=None)  # noqa: E731
+    day = lambda t: (_local(t).date() - ini).days  # noqa: E731
+    first = db.session.query(db.func.min(LandingVisit.started_at)).scalar()
+    if not first or first >= utc(ini + timedelta(days=1)):
+        return None                                  # a medias: la línea saldría a cero y parecería que antes no entraba nadie
+    vis, deep, book = [set() for _ in range(n)], [0] * n, [0] * n
+    for v, at, sc in db.session.query(LandingVisit.visitor, LandingVisit.started_at, LandingVisit.scroll).filter(
+            LandingVisit.started_at >= utc(ini), LandingVisit.started_at < utc(start)):
+        i = day(at)
+        if 0 <= i < n:
+            vis[i].add(v)
+            deep[i] += (sc or 0) >= 50
+    for (at,) in db.session.query(CampaignLead.created_at).filter(
+            CampaignLead.meet_at.isnot(None), CampaignLead.created_at >= utc(ini), CampaignLead.created_at < utc(start)):
+        i = day(at)
+        if 0 <= i < n:
+            book[i] += 1
+    return {"visitors": [len(x) for x in vis], "deep": deep, "bookings": book}
 
 
 def fmt_secs(s):
@@ -15567,7 +15615,8 @@ def admin_traffic():
         dias = next((d for d in CLIP_RANGES if str(d) == raw), 30)
         start, end = (max(first, today - timedelta(days=dias - 1)) if dias else first), today
     st = landing_stats(start, end)
-    return render_template("admin/traffic.html", st=st, dias=dias, ranges=CLIP_RANGES,
+    prev = landing_before(start, end) if panel_nuevo() and dias != 0 else None
+    return render_template("admin/ag_traffic.html" if panel_nuevo() else "admin/traffic.html", st=st, prev=prev, dias=dias, ranges=CLIP_RANGES,
                            period={"first": first, "last": today, "start": start, "end": end},
                            link_base=LANDING_URL + "/", weekdays=WEEKDAYS, networks=TRAFFIC_NETWORKS)
 
@@ -15686,6 +15735,25 @@ def launch_thanks():
     return render_template("launch_thanks.html")
 
 
+def lead_groups(leads, now=None):
+    """Reservas del panel nuevo por la fecha de su llamada: las que vienen, las que ya pasaron y siguen como «Nueva»
+    (nadie ha apuntado qué pasó), las que no tienen hora y las anteriores. Solo los grupos con alguna."""
+    now = now or datetime.utcnow()
+    dur = timedelta(minutes=book_cfg()["slot"])
+    out = {"Próximas": [], "Falta apuntar qué pasó": [], "Sin hora de llamada": [], "Anteriores": []}
+    for l in leads:
+        if not l.meet_at:
+            out["Sin hora de llamada"].append(l)
+        elif l.meet_at + dur >= now:
+            out["Próximas"].append(l)
+        else:
+            out["Falta apuntar qué pasó" if l.status == "nueva" else "Anteriores"].append(l)
+    out["Próximas"].sort(key=lambda l: l.meet_at)
+    for k in ("Falta apuntar qué pasó", "Anteriores"):
+        out[k].sort(key=lambda l: l.meet_at, reverse=True)
+    return [(k, v) for k, v in out.items() if v]
+
+
 @app.route("/admin/solicitudes", methods=["GET", "POST"])
 @admin_required
 def admin_leads():
@@ -15702,8 +15770,16 @@ def admin_leads():
             lead.status = status
             audit("solicitud_actualizada", f"#{lead.id} {lead.brand} → {LEAD_STATUSES[status]}")
             db.session.commit()
-        return redirect(url_for("admin_leads"))
+        return redirect(url_for("admin_leads", ver=lead.id) if panel_nuevo() else url_for("admin_leads"))
     leads = CampaignLead.query.order_by(CampaignLead.created_at.desc()).all()
+    if panel_nuevo():
+        groups = lead_groups(leads)
+        flat = [l for _, ls in groups for l in ls]
+        ver = request.args.get("ver", type=int)
+        sel = next((l.id for l in flat if l.id == ver), flat[0].id if flat else None)
+        return render_template("admin/ag_leads.html", groups=groups, sel=sel, statuses=LEAD_SHORT, cfg=book_cfg(),
+                               weekdays=WEEKDAYS, lead_times=lead_times, today=_local().date(),
+                               counts={k: sum(l.status == k for l in leads) for k in LEAD_SHORT})
     leads.sort(key=lambda l: l.status != "nueva")
     from collections import Counter
     by_plan = Counter(l.plan or "Sin plan" for l in leads if l.meet_at).most_common()
