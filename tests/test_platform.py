@@ -6698,17 +6698,27 @@ def test_informe_con_todos_los_datos(monkeypatch):
             assert abs(sum(r[m] for r in rx["nets"]) - tot) <= 5 and abs(sum(r[m] for r in rx["accounts"]) - tot) <= 5, m
         assert sum(rx["clips"]) == per["clips"] == sum(r["clips"] for r in rx["accounts"])
         assert len(rx["clips"]) == len(per["views"])
-        assert sum(r["n"] for r in rx["wd"]) == sum(r["n"] for r in rx["hr"]) in (0, rx["timed"])
         assert "acc_daily" in an and not A.campaign_analytics(camp)["acc_daily"]          # solo se calcula para el informe
         with A.app.test_request_context("/?dias=0"):
             per0 = A.dist_period(an, subs)
             assert A.report_extra(camp, an, subs, per0)["prev"] is None
     html = A.app.test_client().get(f"/informe/{token}").get_data(as_text=True)
     for txt in ("Media por vídeo", "Interacción", "Compartidos", "En qué red te ven", "Tus cuentas",
-                "Vídeos con más visitas", "Desde que empezamos", 'data-pn-metric="views"', 'data-pn-metric="likes"'):
+                "Vídeos con más visitas", 'href="#videos"', 'id="videos"', "rp-acc", "rp-vid", 'data-pn-metric="views"', 'data-pn-metric="likes"'):
         assert txt in html, txt
     assert "€" not in html and "adm-side" not in html and "admin@test.com" not in html
     assert "rp-hero" not in html and html.count("<h1>") == 1               # solo el título encima de la gráfica, sin tarjeta oscura
+    assert "Cuándo funcionan mejor" not in html and "Desde que empezamos" not in html        # las quitó Mustapha
+    assert A.report_name("tiktok", "7519550261389411361") == "Cuenta de TikTok" and A.report_name("tiktok", "ana") == "@ana"
+    with A.app.app_context():                                              # la foto se ve sin sesión, pero solo la de ese plan
+        acc = A.CampaignAccount.query.filter_by(campaign_id=did).first()
+        acc.avatar_data, acc.avatar_ok, acc.display_name, aid = b"jpg", True, "Mi cuenta", acc.id
+        A.db.session.commit()
+    anon = A.app.test_client()
+    assert anon.get(f"/informe/{token}/foto/{aid}").data == b"jpg" and anon.get(f"/informe/nada/foto/{aid}").status_code == 404
+    assert anon.get(f"/informe/{token}/foto/999999").status_code == 404
+    html = anon.get(f"/informe/{token}").get_data(as_text=True)
+    assert f"/informe/{token}/foto/{aid}" in html and "Mi cuenta" in html
     for q in ("?dias=0", "?dias=7", "?dias=2026-12-01_2026-12-01", "?dias=loquesea"):
         assert A.app.test_client().get(f"/informe/{token}{q}").status_code == 200, q
     css = open(os.path.join(os.path.dirname(A.__file__), "static", "panel-pro.css"), encoding="utf-8").read()

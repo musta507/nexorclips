@@ -2940,6 +2940,14 @@ document.addEventListener("click", function (e) {
   if (!open) box.scrollIntoView({block: "nearest"});
 });
 
+// Informe del cliente: «Ver más» desliza hasta la lista (22 dic). Lo hace la web y no el enlace: con Turbo se deslizaba dos veces
+document.addEventListener("click", function (e) {
+  var a = e.target.closest("a[data-slide]"), to = a && document.querySelector(a.getAttribute("href"));
+  if (!to) return;
+  e.preventDefault();
+  to.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+});
+
 // Plan de distribución: el + de arriba a la derecha abre el formulario para añadir cuentas (2 dic)
 document.addEventListener("click", function (e) {
   var b = e.target.closest("[data-add-acc]");

@@ -3138,13 +3138,18 @@ def plan_net_extra(camp, subs):
     return out
 
 
-REPORT_SLOTS = [("Madrugada", 0, 7), ("Mañana", 7, 13), ("Mediodía", 13, 17), ("Tarde", 17, 21), ("Noche", 21, 24)]
+def report_name(platform, handle, a=None):
+    """Cómo se llama una cuenta en el informe: el nombre que da la red (como en el panel) o su @. Las que llegan solo con un
+    número (id interno de la red) y sin nombre salen como «Cuenta de TikTok»: al cliente un número no le dice nada."""
+    if a and a.display_name:
+        return a.display_name
+    return f"Cuenta de {PLATFORMS[platform]}" if handle.isdigit() and len(handle) >= 10 else "@" + handle
 
 
 def report_extra(camp, an, subs, per):
     """Todo lo demás del informe del cliente (22 dic, Mustapha: «todos los datos que puedas poner»): el cambio contra el
-    periodo anterior, cada red y cada cuenta con sus cuatro métricas, qué días y horas funcionan mejor, los clics de los
-    enlaces de sus cuentas y lo que se lleva desde el principio. Solo datos leídos; lo que no hay, no sale."""
+    periodo anterior, cada red y cada cuenta con sus cuatro métricas y los clics de los enlaces de sus cuentas. Solo datos
+    leídos; lo que no hay, no sale."""
     ser = an.get("series") or {"labels": [], "daily": {m: [] for m in METRICS}}
     days = [datetime.fromisoformat(x).date() for x in ser["labels"]]
     start, end = per["start"], per["end"]
@@ -3171,6 +3176,10 @@ def report_extra(camp, an, subs, per):
     change = {k: round((sum(v) - sum(prev[k])) / sum(prev[k]) * 100) if prev and sum(prev[k]) else None for k, v in now.items()}
     # cada cuenta: las del plan y las de sus vídeos
     accs, rows = {(a.platform, a.handle.lower()): a for a in CampaignAccount.query.filter_by(campaign_id=camp.id).all()}, []
+    names = {k: report_name(k[0], a.handle, a) for k, a in accs.items() if k[0] in PLATFORMS}
+    for s in ok:
+        if s.author:
+            names.setdefault((s.platform, s.author.lower()), report_name(s.platform, s.author))
     clicks = go_stats(camp, start, end)
     daily = an.get("acc_daily") or {}
     for key in set(accs) | set(daily):
@@ -3179,7 +3188,8 @@ def report_extra(camp, an, subs, per):
         dates = [when(s).date() for s in ok if (s.platform, (s.author or "").lower()) == key]
         if key[0] not in PLATFORMS or not (a or key[1]):
             continue
-        rows.append({"platform": key[0], "name": (a.display_name if a and key[0] == "facebook" and a.display_name else "@" + (a.handle if a else key[1])),
+        rows.append({"platform": key[0], "name": names.get(key) or report_name(key[0], a.handle if a else key[1], a),
+                     "photo": a.id if a and (a.avatar_ok or a.avatar_url) else None,
                      "views": v[0], "likes": v[1], "comments": v[2], "shares": v[3], "clips": len(mine),
                      "best": max((s.views or 0 for s in mine), default=0), "followers": a.followers if a else None,
                      "clicks": clicks.get(a.id, {}).get("clicks", 0) if a else 0, "last": max(dates, default=None)})
@@ -3191,20 +3201,12 @@ def report_extra(camp, an, subs, per):
         nets.append({**r, "likes": v[1], "comments": v[2], "shares": v[3], "pct": 100 * r["views"] / per["total"] if per["total"] else 0,
                      "eng": (v[1] + v[2]) / r["views"] * 100 if r["views"] else 0, "avg": r["views"] / r["clips"] if r["clips"] else 0,
                      "accounts": sum(1 for x in rows if x["platform"] == r["key"])})
-    # qué día y a qué hora se publicaron los que mejor van (media de visitas por vídeo); con pocos vídeos no dice nada
-    timed = [(when(s), s.views or 0) for s in posted if s.posted_at]
-    mean = lambda v: sum(v) / len(v) if v else 0  # noqa: E731
-    wd = [{"name": WEEKDAYS[i], "n": len(v), "avg": mean(v)} for i in range(7) for v in [[x for t, x in timed if t.weekday() == i]]]
-    hr = [{"name": n, "sub": f"{a}–{b} h", "n": len(v), "avg": mean(v)} for n, a, b in REPORT_SLOTS for v in [[x for t, x in timed if a <= t.hour < b]]]
     top_i = max(range(len(idx)), key=lambda i: per["views"][i]) if idx and per["total"] else None
-    tot = an.get("totals") or {}
     return {"change": change, "prev": prev, "clips": clips, "nets": nets, "accounts": rows,
-            "wd": wd if len(timed) >= 10 else [], "hr": hr if len(timed) >= 10 else [], "timed": len(timed),
             "per_day": per["total"] / max(1, per["read"]), "best_day": (days[idx[top_i]], per["views"][top_i]) if top_i is not None else None,
             "clicks": sum(c["clicks"] for c in clicks.values()), "people": sum(c["people"] for c in clicks.values()),
             "followers": sum(r["followers"] or 0 for r in rows) if any(r["followers"] is not None for r in rows) else None,
-            "all": {**{m: tot.get(m, 0) for m in METRICS}, "clips": len(ok), "since": min((when(s).date() for s in ok), default=None),
-                    "over": [(n, sum(1 for s in ok if (s.views or 0) >= n)) for n in (1000, 10000, 100000, 1000000)]}}
+            "names": names}
 
 
 def _has_api(platform, handle):
@@ -4356,7 +4358,7 @@ ONBOARDING_FREE = {"onboarding", "logout", "static", "terms", "privacy", "legal_
 
 _BOOT = time.time()                                       # cuándo arrancó este proceso (Panel técnico → Salud)
 STAT_SKIP = {"static", "health", "notices", "support_poll", "browser_error", "clip_cover", "account_photo", "cover",
-             "avatar", "landing_cover"}                   # archivos y consultas automáticas: no cuentan como páginas
+             "avatar", "landing_cover", "report_photo"}   # archivos y consultas automáticas: no cuentan como páginas
 _stat, _stat_lock = {"hour": None, "flushed": 0.0, "n": {}}, threading.Lock()
 
 
@@ -5627,7 +5629,7 @@ def report(token):
         per = dist_period(an, subs)
         best = [(s, public_clip_cover(s)) for s in per["best"]]    # los mejores entre los publicados en el periodo
         resp = Response(render_template(
-            "report_plan.html", camp=camp, sm=dist_summary(camp), an=an, per=per, best=best, rx=report_extra(camp, an, subs, per),
+            "report_plan.html", camp=camp, sm=dist_summary(camp), an=an, public_clip_cover=public_clip_cover, per=per, best=best, rx=report_extra(camp, an, subs, per),
             top=approved[:20], aud=plan_audience(camp, aud_real), report=True, pn_public=True,
             aud_by=aud_by, net_x=plan_net_extra(camp, subs)))
         resp.headers["X-Robots-Tag"] = "noindex, nofollow"
@@ -5638,6 +5640,19 @@ def report(token):
                                     aud=plan_audience(camp, audience_for(approved)) if camp.status == DIST_STATUS else audience_for(approved)))
     resp.headers["X-Robots-Tag"] = "noindex, nofollow"
     return resp
+
+
+@app.route("/informe/<token>/foto/<int:aid>")
+def report_photo(token, aid):
+    """Foto de una cuenta para el informe del cliente (se abre sin sesión): solo las cuentas de ese mismo plan."""
+    camp = Campaign.query.filter_by(report_token=token).first() or abort(404)
+    acc = CampaignAccount.query.filter_by(id=aid, campaign_id=camp.id).first() or abort(404)
+    if acc.avatar_ok and acc.avatar_data:
+        return image_response((acc.avatar_data, "image/jpeg"))
+    data = fetch_image_guarded(acc.avatar_url)
+    if not data:
+        abort(404)
+    return image_response(data)
 
 
 @app.route("/salud")

@@ -15,6 +15,16 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 22 dic 2026, 16:12 · Claude Code
+- **Informe del cliente** (Mustapha):
+  - «Los que mejor han funcionado» lleva arriba a la derecha «Ver más», que desliza hasta «Vídeos con más visitas» (`data-slide` en app.js).
+  - «Vídeos con más visitas»: cada vídeo con su portada, su texto como título, la cuenta, la fecha y sus cifras. Se pulsa la fila entera.
+  - «Tus cuentas»: las mismas filas que la ficha del cliente en el panel, con foto. La foto sale de `/informe/<token>/foto/<id>`, sin sesión y solo para las cuentas de ese plan.
+  - Una cuenta sin nombre que solo tiene un número (id interno de la red) sale como «Cuenta de TikTok» (`report_name()`). Si la red da su nombre, sale el nombre.
+  - Fuera «Cuándo funcionan mejor» y «Desde que empezamos», también del código.
+- En móvil las filas enseñan solo las visitas, como en el panel.
+- Comprobado: tests en verde, PC, móvil (375) y PDF, con datos de prueba.
+
 ### 22 dic 2026, 16:04 · Claude Code
 - **Tráfico: tablas de abajo resumidas** (Mustapha vio la propuesta y dijo «aplícalo»), `traffic_view()`, solo en el panel nuevo:
   - «De dónde vienen, en detalle» se quita y se junta con «De dónde vienen»: cada red dice debajo qué orígenes suma, y los buscadores van juntos.
