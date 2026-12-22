@@ -2,6 +2,7 @@
 {% import "admin/_ui.html" as ui %}
 {% import "admin/_ag.html" as ag with context %}
 {% from "_icons.html" import icon %}
+{% from "admin/_rep_edit.html" import rep_dialog with context %}
 {% block title %}Informes · Admin{% endblock %}
 {% block content %}
 {% call ui.head("Informes") %}{% endcall %}
@@ -14,10 +15,11 @@
       <td data-label="Cliente" class="m-t"><span class="adm-camp-cell"><span class="dthumb sm ag-ini"{% if panel_nuevo() and not p.cover_version %} style="background:{{ client_color(p.id) }};color:#fff"{% endif %}>{% if p.cover_version %}<img src="{{ cover_src(p, 160) }}" alt="" width="44" height="44" loading="lazy">{% else %}{{ ag.initials(p) }}{% endif %}</span><span><b>{{ p.artist }}</b><span class="small muted" style="display:block">Informe siempre al día · visitas, redes, audiencia y mejores vídeos</span><span class="m-s">{{ (c.v30 if c else 0)|short }} visitas · 30 días</span></span></span></td>
       <td data-label="Cuentas" class="r tnum">{{ c.accs if c else 0 }}</td>
       <td data-label="Visitas 30 días" class="r tnum">{{ (c.v30 if c else 0)|short }}</td>
-      <td data-label="" class="r m-a"><span class="ag-acts"><a class="btn sm soft m-ic" href="{{ url }}" target="_blank" rel="noopener">{{ icon("eye") }}<span class="m-h"> Ver</span></a><button type="button" class="btn sm" data-copy-text="{{ url }}">{{ icon("link") }}<span class="m-h"> Copiar enlace</span></button></span></td>
+      <td data-label="" class="r m-a"><span class="ag-acts">{% if can_edit %}<button type="button" class="btn sm soft m-ic" data-open="informe-{{ p.id }}" aria-label="Editar el informe de {{ p.artist }}">{{ icon("edit") }}<span class="m-h"> Editar</span></button>{% endif %}<a class="btn sm soft m-ic" href="{{ url }}" target="_blank" rel="noopener">{{ icon("eye") }}<span class="m-h"> Ver</span></a><button type="button" class="btn sm" data-copy-text="{{ url }}">{{ icon("link") }}<span class="m-h"> Copiar enlace</span></button></span></td>
     </tr>
     {% else %}<tr><td colspan="4"><div class="empty"><h3>Aún no hay clientes</h3><p class="muted">Créalos en «Clientes».</p></div></td></tr>{% endfor %}
     </tbody>
   </table></div>
 </div>
+{% if can_edit %}{% for p, url, c in items %}{{ rep_dialog(p, rep_secs, shown(p), "informes") }}{% endfor %}{% endif %}
 {% endblock %}

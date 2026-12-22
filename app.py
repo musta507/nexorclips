@@ -3165,6 +3165,13 @@ def report_videos(subs, limit=20):
     return {"opts": opts, "sel": sel, "rows": sorted(rows.values(), key=lambda x: -(x[0].views or 0))}
 
 
+def can_edit_report(camp=None):
+    """¿Quien mira puede editar el informe? Hace falta sesión y el permiso de Clientes. Nunca el cliente con su enlace."""
+    if not (getattr(current_user, "is_authenticated", False) and admin_can("admin_dist") and panel_nuevo()):
+        return False
+    return not camp or not camp.private_to or camp.private_to == current_user.id
+
+
 def report_shown(camp):
     """Claves de las secciones del informe que ve el cliente. Se guardan las ocultas: una sección nueva sale por defecto."""
     hide = set((camp.report_hide or "").split(","))
@@ -5662,7 +5669,7 @@ def report(token):
         per = dist_period(an, subs)
         best = [(s, public_clip_cover(s)) for s in per["best"]]    # los mejores entre los publicados en el periodo
         resp = Response(render_template(
-            "report_plan.html", camp=camp, ver=report_shown(camp), sm=dist_summary(camp), an=an, public_clip_cover=public_clip_cover, per=per, best=best, rx=report_extra(camp, an, subs, per),
+            "report_plan.html", camp=camp, ver=report_shown(camp), rep_secs=REPORT_SECTIONS, can_edit=can_edit_report(camp), sm=dist_summary(camp), an=an, public_clip_cover=public_clip_cover, per=per, best=best, rx=report_extra(camp, an, subs, per),
             top=approved[:20], vids=report_videos(approved), aud=plan_audience(camp, aud_real), report=True, pn_public=True,
             aud_by=aud_by, net_x=plan_net_extra(camp, subs)))
         resp.headers["X-Robots-Tag"] = "noindex, nofollow"
@@ -8113,7 +8120,15 @@ def admin_dist(did):
         elif act == "informe":                            # 22 dic: qué secciones ve el cliente en su informe
             on = set(request.form.getlist("ver"))
             camp.report_hide = ",".join(k for k, _ in REPORT_SECTIONS if k not in on)
+            audit("informe_editado", f"{camp.artist} · {len(on)} secciones")
+            back = request.form.get("volver")
+            if back == "informe":                         # guardado desde el propio informe: el cambio se ve ahí mismo
+                db.session.commit()
+                return redirect(url_for("report", token=camp.report_token))
             flash("Informe guardado. El cliente ya lo ve así en su enlace.", "ok")
+            if back == "informes":
+                db.session.commit()
+                return redirect(url_for("admin_ag_reports"))
         elif act == "borrar":
             # 21 dic (auditoría): se piden solo los números; cargando los vídeos enteros, el borrado fallaba siempre con error 500
             sids = [i for (i,) in db.session.query(Submission.id).filter_by(campaign_id=did)]
@@ -8624,7 +8639,7 @@ def admin_ag_reports():
         db.session.commit()
     base = BASE_URL or request.host_url.rstrip("/")
     rows = {c["plan"].id: c for c in ag_client_rows(ag_account_rows(plans))}
-    return render_template("admin/ag_reports.html", items=[(p, base + url_for("report", token=p.report_token), rows.get(p.id)) for p in plans])
+    return render_template("admin/ag_reports.html", rep_secs=REPORT_SECTIONS, shown=report_shown, can_edit=can_edit_report(), items=[(p, base + url_for("report", token=p.report_token), rows.get(p.id)) for p in plans])
 
 
 # ---------------------------------------------------------------- anuncios (19 dic: «al siguiente nivel»)

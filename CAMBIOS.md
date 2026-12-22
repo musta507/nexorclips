@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 22 dic 2026, 16:52 · Claude Code
+- **Botón para editar el informe** (Mustapha: «quiero que haya un botón en informe»): «Editar» en cada cliente de la sección Informes y también arriba en el propio informe. Abre la misma ventana de la ficha (`_rep_edit.html`) y al guardar vuelve a donde estabas.
+- El botón solo sale con la sesión abierta y el permiso de Clientes (`can_edit_report()`). El cliente, con su enlace, no lo ve.
+- Comprobado: tests en verde, PC y móvil (375) con datos de prueba.
+
 ### 22 dic 2026, 16:30 · Claude Code
 - **Informe del cliente** (Mustapha):
   - «Los que mejor han funcionado»: la red va destacada sobre la portada, con su icono, su color y su nombre.

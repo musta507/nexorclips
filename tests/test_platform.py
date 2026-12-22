@@ -6828,6 +6828,7 @@ def test_elegir_secciones_del_informe(monkeypatch):
     c, did = _stg(monkeypatch)
     with A.app.app_context():
         token = A.db.session.get(A.Campaign, did).report_token
+    monkeypatch.setattr(A, "STAGING", False)                                 # como lo ve el cliente en la web real
     see = lambda: A.app.test_client().get(f"/informe/{token}").get_data(as_text=True)
     marks = {"grafica": "rp-kt", "mejores": "rp-best", "redes": "rp-nets", "cuentas": "rp-accs", "videos": 'id="videos"'}
     html = see()
@@ -6856,3 +6857,23 @@ def test_videos_del_informe_por_dias(monkeypatch):
         token = A.db.session.get(A.Campaign, did).report_token
     html = A.app.test_client().get(f"/informe/{token}").get_data(as_text=True)
     assert "data-vdays" in html and '<option value="30" selected>Últimos 30 días</option>' in html and 'class="rp-net"' in html
+
+
+def test_boton_editar_informe(monkeypatch):
+    """22 dic, Mustapha: «quiero que haya un botón en informe». Solo para el equipo, nunca para el cliente."""
+    c, did = _stg(monkeypatch)
+    with A.app.app_context():
+        token = A.db.session.get(A.Campaign, did).report_token
+    btn = f'data-open="informe-{did}"'
+    assert btn in c.get("/admin/informes").get_data(as_text=True) and btn in c.get(f"/informe/{token}").get_data(as_text=True)
+    # la web de pruebas mete a cualquiera como admin: lo que ve el cliente se mira como en la web real
+    monkeypatch.setattr(A, "STAGING", False)
+    assert btn in c.get(f"/informe/{token}").get_data(as_text=True)            # el admin, también en la real
+    client = A.app.test_client().get(f"/informe/{token}").get_data(as_text=True)
+    assert "rp-best" in client and btn not in client and "Editar informe" not in client and 'name="act"' not in client
+    r = c.post(f"/admin/distribucion/{did}", data={"_csrf": "t", "act": "informe", "volver": "informes", "ver": ["cuentas"]})
+    assert r.headers["Location"].endswith("/admin/informes")
+    r = c.post(f"/admin/distribucion/{did}", data={"_csrf": "t", "act": "informe", "volver": "informe", "ver": ["cuentas"]})
+    assert r.headers["Location"].endswith(f"/informe/{token}")
+    html = A.app.test_client().get(f"/informe/{token}").get_data(as_text=True)
+    assert "rp-accs" in html and "rp-best" not in html

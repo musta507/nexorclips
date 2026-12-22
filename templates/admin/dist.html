@@ -146,10 +146,7 @@
 {% if panel_nuevo() %}
 {# 22 dic, Mustapha: «que se pueda editar el informe y elegir qué sección se muestra y cuál no» #}
 <details class="card tight" id="editar-informe" data-pn-btn-in=".pn-foot-acts"><summary>Editar informe</summary>
-  <form method="post" class="form-stack rp-ed"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="informe">
-    <p class="hint" style="margin:0">Marca lo que ve el cliente. Lo que quites tampoco sale en el PDF.</p>
-    <div class="rp-ed-l">{% for k, t in rep_secs %}<label class="check"><input type="checkbox" name="ver" value="{{ k }}"{% if k in rep_on %} checked{% endif %}> {{ t }}</label>{% endfor %}</div>
-    <button class="btn accent" style="align-self:flex-start">Guardar</button></form>
+  {% from "admin/_rep_edit.html" import rep_edit with context %}{{ rep_edit(camp, rep_secs, rep_on) }}
 </details>
 <details class="card tight" id="plan-contratado" data-pn-btn-in=".pn-foot-acts"><summary>Plan contratado</summary>
   <form method="post" class="form-stack pn-nc"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="plan">

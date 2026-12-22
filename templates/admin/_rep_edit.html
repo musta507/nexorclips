@@ -1,0 +1,14 @@
+{# Qué secciones ve el cliente en su informe (22 dic, Mustapha). Se usa en la ficha del cliente, en Informes y en el propio informe.
+   rep_edit: el formulario. rep_dialog: el formulario en su ventana, que abre un botón con data-open="informe-<id>". #}
+{% macro rep_edit(camp, secs, on, volver="") %}
+<form method="post" action="{{ url_for('admin_dist', did=camp.id) }}" class="form-stack rp-ed" data-turbo="false"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="informe"><input type="hidden" name="volver" value="{{ volver }}">
+  <p class="hint" style="margin:0">Marca lo que ve el cliente. Lo que quites tampoco sale en el PDF.</p>
+  <div class="rp-ed-l">{% for k, t in secs %}<label class="check"><input type="checkbox" name="ver" value="{{ k }}"{% if k in on %} checked{% endif %}> {{ t }}</label>{% endfor %}</div>
+  <button class="btn accent" style="align-self:flex-start">Guardar</button></form>
+{% endmacro %}
+{% macro rep_dialog(camp, secs, on, volver) %}
+<dialog class="wd-dialog pn-dlg no-print" id="informe-{{ camp.id }}" aria-label="Editar informe de {{ camp.artist }}">
+  <div class="pn-dlg-h"><h2>Editar informe de {{ camp.artist }}</h2><button type="button" class="pn-dlg-x" data-close aria-label="Cerrar">×</button></div>
+  {{ rep_edit(camp, secs, on, volver) }}
+</dialog>
+{% endmacro %}

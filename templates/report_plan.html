@@ -1,6 +1,7 @@
 {% extends "_plain.html" %}
 {% from "_icons.html" import icon %}
 {% from "_range.html" import range_nav %}
+{% from "admin/_rep_edit.html" import rep_dialog with context %}
 {# Informe del cliente de un plan de distribución con el estilo del panel nuevo (20 dic, Mustapha: «el informe del cliente
    hazlo también al estilo de la página»). Usa las mismas piezas que su ficha (admin/_pn_plan.html), sin menú ni ajustes. #}
 {% block title %}Informe · {{ camp.artist }} · {{ APP_NAME }}{% endblock %}
@@ -19,8 +20,9 @@
 {% macro cuenta(s) %}{{ rx.names.get((s.platform, (s.author or "")|lower)) or PLATFORMS[s.platform] }}{% endmacro %}
 <div class="rp-bar no-print">
   <span class="rp-who">{% if camp.cover_version %}<img src="{{ cover_src(camp, 160) }}" alt="" width="36" height="36">{% endif %}<b>{{ camp.artist }}</b></span>
-  <div class="pn-per">{{ range_nav(per) }}<button type="button" class="btn soft sm" data-print>Descargar PDF</button></div>
+  <div class="pn-per">{{ range_nav(per) }}{% if can_edit %}<button type="button" class="btn soft sm" data-open="informe-{{ camp.id }}">Editar</button>{% endif %}<button type="button" class="btn soft sm" data-print>Descargar PDF</button></div>
 </div>
+{% if can_edit %}{{ rep_dialog(camp, rep_secs, ver, "informe") }}{% endif %}{# solo lo ve el equipo con su sesión abierta; el cliente, no #}
 
 {% set total = per.total|int %}{% set nd = (per.end - per.start).days + 1 %}
 {# 22 dic, Mustapha: sin la tarjeta oscura, solo el título encima de la gráfica (las visitas son su primera cifra) #}
