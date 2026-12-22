@@ -5,7 +5,7 @@
 {% from "_range.html" import range_ui %}
 {% block content %}
 {# Tráfico del panel nuevo (22 dic, Mustapha eligió la propuesta de diseño): tres cifras que mueven la gráfica, con el
-   periodo anterior en línea de puntos, y todo en el azul del panel. El de siempre: admin/traffic.html. #}
+   periodo anterior en línea de puntos, y cada bloque con sus colores. El de siempre: admin/traffic.html. #}
 {% import "admin/_pn_charts.html" as pg with context %}
 <div class="pn-head">
   <div><h1>Tráfico de la landing</h1><p class="pn-sub{{ ' tf-now' if st.live }}">{% if st.live %}<b class="tnum">{{ st.live }}</b> {{ "persona" if st.live == 1 else "personas" }} en la página ahora{% else %}Nadie en la página ahora mismo{% endif %}</p></div>
@@ -24,7 +24,7 @@
                    "WhatsApp": "chat", "Telegram": "send", "Correo": "inbox", "X": "send", "LinkedIn": "card",
                    "Otras webs": "link", "Otros buscadores": "search", "Directo": "arrow"} %}
 {% set NET_KEY = {"Instagram": "instagram", "TikTok": "tiktok", "YouTube": "youtube", "Facebook": "facebook"} %}
-{% set PALETTE = ["#3566f0", "#7d9dff", "#b3c6ff", "#8b93a3", "#b9bfca", "#d9dde5"] %}
+{% set PALETTE = ["#14b8a6", "#8b6cf0", "#f08a24", "#e8577a", "#686971", "#b8b9c0"] %}
 
 {% macro sec(ic, title, sub="", right="") -%}
 <div class="tf-sh">
@@ -57,7 +57,7 @@
   <div class="table-scroll"><table class="pn-bt">
     <thead><tr><th>Red</th><th class="pn-bt-b"></th><th class="r">Visitas</th><th class="r pn-bt-x">Tiempo</th><th class="r pn-bt-x">Pulsan un botón</th><th class="r">Reservas</th><th class="r pn-bt-x">Reservan</th></tr></thead>
     <tbody>{% for r in st.networks|sort(attribute="visits", reverse=True) %}
-      <tr><td><b>{{ r.name }}</b></td><td class="pn-bt-b"><i class="pn-bb"><s style="width:{{ (100 * r.visits / nmax)|round(1) }}%"></s></i></td><td class="r tnum"><b>{{ r.visits|num }}</b></td><td class="r tnum pn-bt-x">{{ r.avg|secs }}</td><td class="r tnum pn-bt-x">{{ r.clicked|num }}</td><td class="r tnum">{{ r.booked|num }}</td><td class="r tnum pn-bt-x">{{ pc(r.conv) }}</td></tr>
+      <tr><td><b>{{ r.name }}</b></td><td class="pn-bt-b"><i class="pn-bb"><s{% if r.name in NET_KEY %} class="ps-k-{{ NET_KEY[r.name] }}"{% endif %} style="width:{{ (100 * r.visits / nmax)|round(1) }}%"></s></i></td><td class="r tnum"><b>{{ r.visits|num }}</b></td><td class="r tnum pn-bt-x">{{ r.avg|secs }}</td><td class="r tnum pn-bt-x">{{ r.clicked|num }}</td><td class="r tnum">{{ r.booked|num }}</td><td class="r tnum pn-bt-x">{{ pc(r.conv) }}</td></tr>
     {% endfor %}</tbody>
   </table></div>
   <p class="tf-note">«Directo»: quien escribe la dirección a mano o llega desde una app que no dice de dónde viene (WhatsApp, correo…). Con tus enlaces esas visitas salen en su red.</p>

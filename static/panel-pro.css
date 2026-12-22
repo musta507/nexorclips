@@ -1107,12 +1107,11 @@
   & .pn-bb s{display:block;height:100%;border-radius:9px;background:var(--pn-blue)}
   @media (max-width:640px){ & .pn-bt-x{display:none} & .pn-bt-b{width:22%} & .pn-bt :is(th,td){padding-left:6px;padding-right:6px} }
 
-  /* Tráfico: todo en el azul del panel */
+  /* Tráfico: cada bloque con sus colores de style.css (22 dic, Mustapha: «todo azul se ve muy básico») */
   & .tf-from{margin-bottom:16px} & .tf-now{color:#0b7a42}
-  & :is(.tf-track i,.tf-bars .tf-track i,.tf-ftrack i){background:var(--pn-blue)}
-  & .tf-wtop span{color:var(--pn-blue)}
-  & .tf-hr i{background:color-mix(in srgb,var(--pn-blue) calc(var(--a,0) * 92% + 6%),#fff)}
-  & .tf-legend i{background:color-mix(in srgb,var(--pn-blue) calc(var(--a,0) * 92% + 6%),#fff)}
+  & .tf-from .pn-bb s{background:#686971}
+  & .tf-from .pn-bb s.ps-k-tiktok{background:#14b8a6} & .tf-from .pn-bb s.ps-k-instagram{background:#8b6cf0}
+  & .tf-from .pn-bb s.ps-k-youtube{background:#f08a24} & .tf-from .pn-bb s.ps-k-facebook{background:#e8577a}
 
   /* Reservas */
   & .rs-f button{border:0;border-bottom:2px solid transparent;white-space:nowrap;cursor:pointer} & .rs-f button.on{border-bottom-color:var(--pn-blue)}

@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 22 dic 2026, 15:46 · Claude Code
+- Tráfico de la landing (panel nuevo), Mustapha: «no me ha gustado que pongas todo azul, se ve muy básico, devuélvele el color». Vuelven los colores de antes en recorrido, botones, secciones, «Quién entra» y «Cuándo entran», y en «De dónde vienen» cada red lleva el suyo. La gráfica de arriba sigue en azul.
+- Comprobado en PC y móvil (375) y tests en verde.
+
 ### 22 dic 2026, 15:15 · Claude Code
 Panel nuevo, Mustapha eligió de la propuesta de diseño: informe del cliente, Tráfico de la landing y Reservas.
 - **Informe del cliente** (`report_plan.html`): arriba, en azul marino, «Tus vídeos se han visto N veces en 30 días» con vídeos, me gusta, comentarios y la gráfica por día; debajo los 4 mejores vídeos publicados en el periodo con su portada, «En qué red te ven», «Quién lo ve» y los 20 vídeos con más visitas, plegados. Las visitas por red son ahora **del periodo elegido** (antes eran las de siempre y no cuadraban con el total). La gráfica acaba en el último día leído, sin caer a cero. Ya no salen aquí cuentas activas, ni me gusta/comentarios/compartidos y audiencia de cada red por separado: siguen en la ficha del cliente, que no cambia.
