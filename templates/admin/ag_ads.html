@@ -80,7 +80,7 @@
     {% if best %}
     <a class="ad-best-in" href="{{ url_for('admin_ag_ad', aid=best.ad.id) }}">
       <b>{{ best.ad.name }}</b>
-      <span class="ad-best-n"><span><b class="tnum">{{ f.eur(best.cpl) }}</b><small>por reserva</small></span><span><b class="tnum">{{ best.booked }}</b><small>reservas</small></span><span><b class="tnum">{{ best.won }}</b><small>clientes</small></span><span><b class="tnum">{{ f.eur(best.spend, 0) }}</b><small>gastado</small></span></span>
+      <span class="ad-best-n"><span><b class="tnum">{{ f.eur(best.cpl) }}</b><small>por reserva</small></span><span><b class="tnum">{{ best.booked }}</b><small>{{ "reserva" if best.booked == 1 else "reservas" }}</small></span><span><b class="tnum">{{ best.won }}</b><small>{{ "cliente" if best.won == 1 else "clientes" }}</small></span><span><b class="tnum">{{ f.eur(best.spend, 0) }}</b><small>gastado</small></span></span>
       {% if t.cpl and best.cpl %}<small class="muted">{{ f.pct((1 - best.cpl / t.cpl) * 100) }} más barata que la media ({{ f.eur(t.cpl) }} por reserva)</small>{% endif %}
     </a>
     {% if PN %}
@@ -113,8 +113,8 @@
     <tbody>
     {% for r in st.rows %}
     <tr class="{{ 'ad-off' if not r.ad.active }}">
-      <td data-label="Campaña" class="m-t"><a class="adm-camp-cell" href="{{ url_for('admin_ag_ad', aid=r.ad.id) }}"><span class="dthumb sm ag-ini">{{ icon("megaphone") }}</span><span><b>{{ r.ad.name }}</b><span class="small muted" style="display:block">{{ r.ad.network }}{% if not r.ad.active %} · pausada{% endif %}{% if r.link %} · {{ base }}{{ r.link.slug }}{% else %} · <span class="ad-warn">sin enlace corto</span>{% endif %}</span><span class="m-s"><span class="m-dot {{ 'ok' if r.ad.active else '' }}"></span>{{ r.booked }} reservas · {{ f.eur(r.cpl) }} cada una</span></span></a>{% if PN and r.link %}<button type="button" class="btn soft sm ad-cp" data-copy-text="https://{{ base }}{{ r.link.slug }}" title="Copiar su enlace para ponerlo en el anuncio de Meta" aria-label="Copiar el enlace de {{ r.ad.name }}">{{ icon("link") }}<span class="ad-cp-t"> Copiar enlace</span></button>{% endif %}</td>
-      <td data-label="Gastado" class="r tnum m-v"><b>{{ f.eur(r.spend) }}</b><span class="m-s">{{ r.won }} clientes</span></td>
+      <td data-label="Campaña" class="m-t"><a class="adm-camp-cell" href="{{ url_for('admin_ag_ad', aid=r.ad.id) }}"><span class="dthumb sm ag-ini">{{ icon("megaphone") }}</span><span><b>{{ r.ad.name }}</b><span class="small muted" style="display:block">{{ r.ad.network }}{% if not r.ad.active %} · pausada{% endif %}{% if r.link %} · {{ base }}{{ r.link.slug }}{% else %} · <span class="ad-warn">sin enlace corto</span>{% endif %}</span><span class="m-s"><span class="m-dot {{ 'ok' if r.ad.active else '' }}"></span>{{ r.booked }} {{ "reserva" if r.booked == 1 else "reservas" }} · {{ f.eur(r.cpl) }} cada una</span></span></a>{% if PN and r.link %}<button type="button" class="btn soft sm ad-cp" data-copy-text="https://{{ base }}{{ r.link.slug }}" title="Copiar su enlace para ponerlo en el anuncio de Meta" aria-label="Copiar el enlace de {{ r.ad.name }}">{{ icon("link") }}<span class="ad-cp-t"> Copiar enlace</span></button>{% endif %}</td>
+      <td data-label="Gastado" class="r tnum m-v"><b>{{ f.eur(r.spend) }}</b><span class="m-s">{{ r.won }} {{ "cliente" if r.won == 1 else "clientes" }}</span></td>
       <td data-label="Impr." class="r tnum">{{ r.impressions|short if r.impressions else "—" }}</td>
       <td data-label="Clics" class="r tnum">{{ r.clicks|num if r.clicks else "—" }}</td>
       <td data-label="CTR" class="r tnum">{{ f.pct(r.ctr) }}</td>

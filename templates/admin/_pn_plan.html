@@ -8,7 +8,7 @@
   {% for label, val, sub in [
       ("Visitas", per.total|int|short, per.label),
       ("Vídeos publicados", per.clips|num, (per.per_clip|int|short) ~ " visitas de media"),
-      ("Engagement", ("%.1f"|format(per.eng))|replace(".", ",") ~ " %", per.likes|int|short ~ " me gusta · " ~ per.comments|int|short ~ " comentarios"),
+      ("Interacción", ("%.1f"|format(per.eng))|replace(".", ",") ~ " %", per.likes|int|short ~ " me gusta · " ~ per.comments|int|short ~ " comentarios"),
       ("Cuentas activas", per.active ~ " / " ~ sm.n_accounts, "publicaron en el periodo")] %}
   <div class="v2-card v2-kpi pn-kpi"><small class="pn-kl">{{ label }}</small><b class="pn-kv tnum">{{ val }}</b><small class="pn-ks">{{ sub }}</small></div>
   {% endfor %}
@@ -34,7 +34,7 @@
 
 <section class="v2-card pn-nets">
   {% set tot = (an.by_platform|map(attribute="views")|sum) %}
-  <div class="pn-card-h"><div><h2>Por red</h2><p class="pn-sub">Visitas y audiencia de cada red</p></div><b class="pn-tot tnum">{{ tot|int|num }}<small>visitas</small></b></div>
+  <div class="pn-card-h"><div><h2>Por red</h2><p class="pn-sub">Visitas desde el principio y audiencia de cada red</p></div><b class="pn-tot tnum">{{ tot|int|num }}<small>visitas</small></b></div>
   <div class="pn-net-g">
     {% for r in an.by_platform|sort(attribute="views", reverse=True) %}{% set pct = (r.views / tot * 100) if tot else 0 %}
     {% set a2 = aud_by.get(r.key) %}{% set v2 = audience_view(a2) if a2 else none %}

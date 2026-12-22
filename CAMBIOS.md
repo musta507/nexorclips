@@ -15,6 +15,18 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 22 dic 2026, 17:55 · Claude Code
+- **Auditoría antes de la entrega** (Mustapha: «revisando todo, hasta la mínima cosa, y si notas un fallo arréglalo»). Arreglado:
+- **Móvil:** en la ficha de un cliente no se veía su nombre. Informes cortaba los textos, los iconos de redes salían separados en Clientes, había botones pegados a las tarjetas y «Acumulado» se salía. Los campos pequeños ya no hacen zoom en iPhone.
+- **Datos:** si una red corrige visitas a la baja, el total del informe ya suma lo mismo que sus redes y cuentas (`_no_dips`). Las fechas de los vídeos van en hora de España, y la gráfica de vídeos no se corre un día de madrugada.
+- **Estado de las cuentas:** una cuenta que no se ha podido leer en 3 días dice «Sin leer», no «Sin publicar».
+- **Permisos:** un plan «solo lo veo yo» tampoco se puede ver ni tocar por el número de un vídeo o de una cuenta.
+- **Plan:** con un nombre de cliente muy largo ya no se corta el plan (se recorta el nombre).
+- **Textos:** plurales («1 visita»), «visitas» en vez de «vistas», tuteo en Tráfico, «Interacción» en vez de «Engagement», y el informe dice que las visitas se actualizan una vez al día, que es lo real. «Por red» avisa de que cuenta desde el principio.
+- **Accesibilidad:** nombre en los botones de Informes en móvil y más contraste en textos grises.
+- Comprobado: tests en verde, 101 páginas recorridas sin errores, y PC y móvil (375) con datos de prueba.
+- Pendiente de decidir: «Visitas 30 días» en Clientes suma los vídeos publicados en esos días y la ficha suma las visitas ganadas en esos días, por eso no dan el mismo número. Los logos de clientes (`/portada/<id>`) se abren sin sesión.
+
 ### 22 dic 2026, 17:08 · Claude Code
 - **Informe: «Clics de tus cuentas»** (Mustapha: «también clics de las cuentas»): sección nueva con los clics y las personas de cada cuenta, de más a menos. Tiene su casilla en «Editar informe» y sale también en el PDF y en móvil. Los clics ya no se repiten en «Tus cuentas». Si en el periodo no hay clics, la sección no sale.
 - **Informe: ver más cuentas** (Mustapha): el botón va al final de la lista, no en medio, y abierto dice «Ver menos».

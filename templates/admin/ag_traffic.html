@@ -84,10 +84,10 @@
 </div>
 
 <div class="card tf-card" id="enlaces">
-  {{ sec("link", "Crea un enlace y mira cuántos clics recibe", "Uno por cada sitio donde compartís la web", (st.link_clicks|num) ~ " clics en total") }}
+  {{ sec("link", "Crea un enlace y mira cuántos clics recibe", "Uno por cada sitio donde compartes la web", (st.link_clicks|num) ~ (" clic en total" if st.link_clicks == 1 else " clics en total")) }}
   <form method="post" class="tf-new{{ ' s' if sec_names }}" data-link-new>
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <input name="name" placeholder="Dónde lo vais a poner (p. ej. Bio Instagram)" aria-label="Nombre del enlace" maxlength="60" required>
+    <input name="name" placeholder="Dónde lo vas a poner (p. ej. Bio Instagram)" aria-label="Nombre del enlace" maxlength="60" required>
     <select name="network" aria-label="Red">
       <option value="">{{ "Red automática" if sec_names else "Red (se adivina por el nombre)" }}</option>
       {% for n in networks %}<option value="{{ n }}">{{ "Otra web" if n == "Otra" else n }}</option>{% endfor %}
@@ -124,11 +124,11 @@
           <div class="tf-nt">
             <b>{{ l.name }}</b>
             <button type="button" class="tf-url" data-copy-text="{{ link_base }}{{ l.slug }}" title="Copiar enlace">{{ link_base|replace("https://", "") }}{{ l.slug }} {{ icon("link") }}</button>
-            <span class="m-s">{{ nn }} · {{ l.visits|num }} visitas · {{ l.booked }} reservas</span>
+            <span class="m-s">{{ nn }} · {{ l.visits|num }} {{ "visita" if l.visits == 1 else "visitas" }} · {{ l.booked }} {{ "reserva" if l.booked == 1 else "reservas" }}</span>
           </div>
         </div>
       </td>
-      <td data-label="Clics" class="r tnum m-v"><b>{{ l.clicks|num }}</b><span class="m-s">clics</span></td>
+      <td data-label="Clics" class="r tnum m-v"><b>{{ l.clicks|num }}</b><span class="m-s">{{ "clic" if l.clicks == 1 else "clics" }}</span></td>
       <td data-label="Visitas" class="r tnum">{{ l.visits|num }}</td>
       <td data-label="Tiempo medio" class="r tnum">{{ l.avg|secs }}</td>
       <td data-label="Pulsaron un botón" class="r tnum">{{ l.clicked|num }}</td>
@@ -150,7 +150,7 @@
     {% endfor %}
   </table></div>
   {% else %}
-  <p class="tf-note">Crea un enlace por cada sitio donde compartís la web (bio de Instagram, WhatsApp, TikTok…) y usadlo en vez de clipprofit.es: así se ve cuántos clics trae cada uno y cuántos acaban reservando.</p>
+  <p class="tf-note">Crea un enlace por cada sitio donde compartes la web (bio de Instagram, WhatsApp, TikTok…) y úsalo en vez de clipprofit.es: así se ve cuántos clics trae cada uno y cuántos acaban reservando.</p>
   {% endif %}
 </div>
 
@@ -234,7 +234,7 @@
   <div class="tf-heat" role="table" aria-label="Visitas por día y hora">
     <div class="tf-hh" role="row"><span></span>{% for h in range(24) %}<span>{{ h if h % 3 == 0 else "" }}</span>{% endfor %}</div>
     {% for d in range(7) %}
-    <div class="tf-hr" role="row"><span>{{ weekdays[d][:3] }}</span>{% for h in range(24) %}{% set v = st.heat[d][h] %}<i style="--a:{{ (v / st.heat_max)|round(2) if st.heat_max else 0 }}" title="{{ weekdays[d] }} {{ h }}:00 · {{ v }} visitas"></i>{% endfor %}</div>
+    <div class="tf-hr" role="row"><span>{{ weekdays[d][:3] }}</span>{% for h in range(24) %}{% set v = st.heat[d][h] %}<i style="--a:{{ (v / st.heat_max)|round(2) if st.heat_max else 0 }}" title="{{ weekdays[d] }} {{ h }}:00 · {{ v }} {{ 'visita' if v == 1 else 'visitas' }}"></i>{% endfor %}</div>
     {% endfor %}
   </div>
   <div class="tf-legend" aria-hidden="true"><span>Menos</span><i style="--a:0"></i><i style="--a:.25"></i><i style="--a:.5"></i><i style="--a:.75"></i><i style="--a:1"></i><span>Más</span></div>

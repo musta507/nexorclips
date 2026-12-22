@@ -32,7 +32,7 @@
   {% endcall %}
 
   {% for n in nets %}
-  {% call row(n.key, n.label, (n.n ~ " de " ~ n.accs ~ " cuentas conectadas por la API") if n.ready else "Aún no está activada en la web: sus cuentas no se pueden conectar.") %}
+  {% call row(n.key, n.label, (n.n ~ " de " ~ n.accs ~ (" cuenta conectada por la API" if n.accs == 1 else " cuentas conectadas por la API")) if n.ready else "Aún no está activada en la web: sus cuentas no se pueden conectar.") %}
   {% if not n.ready %}<span class="st-pill off">Sin activar</span>{% elif n.bad %}<span class="st-pill warn">{{ n.bad }} por reconectar</span>{% elif n.accs and n.n < n.accs %}<span class="st-pill warn">Faltan {{ n.accs - n.n }}</span>{% else %}<span class="st-pill ok">Todo conectado</span>{% endif %}
   {% endcall %}
   {% endfor %}

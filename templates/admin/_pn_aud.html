@@ -15,7 +15,7 @@
   <div class="pn-card-h"><div><h2>{{ aud_title|default("Audiencia") }}</h2><p class="pn-sub">{{ "Audiencia de los vídeos de todas tus cuentas" if aud_title is defined else "Quién ve los vídeos de todas sus cuentas" }}</p></div></div>
   {% if aud %}{% set av = audience_view(aud) %}
   {% set NETN = {"tiktok": "TikTok", "instagram": "Instagram", "youtube": "YouTube", "facebook": "Facebook"} %}
-  {% if aud.est_nets %}<p class="small muted pn-est">Datos de las cuentas conectadas por API. {% for n_ in aud.est_nets %}{{ NETN.get(n_, n_) }}{{ " y " if loop.revindex == 2 else (", " if not loop.last else "") }}{% endfor %} no {{ "da" if aud.est_nets|length == 1 else "dan" }} audiencia: se estima con la media de las demás redes.</p>{% endif %}
+  {% if aud.est_nets %}<p class="small muted pn-est">{{ "Datos que dan las propias redes." if aud_title is defined else "Datos de las cuentas conectadas por API." }} {% for n_ in aud.est_nets %}{{ NETN.get(n_, n_) }}{{ " y " if loop.revindex == 2 else (", " if not loop.last else "") }}{% endfor %} no {{ "da" if aud.est_nets|length == 1 else "dan" }} audiencia: se estima con la media de las demás redes.</p>{% endif %}
   <div class="pn-aud-g">
     <div class="pn-sexo"><span class="pn-al">Sexo</span>
       {% if av.gender %}{{ sexo(av) }}

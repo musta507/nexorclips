@@ -10,7 +10,7 @@
 {% macro grid() %}{% for i in range(5) %}<i class="g" style="bottom:calc(22px + (100% - 22px) * {{ i / 4 }});margin:0"></i>{% endfor %}{% endmacro %}
 
 <div class="pn-head">
-  <div><h1>Resumen</h1><p class="pn-sub">Así van tus {{ clients|length }} clientes {{ "desde el principio" if period == 0 else ("del " ~ rng.label) if rng.custom else ("en los " ~ rng.label|lower) }}</p></div>
+  <div><h1>Resumen</h1><p class="pn-sub">{% if clients|length == 1 %}Así va tu cliente{% else %}Así van tus {{ clients|length }} clientes{% endif %} {{ "desde el principio" if period == 0 else ("del " ~ rng.label) if rng.custom else ("en los " ~ rng.label|lower) }}</p></div>
   <div class="pn-head-r">
     {{ range_nav(rng) }}
   </div>

@@ -33,7 +33,7 @@
     {% for p in plans %}<a role="menuitem" href="{{ url_for('admin_ag_accounts', red=red or None, cliente=p.id) }}" class="{% if cli == p.id %}on{% endif %}"><span class="pn-dd-av" style="background:{{ client_color(p.id) }}">{% if p.cover_version %}<img src="{{ cover_src(p, 80) }}" alt="">{% else %}{{ p.artist[:1]|upper }}{% endif %}</span>{{ p.artist }}</a>{% endfor %}
   </div>
 </details>{% endif %}
-{% if rows|length > 8 or panel_nuevo() %}<label class="cr-q mc-q pn-q">{{ icon("search") }}<input type="search" placeholder="Buscar @cuenta" aria-label="Buscar cuenta" data-live-search="#acc-rows"></label>{% endif %}
+{% if rows|length > 8 or panel_nuevo() %}<label class="cr-q mc-q pn-q">{{ icon("search") }}<input type="search" placeholder="Buscar" aria-label="Buscar cuenta" data-live-search="#acc-rows"></label>{% endif %}
 <a class="btn accent" href="#anadir" data-open-details="anadir">{{ icon("plus") }} Añadir cuenta</a>
 </div>
 </div>
@@ -51,7 +51,7 @@
       <td data-label="Estado">{{ ag.pill(r.st) }}{% if r.det %}<small class="pn-det">{{ r.det }}</small>{% elif not r.quota %}<small class="pn-det"><a href="{{ url_for('admin_dist', did=r.plan.id) }}#plan-contratado">Cliente sin plan</a></small>{% endif %}{% if r.quota and r.low %}<small class="pn-det">Visitas −{{ r.drop }} %</small>{% endif %}</td>
     </tr>
     {% endfor %}
-    <tr data-f-empty{% if rows %} hidden{% endif %}><td colspan="6"><div class="empty"><h3>No hay cuentas aquí</h3><p class="muted">Se añaden dentro de cada cliente.</p></div></td></tr>
+    <tr data-f-empty{% if rows %} hidden{% endif %}><td colspan="6"><div class="empty"><h3>No hay cuentas aquí</h3><p class="muted">Prueba con otro filtro o añade una con «Añadir cuenta».</p></div></td></tr>
     </tbody>
   </table></div>
 </div>

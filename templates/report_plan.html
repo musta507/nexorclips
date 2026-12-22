@@ -53,7 +53,7 @@
     <figure class="best">
       <a class="best-cover" href="{{ s.url }}" target="_blank" rel="noopener" aria-label="Ver el vídeo de {{ cuenta(s) }}">
         {% if cov %}<img src="{{ cov }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-hide-broken>{% endif %}<span class="rp-net" style="--c:{{ NET_C.get(s.platform, '#686971') }}"><i>{{ icon(s.platform) }}</i>{{ PLATFORMS[s.platform].split()[0] }}</span></a>
-      <figcaption><span><b class="tnum">{{ s.views|short }}</b> visitas</span><small class="muted">{{ cuenta(s) }}</small><small class="muted">{{ (s.likes or 0)|short }} me gusta, {{ (s.comments or 0)|short }} comentarios</small></figcaption>
+      <figcaption><span><b class="tnum">{{ s.views|short }}</b> {{ "visita" if s.views == 1 else "visitas" }}</span><small class="muted">{{ cuenta(s) }}</small><small class="muted">{{ (s.likes or 0)|short }} me gusta, {{ (s.comments or 0)|short }} {{ "comentario" if s.comments == 1 else "comentarios" }}</small></figcaption>
     </figure>
     {% endfor %}
   </div>
@@ -82,12 +82,12 @@
     <div class="rp-row rp-acc">
       <span class="ta-av">{% if r.photo %}<img src="{{ url_for('report_photo', token=camp.report_token, aid=r.photo) }}" alt="" data-hide-broken>{% endif %}<span class="ta-ini">{{ r.name.lstrip("@")[:1]|upper }}</span><span class="ta-pl">{{ icon(r.platform) }}</span></span>
       <span class="rp-n"><b>{{ r.name }}</b><small><i class="ds-pd ps-k-{{ r.platform }}"></i>{{ PLATFORMS[r.platform] }}{% if r.last %}<span class="rp-last"> · último vídeo {{ dia(r.last) }}</span>{% endif %}</small></span>
-      <span class="rp-c rp-m tnum"><b>{{ r.views|short }}</b><small>visitas</small></span>
+      <span class="rp-c rp-m tnum"><b>{{ r.views|short }}</b><small>{{ "visita" if r.views == 1 else "visitas" }}</small></span>
       <span class="rp-c tnum"><b>{{ r.clips|num }}</b><small>{{ "vídeo" if r.clips == 1 else "vídeos" }}</small></span>
       <span class="rp-c tnum"><b>{{ r.best|short if r.best else "—" }}</b><small>mejor vídeo</small></span>
       <span class="rp-c tnum"><b>{{ r.likes|short }}</b><small>me gusta</small></span>
-      <span class="rp-c tnum"><b>{{ r.comments|short }}</b><small>comentarios</small></span>
-      {% if fol %}<span class="rp-c tnum"><b>{{ r.followers|short if r.followers is not none else "—" }}</b><small>seguidores</small></span>{% endif %}
+      <span class="rp-c tnum"><b>{{ r.comments|short }}</b><small>{{ "comentario" if r.comments == 1 else "comentarios" }}</small></span>
+      {% if fol %}<span class="rp-c tnum"><b>{{ r.followers|short if r.followers is not none else "—" }}</b><small>{{ "seguidor" if r.followers == 1 else "seguidores" }}</small></span>{% endif %}
     </div>
   {% endfor %}</div>
 {% endmacro %}
@@ -142,10 +142,10 @@
   <div class="rp-rows">{% for s, ds in vids.rows %}{% set cov = public_clip_cover(s) %}
     <a class="rp-row rp-vid" data-vd="{{ ds|join(' ') }}"{% if vids.sel not in ds %} hidden{% endif %} href="{{ s.url }}" target="_blank" rel="noopener">
       <span class="rp-cov">{% if cov %}<img src="{{ cov }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-hide-broken>{% endif %}<span class="ta-pl">{{ icon(s.platform) }}</span></span>
-      <span class="rp-n"><b>{{ s.caption or cuenta(s) }}</b><small>{% if s.caption %}{{ cuenta(s) }} · {% endif %}{{ dia(s.posted_at or s.created_at) }}</small></span>
-      <span class="rp-c rp-m tnum"><b>{{ s.views|short }}</b><small>visitas</small></span>
+      <span class="rp-n"><b>{{ s.caption or cuenta(s) }}</b><small>{% if s.caption %}{{ cuenta(s) }} · {% endif %}{{ dia(local_dt(s.posted_at or s.created_at)) }}</small></span>
+      <span class="rp-c rp-m tnum"><b>{{ s.views|short }}</b><small>{{ "visita" if s.views == 1 else "visitas" }}</small></span>
       <span class="rp-c tnum"><b>{{ (s.likes or 0)|short }}</b><small>me gusta</small></span>
-      <span class="rp-c tnum"><b>{{ (s.comments or 0)|short }}</b><small>comentarios</small></span>
+      <span class="rp-c tnum"><b>{{ (s.comments or 0)|short }}</b><small>{{ "comentario" if s.comments == 1 else "comentarios" }}</small></span>
       <span class="rp-c tnum"><b>{{ sh(s.platform, s.shares or 0) }}</b><small>compartidos</small></span>
     </a>
   {% endfor %}</div>
@@ -154,5 +154,5 @@
 {% else %}
 <section class="v2-card"><div class="empty"><h3>Aún no hay vídeos</h3><p class="muted">En cuanto se publiquen los primeros, aparecerán aquí con sus visitas.</p></div></section>
 {% endif %}
-<p class="small muted rp-note">Las visitas se actualizan solas varias veces al día. Página privada: solo la ven quienes tienen este enlace.</p>
+<p class="small muted rp-note">Las visitas se actualizan solas una vez al día. Página privada: solo la ven quienes tienen este enlace.</p>
 {% endblock %}

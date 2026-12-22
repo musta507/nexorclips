@@ -6800,7 +6800,10 @@ def test_estado_de_cuentas_segun_el_plan(monkeypatch):
     now = datetime(2026, 12, 22, 15, 0)
     ago = lambda *d: [now - timedelta(days=x, hours=2) for x in d]
     old = now - timedelta(days=60)
-    st = lambda *a, **k: A.plan_state(*a, **k)
+    st = lambda d, dates, n, since, scan=now: A.plan_state(d, dates, n, since, scan)
+    # sin lectura reciente no se le echa la culpa al cliente
+    assert st(1, ago(6), now, old, now - timedelta(days=5)) == (("warn", "Sin leer"), "Última lectura hace 5 días")
+    assert st(1, [], now, old, None) == (("warn", "Sin leer"), "Aún no se ha leído")
     assert st(1, ago(0, 1, 2, 3, 4, 5), now, old) == (("ok", "Al día"), "6 de 7 vídeos en 7 días")
     assert st(1, ago(0, 2, 4), now, old) == (("warn", "Va atrasada"), "3 de 7 vídeos en 7 días")
     assert st(2, ago(0, 1, 2, 3, 4, 5, 6), now, old)[0] == ("warn", "Va atrasada")          # el mismo ritmo, con otro plan, no llega
@@ -6915,3 +6918,44 @@ def test_ver_mas_cuentas_al_final_de_la_lista(monkeypatch):
     sec = c.get(f"/informe/{token}").get_data(as_text=True).split('class="v2-card rp-accs"')[1].split("</section>")[0]
     assert sec.count("rp-acc\"") == 16 and 'class="rp-rest" hidden' in sec
     assert sec.index("data-rp-mas") > sec.rindex("rp-acc\"") and "Ver las 6 cuentas restantes" in sec
+
+
+def test_auditoria_total_cuadra_si_bajan_las_visitas():
+    """Si la red corrige visitas a la baja, el total del informe suma lo mismo que sus redes y cuentas."""
+    assert A._no_dips([500, 500, -300, 200]) == [500, 200, 0, 200]
+    assert A._no_dips([100, -40, -30, 5]) == [30, 0, 0, 5] and A._no_dips([]) == []
+
+
+def test_auditoria_plan_largo_no_se_corta(monkeypatch):
+    """Con un nombre muy largo se recorta el nombre, no el plan: al cambiarlo se quita bien el anterior."""
+    c, did = _stg(monkeypatch)
+    with A.app.app_context():
+        A.db.session.get(A.Campaign, did).song = "N" * 190
+        A.db.session.commit()
+    for tipo in ("maximo", "basico"):
+        c.post(f"/admin/distribucion/{did}", data={"_csrf": "t", "act": "plan", "tipo": tipo})
+        with A.app.app_context():
+            song = A.db.session.get(A.Campaign, did).song
+        assert len(song) <= 200 and song.endswith("vídeos/mes") and song.count("cuentas") == 1
+
+
+def test_auditoria_plan_privado_por_clip_y_cuenta(monkeypatch):
+    """Un plan «solo lo veo yo» tampoco se toca por el número de un vídeo o de una cuenta."""
+    c, did = _stg(monkeypatch)
+    with A.app.app_context():
+        otro = A.User(email="otro@test.com", name="Otro")
+        A.db.session.add(otro)
+        A.db.session.flush()
+        A.db.session.get(A.Campaign, did).private_to = otro.id
+        sub = A.Submission.query.filter_by(campaign_id=did).first()
+        sub.status = "pendiente"
+        sid, aid = sub.id, A.CampaignAccount.query.filter_by(campaign_id=did).first().id
+        A.db.session.commit()
+    code = next(iter(A.REJECT_REASONS))
+    assert c.post(f"/admin/envio/{sid}/rechazar", data={"_csrf": "t", "code": code}).status_code == 404
+    assert c.post(f"/admin/cuenta-campana/{aid}/quitar", data={"_csrf": "t"}).status_code == 404
+    c.post("/admin/clips/lote", data={"_csrf": "t", "ids": [sid], "accion": "rechazar", "code": code})
+    with A.app.app_context():
+        assert A.db.session.get(A.Submission, sid).status == "pendiente" and A.db.session.get(A.CampaignAccount, aid)
+        url = A.db.session.get(A.Submission, sid).url
+    assert url not in c.get(f"/admin/buscar?q={sid}").get_data(as_text=True)

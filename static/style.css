@@ -5390,7 +5390,7 @@ body.page-hub .page{padding-block:0;gap:0}
 .tf-wt{font-size:13px;font-weight:600;color:var(--muted)}
 .tf-wtop{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .tf-wtop b{font-size:18px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tf-wtop span{font-size:18px;font-weight:600;color:#14b8a6}
+.tf-wtop span{font-size:18px;font-weight:600;color:#0f766e}
 .tf-who .tf-split{margin:10px 0 14px;background:var(--card);border-radius:999px;padding:2px}
 .tf-who .tf-list{gap:10px;margin:0}
 .tf-who .tf-list li{display:grid;grid-template-columns:1fr auto 44px;gap:10px;align-items:center}

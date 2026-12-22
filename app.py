@@ -2064,6 +2064,16 @@ def campaign_stats(camp):
 METRICS = ("views", "likes", "comments", "shares")
 
 
+def _no_dips(vals):
+    """Serie diaria sin días negativos y con la misma suma. Si la red corrige a la baja, lo que sobra se quita de los días
+    anteriores: antes se tiraba, y el total salía más alto que la suma de las redes y las cuentas (22 dic, auditoría)."""
+    out, owed = list(vals), 0
+    for i in range(len(out) - 1, -1, -1):
+        v = out[i] + owed
+        out[i], owed = max(0, v), min(0, v)
+    return out
+
+
 def campaign_analytics(camp, max_days=730, split=False):
     """Estadísticas de una campaña para el panel: totales, por red y la evolución día a día de cada métrica.
     Los días sin lectura arrastran la última conocida. Si un clip no tiene historial de me gusta / comentarios /
@@ -2157,7 +2167,7 @@ def campaign_analytics(camp, max_days=730, split=False):
             col.append(run)
         cum[m] = col
     days = [start + timedelta(days=i) for i in range(n)]
-    daily = {m: [max(0, cum[m][i] - (cum[m][i - 1] if i else 0)) for i in range(n)] for m in METRICS}
+    daily = {m: _no_dips(diff[k]) for k, m in enumerate(METRICS)}
     out["series"] = {"labels": [d.isoformat() for d in days], "cumulative": cum, "daily": daily}
     out["net_daily"] = net_diff
     out["acc_daily"] = acc_diff
@@ -3126,11 +3136,12 @@ def audience_real(subs):
 def plan_net_extra(camp, subs):
     """Por red, lo que dan las APIs además de las visitas: seguidores de las cuentas, me gusta, comentarios y compartidos."""
     out = {}
+    api = {(p, (h or "").lower()) for p, h in db.session.query(ApiToken.platform, ApiToken.handle).filter(ApiToken.status == "ok")}
     for a in CampaignAccount.query.filter_by(campaign_id=camp.id).all():
         r = out.setdefault(a.platform, {"followers": None, "likes": 0, "comments": 0, "shares": 0, "api": 0})
         if a.followers is not None:
             r["followers"] = (r["followers"] or 0) + a.followers
-        if _has_api(a.platform, a.handle):
+        if (a.platform, a.handle.lower()) in api:
             r["api"] += 1
     for x in subs:
         if x.status == "rechazado":
@@ -3211,7 +3222,7 @@ def report_extra(camp, an, subs, per):
     clips = [0] * nd
     for s in posted:
         clips[(when(s).date() - start).days] += 1
-    clips = clips[-len(idx):] if idx else clips         # los mismos días que la gráfica
+    clips = [clips[(days[i] - start).days] for i in idx] if idx else clips         # los mismos días que la gráfica
     now = {**{m: per["series"][m] for m in METRICS}, "clips": clips}
     change = {k: round((sum(v) - sum(prev[k])) / sum(prev[k]) * 100) if prev and sum(prev[k]) else None for k, v in now.items()}
     # cada cuenta: las del plan y las de sus vídeos
@@ -4028,6 +4039,9 @@ def _local(now=None):
     return (now or datetime.utcnow()).replace(tzinfo=timezone.utc).astimezone(ZoneInfo(APP_TZ))
 
 
+app.jinja_env.globals["local_dt"] = _local      # fechas de las plantillas en hora de España
+
+
 def reminders_due(now=None):
     """¿Ya pasó la hora del aviso diario (justo después de la lectura de las 3:00 en España) y aún no se ha mandado hoy?"""
     local = _local(now)
@@ -4751,6 +4765,7 @@ def staff_required(campaign_of):
         def wrapper(*a, **kw):
             _private_guard(kw)
             if current_user.is_admin:
+                _private_guard({"cid": campaign_of(kw)})      # también si se llega por un clip o una cuenta (22 dic, auditoría)
                 if not admin_can(request.endpoint):
                     abort(403)
                 return f(*a, **kw)
@@ -7963,6 +7978,8 @@ def plan_state(day, dates, now, since, scan=None):
     need = max(1, round(day * days))
     done = sum(1 for d in dates if end - timedelta(days=days) < d <= now)
     det = f"{done} de {need} {'vídeo' if need == 1 else 'vídeos'} en {days} días"
+    if done < need * 0.8 and end is not scan and (scan or not dates):         # sin lectura reciente no se sabe si publica: no es un fallo del cliente
+        return ("warn", "Sin leer"), f"Última lectura hace {(now - scan).days} días" if scan else "Aún no se ha leído"
     if not done:
         return ("bad", "Sin publicar"), det
     return (("ok", "Al día") if done >= need * 0.8 else ("warn", "Va atrasada")), det
@@ -8046,7 +8063,7 @@ def admin_dist(did):
                 Submission.query.filter(Submission.id.in_(sids)).delete(synchronize_session=False)
             audit("distribucion_cuenta_quitada", f"«{camp.song}» · {camp.artist} · @{acc.handle} · {len(sids)} vídeos")
             db.session.delete(acc)
-            flash(f"@{acc.handle} quitada del plan, con sus {len(sids)} {'vídeo' if len(sids) == 1 else 'vídeos'} y sus vistas.", "ok")
+            flash(f"@{acc.handle} quitada del plan, con sus {len(sids)} {'vídeo' if len(sids) == 1 else 'vídeos'} y sus {'visitas' if panel_nuevo() else 'vistas'}.", "ok")
         elif act in ("aud_demo", "aud_demo_off"):
             if not is_tech():
                 abort(403)
@@ -8115,7 +8132,7 @@ def admin_dist(did):
         elif act == "plan":                               # 22 dic: cambiar el plan contratado; decide el estado de sus cuentas
             camp.plan_accounts, camp.plan_videos, kind = plan_pick(request.form)
             base = _PLAN_KIND.sub("", camp.song or "")
-            camp.song = f"{base} · {kind}"[:200] if base else kind
+            camp.song = f"{base[:197 - len(kind)]} · {kind}" if base else kind      # se recorta el nombre, nunca el plan
             audit("distribucion_plan", f"{camp.artist} · {kind}")
             flash(f"Plan guardado: {kind}.", "ok")
         elif act == "informe":                            # 22 dic: qué secciones ve el cliente en su informe
@@ -8356,6 +8373,8 @@ def ag_alerts(rows=None):
         if r["st"][1] == "Sin publicar":
             when = f"lleva {r['days']} días sin publicar" if r["days"] is not None else "aún no ha publicado"
             out.append((r["st"][0], f"@{a.handle} {when}", f"{AG_NET.get(a.platform, a.platform)} · {plan.artist}", plan.id))
+        elif r["st"][1] == "Sin leer":
+            out.append(("warn", f"@{a.handle} no se está leyendo", f"{AG_NET.get(a.platform, a.platform)} · {plan.artist}: {r['det'].lower()}", plan.id))
         elif r["st"][1] == "Va atrasada":
             out.append(("warn", f"@{a.handle} va por detrás de su plan", f"{AG_NET.get(a.platform, a.platform)} · {plan.artist}: {r['det']}", plan.id))
     return sorted(out, key=lambda x: x[0] != "bad")
@@ -12518,7 +12537,8 @@ def admin_review_bulk():
         return _back()
     done = skipped = 0
     for sub in Submission.query.filter(Submission.id.in_(ids)).all():
-        if sub.status != "pendiente" or (acting_as_mod() and sub.user_id == current_user.id):
+        if (sub.status != "pendiente" or (acting_as_mod() and sub.user_id == current_user.id)
+                or sub.campaign.private_to not in (None, current_user.id)):
             skipped += 1
         elif accion == "aprobar":
             if account_verified(sub) and not needs_stats(sub):
@@ -13412,6 +13432,8 @@ def admin_find():
         like = f"%{term}%"
         if term.isdigit() and len(term) < 10:
             clip = db.session.get(Submission, int(term))
+            if clip and clip.campaign.private_to not in (None, current_user.id):
+                clip = None
         # 21 dic (auditoría): quien no puede abrir la ficha de un clipper (Equipo con «Clientes» o «Cuentas») no ve
         # usuarios, correos ni clips en el buscador; y las cuentas de un plan «solo lo veo yo» no salen a los demás
         people_ok = admin_can("admin_clipper")
