@@ -2060,13 +2060,14 @@ def campaign_stats(camp):
 METRICS = ("views", "likes", "comments", "shares")
 
 
-def campaign_analytics(camp, max_days=730):
+def campaign_analytics(camp, max_days=730, split=False):
     """Estadísticas de una campaña para el panel: totales, por red y la evolución día a día de cada métrica.
     Los días sin lectura arrastran la última conocida. Si un clip no tiene historial de me gusta / comentarios /
     compartidos (se empezaron a guardar después), se estiman en proporción a sus vistas de ese momento.
-    Solo se leen las columnas necesarias y cada lectura suma su diferencia en su día (no se recorre clip × día)."""
+    Solo se leen las columnas necesarias y cada lectura suma su diferencia en su día (no se recorre clip × día).
+    split=True (informe del cliente) añade `acc_daily`: las cuatro métricas por día de cada cuenta, {(red, cuenta): [4 listas]}."""
     subs = (db.session.query(Submission.id, Submission.created_at, Submission.platform, Submission.views,
-                             Submission.likes, Submission.comments, Submission.shares, Submission.posted_at)
+                             Submission.likes, Submission.comments, Submission.shares, Submission.posted_at, Submission.author)
             .filter(Submission.campaign_id == camp.id, Submission.status == "aprobado").all())
     cur = {s.id: (s.views or 0, s.likes or 0, s.comments or 0, s.shares or 0) for s in subs}
     totals = {m: sum(v[k] for v in cur.values()) for k, m in enumerate(METRICS)}
@@ -2101,6 +2102,8 @@ def campaign_analytics(camp, max_days=730):
     diff = [[0] * n for _ in METRICS]
     net_of = {s.id: s.platform for s in subs}
     net_diff = {p: [0] * n for p in set(net_of.values())}   # visitas de cada red por día (informe del cliente)
+    acc_of = {s.id: (s.platform, (s.author or "").lower()) for s in subs} if split else {}
+    acc_diff = {k: [[0] * n for _ in METRICS] for k in set(acc_of.values())}
     last = {s.id: [0, 0, 0, 0] for s in subs}
     seen = set()
 
@@ -2121,6 +2124,8 @@ def campaign_analytics(camp, max_days=730):
                 diff[k][i] += d
                 if k == 0:
                     net_diff[net_of[sid]][i] += d
+                if split:
+                    acc_diff[acc_of[sid]][k][i] += d
         last[sid] = vals
 
     q = (db.session.query(ViewSnapshot.submission_id, ViewSnapshot.taken_at, ViewSnapshot.views, ViewSnapshot.likes,
@@ -2151,6 +2156,7 @@ def campaign_analytics(camp, max_days=730):
     daily = {m: [max(0, cum[m][i] - (cum[m][i - 1] if i else 0)) for i in range(n)] for m in METRICS}
     out["series"] = {"labels": [d.isoformat() for d in days], "cumulative": cum, "daily": daily}
     out["net_daily"] = net_diff
+    out["acc_daily"] = acc_diff
     return out
 
 
@@ -3130,6 +3136,75 @@ def plan_net_extra(camp, subs):
         r["comments"] += x.comments or 0
         r["shares"] += x.shares or 0
     return out
+
+
+REPORT_SLOTS = [("Madrugada", 0, 7), ("Mañana", 7, 13), ("Mediodía", 13, 17), ("Tarde", 17, 21), ("Noche", 21, 24)]
+
+
+def report_extra(camp, an, subs, per):
+    """Todo lo demás del informe del cliente (22 dic, Mustapha: «todos los datos que puedas poner»): el cambio contra el
+    periodo anterior, cada red y cada cuenta con sus cuatro métricas, qué días y horas funcionan mejor, los clics de los
+    enlaces de sus cuentas y lo que se lleva desde el principio. Solo datos leídos; lo que no hay, no sale."""
+    ser = an.get("series") or {"labels": [], "daily": {m: [] for m in METRICS}}
+    days = [datetime.fromisoformat(x).date() for x in ser["labels"]]
+    start, end = per["start"], per["end"]
+    idx = [i for i, d in enumerate(days) if start <= d <= end]
+    ok = [s for s in subs if s.status == "aprobado"]
+    when = lambda s: _local(s.posted_at or s.created_at)  # noqa: E731
+    posted = [s for s in ok if start <= when(s).date() <= end]
+    nd = (end - start).days + 1
+    # cambio contra el periodo anterior, solo si se tiene entero
+    prev, ini = None, start - timedelta(days=nd)
+    if days and per["dias"] != 0 and days[0] <= ini:
+        j = [i for i, d in enumerate(days) if ini <= d < start]
+        prev = {m: [ser["daily"][m][i] for i in j] for m in METRICS}
+        prev["clips"] = [0] * nd
+        for s in ok:
+            k = (when(s).date() - ini).days
+            if 0 <= k < nd:
+                prev["clips"][k] += 1
+    clips = [0] * nd
+    for s in posted:
+        clips[(when(s).date() - start).days] += 1
+    clips = clips[-len(idx):] if idx else clips         # los mismos días que la gráfica
+    now = {**{m: per["series"][m] for m in METRICS}, "clips": clips}
+    change = {k: round((sum(v) - sum(prev[k])) / sum(prev[k]) * 100) if prev and sum(prev[k]) else None for k, v in now.items()}
+    # cada cuenta: las del plan y las de sus vídeos
+    accs, rows = {(a.platform, a.handle.lower()): a for a in CampaignAccount.query.filter_by(campaign_id=camp.id).all()}, []
+    clicks = go_stats(camp, start, end)
+    daily = an.get("acc_daily") or {}
+    for key in set(accs) | set(daily):
+        a, mine = accs.get(key), [s for s in posted if (s.platform, (s.author or "").lower()) == key]
+        v = [max(0, sum(col[i] for i in idx)) for col in daily[key]] if key in daily else [0, 0, 0, 0]
+        dates = [when(s).date() for s in ok if (s.platform, (s.author or "").lower()) == key]
+        if key[0] not in PLATFORMS or not (a or key[1]):
+            continue
+        rows.append({"platform": key[0], "name": (a.display_name if a and key[0] == "facebook" and a.display_name else "@" + (a.handle if a else key[1])),
+                     "views": v[0], "likes": v[1], "comments": v[2], "shares": v[3], "clips": len(mine),
+                     "best": max((s.views or 0 for s in mine), default=0), "followers": a.followers if a else None,
+                     "clicks": clicks.get(a.id, {}).get("clicks", 0) if a else 0, "last": max(dates, default=None)})
+    rows.sort(key=lambda r: (-r["views"], -r["clips"], r["name"]))
+    nets = []
+    for r in per["nets"]:
+        col = [[sum(c[k][i] for i in idx) for (p, _), c in daily.items() if p == r["key"]] for k in range(4)]
+        v = [max(0, sum(c)) for c in col]
+        nets.append({**r, "likes": v[1], "comments": v[2], "shares": v[3], "pct": 100 * r["views"] / per["total"] if per["total"] else 0,
+                     "eng": (v[1] + v[2]) / r["views"] * 100 if r["views"] else 0, "avg": r["views"] / r["clips"] if r["clips"] else 0,
+                     "accounts": sum(1 for x in rows if x["platform"] == r["key"])})
+    # qué día y a qué hora se publicaron los que mejor van (media de visitas por vídeo); con pocos vídeos no dice nada
+    timed = [(when(s), s.views or 0) for s in posted if s.posted_at]
+    mean = lambda v: sum(v) / len(v) if v else 0  # noqa: E731
+    wd = [{"name": WEEKDAYS[i], "n": len(v), "avg": mean(v)} for i in range(7) for v in [[x for t, x in timed if t.weekday() == i]]]
+    hr = [{"name": n, "sub": f"{a}–{b} h", "n": len(v), "avg": mean(v)} for n, a, b in REPORT_SLOTS for v in [[x for t, x in timed if a <= t.hour < b]]]
+    top_i = max(range(len(idx)), key=lambda i: per["views"][i]) if idx and per["total"] else None
+    tot = an.get("totals") or {}
+    return {"change": change, "prev": prev, "clips": clips, "nets": nets, "accounts": rows,
+            "wd": wd if len(timed) >= 10 else [], "hr": hr if len(timed) >= 10 else [], "timed": len(timed),
+            "per_day": per["total"] / max(1, per["read"]), "best_day": (days[idx[top_i]], per["views"][top_i]) if top_i is not None else None,
+            "clicks": sum(c["clicks"] for c in clicks.values()), "people": sum(c["people"] for c in clicks.values()),
+            "followers": sum(r["followers"] or 0 for r in rows) if any(r["followers"] is not None for r in rows) else None,
+            "all": {**{m: tot.get(m, 0) for m in METRICS}, "clips": len(ok), "since": min((when(s).date() for s in ok), default=None),
+                    "over": [(n, sum(1 for s in ok if (s.views or 0) >= n)) for n in (1000, 10000, 100000, 1000000)]}}
 
 
 def _has_api(platform, handle):
@@ -5547,12 +5622,12 @@ def report(token):
         # 20 dic, Mustapha: «el informe del cliente hazlo también al estilo de la página»: las mismas piezas que la
         # ficha del cliente en el panel nuevo (cifras, gráfica, audiencia y redes, con su periodo), sin menú ni ajustes.
         subs = list(camp.submissions)
-        an = campaign_analytics(camp)
+        an = campaign_analytics(camp, split=True)
         aud_real, aud_by = audience_real(subs)
         per = dist_period(an, subs)
         best = [(s, public_clip_cover(s)) for s in per["best"]]    # los mejores entre los publicados en el periodo
         resp = Response(render_template(
-            "report_plan.html", camp=camp, sm=dist_summary(camp), an=an, per=per, best=best,
+            "report_plan.html", camp=camp, sm=dist_summary(camp), an=an, per=per, best=best, rx=report_extra(camp, an, subs, per),
             top=approved[:20], aud=plan_audience(camp, aud_real), report=True, pn_public=True,
             aud_by=aud_by, net_x=plan_net_extra(camp, subs)))
         resp.headers["X-Robots-Tag"] = "noindex, nofollow"

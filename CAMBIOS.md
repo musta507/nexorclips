@@ -15,6 +15,12 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 22 dic 2026, 15:54 · Claude Code
+- **Informe del cliente con todos los datos** (Mustapha: «todos los datos que puedas poner»), `report_extra()`: cambio contra el periodo anterior; visitas al día, media por vídeo, mejor día, interacción, cuentas activas y seguidores; gráfica de vídeos, me gusta, comentarios y compartidos; cada red y cada cuenta con sus cifras del periodo (y los clics de su enlace, si hay); qué días y horas funcionan mejor (con 10 vídeos o más); audiencia de cada red; los 20 vídeos con más visitas ya a la vista con sus datos; y lo que se lleva desde el principio. Colores por red. Ojo: el cliente ahora ve los clics de los enlaces de sus cuentas.
+- `campaign_analytics(split=True)` da las métricas por día de cada cuenta; solo la usa el informe.
+- **Cifras que cambian la gráfica** (Tráfico e informe): la raya azul ya no se anima al salir, solo al entrar (Mustapha, vídeo).
+- Comprobado: tests en verde (1 nuevo), PC, móvil (375) sin desbordes y PDF. Audiencia vista con datos ficticios en la base local de pruebas.
+
 ### 22 dic 2026, 15:46 · Claude Code
 - Tráfico de la landing (panel nuevo), Mustapha: «no me ha gustado que pongas todo azul, se ve muy básico, devuélvele el color». Vuelven los colores de antes en recorrido, botones, secciones, «Quién entra» y «Cuándo entran», y en «De dónde vienen» cada red lleva el suyo. La gráfica de arriba sigue en azul.
 - Comprobado en PC y móvil (375) y tests en verde.

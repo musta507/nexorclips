@@ -6372,9 +6372,10 @@ def test_informe_del_plan_con_estilo_del_panel():
     html = r.get_data(as_text=True)
     assert r.status_code == 200 and r.headers.get("X-Robots-Tag") == "noindex, nofollow"
     assert "panel-pro.css" in html and "pn-pro" in html and "rp-plan" in html
-    for txt in ("Informe de Informe SL, del ", "Aún no hay visitas en estas fechas", "Vídeos publicados", "Quién lo ve", "Aún no hay vídeos"):
+    for txt in ("Informe de Informe SL, del ", "Aún no hay visitas en estas fechas", "Quién lo ve", "Aún no hay vídeos"):
         assert txt in html, txt
     assert "Descargar PDF" in html and "data-range-nav" in html
+    assert "Vídeos publicados" not in html                                 # sin vídeos no se pinta una gráfica a cero
     assert "adm-side" not in html and "Ajustes del plan" not in html and "Quitar cuenta" not in html
     assert "Ajustes → Redes conectadas" not in html and "admin@test.com" not in html
     assert "Últimos 7 días" in A.app.test_client().get(f"/informe/{token}?dias=7").get_data(as_text=True)
@@ -6680,3 +6681,34 @@ def test_trafico_nuevo_tres_cifras_y_periodo_anterior(monkeypatch):
     with A.app.app_context():
         A.LandingVisit.query.filter_by(visitor="v22").delete()
         A.db.session.commit()
+
+
+def test_informe_con_todos_los_datos(monkeypatch):
+    """22 dic, Mustapha: «quiero todos los datos que puedas poner en el informe del cliente». Redes y cuentas suman lo mismo
+    que el total, y sale todo lo que se ha leído (nada de dinero ni del admin)."""
+    c, did = _stg(monkeypatch)
+    with A.app.app_context():
+        camp = A.db.session.get(A.Campaign, did)
+        token, subs = camp.report_token, list(camp.submissions)
+        an = A.campaign_analytics(camp, split=True)
+        with A.app.test_request_context("/?dias=30"):
+            per = A.dist_period(an, subs)
+            rx = A.report_extra(camp, an, subs, per)
+        for m, tot in (("views", per["total"]), ("likes", per["likes"]), ("comments", per["comments"])):
+            assert abs(sum(r[m] for r in rx["nets"]) - tot) <= 5 and abs(sum(r[m] for r in rx["accounts"]) - tot) <= 5, m
+        assert sum(rx["clips"]) == per["clips"] == sum(r["clips"] for r in rx["accounts"])
+        assert len(rx["clips"]) == len(per["views"])
+        assert sum(r["n"] for r in rx["wd"]) == sum(r["n"] for r in rx["hr"]) in (0, rx["timed"])
+        assert "acc_daily" in an and not A.campaign_analytics(camp)["acc_daily"]          # solo se calcula para el informe
+        with A.app.test_request_context("/?dias=0"):
+            per0 = A.dist_period(an, subs)
+            assert A.report_extra(camp, an, subs, per0)["prev"] is None
+    html = A.app.test_client().get(f"/informe/{token}").get_data(as_text=True)
+    for txt in ("Visitas al día", "Media por vídeo", "Mejor día", "Interacción", "Compartidos", "En qué red te ven", "Tus cuentas",
+                "Vídeos con más visitas", "Desde que empezamos", 'data-pn-metric="likes"'):
+        assert txt in html, txt
+    assert "€" not in html and "adm-side" not in html and "admin@test.com" not in html
+    for q in ("?dias=0", "?dias=7", "?dias=2026-12-01_2026-12-01", "?dias=loquesea"):
+        assert A.app.test_client().get(f"/informe/{token}{q}").status_code == 200, q
+    css = open(os.path.join(os.path.dirname(A.__file__), "static", "panel-pro.css"), encoding="utf-8").read()
+    assert "transform:scaleX(0)}" in css                                   # la raya de las cifras no se anima al salir

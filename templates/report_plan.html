@@ -9,10 +9,13 @@
 {% block top_right %}<span class="report-tag">Informe · en directo</span>{% endblock %}
 {% block content %}
 {# 22 dic, Mustapha eligió la propuesta de diseño: el resultado en una frase con su gráfica, los mejores vídeos, las redes
-   (del mismo periodo que el total) y quién lo ve. #}
+   (del mismo periodo que el total) y quién lo ve. Luego: «quiero todos los datos que puedas poner»: ver report_extra(). #}
 {% import "admin/_pn_charts.html" as pc with context %}
 {% set MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"] %}
 {% macro dia(d) %}{{ d.day }} {{ MES[d.month - 1] }}{% endmacro %}
+{% set NET_C = {"tiktok": "#14b8a6", "instagram": "#8b6cf0", "youtube": "#f08a24", "facebook": "#e8577a"} %}
+{% macro pct(v, d=1) %}{{ ("%." ~ d ~ "f")|format(v)|replace(".", ",") }} %{% endmacro %}
+{% macro sh(k, v) %}{{ "—" if k in ("youtube", "facebook") else v|short }}{% endmacro %}{# YouTube y Facebook no dan los compartidos #}
 <div class="rp-bar no-print">
   <span class="rp-who">{% if camp.cover_version %}<img src="{{ cover_src(camp, 160) }}" alt="" width="36" height="36">{% endif %}<b>{{ camp.artist }}</b></span>
   <div class="pn-per">{{ range_nav(per) }}<button type="button" class="btn soft sm" data-print>Descargar PDF</button></div>
@@ -23,10 +26,14 @@
   <div>
     <p>Informe de {{ camp.artist }}, del {{ dia(per.start) }} al {{ dia(per.end) }}</p>
     <h1>{% if total %}Tus vídeos se han visto {{ total|num }} {{ "vez" if total == 1 else "veces" }} {{ "desde el principio" if per.dias|string == "0" else ("en " ~ nd ~ " días" if nd > 1 else "en un día") }}{% else %}Aún no hay visitas en estas fechas{% endif %}</h1>
+    {% if total and rx.change.views is not none %}<p class="rp-ch"><b>{{ "+" if rx.change.views >= 0 else "−" }}{{ rx.change.views|abs|num }} %</b> que {{ "los " ~ nd ~ " días anteriores" if nd > 1 else "el día anterior" }}</p>{% endif %}
     <dl>
-      <div><dt>Vídeos publicados</dt><dd class="tnum">{{ per.clips|num }}</dd></div>
-      <div><dt>Me gusta</dt><dd class="tnum">{{ per.likes|int|short }}</dd></div>
-      <div><dt>Comentarios</dt><dd class="tnum">{{ per.comments|int|short }}</dd></div>
+      <div><dt>Visitas al día</dt><dd class="tnum">{{ rx.per_day|int|short }}</dd></div>
+      <div><dt>Media por vídeo</dt><dd class="tnum">{{ per.per_clip|int|short }}</dd></div>
+      {% if rx.best_day %}<div><dt>Mejor día, {{ dia(rx.best_day[0]) }}</dt><dd class="tnum">{{ rx.best_day[1]|int|short }}</dd></div>{% endif %}
+      <div><dt>Interacción</dt><dd class="tnum">{{ ("%.1f"|format(per.eng))|replace(".", ",") }} %</dd></div>
+      <div><dt>Cuentas activas</dt><dd class="tnum">{{ per.active }} de {{ sm.n_accounts }}</dd></div>
+      {% if rx.followers is not none %}<div><dt>Seguidores</dt><dd class="tnum">{{ rx.followers|short }}</dd></div>{% endif %}
     </dl>
   </div>
   {% if total %}
@@ -37,6 +44,20 @@
   {% endif %}
 </section>
 
+{% if total or per.clips %}
+{% set n = per.read %}{% set step = [1, (n / 6)|round(0, "ceil")|int]|max %}{% set sets = [] %}
+{% for key, name, vals in [("clips", "Vídeos publicados", rx.clips), ("likes", "Me gusta", per.series.likes), ("comments", "Comentarios", per.series.comments), ("shares", "Compartidos", per.series.shares)] %}
+  {% set pts = [] %}{% for d in per.labels[:n] %}{% set p = d.split("-") %}{% set day = p[2]|int ~ " " ~ MES[p[1]|int - 1] %}
+    {% set _ = pts.append({"label": day if (n - 1 - loop.index0) % step == 0 else "", "when": day, "v": vals[loop.index0]}) %}{% endfor %}
+  {% set ch = rx.change[key] %}
+  {% set _ = sets.append({"key": key, "label": name, "value": vals|sum|int|short, "sub": (("+" if ch >= 0 else "−") ~ (ch|abs|num) ~ " % vs. periodo anterior") if ch is not none else "en este periodo", "pts": pts, "prev": rx.prev[key][:n] if rx.prev else none, "color": {"clips": "#3566f0", "likes": "#e8577a", "comments": "#8b6cf0", "shares": "#14b8a6"}[key]}) %}
+{% endfor %}
+<section class="v2-card v2-chart pn-chart pn-ktc rp-kt">
+  {{ pc.tabs(sets, "inf") }}
+  {% if rx.prev %}<p class="pn-lg"><span><i class="p"></i>Periodo anterior</span></p>{% endif %}
+</section>
+{% endif %}
+
 {% if best %}
 <section class="v2-card rp-best">
   <div class="pn-card-h"><h2>Los que mejor han funcionado</h2></div>
@@ -45,50 +66,91 @@
     <figure class="best">
       <a class="best-cover" href="{{ s.url }}" target="_blank" rel="noopener" aria-label="Ver el vídeo de @{{ s.author or PLATFORMS[s.platform] }}">
         {% if cov %}<img src="{{ cov }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-hide-broken>{% endif %}</a>
-      <figcaption><span><b class="tnum">{{ s.views|short }}</b> visitas</span><small class="muted">{{ PLATFORMS[s.platform] }}{% if s.author %}, @{{ s.author }}{% endif %}</small></figcaption>
+      <figcaption><span><b class="tnum">{{ s.views|short }}</b> visitas</span><small class="muted">{{ PLATFORMS[s.platform] }}{% if s.author %}, @{{ s.author }}{% endif %}</small><small class="muted">{{ (s.likes or 0)|short }} me gusta, {{ (s.comments or 0)|short }} comentarios</small></figcaption>
     </figure>
     {% endfor %}
   </div>
 </section>
 {% endif %}
 
-{% set nets = [] %}{% for r in per.nets if r.views or r.clips or r.key in net_x %}{% set _ = nets.append(r) %}{% endfor %}
-{% set fol = net_x.values()|map(attribute="followers")|reject("none")|list|length %}
+{% set nets = [] %}{% for r in rx.nets if r.views or r.clips or r.key in net_x %}{% set _ = nets.append(r) %}{% endfor %}
+{% set fol = rx.followers is not none %}
 {% if nets %}
 <section class="v2-card rp-nets">
   <div class="pn-card-h"><h2>En qué red te ven</h2></div>
-  {% set nmax = (nets|map(attribute="views")|max) or 1 %}
-  <div class="table-scroll"><table class="pn-bt">
-    <thead><tr><th>Red</th><th class="pn-bt-b"></th><th class="r">Visitas</th><th class="r">Vídeos</th>{% if fol %}<th class="r">Seguidores</th>{% endif %}</tr></thead>
-    <tbody>{% for r in nets %}{% set x = (net_x|default({})).get(r.key, {}) %}
-      <tr><td><b>{{ r.name }}</b></td><td class="pn-bt-b"><i class="pn-bb"><s style="width:{{ (100 * r.views / nmax)|round(1) }}%"></s></i></td><td class="r tnum"><b>{{ r.views|short }}</b></td><td class="r tnum">{{ r.clips|num }}</td>{% if fol %}<td class="r tnum">{{ x.followers|short if x.followers is defined and x.followers is not none else "—" }}</td>{% endif %}</tr>
+  {% if total %}<div class="rp-share" aria-hidden="true">{% for r in nets if r.views %}<i style="flex:{{ r.views }};background:{{ NET_C.get(r.key, '#686971') }}"></i>{% endfor %}</div>{% endif %}
+  <div class="table-scroll"><table class="pn-bt rp-t">
+    <thead><tr><th>Red</th><th class="r">Visitas</th><th class="r">Del total</th><th class="r">Vídeos</th><th class="r">Media por vídeo</th><th class="r">Me gusta</th><th class="r">Comentarios</th><th class="r">Compartidos</th><th class="r">Interacción</th>{% if fol %}<th class="r">Seguidores</th>{% endif %}</tr></thead>
+    <tbody>{% for r in nets %}{% set x = net_x.get(r.key, {}) %}
+      <tr><td><i class="rp-dot" style="background:{{ NET_C.get(r.key, '#686971') }}"></i><b>{{ r.name }}</b></td><td class="r tnum" data-l="Visitas"><b>{{ r.views|short }}</b></td><td class="r tnum" data-l="Del total">{{ pct(r.pct, 0) }}</td><td class="r tnum" data-l="Vídeos">{{ r.clips|num }}</td><td class="r tnum" data-l="Media">{{ r.avg|int|short }}</td><td class="r tnum" data-l="Me gusta">{{ r.likes|short }}</td><td class="r tnum" data-l="Comentarios">{{ r.comments|short }}</td><td class="r tnum" data-l="Compartidos">{{ sh(r.key, r.shares) }}</td><td class="r tnum" data-l="Interacción">{{ pct(r.eng) }}</td>{% if fol %}<td class="r tnum" data-l="Seguidores">{{ x.followers|short if x.followers is defined and x.followers is not none else "—" }}</td>{% endif %}</tr>
     {% endfor %}</tbody>
   </table></div>
 </section>
 {% endif %}
 
+{% if rx.accounts %}
+{% macro cuentas(filas) %}
+  <div class="table-scroll"><table class="pn-bt rp-t">
+    <thead><tr><th>Cuenta</th><th class="r">Visitas</th><th class="r">Vídeos</th><th class="r">Mejor vídeo</th><th class="r">Me gusta</th><th class="r">Comentarios</th>{% if fol %}<th class="r">Seguidores</th>{% endif %}{% if rx.clicks %}<th class="r">Clics en su enlace</th>{% endif %}<th class="r">Último vídeo</th></tr></thead>
+    <tbody>{% for r in filas %}
+      <tr><td><i class="rp-dot" style="background:{{ NET_C.get(r.platform, '#686971') }}"></i><b>{{ r.name }}</b><small class="muted">{{ PLATFORMS[r.platform] }}</small></td><td class="r tnum" data-l="Visitas"><b>{{ r.views|short }}</b></td><td class="r tnum" data-l="Vídeos">{{ r.clips|num }}</td><td class="r tnum" data-l="Mejor vídeo">{{ r.best|short if r.best else "—" }}</td><td class="r tnum" data-l="Me gusta">{{ r.likes|short }}</td><td class="r tnum" data-l="Comentarios">{{ r.comments|short }}</td>{% if fol %}<td class="r tnum" data-l="Seguidores">{{ r.followers|short if r.followers is not none else "—" }}</td>{% endif %}{% if rx.clicks %}<td class="r tnum" data-l="Clics">{{ r.clicks|num }}</td>{% endif %}<td class="r tnum" data-l="Último vídeo">{{ dia(r.last) if r.last else "—" }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+{% endmacro %}
+<section class="v2-card rp-accs">
+  <div class="pn-card-h"><h2>Tus cuentas</h2></div>
+  {{ cuentas(rx.accounts[:10]) }}
+  {% if rx.accounts|length > 10 %}<details class="rp-more"><summary>Ver las {{ rx.accounts|length - 10 }} cuentas restantes</summary>{{ cuentas(rx.accounts[10:]) }}</details>{% endif %}
+  {% if rx.clicks %}<p class="tf-note">Los enlaces de tus cuentas han recibido {{ rx.clicks|num }} {{ "clic" if rx.clicks == 1 else "clics" }} en este periodo.</p>{% endif %}
+</section>
+{% endif %}
+
+{% if rx.wd %}
+<section class="v2-card rp-when">
+  <div class="pn-card-h"><div><h2>Cuándo funcionan mejor</h2><p class="pn-sub">Media de visitas por vídeo según cuándo se publicó, en hora de España</p></div></div>
+  <div class="rp-2">
+    {% for title, rows, c in [("Día de la semana", rx.wd, "#14b8a6"), ("Hora", rx.hr, "#f08a24")] %}{% set mx = (rows|map(attribute="avg")|max) or 1 %}
+    <div><span class="pn-al">{{ title }}</span>
+      {% for r in rows %}<div class="rp-wr"><span>{{ r.name }}{% if r.sub %} <small class="muted">{{ r.sub }}</small>{% endif %}</span><i class="pn-bb"><s style="width:{{ (100 * r.avg / mx)|round(1) }}%;background:{{ c }}"></s></i><b class="tnum">{{ r.avg|int|short if r.n else "—" }}</b><small class="muted tnum">{{ r.n|num }} {{ "vídeo" if r.n == 1 else "vídeos" }}</small></div>{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 {% set aud_title = "Quién lo ve" %}
 {% include "admin/_pn_aud.html" %}
+{% if aud_by %}
+<section class="v2-card rp-audn">
+  <div class="pn-card-h"><h2>Quién lo ve en cada red</h2></div>
+  <div class="table-scroll"><table class="pn-bt rp-t">
+    <thead><tr><th>Red</th><th class="r">Hombres</th><th class="r">Mujeres</th><th class="r">Edad principal</th><th class="r">País principal</th></tr></thead>
+    <tbody>{% for r in nets if aud_by.get(r.key) %}{% set a2 = aud_by[r.key] %}{% set v2 = audience_view(a2) %}
+      {% set m = (v2.gender|selectattr("label", "equalto", "Hombres")|first) %}{% set f = (v2.gender|selectattr("label", "equalto", "Mujeres")|first) %}
+      <tr><td><i class="rp-dot" style="background:{{ NET_C.get(r.key, '#686971') }}"></i><b>{{ r.name }}</b>{% if a2.est %}<small class="muted">Estimación</small>{% endif %}</td><td class="r tnum" data-l="Hombres">{{ pct(m.pct, 0) if m else "—" }}</td><td class="r tnum" data-l="Mujeres">{{ pct(f.pct, 0) if f else "—" }}</td><td class="r tnum" data-l="Edad principal">{% if v2.age %}{{ v2.top_age.label }}, {{ pct(v2.top_age.pct, 0) }}{% else %}—{% endif %}</td><td class="r tnum" data-l="País principal">{% if v2.country %}{{ v2.top_country.name }}, {{ pct(v2.top_country.pct, 0) }}{% else %}—{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
 
 {% if top %}
-<details class="v2-card rp-top">
-  <summary>Vídeos con más visitas<span class="muted">desde el principio</span></summary>
-  <div class="table-scroll"><table class="rt rep-top m-line">
-    <thead><tr><th>#</th><th>Cuenta</th><th>Red</th><th>Publicado</th><th class="r">Visitas</th><th></th></tr></thead>
-    <tbody>
-    {% for s in top %}
-    <tr>
-      <td data-label="#" class="tnum muted">{{ loop.index }}</td>
-      <td data-label="Cuenta" class="m-t"><span class="rep-n">{{ loop.index }}</span><b>{% if s.author %}@{{ s.author }}{% else %}—{% endif %}</b><span class="m-s">{{ PLATFORMS[s.platform] }} · {{ (s.posted_at or s.created_at)|date }}</span></td>
-      <td data-label="Red">{{ PLATFORMS[s.platform] }}</td>
-      <td data-label="Publicado" class="small muted">{{ (s.posted_at or s.created_at)|date }}</td>
-      <td data-label="Visitas" class="r tnum m-v"><b>{{ s.views|short }}</b><span class="m-s">visitas</span></td>
-      <td data-label="" class="r m-a"><a class="link" href="{{ s.url }}" target="_blank" rel="noopener">Ver vídeo</a></td>
-    </tr>
-    {% endfor %}
-    </tbody>
+<section class="v2-card rp-top">
+  <div class="pn-card-h"><div><h2>Vídeos con más visitas</h2><p class="pn-sub">Desde el principio</p></div></div>
+  <div class="table-scroll"><table class="pn-bt rp-t">
+    <thead><tr><th>Cuenta</th><th class="r">Visitas</th><th class="r">Me gusta</th><th class="r">Comentarios</th><th class="r">Compartidos</th><th class="r">Publicado</th><th></th></tr></thead>
+    <tbody>{% for s in top %}
+      <tr><td><i class="rp-dot" style="background:{{ NET_C.get(s.platform, '#686971') }}"></i><b>{% if s.author %}@{{ s.author }}{% else %}{{ PLATFORMS[s.platform] }}{% endif %}</b><small class="muted">{{ PLATFORMS[s.platform] }}</small></td><td class="r tnum" data-l="Visitas"><b>{{ s.views|short }}</b></td><td class="r tnum" data-l="Me gusta">{{ (s.likes or 0)|short }}</td><td class="r tnum" data-l="Comentarios">{{ (s.comments or 0)|short }}</td><td class="r tnum" data-l="Compartidos">{{ sh(s.platform, s.shares or 0) }}</td><td class="r tnum" data-l="Publicado">{{ (s.posted_at or s.created_at)|date }}</td><td class="r rp-a"><a class="link" href="{{ s.url }}" target="_blank" rel="noopener">Ver vídeo</a></td></tr>
+    {% endfor %}</tbody>
   </table></div>
-</details>
+</section>
+{% set al = rx.all %}
+<section class="v2-card rp-all">
+  <div class="pn-card-h"><h2>Desde que empezamos{% if al.since %}, el {{ dia(al.since) }} de {{ al.since.year }}{% endif %}</h2></div>
+  <dl>
+    {% for l, v in [("Visitas", al.views), ("Vídeos", al.clips), ("Me gusta", al.likes), ("Comentarios", al.comments), ("Compartidos", al.shares)] %}<div><dt>{{ l }}</dt><dd class="tnum">{{ v|int|short }}</dd></div>{% endfor %}
+    {% for n, c in al.over if c %}<div><dt>Pasaron de {{ n|num }} visitas</dt><dd class="tnum">{{ c|num }} {{ "vídeo" if c == 1 else "vídeos" }}</dd></div>{% endfor %}
+  </dl>
+</section>
 {% else %}
 <section class="v2-card"><div class="empty"><h3>Aún no hay vídeos</h3><p class="muted">En cuanto se publiquen los primeros, aparecerán aquí con sus visitas.</p></div></section>
 {% endif %}
