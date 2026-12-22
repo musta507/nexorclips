@@ -3147,6 +3147,24 @@ REPORT_SECTIONS = (("grafica", "Gráfica y cifras"), ("mejores", "Los que mejor 
                    ("videos", "Vídeos con más visitas"))
 
 
+REPORT_VIDEO_DAYS = ((7, "Últimos 7 días"), (15, "Últimos 15 días"), (30, "Últimos 30 días"), (90, "Últimos 3 meses"))
+
+
+def report_videos(subs, limit=20):
+    """Lista de vídeos del informe por días de publicación (22 dic, Mustapha: desplegable, con un máximo de 3 meses).
+    Van en la página los más vistos de cada opción, cada uno con las opciones en las que sale: cambiar es al momento.
+    `subs` llega ordenado por visitas."""
+    today = datetime.now(ZoneInfo(APP_TZ)).date()
+    rows, opts = {}, []
+    for d, label in REPORT_VIDEO_DAYS:
+        inside = [s for s in subs if (today - _local(s.posted_at or s.created_at).date()).days < d]
+        for s in inside[:limit]:
+            rows.setdefault(s.id, (s, []))[1].append(d)
+        opts.append({"d": d, "label": label, "n": len(inside), "shown": min(limit, len(inside))})
+    sel = next((o["d"] for o in opts if o["d"] >= 30 and o["n"]), 30)
+    return {"opts": opts, "sel": sel, "rows": sorted(rows.values(), key=lambda x: -(x[0].views or 0))}
+
+
 def report_shown(camp):
     """Claves de las secciones del informe que ve el cliente. Se guardan las ocultas: una sección nueva sale por defecto."""
     hide = set((camp.report_hide or "").split(","))
@@ -5645,7 +5663,7 @@ def report(token):
         best = [(s, public_clip_cover(s)) for s in per["best"]]    # los mejores entre los publicados en el periodo
         resp = Response(render_template(
             "report_plan.html", camp=camp, ver=report_shown(camp), sm=dist_summary(camp), an=an, public_clip_cover=public_clip_cover, per=per, best=best, rx=report_extra(camp, an, subs, per),
-            top=approved[:20], aud=plan_audience(camp, aud_real), report=True, pn_public=True,
+            top=approved[:20], vids=report_videos(approved), aud=plan_audience(camp, aud_real), report=True, pn_public=True,
             aud_by=aud_by, net_x=plan_net_extra(camp, subs)))
         resp.headers["X-Robots-Tag"] = "noindex, nofollow"
         return resp

@@ -6840,3 +6840,19 @@ def test_elegir_secciones_del_informe(monkeypatch):
     post(c, f"/admin/distribucion/{did}", act="informe")                      # todo quitado: queda el título
     html = see()
     assert "<h1>" in html and not any(m in html for m in marks.values()) and "Quién lo ve" not in html
+
+
+def test_videos_del_informe_por_dias(monkeypatch):
+    """22 dic, Mustapha: desplegable de días en la lista de vídeos del informe, con un máximo de 3 meses."""
+    from types import SimpleNamespace as NS
+    now = datetime.utcnow()
+    v = [NS(id=i, views=1000 - i, posted_at=now - timedelta(days=d), created_at=now) for i, d in enumerate([200, 60, 20, 10, 1])]
+    r = A.report_videos(v)
+    assert [o["n"] for o in r["opts"]] == [1, 2, 3, 4] and r["sel"] == 30
+    assert [(s.id, ds) for s, ds in r["rows"]] == [(1, [90]), (2, [30, 90]), (3, [15, 30, 90]), (4, [7, 15, 30, 90])]    # el de hace 200 días, fuera
+    assert A.report_videos(v[:2])["sel"] == 90 and A.report_videos(v, limit=1)["opts"][3] == {"d": 90, "label": "Últimos 3 meses", "n": 4, "shown": 1}
+    c, did = _stg(monkeypatch)
+    with A.app.app_context():
+        token = A.db.session.get(A.Campaign, did).report_token
+    html = A.app.test_client().get(f"/informe/{token}").get_data(as_text=True)
+    assert "data-vdays" in html and '<option value="30" selected>Últimos 30 días</option>' in html and 'class="rp-net"' in html

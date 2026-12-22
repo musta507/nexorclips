@@ -2957,6 +2957,13 @@ document.addEventListener("click", function (e) {
   to.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 });
 
+// Informe del cliente: desplegable de días de la lista de vídeos (22 dic). Las filas ya están en la página
+document.addEventListener("change", function (e) {
+  var sel = e.target.closest("[data-vdays]");
+  if (!sel) return;
+  sel.closest("section").querySelectorAll("[data-vd]").forEach(function (x) { x.hidden = x.dataset.vd.split(" ").indexOf(sel.value) < 0; });
+});
+
 // Plan de distribución: el + de arriba a la derecha abre el formulario para añadir cuentas (2 dic)
 document.addEventListener("click", function (e) {
   var b = e.target.closest("[data-add-acc]");

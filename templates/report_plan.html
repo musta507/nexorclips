@@ -50,7 +50,7 @@
     {% for s, cov in best %}
     <figure class="best">
       <a class="best-cover" href="{{ s.url }}" target="_blank" rel="noopener" aria-label="Ver el vídeo de {{ cuenta(s) }}">
-        {% if cov %}<img src="{{ cov }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-hide-broken>{% endif %}<span class="ta-pl" title="{{ PLATFORMS[s.platform] }}">{{ icon(s.platform) }}</span></a>
+        {% if cov %}<img src="{{ cov }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-hide-broken>{% endif %}<span class="rp-net" style="--c:{{ NET_C.get(s.platform, '#686971') }}"><i>{{ icon(s.platform) }}</i>{{ PLATFORMS[s.platform].split()[0] }}</span></a>
       <figcaption><span><b class="tnum">{{ s.views|short }}</b> visitas</span><small class="muted">{{ cuenta(s) }}</small><small class="muted">{{ (s.likes or 0)|short }} me gusta, {{ (s.comments or 0)|short }} comentarios</small></figcaption>
     </figure>
     {% endfor %}
@@ -115,9 +115,10 @@
 
 {% if top %}{% if "videos" in ver %}
 <section class="v2-card rp-top" id="videos">
-  <div class="pn-card-h"><div><h2>Vídeos con más visitas</h2><p class="pn-sub">Desde el principio</p></div></div>
-  <div class="rp-rows">{% for s in top %}{% set cov = public_clip_cover(s) %}
-    <a class="rp-row rp-vid" href="{{ s.url }}" target="_blank" rel="noopener">
+  <div class="pn-card-h"><div><h2>Vídeos con más visitas</h2>{% for o in vids.opts %}<p class="pn-sub" data-vd="{{ o.d }}"{% if o.d != vids.sel %} hidden{% endif %}>{% if not o.n %}No hay vídeos publicados en estos días{% elif o.n > o.shown %}Los {{ o.shown }} más vistos de {{ o.n|num }} publicados{% else %}{{ o.n }} {{ "publicado" if o.n == 1 else "publicados" }}{% endif %}<span class="rp-only-print"> ({{ o.label|lower }})</span></p>{% endfor %}</div>
+    <div class="rp-vsel no-print"><select aria-label="Vídeos publicados en" data-no-chips data-vdays>{% for o in vids.opts %}<option value="{{ o.d }}"{% if o.d == vids.sel %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div></div>
+  <div class="rp-rows">{% for s, ds in vids.rows %}{% set cov = public_clip_cover(s) %}
+    <a class="rp-row rp-vid" data-vd="{{ ds|join(' ') }}"{% if vids.sel not in ds %} hidden{% endif %} href="{{ s.url }}" target="_blank" rel="noopener">
       <span class="rp-cov">{% if cov %}<img src="{{ cov }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-hide-broken>{% endif %}<span class="ta-pl">{{ icon(s.platform) }}</span></span>
       <span class="rp-n"><b>{{ s.caption or cuenta(s) }}</b><small>{% if s.caption %}{{ cuenta(s) }} · {% endif %}{{ dia(s.posted_at or s.created_at) }}</small></span>
       <span class="rp-c rp-m tnum"><b>{{ s.views|short }}</b><small>visitas</small></span>

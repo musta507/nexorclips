@@ -15,6 +15,12 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 22 dic 2026, 16:30 · Claude Code
+- **Informe del cliente** (Mustapha):
+  - «Los que mejor han funcionado»: la red va destacada sobre la portada, con su icono, su color y su nombre.
+  - «Vídeos con más visitas»: desplegable de días (7, 15, 30 días o 3 meses, que es el máximo). Empieza en 30 días y cambia al momento, sin recargar. Son los 20 más vistos de los publicados en esos días, y dice cuántos hay en total (`report_videos()`). Antes salían los 20 más vistos desde el principio.
+- Comprobado: tests en verde, PC, móvil (375) y PDF, con datos de prueba.
+
 ### 22 dic 2026, 16:22 · Claude Code
 - **Estado de las cuentas según el plan del cliente** (Mustapha: «que determine si falla o no por el plan que haya seleccionado al elegir el cliente»):
   - El plan elegido al crear el cliente se guarda en `plan_accounts` y `plan_videos`. Los clientes de antes lo sacan del nombre del plan si lo lleva escrito (`plan_quota()`).
