@@ -1123,6 +1123,25 @@
   & :is(.tf-bt,.tf-ro) b{font-weight:600} & :is(.tf-bt,.tf-ro) small{font-size:13px;margin-left:4px}
   & .tf-big{margin:0 0 12px;font-size:14px;color:#686971} & .tf-big b{font-size:28px;font-weight:600;letter-spacing:-.02em;color:#0d0e12;margin-right:4px}
 
+  & .pn-det{display:block;margin-top:4px;font-size:12.5px;color:var(--muted);white-space:nowrap} & .pn-det a{color:var(--pn-blue)}
+  & .rp-ed-l{display:grid} & .rp-ed-l .check{min-height:44px;border-top:1px solid var(--line);font-size:15px} & .rp-ed-l .check:first-child{border-top:0}
+
+  /* secciones de los enlaces */
+  & .tf-new.s{grid-template-columns:minmax(0,1.5fr) minmax(0,1.1fr) minmax(0,1.1fr) minmax(0,1fr) auto}
+  & .tf-new.s > *{min-width:0} & .tf-new.s .dd,& .tf-new.s .dd > button{width:100%;min-width:0;max-width:100%}
+  & .tf-ns{margin:-2px 0 14px} & .tf-ns summary{display:inline-flex;align-items:center;min-height:32px;cursor:pointer;list-style:none;font-size:14px;font-weight:600;color:var(--pn-blue)} & .tf-ns summary::-webkit-details-marker{display:none}
+  & .tf-ns form{display:flex;gap:8px;max-width:520px;margin-top:6px} & .tf-ns input[name=name]{flex:1;min-width:0;height:40px;border-radius:12px}
+  & .tf-links .tf-sr td{padding:20px 12px 8px;background:none} & .tf-links tbody:first-of-type .tf-sr td{padding-top:14px} & .tf-links .tf-s0 td{padding:4px 12px 14px;font-size:14px;text-align:left}
+  & .tf-links .tf-sr:hover td{background:none}
+  & .tf-sr div:not(.rowmenu-list){display:flex;align-items:center;gap:12px} & .tf-sr h3{margin:0;color:var(--ink);font-size:15px;font-weight:650;letter-spacing:-.01em;overflow-wrap:anywhere} & .tf-sr span{font-size:13px;white-space:nowrap}
+  & .tf-add{margin-left:auto;border:0;background:none;padding:8px 0;font:600 14px/1 var(--font);color:var(--pn-blue);white-space:nowrap;cursor:pointer}
+  & .tf-rn{display:grid;gap:4px;padding:4px} & .tf-rn input[name=name]{height:38px;width:100%;font-size:14px}
+  @media (max-width:640px){
+    & .tf-new.s{grid-template-columns:1fr} & .tf-ns input[name=name],& .tf-rn input[name=name]{font-size:16px}
+    & .tf-links tr.tf-sr,& .tf-links tr.tf-sr td{display:block;width:100%} & .tf-links tr.tf-sr{padding:0;border:0} & .tf-links tr.tf-sr td{padding:16px 0 6px;border:0} & .tf-links tr.tf-s0 td{padding:0 0 12px}
+    & .tf-sr div:not(.rowmenu-list){flex-wrap:wrap;gap:2px 12px} & .tf-sr h3{flex:1 1 auto}
+  }
+
   /* Reservas */
   & .rs-f button{border:0;border-bottom:2px solid transparent;white-space:nowrap;cursor:pointer} & .rs-f button.on{border-bottom-color:var(--pn-blue)}
   & .rs-f{margin-bottom:16px;max-width:100%;overflow-x:auto}

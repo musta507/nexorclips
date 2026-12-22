@@ -2940,6 +2940,15 @@ document.addEventListener("click", function (e) {
   if (!open) box.scrollIntoView({block: "nearest"});
 });
 
+// Tráfico: «Añadir enlace» de una sección deja el formulario de arriba con esa sección elegida (22 dic)
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-sec-add]"), f = b && document.querySelector("[data-link-new]");
+  if (!f) return;
+  f.elements.section.value = b.getAttribute("data-sec-add");
+  f.elements.name.focus({ preventScroll: true });
+  f.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+});
+
 // Informe del cliente: «Ver más» desliza hasta la lista (22 dic). Lo hace la web y no el enlace: con Turbo se deslizaba dos veces
 document.addEventListener("click", function (e) {
   var a = e.target.closest("a[data-slide]"), to = a && document.querySelector(a.getAttribute("href"));
@@ -3239,7 +3248,7 @@ document.addEventListener("click", function (e) {
   });
   function chips() {
     if (!document.body.classList.contains("pn-pro")) return;
-    document.querySelectorAll("main select:not([multiple]):not([data-pn-chips]), dialog.pn-dlg select:not([multiple]):not([data-pn-chips])").forEach(function (sel) {
+    document.querySelectorAll("main select:not([multiple]):not([data-pn-chips]):not([data-no-chips]), dialog.pn-dlg select:not([multiple]):not([data-pn-chips])").forEach(function (sel) {
       var ops = Array.prototype.filter.call(sel.options, function (o) { return !o.hidden && o.value !== "" || o.selected; });
       if (ops.length < 2 || ops.length > 6 || ops.some(function (o) { return o.text.trim().length > 22; })) return;
       sel.setAttribute("data-pn-chips", "1");

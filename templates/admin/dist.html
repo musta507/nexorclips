@@ -143,6 +143,21 @@
   </div>
 </section>
 {% endif %}
+{% if panel_nuevo() %}
+{# 22 dic, Mustapha: «que se pueda editar el informe y elegir qué sección se muestra y cuál no» #}
+<details class="card tight" id="editar-informe" data-pn-btn-in=".pn-foot-acts"><summary>Editar informe</summary>
+  <form method="post" class="form-stack rp-ed"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="informe">
+    <p class="hint" style="margin:0">Marca lo que ve el cliente. Lo que quites tampoco sale en el PDF.</p>
+    <div class="rp-ed-l">{% for k, t in rep_secs %}<label class="check"><input type="checkbox" name="ver" value="{{ k }}"{% if k in rep_on %} checked{% endif %}> {{ t }}</label>{% endfor %}</div>
+    <button class="btn accent" style="align-self:flex-start">Guardar</button></form>
+</details>
+<details class="card tight" id="plan-contratado" data-pn-btn-in=".pn-foot-acts"><summary>Plan contratado</summary>
+  <form method="post" class="form-stack pn-nc"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="plan">
+    <p class="hint" style="margin:0">{% if quota %}Con este plan, a cada cuenta le toca{{ "n" if quota.day|round|int > 1 }} {{ quota.day|round(1)|string|replace(".0", "")|replace(".", ",") }} {{ "vídeo" if quota.day|round|int <= 1 else "vídeos" }} al día. {% else %}Aún no tiene plan puesto. {% endif %}El plan decide si sus cuentas van al día.</p>
+    {% include "admin/_pn_plan_pick.html" %}
+    <button class="btn accent" style="align-self:flex-start">Guardar plan</button></form>
+</details>
+{% endif %}
 <details class="card tight ds-set" data-pn-btn-in=".pn-foot-acts"><summary class="small link">Ajustes del plan</summary>
   <form method="post" class="form-grid" style="margin-top:10px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="nombre">
     <div class="field"><label for="d-client">Cliente</label><input id="d-client" name="client" value="{{ camp.artist }}"></div>

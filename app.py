@@ -414,6 +414,9 @@ class Campaign(db.Model):
     stats_note = db.Column(db.String(300), default="")        # qué países se piden (lo lee el clipper antes de grabar)
     channels_ready = db.Column(db.Boolean, default=False)    # ya tiene sus canales (se crean la primera vez)
     report_token = db.Column(db.String(40), unique=True, nullable=True)
+    report_hide = db.Column(db.String(200), default="")      # secciones del informe del cliente que no se enseñan (claves con comas)
+    plan_accounts = db.Column(db.Integer, nullable=True)     # lo contratado: cuentas y vídeos al mes (ver plan_quota)
+    plan_videos = db.Column(db.Integer, nullable=True)
     go_url = db.Column(db.String(500), default="")     # web a la que llevan los enlaces de sus cuentas (vacío = la landing)
     ended_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -893,6 +896,7 @@ class LandingLink(db.Model):
     name = db.Column(db.String(60))
     slug = db.Column(db.String(40), unique=True, index=True)
     network = db.Column(db.String(20), default="")    # red donde se pone (para sumarlo en «Por red»)
+    section = db.Column(db.String(40), default="")    # sección del panel («Historias», «Vídeos de YouTube»…); vacío = sin sección
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
@@ -3136,6 +3140,17 @@ def plan_net_extra(camp, subs):
         r["comments"] += x.comments or 0
         r["shares"] += x.shares or 0
     return out
+
+
+REPORT_SECTIONS = (("grafica", "Gráfica y cifras"), ("mejores", "Los que mejor han funcionado"), ("redes", "En qué red te ven"),
+                   ("cuentas", "Tus cuentas"), ("audiencia", "Quién lo ve"), ("audiencia_redes", "Quién lo ve en cada red"),
+                   ("videos", "Vídeos con más visitas"))
+
+
+def report_shown(camp):
+    """Claves de las secciones del informe que ve el cliente. Se guardan las ocultas: una sección nueva sale por defecto."""
+    hide = set((camp.report_hide or "").split(","))
+    return [k for k, _ in REPORT_SECTIONS if k not in hide]
 
 
 def report_name(platform, handle, a=None):
@@ -5629,7 +5644,7 @@ def report(token):
         per = dist_period(an, subs)
         best = [(s, public_clip_cover(s)) for s in per["best"]]    # los mejores entre los publicados en el periodo
         resp = Response(render_template(
-            "report_plan.html", camp=camp, sm=dist_summary(camp), an=an, public_clip_cover=public_clip_cover, per=per, best=best, rx=report_extra(camp, an, subs, per),
+            "report_plan.html", camp=camp, ver=report_shown(camp), sm=dist_summary(camp), an=an, public_clip_cover=public_clip_cover, per=per, best=best, rx=report_extra(camp, an, subs, per),
             top=approved[:20], aud=plan_audience(camp, aud_real), report=True, pn_public=True,
             aud_by=aud_by, net_x=plan_net_extra(camp, subs)))
         resp.headers["X-Robots-Tag"] = "noindex, nofollow"
@@ -7882,6 +7897,51 @@ DIST_PLAN_TYPES = {"empezar": ("Para empezar", 12, 360), "recomendado": ("Recome
                    "maximo": ("Máximo alcance", 48, 1440)}           # los de la landing: 3, 6 y 12 canales × 4 redes
 
 
+_PLAN_KIND = re.compile(r"(?:^| · )(?:Para empezar|Recomendado|Máximo alcance|Personalizado) · ([\d.]+) cuentas · ([\d.]+) vídeos/mes$")
+
+
+def plan_pick(form):
+    """Lo elegido en el selector de plan: (cuentas, vídeos al mes, texto que va en el nombre)."""
+    tipo = form.get("tipo", "empezar")
+    if tipo == "custom":
+        accs = max(1, min(500, form.get("cuentas", type=int) or 1))
+        label, vids = "Personalizado", accs * max(1, min(50, form.get("por_dia", type=int) or 1)) * 30
+    else:
+        label, accs, vids = DIST_PLAN_TYPES.get(tipo, DIST_PLAN_TYPES["empezar"])
+    return accs, vids, f"{label} · {accs} cuentas · {vids:,} vídeos/mes".replace(",", ".")
+
+
+def plan_quota(camp):
+    """Lo que tiene contratado un cliente: {accs, vids, day (vídeos al día por cuenta), tipo} o None si no se le ha puesto plan.
+    Los clientes de antes del 22 dic lo llevan escrito en el nombre."""
+    accs, vids = camp.plan_accounts, camp.plan_videos
+    if not (accs and vids):
+        m = _PLAN_KIND.search(camp.song or "")
+        if not m:
+            return None
+        accs, vids = (int(x.replace(".", "") or 0) for x in m.groups())
+        if not (accs and vids):
+            return None
+    return {"accs": accs, "vids": vids, "day": vids / (accs * 30),
+            "tipo": next((k for k, (_, a, v) in DIST_PLAN_TYPES.items() if (a, v) == (accs, vids)), "custom")}
+
+
+def plan_state(day, dates, now, since, scan=None):
+    """Estado de una cuenta según su plan (22 dic, Mustapha: «que determine si falla o no por el plan»): los vídeos de sus
+    últimos 7 días contra los que tocan. Cumple con el 80 %. Se cuenta hasta la última lectura, porque los de después aún no
+    se han leído, y una cuenta recién añadida solo responde por los días que lleva."""
+    end = scan if scan and now - scan < timedelta(days=3) else now
+    days = min(7, (end - since).days)
+    if days < 2:
+        return ("ok", "Recién añadida"), ""
+    need = max(1, round(day * days))
+    done = sum(1 for d in dates if end - timedelta(days=days) < d <= now)
+    det = f"{done} de {need} {'vídeo' if need == 1 else 'vídeos'} en {days} días"
+    if not done:
+        return ("bad", "Sin publicar"), det
+    return (("ok", "Al día") if done >= need * 0.8 else ("warn", "Va atrasada")), det
+
+
 def dist_create_new():
     """Nuevo cliente en el panel de prueba (20 dic, Mustapha): foto obligatoria, nombre, nombre del plan y tipo de plan
     (los de la landing o uno personalizado: cuentas × vídeos al día × 30). Las cuentas se añaden luego desde la ficha.
@@ -7899,16 +7959,10 @@ def dist_create_new():
     if not data:
         flash("La foto tiene que ser una imagen válida (JPG, PNG o WEBP).", "error")
         return redirect(url_for("admin_dists"))
-    tipo = request.form.get("tipo", "empezar")
-    if tipo == "custom":
-        accs = max(1, min(500, request.form.get("cuentas", type=int) or 1))
-        per_day = max(1, min(50, request.form.get("por_dia", type=int) or 1))
-        kind = f"Personalizado · {accs} cuentas · {accs * per_day * 30:,} vídeos/mes".replace(",", ".")
-    else:
-        t_, accs, vids = DIST_PLAN_TYPES.get(tipo, DIST_PLAN_TYPES["empezar"])
-        kind = f"{t_} · {accs} cuentas · {vids:,} vídeos/mes".replace(",", ".")
+    accs, vids, kind = plan_pick(request.form)
     camp = Campaign(song=(f"{name} · {kind}" if name else kind)[:200], artist=client, status=DIST_STATUS, budget=0, rate=0,
                     kind="clipping", platforms=",".join(DIST_PLATFORMS), report_token=secrets.token_urlsafe(18),
+                    plan_accounts=accs, plan_videos=vids,
                     backfill_days=0, private_to=current_user.id if (request.form.get("privado") and is_tech()) else None)
     camp.cover_data, camp.cover_mime, camp.cover_version = data, "image/webp", 1
     try:
@@ -8032,6 +8086,16 @@ def admin_dist(did):
             camp.song = " ".join((request.form.get("name") or "").split())[:200] or camp.song
             camp.artist = " ".join((request.form.get("client") or "").split())[:200] or camp.artist
             flash("Guardado.", "ok")
+        elif act == "plan":                               # 22 dic: cambiar el plan contratado; decide el estado de sus cuentas
+            camp.plan_accounts, camp.plan_videos, kind = plan_pick(request.form)
+            base = _PLAN_KIND.sub("", camp.song or "")
+            camp.song = f"{base} · {kind}"[:200] if base else kind
+            audit("distribucion_plan", f"{camp.artist} · {kind}")
+            flash(f"Plan guardado: {kind}.", "ok")
+        elif act == "informe":                            # 22 dic: qué secciones ve el cliente en su informe
+            on = set(request.form.getlist("ver"))
+            camp.report_hide = ",".join(k for k, _ in REPORT_SECTIONS if k not in on)
+            flash("Informe guardado. El cliente ya lo ve así en su enlace.", "ok")
         elif act == "borrar":
             # 21 dic (auditoría): se piden solo los números; cargando los vídeos enteros, el borrado fallaba siempre con error 500
             sids = [i for (i,) in db.session.query(Submission.id).filter_by(campaign_id=did)]
@@ -8080,7 +8144,7 @@ def admin_dist(did):
                 link_groups.append({"p": p, "label": official.LABELS.get(p, p.title()), "rows": rows,
                                     "clicks": sum(l["clicks"] for l in rows), "people": sum(l["people"] for l in rows)})
         link_groups.sort(key=lambda g: -g["clicks"])
-    return render_template("admin/dist.html", camp=camp, sm=dist_summary(camp), an=an, clips=clips, links=links,
+    return render_template("admin/dist.html", quota=plan_quota(camp), rep_secs=REPORT_SECTIONS, rep_on=report_shown(camp), camp=camp, sm=dist_summary(camp), an=an, clips=clips, links=links,
                            link_groups=link_groups, go_base=(f"{GO_DOMAIN}/" if GO_DOMAIN else urlparse(BASE_URL or request.host_url).netloc + "/go/"),
                            go_domain=GO_DOMAIN, landing_host=urlparse(LANDING_URL).netloc,
                            aud=plan_audience(camp, aud_real if panel_nuevo() else audience_for(subs)), aud_by=aud_by,
@@ -8192,7 +8256,8 @@ def _pct_change(now, before):
 
 
 def ag_account_rows(plans=None):
-    """Una fila por cuenta de cliente: vistas de los últimos 30 días, último vídeo y estado (al día, sin publicar, sin vistas)."""
+    """Una fila por cuenta de cliente: vistas de los últimos 30 días, último vídeo y estado. El estado lo decide el plan del
+    cliente (plan_state). Si aún no tiene plan puesto, lo de antes: 3 días sin publicar o una caída fuerte de visitas."""
     plans = plans if plans is not None else dist_plans_q().all()
     by_id = {p.id: p for p in plans}
     if not by_id:
@@ -8219,23 +8284,29 @@ def ag_account_rows(plans=None):
         elif 10 <= age <= 16:
             r["prev"] += views or 0
             r["pn"] = r.get("pn", 0) + 1
+        if age < 12:
+            r.setdefault("dates", []).append(at)
         r["last"] = max(r["last"], at) if r["last"] else at
-    rows = []
+    quota, rows = {p.id: plan_quota(p) for p in plans}, []
     for a in accs:
         r = agg.get((a.campaign_id, a.platform, a.handle.lower()), {"v30": 0, "last": None, "wk": 0, "prev": 0, "n30": 0})
         last = max([x for x in (r["last"], a.last_post_at) if x], default=None)
         days = (now - last).days if last else None
         avg_now = r["wk"] / r["wn"] if r.get("wn") else None
         avg_prev = r["prev"] / r["pn"] if r.get("pn") else None
-        if days is None or days >= 3:
+        low = avg_now is not None and avg_prev and avg_prev >= 300 and avg_now < avg_prev * 0.4
+        q, det = quota[a.campaign_id], ""
+        if q:
+            st, det = plan_state(q["day"], r.get("dates", ()), now, a.created_at, a.last_scan_at)
+        elif days is None or days >= 3:
             st = ("warn", "Sin publicar")
-        elif avg_now is not None and avg_prev and avg_prev >= 300 and avg_now < avg_prev * 0.4:
+        elif low:
             st = ("bad", "Sin visitas")
         else:
             st = ("ok", "Al día")
         rows.append({"a": a, "plan": by_id[a.campaign_id], "v30": r["v30"], "p30": r.get("p30", 0), "n30": r["n30"],
                      "last": last, "days": days, "drop": round((1 - avg_now / avg_prev) * 100) if avg_now is not None and avg_prev else 0,
-                     "st": st})
+                     "st": st, "det": det, "low": bool(low), "quota": q})
     return sorted(rows, key=lambda x: (-x["v30"]))
 
 
@@ -8244,13 +8315,15 @@ def ag_alerts(rows=None):
     out = []
     for r in rows if rows is not None else ag_account_rows():
         a, plan = r["a"], r["plan"]
-        if r["st"][1] == "Sin visitas":
+        if r["st"][1] == "Sin visitas" or (r["quota"] and r["low"]):
             out.append(("bad", f"@{a.handle} se ha quedado sin visitas",
                         f"{AG_NET.get(a.platform, a.platform)} · {plan.artist}: sus vídeos tienen un {r['drop']} % menos de vistas "
                         "que los de la semana anterior. Puede ser un bloqueo de la red.", plan.id))
-        elif r["st"][1] == "Sin publicar":
+        if r["st"][1] == "Sin publicar":
             when = f"lleva {r['days']} días sin publicar" if r["days"] is not None else "aún no ha publicado"
-            out.append(("warn", f"@{a.handle} {when}", f"{AG_NET.get(a.platform, a.platform)} · {plan.artist}", plan.id))
+            out.append((r["st"][0], f"@{a.handle} {when}", f"{AG_NET.get(a.platform, a.platform)} · {plan.artist}", plan.id))
+        elif r["st"][1] == "Va atrasada":
+            out.append(("warn", f"@{a.handle} va por detrás de su plan", f"{AG_NET.get(a.platform, a.platform)} · {plan.artist}: {r['det']}", plan.id))
     return sorted(out, key=lambda x: x[0] != "bad")
 
 
@@ -15597,7 +15670,7 @@ def landing_stats(start, end, now=None):
     for link in LandingLink.query.order_by(LandingLink.created_at).all():
         d = by_link.get(link.id, {"visits": 0, "secs": 0, "clicked": 0, "booked": 0})
         links.append({"id": link.id, "name": link.name, "slug": link.slug, "network": link.network or "Otra",
-                      "clicks": evc["enlace"][link.slug],
+                      "section": link.section or "", "clicks": evc["enlace"][link.slug],
                       "visits": d["visits"], "avg": round(d["secs"] / d["visits"]) if d["visits"] else 0,
                       "clicked": d["clicked"], "booked": d["booked"]})
     link_names = {l["name"] for l in links}
@@ -15720,6 +15793,60 @@ def fmt_secs(s):
 app.jinja_env.filters["secs"] = fmt_secs
 
 
+def link_section_names():
+    """Secciones de los enlaces, en el orden en que se crearon (22 dic, Mustapha). Se guardan aparte para que exista una vacía."""
+    try:
+        return [str(x) for x in json.loads(get_setting("link_sections", "[]") or "[]")]
+    except (ValueError, TypeError):
+        return []
+
+
+def link_sections(links):
+    """Enlaces repartidos en sus secciones, con lo que suma cada una; al final, los que no tienen."""
+    names = link_section_names()
+    out = [{"name": k, "links": [l for l in links if l["section"] == k]} for k in names]
+    rest = [l for l in links if l["section"] not in names]
+    if rest or not names:
+        out.append({"name": "", "links": rest})
+    for s in out:
+        s.update({k: sum(l[k] for l in s["links"]) for k in ("clicks", "visits", "booked")})
+    return out
+
+
+def link_section_action(act, form):
+    """Crear, renombrar o quitar una sección y mover un enlace. Quitar una sección nunca borra sus enlaces."""
+    names, old = link_section_names(), form.get("section", "")
+    if act == "mover":
+        link = db.session.get(LandingLink, form.get("link_id", type=int) or 0) or abort(404)
+        link.section = old if old in names else ""
+        db.session.commit()
+        return flash(f"«{link.name}» está ahora en «{link.section}»." if link.section else f"«{link.name}» ya no está en ninguna sección.", "ok")
+    if act != "seccion" and old not in names:
+        abort(404)
+    if act == "seccion_borrar":
+        names.remove(old)
+        LandingLink.query.filter_by(section=old).update({"section": ""}, synchronize_session=False)
+        msg = f"Sección «{old}» quitada. Sus enlaces siguen funcionando."
+    else:
+        new = " ".join(form.get("name", "").split())[:40]
+        if not new:
+            return flash("Ponle un nombre a la sección.", "error")
+        if new.lower() in [x.lower() for x in names if act == "seccion" or x != old]:
+            return flash(f"Ya hay una sección «{new}».", "error")
+        if act == "seccion":
+            if len(names) >= 30:
+                return flash("Como mucho 30 secciones.", "error")
+            names.append(new)
+            msg = f"Sección «{new}» creada."
+        else:
+            names[names.index(old)] = new
+            LandingLink.query.filter_by(section=old).update({"section": new}, synchronize_session=False)
+            msg = f"La sección se llama ahora «{new}»."
+    set_setting("link_sections", json.dumps(names, ensure_ascii=False))
+    db.session.commit()
+    flash(msg, "ok")
+
+
 @app.route("/admin/trafico", methods=["GET", "POST"])
 @admin_required
 def admin_traffic():
@@ -15732,6 +15859,9 @@ def admin_traffic():
             db.session.commit()
             flash("Enlace borrado. Sus visitas siguen contando con su nombre.", "ok")
             return redirect(url_for("admin_traffic"))
+        if request.form.get("accion") in ("mover", "seccion", "seccion_nombre", "seccion_borrar"):
+            link_section_action(request.form["accion"], request.form)
+            return redirect(url_for("admin_traffic", _anchor="enlaces"))
         name = " ".join(request.form.get("name", "").split())[:60]
         slug = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", request.form.get("slug") or name)
                       .encode("ascii", "ignore").decode().lower()).strip("-")[:40]
@@ -15742,8 +15872,8 @@ def admin_traffic():
         elif LandingLink.query.filter_by(slug=slug).first():
             flash("Ya hay un enlace con esa dirección. Elige otra.", "error")
         else:
-            net = request.form.get("network", "")
-            db.session.add(LandingLink(name=name, slug=slug, network=net if net in TRAFFIC_NETWORKS else guess_network(name)))
+            net, sect = request.form.get("network", ""), request.form.get("section", "")
+            db.session.add(LandingLink(name=name, slug=slug, section=sect if sect in link_section_names() else "", network=net if net in TRAFFIC_NETWORKS else guess_network(name)))
             audit("enlace_creado", f"{name} → {LANDING_URL}/{slug}")
             db.session.commit()
             flash(f"Enlace creado: {LANDING_URL.split('//')[-1]}/{slug}. Cópialo y úsalo en vez de clipprofit.es.", "ok")
@@ -15761,7 +15891,8 @@ def admin_traffic():
         start, end = (max(first, today - timedelta(days=dias - 1)) if dias else first), today
     st = landing_stats(start, end)
     prev = landing_before(start, end) if panel_nuevo() and dias != 0 else None
-    return render_template("admin/ag_traffic.html" if panel_nuevo() else "admin/traffic.html", st=st, tv=traffic_view(st) if panel_nuevo() else None, prev=prev, dias=dias, ranges=CLIP_RANGES,
+    return render_template("admin/ag_traffic.html" if panel_nuevo() else "admin/traffic.html", st=st, tv=traffic_view(st) if panel_nuevo() else None,
+                           secs_=link_sections(st["links"]), sec_names=link_section_names(), prev=prev, dias=dias, ranges=CLIP_RANGES,
                            period={"first": first, "last": today, "start": start, "end": end},
                            link_base=LANDING_URL + "/", weekdays=WEEKDAYS, networks=TRAFFIC_NETWORKS)
 
@@ -15880,6 +16011,27 @@ def launch_thanks():
     return render_template("launch_thanks.html")
 
 
+_LEAD_LABELS = (("nombre de tu empresa", "Empresa"), ("tamaño", "Tamaño"), ("rol", "Rol"), ("sector", "Sector"),
+                ("inviertes en marketing", "Marketing al mes"))
+
+
+def lead_facts(lead):
+    """Lo que respondió al reservar (en «message», una línea «pregunta: respuesta» por casilla), como ficha: [(etiqueta,
+    respuesta, pregunta entera)] y aparte el texto libre. Lo que la ficha ya enseña (empresa, presupuesto…) no se repite."""
+    flat = lambda v: re.sub(r"\s+", "", v or "").lower()  # noqa: E731
+    shown = {flat(v) for v in (lead.brand or lead.name, lead.budget, lead.phone, lead.email, lead.link, lead.plan) if v}
+    facts, text_ = [], []
+    for line in (lead.message or "").splitlines():
+        q, sep, a = line.partition(": ")
+        q, a = q.strip(" ¿?"), a.strip()
+        if not sep or not a or not q or len(q) > 60 or "//" in q:
+            text_.append(line)
+        elif flat(a) not in shown:
+            words = q.lower()
+            facts.append((next((t for k, t in _LEAD_LABELS if re.search(rf"\b{k}\b", words)), q[:1].upper() + q[1:]), a, q))
+    return facts, "\n".join(text_).strip()
+
+
 def lead_groups(leads, now=None):
     """Reservas del panel nuevo por la fecha de su llamada: las que vienen, las que ya pasaron y siguen como «Nueva»
     (nadie ha apuntado qué pasó), las que no tienen hora y las anteriores. Solo los grupos con alguna."""
@@ -15923,7 +16075,7 @@ def admin_leads():
         ver = request.args.get("ver", type=int)
         sel = next((l.id for l in flat if l.id == ver), flat[0].id if flat else None)
         return render_template("admin/ag_leads.html", groups=groups, sel=sel, statuses=LEAD_SHORT, cfg=book_cfg(),
-                               weekdays=WEEKDAYS, lead_times=lead_times, today=_local().date(),
+                               weekdays=WEEKDAYS, lead_times=lead_times, lead_facts=lead_facts, today=_local().date(),
                                counts={k: sum(l.status == k for l in leads) for k in LEAD_SHORT})
     leads.sort(key=lambda l: l.status != "nueva")
     from collections import Counter

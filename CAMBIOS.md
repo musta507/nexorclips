@@ -15,6 +15,18 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 22 dic 2026, 16:22 · Claude Code
+- **Estado de las cuentas según el plan del cliente** (Mustapha: «que determine si falla o no por el plan que haya seleccionado al elegir el cliente»):
+  - El plan elegido al crear el cliente se guarda en `plan_accounts` y `plan_videos`. Los clientes de antes lo sacan del nombre del plan si lo lleva escrito (`plan_quota()`).
+  - `plan_state()` compara los vídeos de los últimos 7 días de cada cuenta con los que tocan: «Al día» desde el 80 %, «Va atrasada» por debajo, «Sin publicar» si no hay ninguno. Con menos de 2 días, «Recién añadida». Debajo sale la cuenta («10 de 14 vídeos en 7 días»).
+  - Una caída fuerte de visitas ya no cambia el estado si el cliente tiene plan: sale como nota («Visitas −94 %») y sigue en los avisos del Resumen.
+  - Botón «Plan contratado» en la ficha, para ponerlo o cambiarlo. Los clientes sin plan siguen con la regla de antes y en Cuentas sale «Cliente sin plan».
+- **Informe editable** (Mustapha): botón «Editar informe» en la ficha, con siete secciones para enseñar u ocultar. Se guardan las ocultas en `report_hide`. Vale también para el PDF.
+- **Tráfico: secciones de enlaces** (Mustapha): crear, cambiar de nombre y quitar secciones, y mover enlaces entre ellas. Al quitar una sección sus enlaces se quedan, sin sección.
+- **Reservas**: las respuestas del formulario salen como ficha (dato y respuesta), no como un bloque de texto (`lead_facts()`).
+- Comprobado: tests en verde, PC y móvil (375) con datos de prueba.
+- Pendiente: poner el plan a los clientes antiguos que salgan como «Cliente sin plan».
+
 ### 22 dic 2026, 16:12 · Claude Code
 - **Informe del cliente** (Mustapha):
   - «Los que mejor han funcionado» lleva arriba a la derecha «Ver más», que desliza hasta «Vídeos con más visitas» (`data-slide` en app.js).

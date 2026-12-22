@@ -83,23 +83,39 @@
   {% if st.abandoned %}<div class="tf-callout">{{ icon("clock") }}<span><b class="tnum">{{ st.abandoned }}</b> {{ "persona abrió" if st.abandoned == 1 else "personas abrieron" }} el calendario y no {{ "terminó" if st.abandoned == 1 else "terminaron" }} de reservar.</span></div>{% endif %}
 </div>
 
-<div class="card tf-card">
+<div class="card tf-card" id="enlaces">
   {{ sec("link", "Crea un enlace y mira cuántos clics recibe", "Uno por cada sitio donde compartís la web", (st.link_clicks|num) ~ " clics en total") }}
-  <form method="post" class="tf-new">
+  <form method="post" class="tf-new{{ ' s' if sec_names }}" data-link-new>
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <input name="name" placeholder="Dónde lo vais a poner (p. ej. Bio Instagram)" aria-label="Nombre del enlace" maxlength="60" required>
     <select name="network" aria-label="Red">
-      <option value="">Red (se adivina por el nombre)</option>
+      <option value="">{{ "Red automática" if sec_names else "Red (se adivina por el nombre)" }}</option>
       {% for n in networks %}<option value="{{ n }}">{{ "Otra web" if n == "Otra" else n }}</option>{% endfor %}
     </select>
+    {% if sec_names %}<select name="section" aria-label="Sección" data-no-chips><option value="">Sin sección</option>{% for n in sec_names %}<option>{{ n }}</option>{% endfor %}</select>{% endif %}
     <input name="slug" placeholder="clipprofit.es/… (p. ej. ig, yt, 1)" aria-label="Final de la dirección" maxlength="40" pattern="[A-Za-z0-9\-]*">
     <button class="btn">{{ icon("plus") }} Crear enlace</button>
   </form>
-  {% if st.links %}
+  {# 22 dic, Mustapha: secciones para ordenar los enlaces («vídeos de YouTube», «historias» o lo que sea) #}
+  <details class="tf-ns"><summary>Nueva sección</summary>
+    <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="seccion">
+      <input name="name" maxlength="40" required placeholder="P. ej. Vídeos de YouTube, Historias…" aria-label="Nombre de la sección"><button class="btn soft">Crear sección</button></form></details>
+  {% if st.links or sec_names %}
   <div class="table-scroll"><table class="rt m-line tf-links">
     <thead><tr><th>Enlace</th><th class="r">Clics</th><th class="r">Visitas</th><th class="r">Tiempo medio</th><th class="r">Pulsaron un botón</th><th class="r">Reservas</th><th></th></tr></thead>
+    {% for s in secs_ %}
     <tbody>
-    {% for l in st.links %}
+    {% if sec_names %}<tr class="tf-sr"><td colspan="7"><div>
+      <h3>{{ s.name or "Sin sección" }}</h3><span class="muted tnum">{{ s.clicks|num }} {{ "clic" if s.clicks == 1 else "clics" }}, {{ s.booked|num }} {{ "reserva" if s.booked == 1 else "reservas" }}</span>
+      {% if s.name %}<button type="button" class="tf-add" data-sec-add="{{ s.name }}">Añadir enlace</button>
+      <details class="rowmenu"><summary class="mc-btn" aria-label="Opciones de {{ s.name }}" title="Opciones">⋯</summary>
+        <div class="rowmenu-list">
+          <form method="post" class="tf-rn"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="seccion_nombre"><input type="hidden" name="section" value="{{ s.name }}"><input name="name" value="{{ s.name }}" maxlength="40" required aria-label="Nombre de la sección"><button>Cambiar nombre</button></form>
+          <form method="post" data-confirm="¿Quitar la sección «{{ s.name }}»? Sus enlaces no se borran: pasan a «Sin sección»."><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="seccion_borrar"><input type="hidden" name="section" value="{{ s.name }}"><button class="danger">{{ icon("trash") }} Quitar sección</button></form>
+        </div></details>{% endif %}
+    </div></td></tr>
+    {% if not s.links %}<tr class="tf-sr tf-s0"><td colspan="7" class="muted">Aún no tiene enlaces.</td></tr>{% endif %}{% endif %}
+    {% for l in s.links %}
     {% set nn = "Otras webs" if l.network == "Otra" else l.network %}
     <tr>
       <td data-label="Enlace" class="m-t">
@@ -122,6 +138,8 @@
           <summary class="mc-btn" aria-label="Más opciones" title="Más opciones">⋯</summary>
           <div class="rowmenu-list" role="menu">
             <button type="button" role="menuitem" data-copy-text="{{ link_base }}{{ l.slug }}">{{ icon("link") }} Copiar enlace</button>
+            {% if sec_names %}<form method="post" class="tf-mv"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="mover"><input type="hidden" name="link_id" value="{{ l.id }}">
+              {% for n in sec_names if n != l.section %}<button role="menuitem" name="section" value="{{ n }}">Mover a {{ n }}</button>{% endfor %}{% if l.section %}<button role="menuitem" name="section" value="">Sacar de la sección</button>{% endif %}</form>{% endif %}
             <form method="post" data-confirm="¿Borrar el enlace «{{ l.name }}»? Dejará de funcionar donde esté puesto."><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="borrar"><input type="hidden" name="link_id" value="{{ l.id }}"><button role="menuitem" class="danger">{{ icon("trash") }} Borrar</button></form>
           </div>
         </details>
@@ -129,6 +147,7 @@
     </tr>
     {% endfor %}
     </tbody>
+    {% endfor %}
   </table></div>
   {% else %}
   <p class="tf-note">Crea un enlace por cada sitio donde compartís la web (bio de Instagram, WhatsApp, TikTok…) y usadlo en vez de clipprofit.es: así se ve cuántos clics trae cada uno y cuántos acaban reservando.</p>

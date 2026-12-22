@@ -48,7 +48,7 @@
       <td data-label="Visitas 30 días" class="r tnum m-v"><b>{{ r.v30|short }}</b><span class="m-s">{{ ag.ago(r.last) }}</span></td>
       <td data-label="Vídeos 30 días" class="r tnum">{{ r.n30 }}</td>
       <td data-label="Último vídeo" class="muted">{{ ag.ago(r.last) }}</td>
-      <td data-label="Estado">{{ ag.pill(r.st) }}</td>
+      <td data-label="Estado">{{ ag.pill(r.st) }}{% if r.det %}<small class="pn-det">{{ r.det }}</small>{% elif not r.quota %}<small class="pn-det"><a href="{{ url_for('admin_dist', did=r.plan.id) }}#plan-contratado">Cliente sin plan</a></small>{% endif %}{% if r.quota and r.low %}<small class="pn-det">Visitas −{{ r.drop }} %</small>{% endif %}</td>
     </tr>
     {% endfor %}
     <tr data-f-empty{% if rows %} hidden{% endif %}><td colspan="6"><div class="empty"><h3>No hay cuentas aquí</h3><p class="muted">Se añaden dentro de cada cliente.</p></div></td></tr>

@@ -6752,3 +6752,91 @@ def test_trafico_tablas_resumidas(monkeypatch):
     assert "De dónde vienen, en detalle" not in html and "Lo miran" not in html and html.count("De dónde vienen") == 1
     for q in ("?dias=0", "?dias=2020-01-01_2020-01-02"):                    # sin nada en esas fechas tampoco falla
         assert c.get("/admin/trafico" + q).status_code == 200
+
+
+def test_secciones_de_enlaces(monkeypatch):
+    """22 dic, Mustapha: secciones para los enlaces («vídeos de YouTube», «historias»…). Quitar una no borra sus enlaces."""
+    c, _ = _stg(monkeypatch)
+    go = lambda **d: post(c, "/admin/trafico", **d)
+    go(accion="seccion", name="Historias")
+    go(accion="seccion", name="historias")                                   # repetida: no
+    go(accion="seccion", name="Vídeos de YouTube")
+    go(name="Historia lunes", slug="h-lunes", section="Historias")
+    go(name="Suelto", slug="suelto", section="No existe")
+    with A.app.app_context():
+        assert A.link_section_names() == ["Historias", "Vídeos de YouTube"]
+        ln = {l.slug: (l.id, l.section) for l in A.LandingLink.query}
+        assert ln["h-lunes"][1] == "Historias" and ln["suelto"][1] == ""
+    html = c.get("/admin/trafico").get_data(as_text=True)
+    assert 'data-sec-add="Historias"' in html and "Sin sección" in html and "Aún no tiene enlaces." in html
+    go(accion="mover", link_id=ln["suelto"][0], section="Vídeos de YouTube")
+    go(accion="seccion_nombre", section="Historias", name="Stories")
+    go(accion="seccion_borrar", section="Vídeos de YouTube")
+    with A.app.app_context():
+        assert A.link_section_names() == ["Stories"]
+        assert {l.slug: l.section for l in A.LandingLink.query if l.slug in ln and l.slug in ("h-lunes", "suelto")} == {"h-lunes": "Stories", "suelto": ""}
+        s = A.link_sections([{"section": "Stories", "clicks": 2, "visits": 1, "booked": 1}, {"section": "", "clicks": 1, "visits": 0, "booked": 0}])
+        assert [(x["name"], x["clicks"], x["booked"]) for x in s] == [("Stories", 2, 1), ("", 1, 0)]
+
+
+def test_respuestas_de_la_reserva_en_ficha(monkeypatch):
+    """22 dic, Mustapha: lo que responde al reservar va como ficha (etiqueta y dato), no como un bloque de texto."""
+    msg = ("Vi vuestro vídeo\nNombre de tu empresa: @ana y @luis\nQué tamaño tiene tu empresa: 6-20 personas\nCuál es tu rol: CEO\n"
+           "En qué sector estás: Coaching\nCuánto inviertes en marketing al mes: 2.000€–5.000€/mes\nDesde dónde: Madrid: centro")
+    lead = A.CampaignLead(name="Ana", brand="@ana y @luis", budget="2.000€ – 5.000€/mes", email="a@b.com", message=msg)
+    facts, texto = A.lead_facts(lead)
+    assert [(t, a) for t, a, _ in facts] == [("Tamaño", "6-20 personas"), ("Rol", "CEO"), ("Sector", "Coaching"), ("Desde dónde", "Madrid: centro")]
+    assert texto == "Vi vuestro vídeo" and A.lead_facts(A.CampaignLead(name="x", email="a@b.com")) == ([], "")
+    c, _ = _stg(monkeypatch)
+    with A.app.app_context():
+        A.db.session.add(lead)
+        A.db.session.commit()
+    html = c.get("/admin/solicitudes").get_data(as_text=True)
+    assert "<dd>6-20 personas</dd>" in html and '<p class="rs-m">Vi vuestro vídeo</p>' in html
+
+
+def test_estado_de_cuentas_segun_el_plan(monkeypatch):
+    """22 dic, Mustapha: «que determine si falla o no por el plan que haya seleccionado al elegir el cliente»."""
+    now = datetime(2026, 12, 22, 15, 0)
+    ago = lambda *d: [now - timedelta(days=x, hours=2) for x in d]
+    old = now - timedelta(days=60)
+    st = lambda *a, **k: A.plan_state(*a, **k)
+    assert st(1, ago(0, 1, 2, 3, 4, 5), now, old) == (("ok", "Al día"), "6 de 7 vídeos en 7 días")
+    assert st(1, ago(0, 2, 4), now, old) == (("warn", "Va atrasada"), "3 de 7 vídeos en 7 días")
+    assert st(2, ago(0, 1, 2, 3, 4, 5, 6), now, old)[0] == ("warn", "Va atrasada")          # el mismo ritmo, con otro plan, no llega
+    assert st(1, ago(8, 9), now, old)[0] == ("bad", "Sin publicar")
+    assert st(1, [], now, now - timedelta(days=1))[0] == ("ok", "Recién añadida")
+    assert st(1, ago(1, 2, 3, 4, 5, 6, 7), now, old, now - timedelta(days=1))[0][0] == "ok"   # hasta la última lectura
+    q = lambda **k: A.plan_quota(A.Campaign(**k))
+    assert q(song="Plan Navidad · Personalizado · 5 cuentas · 300 vídeos/mes") == {"accs": 5, "vids": 300, "day": 2.0, "tipo": "custom"}
+    assert q(song="Máximo alcance · 48 cuentas · 1.440 vídeos/mes")["tipo"] == "maximo" and q(song="Plan Pro") is None
+    c, did = _stg(monkeypatch)
+    post(c, f"/admin/distribucion/{did}", act="plan", tipo="recomendado")
+    post(c, f"/admin/distribucion/{did}", act="plan", tipo="custom", cuentas="4", por_dia="3")
+    with A.app.app_context():
+        camp = A.db.session.get(A.Campaign, did)
+        assert (camp.plan_accounts, camp.plan_videos) == (4, 360) and camp.song.count("cuentas") == 1
+        rows = [r for r in A.ag_account_rows() if r["plan"].id == did]
+        assert rows and all(r["quota"]["day"] == 3 and r["st"][1] != "Sin visitas" for r in rows) and any("de 21 vídeos" in r["det"] for r in rows)
+    html = c.get(f"/admin/distribucion/{did}").get_data(as_text=True)
+    assert 'value="custom" checked' in html and 'id="plan-contratado"' in html
+    assert "de 21 vídeos en 7 días" in c.get("/admin/cuentas").get_data(as_text=True)
+
+
+def test_elegir_secciones_del_informe(monkeypatch):
+    """22 dic, Mustapha: «que se pueda editar el informe y elegir qué sección se muestra y cuál no»."""
+    c, did = _stg(monkeypatch)
+    with A.app.app_context():
+        token = A.db.session.get(A.Campaign, did).report_token
+    see = lambda: A.app.test_client().get(f"/informe/{token}").get_data(as_text=True)
+    marks = {"grafica": "rp-kt", "mejores": "rp-best", "redes": "rp-nets", "cuentas": "rp-accs", "videos": 'id="videos"'}
+    html = see()
+    assert all(m in html for m in marks.values())
+    for k, m in marks.items():
+        post(c, f"/admin/distribucion/{did}", act="informe", ver=[x for x, _ in A.REPORT_SECTIONS if x != k])
+        html = see()
+        assert m not in html and all(v in html for x, v in marks.items() if x != k), k
+    assert 'href="#videos"' not in html                                       # sin la lista tampoco sale «Ver más»
+    post(c, f"/admin/distribucion/{did}", act="informe")                      # todo quitado: queda el título
+    html = see()
+    assert "<h1>" in html and not any(m in html for m in marks.values()) and "Quién lo ve" not in html

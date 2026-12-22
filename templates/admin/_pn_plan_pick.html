@@ -1,0 +1,19 @@
+{# Selector de plan (los de la landing o uno personalizado). Lo usan «Nuevo cliente» y «Plan contratado» de la ficha; con quota,
+   sale marcado el que tiene. El plan decide el estado de sus cuentas (plan_state). #}
+{% set q_ = quota|default(none) %}{% set tipo_ = q_.tipo if q_ else "empezar" %}
+{% set ac_ = q_.accs if q_ and tipo_ == "custom" else 4 %}{% set dia_ = [1, q_.day|round|int]|max if q_ and tipo_ == "custom" else 1 %}
+    <div class="field"><label>Tipo de plan</label>
+      <div class="pn-nc-plans">
+        {% for k, t_, ch, acc, vid in [("empezar", "Para empezar", 3, 12, 360), ("recomendado", "Recomendado", 6, 24, 720), ("maximo", "Máximo alcance", 12, 48, 1440)] %}
+        <label class="pn-nc-plan"><input type="radio" name="tipo" value="{{ k }}"{% if tipo_ == k %} checked{% endif %}><span><b>{{ t_ }}</b><small>{{ ch }} canales · {{ acc }} cuentas</small><em>{{ vid|num }} vídeos/mes</em></span></label>
+        {% endfor %}
+        <label class="pn-nc-plan"><input type="radio" name="tipo" value="custom"{% if tipo_ == "custom" %} checked{% endif %}><span><b>Personalizado</b><small>Tú pones las cifras</small><em data-nc-total-sm>{{ (ac_ * dia_ * 30)|num }} vídeos/mes</em></span></label>
+      </div>
+    </div>
+    <div class="pn-nc-custom" data-nc-custom{% if tipo_ != "custom" %} hidden{% endif %}>
+      <label class="pn-nc-n"><input name="cuentas" type="number" min="1" max="500" value="{{ ac_ }}" inputmode="numeric" data-nc-calc aria-label="Cuentas"><span>cuentas</span></label>
+      <span class="pn-nc-x">×</span>
+      <label class="pn-nc-n"><input name="por_dia" type="number" min="1" max="50" value="{{ dia_ }}" inputmode="numeric" data-nc-calc aria-label="Vídeos al día por cuenta"><span>vídeos al día</span></label>
+      <span class="pn-nc-x">× 30 días =</span>
+      <span class="pn-nc-tot"><b data-nc-total>{{ (ac_ * dia_ * 30)|num }}</b> vídeos/mes</span>
+    </div>

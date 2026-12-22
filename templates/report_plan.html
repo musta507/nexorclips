@@ -29,7 +29,7 @@
   <h1>{% if total %}Tus vídeos se han visto {{ total|num }} {{ "vez" if total == 1 else "veces" }} {{ "desde el principio" if per.dias|string == "0" else ("en " ~ nd ~ " días" if nd > 1 else "en un día") }}{% else %}Aún no hay visitas en estas fechas{% endif %}</h1>
 </div>
 
-{% if total or per.clips %}
+{% if "grafica" in ver and (total or per.clips) %}
 {% set n = per.read %}{% set step = [1, (n / 6)|round(0, "ceil")|int]|max %}{% set sets = [] %}
 {% for key, name, vals in [("views", "Visitas", per.views), ("clips", "Vídeos publicados", rx.clips), ("likes", "Me gusta", per.series.likes), ("comments", "Comentarios", per.series.comments), ("shares", "Compartidos", per.series.shares)] %}
   {% set pts = [] %}{% for d in per.labels[:n] %}{% set p = d.split("-") %}{% set day = p[2]|int ~ " " ~ MES[p[1]|int - 1] %}
@@ -43,9 +43,9 @@
 </section>
 {% endif %}
 
-{% if best %}
+{% if best and "mejores" in ver %}
 <section class="v2-card rp-best">
-  <div class="pn-card-h"><h2>Los que mejor han funcionado</h2><a class="rp-ver no-print" href="#videos" data-slide>Ver más</a></div>
+  <div class="pn-card-h"><h2>Los que mejor han funcionado</h2>{% if "videos" in ver %}<a class="rp-ver no-print" href="#videos" data-slide>Ver más</a>{% endif %}</div>
   <div class="best-grid">
     {% for s, cov in best %}
     <figure class="best">
@@ -60,7 +60,7 @@
 
 {% set nets = [] %}{% for r in rx.nets if r.views or r.clips or r.key in net_x %}{% set _ = nets.append(r) %}{% endfor %}
 {% set fol = rx.followers is not none %}
-{% if nets %}
+{% if nets and "redes" in ver %}
 <section class="v2-card rp-nets">
   <div class="pn-card-h"><h2>En qué red te ven</h2></div>
   {% if total %}<div class="rp-share" aria-hidden="true">{% for r in nets if r.views %}<i style="flex:{{ r.views }};background:{{ NET_C.get(r.key, '#686971') }}"></i>{% endfor %}</div>{% endif %}
@@ -73,7 +73,7 @@
 </section>
 {% endif %}
 
-{% if rx.accounts %}
+{% if rx.accounts and "cuentas" in ver %}
 {# 22 dic, Mustapha: «las cuentas que se vean como en el panel que tenemos»: las mismas filas con foto, sin borrar ni ajustes #}
 {% macro cuentas(filas) %}
   <div class="rp-rows">{% for r in filas %}
@@ -99,8 +99,8 @@
 {% endif %}
 
 {% set aud_title = "Quién lo ve" %}
-{% include "admin/_pn_aud.html" %}
-{% if aud_by %}
+{% if "audiencia" in ver %}{% include "admin/_pn_aud.html" %}{% endif %}
+{% if aud_by and "audiencia_redes" in ver %}
 <section class="v2-card rp-audn">
   <div class="pn-card-h"><h2>Quién lo ve en cada red</h2></div>
   <div class="table-scroll"><table class="pn-bt rp-t">
@@ -113,7 +113,7 @@
 </section>
 {% endif %}
 
-{% if top %}
+{% if top %}{% if "videos" in ver %}
 <section class="v2-card rp-top" id="videos">
   <div class="pn-card-h"><div><h2>Vídeos con más visitas</h2><p class="pn-sub">Desde el principio</p></div></div>
   <div class="rp-rows">{% for s in top %}{% set cov = public_clip_cover(s) %}
@@ -127,6 +127,7 @@
     </a>
   {% endfor %}</div>
 </section>
+{% endif %}
 {% else %}
 <section class="v2-card"><div class="empty"><h3>Aún no hay vídeos</h3><p class="muted">En cuanto se publiquen los primeros, aparecerán aquí con sus visitas.</p></div></section>
 {% endif %}
