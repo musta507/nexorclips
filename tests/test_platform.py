@@ -6959,3 +6959,40 @@ def test_auditoria_plan_privado_por_clip_y_cuenta(monkeypatch):
         assert A.db.session.get(A.Submission, sid).status == "pendiente" and A.db.session.get(A.CampaignAccount, aid)
         url = A.db.session.get(A.Submission, sid).url
     assert url not in c.get(f"/admin/buscar?q={sid}").get_data(as_text=True)
+
+
+def test_mismas_visitas_en_todo_el_panel(monkeypatch):
+    """22 dic, Mustapha: la lista de Clientes decía 7,4 M y la ficha 7,8 M. Las visitas de 30 días son las ganadas en esos
+    días, también las de vídeos más viejos, y salen iguales en Clientes, Cuentas, Informes, Resumen y la ficha."""
+    c, did = _stg(monkeypatch)
+    now = datetime.utcnow()
+    with A.app.app_context():
+        acc = A.CampaignAccount.query.filter_by(campaign_id=did).first()
+        uid, red, cuenta = A.Submission.query.filter_by(campaign_id=did).first().user_id, acc.platform, acc.handle
+        s = A.Submission(campaign_id=did, user_id=uid, platform=acc.platform, author=acc.handle, url="https://x.test/viejo", video_key="tiktok:viejo",
+                         status="aprobado", views=900_000, created_at=now - timedelta(days=45), posted_at=now - timedelta(days=45))
+        A.db.session.add(s)
+        A.db.session.flush()
+        for days, v in ((44, 100_000), (31, 200_000), (5, 900_000)):          # 700.000 ganadas en los últimos 30 días
+            A.db.session.add(A.ViewSnapshot(submission_id=s.id, views=v, taken_at=now - timedelta(days=days)))
+        A.db.session.commit()
+    with A.app.test_request_context("/?dias=30"):
+        plans = A.dist_plans_q().all()
+        ficha = {}
+        for p in plans:
+            per = A.dist_period(A.campaign_analytics(p), list(p.submissions))
+            ficha[p.id] = (per["total"], per["clips"])
+        rows = A.ag_account_rows(plans)
+        lista = {r["plan"].id: (r["v30"], r["n30"]) for r in A.ag_client_rows(rows)}
+        assert lista == ficha and ficha[did][0] > 700_000
+        mine = next(r for r in rows if r["plan"].id == did and r["a"].handle == cuenta and r["a"].platform == red)
+        assert mine["v30"] >= 700_000 and mine["p30"] >= 200_000
+        for dias in ("7", "30", "90"):
+            with A.app.test_request_context(f"/?dias={dias}"):
+                tot = [A.dist_period(A.campaign_analytics(p), list(p.submissions)) for p in plans]
+                home = A.agency_home_data(dias)
+                assert home["kpis"][0]["value"] == sum(t["total"] for t in tot) == sum(x["v30"] for x in home["clients"])
+                assert home["kpis"][1]["value"] == sum(t["clips"] for t in tot)
+    corto = A.app.jinja_env.filters["short"](ficha[did][0])
+    for url in ("/admin", "/admin/distribucion", "/admin/informes"):
+        assert corto in c.get(url).get_data(as_text=True), url

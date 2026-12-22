@@ -15,6 +15,13 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 22 dic 2026, 18:42 · Claude Code
+- **Las mismas visitas en todo el panel** (Mustapha: «arregla el último»). Antes Clientes, Cuentas, Informes y Resumen sumaban solo los vídeos publicados en los últimos 30 días (7,4 M en la demo) y la ficha y el informe, todas las visitas ganadas en esos días (7,8 M). Ahora todas usan lo de la ficha, también el número de vídeos, el «Cambio %», la mini gráfica de Clientes y la gráfica del Resumen.
+- En el Resumen, la tabla de clientes sigue el periodo elegido arriba (antes siempre eran 30 días).
+- «Cambio %» solo sale si se tiene entero el periodo de antes, como en el informe.
+- **Para quien toque el código:** todo sale de `plan_gained()` (serie de `campaign_analytics`, guardada 2 minutos). No volver a sumar `Submission.views` por fecha de publicación para «visitas del periodo».
+- **Pendiente:** las cifras de los clientes reales cambian un poco al subir esto; es lo esperado. El panel antiguo no se ha tocado.
+
 ### 22 dic 2026, 17:55 · Claude Code
 - **Auditoría antes de la entrega** (Mustapha: «revisando todo, hasta la mínima cosa, y si notas un fallo arréglalo»). Arreglado:
 - **Móvil:** en la ficha de un cliente no se veía su nombre. Informes cortaba los textos, los iconos de redes salían separados en Clientes, había botones pegados a las tarjetas y «Acumulado» se salía. Los campos pequeños ya no hacen zoom en iPhone.

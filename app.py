@@ -7931,7 +7931,7 @@ def admin_dists():
     # 20 dic, Mustapha eligió la lista (opción B): una fila por cliente con redes, cifras, cambio y mini gráfica
     rows = ag_client_rows(ag_account_rows(plans)) if panel_nuevo() else []
     return render_template("admin/dists.html", plans=[(p, dist_summary(p)) for p in plans], backfills=DIST_BACKFILL,
-                           rows=rows, spark=ag_plan_sparks([p.id for p in plans]) if panel_nuevo() else {})
+                           rows=rows, spark=ag_plan_sparks(plans) if panel_nuevo() else {})
 
 
 DIST_PLAN_TYPES = {"empezar": ("Para empezar", 12, 360), "recomendado": ("Recomendado", 24, 720),
@@ -8020,21 +8020,37 @@ def dist_create_new():
     return redirect(url_for("admin_dist", did=camp.id))
 
 
-def ag_plan_sparks(ids, days=30):
-    """{plan: [vistas por día de los últimos `days` días]} según el día en que se publicó cada vídeo (mini gráfica)."""
-    if not ids:
-        return {}
-    start = (datetime.utcnow() - timedelta(days=days - 1)).date()
-    out = {i: [0] * days for i in ids}
-    q = (db.session.query(Submission.campaign_id, Submission.posted_at, Submission.created_at, Submission.views)
-         .filter(Submission.campaign_id.in_(ids),
-                 db.func.coalesce(Submission.posted_at, Submission.created_at) >= datetime.combine(start, datetime.min.time())))
-    for cid, posted, created, views in q:
-        k = ((posted or created).date() - start).days
-        if 0 <= k < days:
-            out[cid][k] += views or 0
-    # media de 3 días para que la línea no salga en sierra (20 dic, Mustapha: «muchos picos»)
-    return {i: [sum(v[max(0, k - 2):k + 1]) / len(v[max(0, k - 2):k + 1]) for k in range(days)] for i, v in out.items()}
+def plan_gained(camp):
+    """Visitas ganadas cada día por un cliente y por cada una de sus cuentas, sacadas de la misma serie que su ficha y su
+    informe (22 dic, Mustapha: la lista decía 7,4 M y la ficha 7,8 M). `vids`: día en que se publicó cada vídeo."""
+    def calc():
+        an = campaign_analytics(camp, split=True)
+        subs = (db.session.query(Submission.platform, Submission.author, Submission.posted_at, Submission.created_at)
+                .filter(Submission.campaign_id == camp.id, Submission.status == "aprobado"))
+        return {"first": datetime.fromisoformat(an["series"]["labels"][0]).date(), "views": an["series"]["daily"]["views"],
+                "accs": {k: v[0] for k, v in (an.get("acc_daily") or {}).items()},
+                "vids": [((p, (a or "").lower()), _local(posted or created).date()) for p, a, posted, created in subs]}
+    return ttl_cache(f"plan_gained:{camp.id}", 120, calc)
+
+
+def gained_sum(first, vals, start, end):
+    """Suma de una serie diaria que empieza en `first`, entre dos fechas incluidas."""
+    a, b = (start - first).days, (end - first).days + 1
+    return max(0, sum(vals[max(0, a):max(0, b)]))
+
+
+def ag_plan_sparks(plans, days=30):
+    """{plan: [visitas ganadas en cada uno de los últimos `days` días]} para la mini gráfica de Clientes."""
+    today, out = _local().date(), {}
+    for p in plans:
+        g = plan_gained(p)
+        v = [gained_sum(g["first"], g["views"], d, d) for d in (today - timedelta(days=i) for i in range(days - 1, -1, -1))]
+        for _ in range(2):                            # los últimos días sin leer todavía no son «cero visitas»
+            if any(v) and not v[-1]:
+                v.pop()
+        # media de 3 días para que la línea no salga en sierra (20 dic, Mustapha: «muchos picos»)
+        out[p.id] = [sum(v[max(0, k - 2):k + 1]) / len(v[max(0, k - 2):k + 1]) for k in range(len(v))]
+    return out
 
 
 @app.route("/admin/distribucion/<int:did>", methods=["GET", "POST"])
@@ -8306,8 +8322,9 @@ def _pct_change(now, before):
     return None if not before or before < 10 else round((now - before) / before * 100)
 
 
-def ag_account_rows(plans=None):
-    """Una fila por cuenta de cliente: vistas de los últimos 30 días, último vídeo y estado. El estado lo decide el plan del
+def ag_account_rows(plans=None, visits=True):
+    """Una fila por cuenta de cliente: visitas ganadas en los últimos 30 días (v30) y en los 30 de antes (p30), último vídeo
+    y estado. visits=False se salta las visitas (los avisos no las usan y se cuentan en todas las páginas). El estado lo decide el plan del
     cliente (plan_state). Si aún no tiene plan puesto, lo de antes: 3 días sin publicar o una caída fuerte de visitas."""
     plans = plans if plans is not None else dist_plans_q().all()
     by_id = {p.id: p for p in plans}
@@ -8321,14 +8338,9 @@ def ag_account_rows(plans=None):
     agg = {}
     for cid, plat, author, views, posted, created in subs:
         k = (cid, plat, (author or "").lower())
-        r = agg.setdefault(k, {"v30": 0, "last": None, "wk": 0, "prev": 0, "n30": 0})
+        r = agg.setdefault(k, {"last": None, "wk": 0, "prev": 0})
         at = posted or created
         age = (now - at).days
-        if age < 30:
-            r["v30"] += views or 0
-            r["n30"] += 1
-        elif age < 60:
-            r["p30"] = r.get("p30", 0) + (views or 0)
         if 3 <= age <= 9:                  # vídeos que ya han tenido tiempo de coger vistas: media por vídeo
             r["wk"] += views or 0
             r["wn"] = r.get("wn", 0) + 1
@@ -8339,8 +8351,13 @@ def ag_account_rows(plans=None):
             r.setdefault("dates", []).append(at)
         r["last"] = max(r["last"], at) if r["last"] else at
     quota, rows = {p.id: plan_quota(p) for p in plans}, []
+    gained = {p.id: plan_gained(p) for p in plans} if visits else {}
+    end = _local().date()
+    start = end - timedelta(days=29)
     for a in accs:
-        r = agg.get((a.campaign_id, a.platform, a.handle.lower()), {"v30": 0, "last": None, "wk": 0, "prev": 0, "n30": 0})
+        r = agg.get((a.campaign_id, a.platform, a.handle.lower()), {"last": None, "wk": 0, "prev": 0})
+        g, key = gained.get(a.campaign_id), (a.platform, a.handle.lower())
+        mine = g["accs"].get(key, []) if g else []
         last = max([x for x in (r["last"], a.last_post_at) if x], default=None)
         days = (now - last).days if last else None
         avg_now = r["wk"] / r["wn"] if r.get("wn") else None
@@ -8355,7 +8372,9 @@ def ag_account_rows(plans=None):
             st = ("bad", "Sin visitas")
         else:
             st = ("ok", "Al día")
-        rows.append({"a": a, "plan": by_id[a.campaign_id], "v30": r["v30"], "p30": r.get("p30", 0), "n30": r["n30"],
+        rows.append({"a": a, "plan": by_id[a.campaign_id], "v30": gained_sum(g["first"], mine, start, end) if g else 0,
+                     "p30": gained_sum(g["first"], mine, start - timedelta(days=30), start - timedelta(days=1)) if g else 0,
+                     "n30": sum(1 for k, d in g["vids"] if k == key and start <= d <= end) if g else 0,
                      "last": last, "days": days, "drop": round((1 - avg_now / avg_prev) * 100) if avg_now is not None and avg_prev else 0,
                      "st": st, "det": det, "low": bool(low), "quota": q})
     return sorted(rows, key=lambda x: (-x["v30"]))
@@ -8364,7 +8383,7 @@ def ag_account_rows(plans=None):
 def ag_alerts(rows=None):
     """Avisos de las cuentas de los clientes: se quedan sin vistas o llevan días sin publicar."""
     out = []
-    for r in rows if rows is not None else ag_account_rows():
+    for r in rows if rows is not None else ag_account_rows(visits=False):
         a, plan = r["a"], r["plan"]
         if r["st"][1] == "Sin visitas" or (r["quota"] and r["low"]):
             out.append(("bad", f"@{a.handle} se ha quedado sin visitas",
@@ -8380,15 +8399,17 @@ def ag_alerts(rows=None):
     return sorted(out, key=lambda x: x[0] != "bad")
 
 
-def ag_client_rows(rows):
+def ag_client_rows(rows, start=None, end=None):
+    """Una fila por cliente con las visitas y los vídeos del periodo (los últimos 30 días si no se dice otro) y el cambio con
+    el periodo de antes. Es el total de su ficha: cuenta también los vídeos de cuentas que ya se quitaron."""
+    end = end or _local().date()
+    start = start or end - timedelta(days=29)
+    before = start - timedelta(days=(end - start).days + 1)
     by = {}
     for r in rows:
         c = by.setdefault(r["plan"].id, {"plan": r["plan"], "nets": [], "accs": 0, "v30": 0, "p30": 0, "n30": 0,
                                          "bad": 0, "warn": 0})
         c["accs"] += 1
-        c["v30"] += r["v30"]
-        c["n30"] += r["n30"]
-        c["p30"] += r["p30"]
         if r["a"].platform not in c["nets"]:
             c["nets"].append(r["a"].platform)
         c[r["st"][0]] = c.get(r["st"][0], 0) + 1
@@ -8397,27 +8418,14 @@ def ag_client_rows(rows):
     out = []
     for c in by.values():
         c["nets"] = [n for n in DIST_PLATFORMS if n in c["nets"]]
-        c["ch"] = _pct_change(c["v30"], c["p30"])
+        g = plan_gained(c["plan"])
+        c["v30"] = gained_sum(g["first"], g["views"], start, end)
+        c["p30"] = gained_sum(g["first"], g["views"], before, start - timedelta(days=1))
+        c["n30"] = sum(1 for _, d in g["vids"] if start <= d <= end)
+        c["ch"] = _pct_change(c["v30"], c["p30"]) if g["first"] <= before else None   # como el informe: solo si se tiene entero
         c["st"] = ("bad", "Revisar") if c["bad"] else ("warn", "Atención") if c["warn"] else ("ok", "Va bien")
         out.append(c)
     return sorted(out, key=lambda c: -c["v30"])
-
-
-def ag_daily_views(days=30):
-    """Vistas de los vídeos de los clientes según el día en que se publicaron (gráfica del Resumen)."""
-    now = datetime.utcnow()
-    start = (now - timedelta(days=days - 1)).date()
-    vals = {start + timedelta(days=i): 0 for i in range(days)}
-    q = (db.session.query(Submission.posted_at, Submission.created_at, Submission.views)
-         .join(Campaign, Campaign.id == Submission.campaign_id)
-         .filter(Campaign.status == DIST_STATUS, db.or_(Campaign.private_to.is_(None), Campaign.private_to == current_user.id),
-                 db.func.coalesce(Submission.posted_at, Submission.created_at) >= datetime.combine(start, datetime.min.time())))
-    for posted, created, views in q:
-        d = (posted or created).date()
-        if d in vals:
-            vals[d] += views or 0
-    return [{"label": f"{d.day} {MONTHS_SHORT[d.month - 1]}" if (days - 1 - i) % 7 == 0 else "", "date": d,
-             "views": v} for i, (d, v) in enumerate(sorted(vals.items()))]
 
 
 MONTHS_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
@@ -8458,8 +8466,8 @@ def agency_home_data(raw="30"):
     tz = ZoneInfo(APP_TZ)
     today = datetime.now(tz).date()
     rows = ag_account_rows()
-    clients = ag_client_rows(rows)
-    plan_ids = [c["plan"].id for c in clients]
+    plans = {p.id: p for p in dist_plans_q().all()}
+    plan_ids = list(plans)
     first = (db.session.query(db.func.min(db.func.coalesce(Submission.posted_at, Submission.created_at)))
              .filter(Submission.campaign_id.in_(plan_ids)).scalar() if plan_ids else None)
     rng = pick_range(raw, _local(first).date() if first else today - timedelta(days=29), today)
@@ -8492,19 +8500,27 @@ def agency_home_data(raw="30"):
     pv = pn = pvis = pb = 0
     by_client = {}
     since = datetime.combine(start - timedelta(days=n * step), datetime.min.time()) - timedelta(days=1)
-    if plan_ids:
-        q = (db.session.query(Submission.campaign_id, db.func.coalesce(Submission.posted_at, Submission.created_at), Submission.views)
-             .filter(Submission.campaign_id.in_(plan_ids),
-                     db.func.coalesce(Submission.posted_at, Submission.created_at) >= since))
-        for cid, at, v in q:
-            k = bucket(at)
-            if k is not None:
-                views[k] += v or 0
-                vids[k] += 1
-                by_client[cid] = by_client.get(cid, 0) + (v or 0)
-            elif prev_in(at):
-                pv += v or 0
+    # 22 dic: las visitas ganadas en el periodo exacto, como en la ficha de cada cliente (antes, las de los vídeos publicados en él)
+    lo = rng["start"]
+    before = lo - timedelta(days=(today - lo).days + 1)
+    for cid, p in plans.items():
+        g = plan_gained(p)
+        for i, v in enumerate(g["views"]):
+            d = g["first"] + timedelta(days=i)
+            if lo <= d <= today:
+                views[(d - start).days // step] += v
+                by_client[cid] = by_client.get(cid, 0) + v
+            elif before <= d < lo:
+                pv += v
+        for _, d in g["vids"]:
+            if lo <= d <= today:
+                vids[(d - start).days // step] += 1
+            elif before <= d < lo:
                 pn += 1
+    clients = ag_client_rows(rows, lo, today)          # la tabla de clientes, en el mismo periodo que las cifras de arriba
+    if period == 0:
+        for c in clients:
+            c["ch"] = None
     for (at,) in db.session.query(LandingVisit.started_at).filter(LandingVisit.started_at >= since):
         k = bucket(at)
         if k is not None:
@@ -8543,6 +8559,9 @@ def agency_home_data(raw="30"):
     chart = [{"label": labels[k], "views": views[k], "vids": vids[k], "visits": visits[k], "books": books[k],
               "when": (f"{edges[k].day} {MONTHS_SHORT[edges[k].month - 1]}" + (f" – {(edges[k] + timedelta(days=step - 1)).day} {MONTHS_SHORT[(edges[k] + timedelta(days=step - 1)).month - 1]}" if step > 1 else ""))}
              for k in range(n)]
+    for _ in range(2):                                # los últimos días sin leer todavía no son «cero visitas» (como en la ficha)
+        if step == 1 and today >= datetime.now(tz).date() - timedelta(days=1) and any(views) and len(chart) > 1 and not chart[-1]["views"]:
+            chart.pop()
     top = sorted(((c["plan"], by_client.get(c["plan"].id, 0)) for c in clients), key=lambda x: -x[1])
     won = CampaignLead.query.filter(CampaignLead.status == "convertida",
                                     CampaignLead.created_at >= datetime.combine(start, datetime.min.time()),
