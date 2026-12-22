@@ -15,6 +15,17 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 22 dic 2026, 16:04 · Claude Code
+- **Tráfico: tablas de abajo resumidas** (Mustapha vio la propuesta y dijo «aplícalo»), `traffic_view()`, solo en el panel nuevo:
+  - «De dónde vienen, en detalle» se quita y se junta con «De dónde vienen»: cada red dice debajo qué orígenes suma, y los buscadores van juntos.
+  - «Qué pulsan»: barras en dos grupos (planes y llamada / miran la página). Los botones de agendar llamada se suman. Cookies, flechas y vídeo pasan a «Otros clics».
+  - «Qué plan reservan»: reservas por plan. Sin la columna «Lo miran»; los clics de un plan solo salen si los hay.
+- `source_network()`: «Ig» y «clipprofit.es/ig» cuentan como Instagram, y «clipprofit.es» como Directo (vale también para el panel de siempre).
+- Los botones se clasifican por su texto (`_BTN_KINDS`): si la landing estrena uno raro, sale en «Miran la página».
+- **Informe del cliente** (Mustapha): fuera la tarjeta oscura; queda solo el título encima de la gráfica, y «Visitas» es la primera cifra de esa gráfica. Se van con la tarjeta visitas al día, media, mejor día, interacción y cuentas activas del total (media e interacción siguen por red).
+- **Gráficas con cifras**: un solo color (azul) en todas las cifras, y el cambio de una a otra pasa de 0,52 s a 0,18 s (en todo el panel).
+- Comprobado: tests en verde (1 nuevo), PC y móvil (375) sin desbordes, con datos de prueba.
+
 ### 22 dic 2026, 15:54 · Claude Code
 - **Informe del cliente con todos los datos** (Mustapha: «todos los datos que puedas poner»), `report_extra()`: cambio contra el periodo anterior; visitas al día, media por vídeo, mejor día, interacción, cuentas activas y seguidores; gráfica de vídeos, me gusta, comentarios y compartidos; cada red y cada cuenta con sus cifras del periodo (y los clics de su enlace, si hay); qué días y horas funcionan mejor (con 10 vídeos o más); audiencia de cada red; los 20 vídeos con más visitas ya a la vista con sus datos; y lo que se lleva desde el principio. Colores por red. Ojo: el cliente ahora ve los clics de los enlaces de sus cuentas.
 - `campaign_analytics(split=True)` da las métricas por día de cada cuenta; solo la usa el informe.

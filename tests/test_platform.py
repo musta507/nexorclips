@@ -6704,11 +6704,41 @@ def test_informe_con_todos_los_datos(monkeypatch):
             per0 = A.dist_period(an, subs)
             assert A.report_extra(camp, an, subs, per0)["prev"] is None
     html = A.app.test_client().get(f"/informe/{token}").get_data(as_text=True)
-    for txt in ("Visitas al día", "Media por vídeo", "Mejor día", "Interacción", "Compartidos", "En qué red te ven", "Tus cuentas",
-                "Vídeos con más visitas", "Desde que empezamos", 'data-pn-metric="likes"'):
+    for txt in ("Media por vídeo", "Interacción", "Compartidos", "En qué red te ven", "Tus cuentas",
+                "Vídeos con más visitas", "Desde que empezamos", 'data-pn-metric="views"', 'data-pn-metric="likes"'):
         assert txt in html, txt
     assert "€" not in html and "adm-side" not in html and "admin@test.com" not in html
+    assert "rp-hero" not in html and html.count("<h1>") == 1               # solo el título encima de la gráfica, sin tarjeta oscura
     for q in ("?dias=0", "?dias=7", "?dias=2026-12-01_2026-12-01", "?dias=loquesea"):
         assert A.app.test_client().get(f"/informe/{token}{q}").status_code == 200, q
     css = open(os.path.join(os.path.dirname(A.__file__), "static", "panel-pro.css"), encoding="utf-8").read()
     assert "transform:scaleX(0)}" in css                                   # la raya de las cifras no se anima al salir
+
+
+def test_trafico_tablas_resumidas(monkeypatch):
+    """22 dic, Mustapha: «esto cómo lo representarías mejor» → «aplícalo». Lo repetido se suma y el ruido va aparte."""
+    for name, net in (("Ig", "Instagram"), ("clipprofit.es/ig", "Instagram"), ("clipprofit.es", "Directo"), ("Bing", "Otros buscadores"),
+                      ("www.clipprofit.es", "Directo"), ("blog.com", "Otras webs"), ("Linktree", "Otras webs")):
+        assert A.source_network(name) == net, name
+    net = lambda name, v, s, b, *f: {"name": name, "visits": v, "secs": s, "clicked": 1, "booked": b, "from": list(f)}
+    btn = lambda name, c, b=0: {"name": name, "clicks": c, "bookings": b, "conv": 0}
+    st = {"visits": 100, "networks": [net("Google", 13, 403, 0, ("Google", 13)), net("Otros buscadores", 3, 139, 1, ("Bing", 2), ("Yahoo", 1)),
+                                      net("Instagram", 84, 840, 3, ("Instagram", 80), ("Ig", 4))],
+          "buttons": [btn("Siguiente", 299), btn("Aceptar todas", 75), btn("Rechazar", 25), btn("Reproducir vídeo", 144), btn("Reproducir o pausar", 100),
+                      btn("Menú", 123, 8), btn("Plan personalizado", 123), btn("Agendar una llamada", 51), btn("Agenda llamada", 50, 1),
+                      btn("← Atrás", 36), btn("Anterior", 59), btn("Casos de estudio", 35)],
+          "plans": [{"name": "Equipo de distribución", "clicks": 0, "bookings": 2}, {"name": "Equipo de distribución (3 canales)", "clicks": 0, "bookings": 1}]}
+    v = A.traffic_view(st)
+    assert [(r["name"], r["visits"], r["booked"], r["avg"]) for r in v["nets"]] == [("Instagram", 84, 3, 10), ("Buscadores", 16, 1, 34)]
+    assert sum(r["visits"] for r in v["nets"]) == st["visits"] and v["nets"][1]["from"] == [("Google", 13), ("Bing", 2), ("Yahoo", 1)]
+    assert [(b["name"], b["clicks"], b["bookings"]) for b in v["btn"]["reservar"]] == [("Plan personalizado", 123, 0), ("Agendar llamada", 101, 1)]
+    assert [b["name"] for b in v["btn"]["pagina"]] == ["Menú", "Casos de estudio"]
+    assert (v["video"], v["arrows"], v["cookies_ok"]) == (244, 394, 75.0)
+    assert v["plan_total"] == 3 and v["plan_only"] == "Equipo de distribución" and [p["name"] for p in v["plans"]] == ["Sin decir cuál", "3 canales"]
+    c, _ = _stg(monkeypatch)
+    html = c.get("/admin/trafico?dias=30").get_data(as_text=True)
+    for txt in ("Qué pulsan", "Qué plan reservan", "Buscadores"):
+        assert txt in html, txt
+    assert "De dónde vienen, en detalle" not in html and "Lo miran" not in html and html.count("De dónde vienen") == 1
+    for q in ("?dias=0", "?dias=2020-01-01_2020-01-02"):                    # sin nada en esas fechas tampoco falla
+        assert c.get("/admin/trafico" + q).status_code == 200

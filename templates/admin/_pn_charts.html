@@ -42,7 +42,7 @@
   <div class="pn-kt" role="group" aria-label="Qué ver en la gráfica">
     {% for s in sets %}<button type="button"{% if loop.first %} class="on"{% endif %} data-pn-metric="{{ s.key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}"><span>{{ s.label }}</span><b class="tnum">{{ s.value }}</b><small>{{ s.sub }}</small></button>{% endfor %}
   </div>
-  {% for s in sets %}<div data-pn-pane="d" data-pn-m="{{ s.key }}"{% if not loop.first %} hidden{% endif %}>{{ area(s.pts, s.color or "#3566f0", s.label, uid ~ "-" ~ s.key, prev=s.prev) }}</div>{% endfor %}
+  {% for s in sets %}<div data-pn-pane="d" data-pn-m="{{ s.key }}"{% if not loop.first %} hidden{% endif %}>{{ area(s.pts, "#3566f0", s.label, uid ~ "-" ~ s.key, prev=s.prev) }}</div>{% endfor %}
 </div>
 {% endmacro %}
 

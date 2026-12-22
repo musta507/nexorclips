@@ -22,35 +22,19 @@
 </div>
 
 {% set total = per.total|int %}{% set nd = (per.end - per.start).days + 1 %}
-<section class="rp-hero{% if not total %} solo{% endif %}">
-  <div>
-    <p>Informe de {{ camp.artist }}, del {{ dia(per.start) }} al {{ dia(per.end) }}</p>
-    <h1>{% if total %}Tus vídeos se han visto {{ total|num }} {{ "vez" if total == 1 else "veces" }} {{ "desde el principio" if per.dias|string == "0" else ("en " ~ nd ~ " días" if nd > 1 else "en un día") }}{% else %}Aún no hay visitas en estas fechas{% endif %}</h1>
-    {% if total and rx.change.views is not none %}<p class="rp-ch"><b>{{ "+" if rx.change.views >= 0 else "−" }}{{ rx.change.views|abs|num }} %</b> que {{ "los " ~ nd ~ " días anteriores" if nd > 1 else "el día anterior" }}</p>{% endif %}
-    <dl>
-      <div><dt>Visitas al día</dt><dd class="tnum">{{ rx.per_day|int|short }}</dd></div>
-      <div><dt>Media por vídeo</dt><dd class="tnum">{{ per.per_clip|int|short }}</dd></div>
-      {% if rx.best_day %}<div><dt>Mejor día, {{ dia(rx.best_day[0]) }}</dt><dd class="tnum">{{ rx.best_day[1]|int|short }}</dd></div>{% endif %}
-      <div><dt>Interacción</dt><dd class="tnum">{{ ("%.1f"|format(per.eng))|replace(".", ",") }} %</dd></div>
-      <div><dt>Cuentas activas</dt><dd class="tnum">{{ per.active }} de {{ sm.n_accounts }}</dd></div>
-      {% if rx.followers is not none %}<div><dt>Seguidores</dt><dd class="tnum">{{ rx.followers|short }}</dd></div>{% endif %}
-    </dl>
-  </div>
-  {% if total %}
-  {% set n = per.read %}{% set step = [1, (n / 4)|round(0, "ceil")|int]|max %}{% set pts = [] %}
-  {% for d in per.labels[:n] %}{% set p = d.split("-") %}{% set day = p[2]|int ~ " " ~ MES[p[1]|int - 1] %}
-    {% set _ = pts.append({"label": day if (n - 1 - loop.index0) % step == 0 else "", "when": day, "v": per.views[loop.index0]}) %}{% endfor %}
-  <div class="rp-plot">{{ pc.area(pts, "#8fabff", "Visitas", "informe") }}</div>
-  {% endif %}
-</section>
+{# 22 dic, Mustapha: sin la tarjeta oscura, solo el título encima de la gráfica (las visitas son su primera cifra) #}
+<div class="rp-ti">
+  <p class="rp-of">Informe de {{ camp.artist }}, del {{ dia(per.start) }} al {{ dia(per.end) }}</p>
+  <h1>{% if total %}Tus vídeos se han visto {{ total|num }} {{ "vez" if total == 1 else "veces" }} {{ "desde el principio" if per.dias|string == "0" else ("en " ~ nd ~ " días" if nd > 1 else "en un día") }}{% else %}Aún no hay visitas en estas fechas{% endif %}</h1>
+</div>
 
 {% if total or per.clips %}
 {% set n = per.read %}{% set step = [1, (n / 6)|round(0, "ceil")|int]|max %}{% set sets = [] %}
-{% for key, name, vals in [("clips", "Vídeos publicados", rx.clips), ("likes", "Me gusta", per.series.likes), ("comments", "Comentarios", per.series.comments), ("shares", "Compartidos", per.series.shares)] %}
+{% for key, name, vals in [("views", "Visitas", per.views), ("clips", "Vídeos publicados", rx.clips), ("likes", "Me gusta", per.series.likes), ("comments", "Comentarios", per.series.comments), ("shares", "Compartidos", per.series.shares)] %}
   {% set pts = [] %}{% for d in per.labels[:n] %}{% set p = d.split("-") %}{% set day = p[2]|int ~ " " ~ MES[p[1]|int - 1] %}
     {% set _ = pts.append({"label": day if (n - 1 - loop.index0) % step == 0 else "", "when": day, "v": vals[loop.index0]}) %}{% endfor %}
   {% set ch = rx.change[key] %}
-  {% set _ = sets.append({"key": key, "label": name, "value": vals|sum|int|short, "sub": (("+" if ch >= 0 else "−") ~ (ch|abs|num) ~ " % vs. periodo anterior") if ch is not none else "en este periodo", "pts": pts, "prev": rx.prev[key][:n] if rx.prev else none, "color": {"clips": "#3566f0", "likes": "#e8577a", "comments": "#8b6cf0", "shares": "#14b8a6"}[key]}) %}
+  {% set _ = sets.append({"key": key, "label": name, "value": vals|sum|int|short, "sub": (("+" if ch >= 0 else "−") ~ (ch|abs|num) ~ " % vs. periodo anterior") if ch is not none else "en este periodo", "pts": pts, "prev": rx.prev[key][:n] if rx.prev else none}) %}
 {% endfor %}
 <section class="v2-card v2-chart pn-chart pn-ktc rp-kt">
   {{ pc.tabs(sets, "inf") }}

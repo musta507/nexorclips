@@ -53,11 +53,11 @@
 
 <section class="v2-card tf-from">
   <div class="pn-card-h"><h2>De dónde vienen</h2></div>
-  {% if st.networks %}{% set nmax = (st.networks|map(attribute="visits")|max) or 1 %}
+  {% if tv.nets %}{% set nmax = (tv.nets|map(attribute="visits")|max) or 1 %}
   <div class="table-scroll"><table class="pn-bt">
-    <thead><tr><th>Red</th><th class="pn-bt-b"></th><th class="r">Visitas</th><th class="r pn-bt-x">Tiempo</th><th class="r pn-bt-x">Pulsan un botón</th><th class="r">Reservas</th><th class="r pn-bt-x">Reservan</th></tr></thead>
-    <tbody>{% for r in st.networks|sort(attribute="visits", reverse=True) %}
-      <tr><td><b>{{ r.name }}</b></td><td class="pn-bt-b"><i class="pn-bb"><s{% if r.name in NET_KEY %} class="ps-k-{{ NET_KEY[r.name] }}"{% endif %} style="width:{{ (100 * r.visits / nmax)|round(1) }}%"></s></i></td><td class="r tnum"><b>{{ r.visits|num }}</b></td><td class="r tnum pn-bt-x">{{ r.avg|secs }}</td><td class="r tnum pn-bt-x">{{ r.clicked|num }}</td><td class="r tnum">{{ r.booked|num }}</td><td class="r tnum pn-bt-x">{{ pc(r.conv) }}</td></tr>
+    <thead><tr><th>Red</th><th class="pn-bt-b"></th><th class="r">Visitas</th><th class="r pn-bt-x">Del total</th><th class="r pn-bt-x">Tiempo</th><th class="r pn-bt-x">Pulsan un botón</th><th class="r">Reservas</th><th class="r pn-bt-x">Reservan</th></tr></thead>
+    <tbody>{% for r in tv.nets %}
+      <tr><td><b>{{ r.name }}</b>{% if r["from"]|length > 1 or r.name == "Otras webs" %}<small class="tf-fr">{% for x, k in r["from"][:4] %}{{ x }} {{ k|num }}{{ ", " if not loop.last }}{% endfor %}{% if r["from"]|length > 4 %} y {{ r["from"]|length - 4 }} más{% endif %}</small>{% endif %}</td><td class="pn-bt-b"><i class="pn-bb"><s{% if r.name in NET_KEY %} class="ps-k-{{ NET_KEY[r.name] }}"{% elif r.name in ("Directo", "Buscadores") %} class="ps-k-{{ r.name|lower }}"{% endif %} style="width:{{ (100 * r.visits / nmax)|round(1) }}%"></s></i></td><td class="r tnum"><b>{{ r.visits|num }}</b></td><td class="r tnum pn-bt-x">{{ pc(r.pct, 0) }}</td><td class="r tnum pn-bt-x">{{ r.avg|secs }}</td><td class="r tnum pn-bt-x">{{ r.clicked|num }}</td><td class="r tnum">{{ r.booked|num }}</td><td class="r tnum pn-bt-x">{{ pc(r.conv) }}</td></tr>
     {% endfor %}</tbody>
   </table></div>
   <p class="tf-note">«Directo»: quien escribe la dirección a mano o llega desde una app que no dice de dónde viene (WhatsApp, correo…). Con tus enlaces esas visitas salen en su red.</p>
@@ -135,53 +135,44 @@
   {% endif %}
 </div>
 
-<div class="card tf-card">
-  {{ sec("search", "De dónde vienen, en detalle", "Cada web, app o enlace por separado") }}
-  {% if st.sources %}
-  <div class="table-scroll"><table class="rt m-line">
-    <thead><tr><th>Procedencia</th><th>Tipo</th><th class="r">Visitas</th><th class="r">%</th><th class="r">Tiempo medio</th><th class="r">Reservas</th></tr></thead>
-    <tbody>{% for r in st.sources %}
-    <tr>
-      <td data-label="Procedencia" class="m-t"><b>{{ r.name }}</b><span class="m-s">{{ r.kind }} · {{ r.avg|secs }}</span></td>
-      <td data-label="Tipo"><span class="tf-tag">{{ r.kind }}</span></td>
-      <td data-label="Visitas" class="r tnum m-v"><b>{{ r.visits|num }}</b><span class="m-s">{{ pc(r.pct, 0) }}</span></td>
-      <td data-label="%" class="r tnum">{{ pc(r.pct) }}</td>
-      <td data-label="Tiempo medio" class="r tnum">{{ r.avg|secs }}</td>
-      <td data-label="Reservas" class="r tnum">{{ r.booked|num }}</td>
-    </tr>{% endfor %}</tbody>
-  </table></div>
-  {% else %}{{ empty("Aún no hay visitas en estas fechas.") }}{% endif %}
-</div>
-
-<div class="tf-two">
-  <div class="card tf-card">
-    {{ sec("ok", "Botones", "Qué pulsan y cuántos acaban reservando") }}
-    {% if st.buttons %}
-    <div class="table-scroll"><table class="rt m-line">
-      <thead><tr><th>Botón</th><th class="r">Clics</th><th class="r">Reservas</th><th class="r">Conversión</th></tr></thead>
-      <tbody>{% for b in st.buttons[:15] %}
-      <tr>
-        <td data-label="Botón" class="m-t"><b>{{ b.name }}</b><span class="m-s">{{ b.bookings }} reservas · {{ pc(b.conv) }}</span></td>
-        <td data-label="Clics" class="r tnum m-v"><b>{{ b.clicks|num }}</b><span class="m-s">clics</span></td>
-        <td data-label="Reservas" class="r tnum">{{ b.bookings|num }}</td>
-        <td data-label="Conversión" class="r tnum"><span class="tf-pill">{{ pc(b.conv) }}</span></td>
-      </tr>{% endfor %}</tbody>
-    </table></div>
-    {% else %}{{ empty("Aún nadie ha pulsado ningún botón en estas fechas.") }}{% endif %}
-  </div>
-  <div class="card tf-card">
-    {{ sec("card", "Planes", "Qué plan miran y cuál reservan") }}
-    {% if st.plans %}
-    <div class="table-scroll"><table class="rt m-line">
-      <thead><tr><th>Plan</th><th class="r">Lo miran</th><th class="r">Reservas</th></tr></thead>
-      <tbody>{% for p in st.plans %}
-      <tr>
-        <td data-label="Plan" class="m-t"><b>{{ p.name }}</b><span class="m-s">{{ p.bookings }} reservas</span></td>
-        <td data-label="Lo miran" class="r tnum m-v"><b>{{ p.clicks|num }}</b><span class="m-s">clics</span></td>
-        <td data-label="Reservas" class="r tnum">{{ p.bookings|num }}</td>
-      </tr>{% endfor %}</tbody>
-    </table></div>
-    {% else %}{{ empty("Aún no hay clics ni reservas en ningún plan en estas fechas.") }}{% endif %}
+{% set bt = tv.btn %}
+{% macro bars(title, items, color) -%}
+{% if items %}{% set top = (items|map(attribute="clicks")|max) or 1 %}
+  <h3 class="pn-sub">{{ title }}</h3>
+  <ul class="tf-bt">{% for b in items[:8] %}
+    <li><span>{{ b.name }}{% if b.bookings %} <small class="muted">{{ b.bookings|num }} {{ "reserva" if b.bookings == 1 else "reservas" }}</small>{% endif %}</span><b class="tnum">{{ b.clicks|num }}</b><i><s style="width:{{ (100 * b.clicks / top)|round(1) }}%;background:{{ color }}"></s></i></li>{% endfor %}
+  </ul>
+{% endif %}
+{%- endmacro %}
+<div class="tf-two tf-det">
+  <section class="v2-card">
+    <div class="pn-card-h"><h2>Qué pulsan</h2></div>
+    {% if bt.reservar or bt.pagina %}
+    {{ bars("Planes y llamada", bt.reservar, "#14b8a6") }}
+    {{ bars("Miran la página", bt.pagina, "#f08a24") }}
+    {% else %}<p class="tf-note">Aún nadie ha pulsado ningún botón en estas fechas.</p>{% endif %}
+  </section>
+  <div class="tf-col">
+    <section class="v2-card">
+      <div class="pn-card-h"><h2>Qué plan reservan</h2></div>
+      {% if tv.plans %}
+      <p class="tf-big"><b class="tnum">{{ tv.plan_total|num }}</b> {{ "reserva" if tv.plan_total == 1 else "reservas" }}{% if tv.plan_only %}{{ ", " if tv.plan_total == 1 else ", todas " }}de {{ tv.plan_only }}{% elif tv.plan_total %} con plan elegido{% endif %}</p>
+      {% if tv.plan_total %}<div class="rp-share" aria-hidden="true">{% for p in tv.plans if p.bookings %}<i style="flex:{{ p.bookings }};background:{{ PALETTE[(loop.index0 + 1) % 6] }}"></i>{% endfor %}</div>{% endif %}
+      <ul class="tf-ro">{% for p in tv.plans[:8] %}
+        <li><span>{% if tv.plan_total %}<i class="rp-dot" style="background:{{ PALETTE[loop.index % 6] if p.bookings else '#d9dbe1' }}"></i>{% endif %}{{ p.name }}{% if p.clicks %} <small class="muted">{{ p.clicks|num }} {{ "clic" if p.clicks == 1 else "clics" }}</small>{% endif %}</span><b class="tnum">{{ p.bookings|num }}</b></li>{% endfor %}
+      </ul>
+      {% else %}<p class="tf-note">Aún no hay clics ni reservas en ningún plan en estas fechas.</p>{% endif %}
+    </section>
+    {% if tv.video or tv.arrows or tv.cookies_ok is not none %}
+    <section class="v2-card">
+      <div class="pn-card-h"><h2>Otros clics</h2></div>
+      <ul class="tf-ro">
+        {% if tv.video %}<li><span>Vídeo: reproducir o pausar</span><b class="tnum">{{ tv.video|num }}</b></li>{% endif %}
+        {% if tv.arrows %}<li><span>Flechas de siguiente y anterior</span><b class="tnum">{{ tv.arrows|num }}</b></li>{% endif %}
+        {% if tv.cookies_ok is not none %}<li><span>Aceptan las cookies</span><b class="tnum">{{ pc(tv.cookies_ok, 0) }}</b></li>{% endif %}
+      </ul>
+    </section>
+    {% endif %}
   </div>
 </div>
 

@@ -15246,6 +15246,10 @@ def source_network(source, link_net=None):
         return "Otros buscadores"
     if name == "Directo":
         return "Directo"
+    own = name.lower().split("/")[0].removeprefix("www.") == LANDING_URL.split("//")[-1].lower().removeprefix("www.")
+    if own or "." not in name:                       # «clipprofit.es/ig» o «Ig» (utm_source): también son Instagram
+        net = guess_network(name.split("/", 1)[1] if own and "/" in name else "" if own else name)
+        return net if net != "Otra" else "Directo" if own else "Otras webs"
     return "Otras webs"
 
 
@@ -15517,6 +15521,7 @@ def landing_stats(start, end, now=None):
     by_source = defaultdict(lambda: {"visits": 0, "secs": 0, "clicked": 0, "booked": 0})
     by_link = defaultdict(lambda: {"visits": 0, "secs": 0, "clicked": 0, "booked": 0})
     by_net = defaultdict(lambda: {"visits": 0, "secs": 0, "clicked": 0, "booked": 0, "link": 0})
+    net_from = defaultdict(Counter)
     link_net = {i: n for i, n in db.session.query(LandingLink.id, LandingLink.network)}
     dev, ctry, brw = Counter(), Counter(), Counter()
     secs_total = nothing = deep = clicked = opened = booked_v = 0
@@ -15543,6 +15548,7 @@ def landing_stats(start, end, now=None):
         booked_v += bool(r.booked)
         net = source_network(r.source, (link_net.get(r.link_id) or "Otra") if r.link_id else None)
         by_net[net]["link"] += bool(r.link_id)
+        net_from[net][r.source or "Directo"] += 1
         for bucket in [by_source[r.source or "Directo"], by_net[net]] + ([by_link[r.link_id]] if r.link_id else []):
             bucket["visits"] += 1
             bucket["secs"] += r.seconds or 0
@@ -15589,6 +15595,7 @@ def landing_stats(start, end, now=None):
                         "avg": round(d["secs"] / d["visits"]) if d["visits"] else 0, "booked": d["booked"]})
     sources.sort(key=lambda x: -x["visits"])
     networks = sorted(({"name": k, "visits": d["visits"], "pct": _pct(d["visits"], n), "from_links": d["link"],
+                        "secs": d["secs"], "from": net_from[k].most_common(),
                         "avg": round(d["secs"] / d["visits"]) if d["visits"] else 0, "clicked": d["clicked"],
                         "booked": d["booked"], "conv": _pct(d["booked"], d["visits"])} for k, d in by_net.items()),
                       key=lambda x: (x["name"] == "Directo", -x["visits"]))
@@ -15614,6 +15621,54 @@ def landing_stats(start, end, now=None):
         "devices": top(dev), "countries": top(ctry), "browsers": top(brw),
         "heat": heat, "heat_max": heat_max, "link_clicks": sum(l["clicks"] for l in links),
     }
+
+
+_BTN_KINDS = [                                 # qué es cada botón de la landing, por su texto (el primero que encaje)
+    ("cookies", re.compile(r"^(aceptar|rechazar)( todas?| todo| cookies)?$|cookie|^configurar$", re.I)),
+    ("flechas", re.compile(r"^(siguiente|anterior|atrás|volver)$|^[←→‹›]", re.I)),
+    ("video", re.compile(r"reproducir|pausar|silenci|sonido|pantalla completa", re.I)),
+    ("reservar", re.compile(r"agenda|reserv|llamada|\bplan(es)?\b|equipo de|empezar|contratar|whatsapp", re.I))]
+
+
+def traffic_view(st):
+    """22 dic, Mustapha: las tablas de Tráfico, resumidas. Los buscadores juntos; los botones según para qué sirven (los de
+    «agendar llamada» sumados; cookies, flechas y vídeo aparte) y los planes por reservas."""
+    nets, bus = [], {"name": "Buscadores", "visits": 0, "secs": 0, "clicked": 0, "booked": 0, "from": []}
+    for r in st["networks"]:
+        if r["name"] in ("Google", "Otros buscadores"):
+            for k in ("visits", "secs", "clicked", "booked", "from"):
+                bus[k] = bus[k] + r[k]
+        else:
+            nets.append(dict(r))
+    if bus["visits"]:
+        nets.append(bus)
+    for r in nets:
+        r["pct"], r["conv"] = _pct(r["visits"], st["visits"]), _pct(r["booked"], r["visits"])
+        r["avg"] = round(r["secs"] / r["visits"]) if r["visits"] else 0
+    nets.sort(key=lambda r: -r["visits"])
+    groups = {k: {} for k in ("reservar", "pagina", "video", "flechas", "cookies")}
+    for b in st["buttons"]:
+        kind = next((k for k, rx in _BTN_KINDS if rx.search(b["name"])), "pagina")
+        name = "Agendar llamada" if re.match(r"(agendar?|reservar?)\b.*\bllamada\b", b["name"], re.I) else b["name"]
+        d = groups[kind].setdefault(name, {"name": name, "clicks": 0, "bookings": 0})
+        d["clicks"] += b["clicks"]
+        d["bookings"] += b["bookings"]
+    btn = {k: sorted(g.values(), key=lambda x: (-x["clicks"], -x["bookings"])) for k, g in groups.items()}
+    yes = sum(b["clicks"] for b in btn["cookies"] if b["name"].lower().startswith("aceptar"))
+    no = sum(b["clicks"] for b in btn["cookies"] if b["name"].lower().startswith("rechazar"))
+    plans = []
+    for p in st["plans"]:
+        m = re.match(r"(.+?)\s*\((.+)\)$", p["name"])
+        plans.append({"base": m[1] if m else p["name"], "opt": m[2] if m else "", "clicks": p["clicks"], "bookings": p["bookings"]})
+    plans.sort(key=lambda p: (-p["bookings"], -p["clicks"]))
+    booked = {p["base"] for p in plans if p["bookings"]}
+    several = {p["base"] for p in plans if p["opt"]}
+    for p in plans:                                  # con un solo plan reservado basta la opción («3 canales»)
+        opt = p["opt"] or ("Sin decir cuál" if p["base"] in several else "")
+        p["name"] = opt if opt and len({x["base"] for x in plans}) == 1 else ", ".join(x for x in (p["base"], opt[:1].lower() + opt[1:]) if x)
+    return {"nets": nets, "btn": btn, "video": sum(b["clicks"] for b in btn["video"]), "arrows": sum(b["clicks"] for b in btn["flechas"]),
+            "cookies_ok": _pct(yes, yes + no) if yes + no else None, "plans": plans, "plan_total": sum(p["bookings"] for p in plans),
+            "plan_only": next(iter(booked)) if len(booked) == 1 else ""}
 
 
 def landing_before(start, end):
@@ -15691,7 +15746,7 @@ def admin_traffic():
         start, end = (max(first, today - timedelta(days=dias - 1)) if dias else first), today
     st = landing_stats(start, end)
     prev = landing_before(start, end) if panel_nuevo() and dias != 0 else None
-    return render_template("admin/ag_traffic.html" if panel_nuevo() else "admin/traffic.html", st=st, prev=prev, dias=dias, ranges=CLIP_RANGES,
+    return render_template("admin/ag_traffic.html" if panel_nuevo() else "admin/traffic.html", st=st, tv=traffic_view(st) if panel_nuevo() else None, prev=prev, dias=dias, ranges=CLIP_RANGES,
                            period={"first": first, "last": today, "start": start, "end": end},
                            link_base=LANDING_URL + "/", weekdays=WEEKDAYS, networks=TRAFFIC_NETWORKS)
 

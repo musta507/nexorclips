@@ -3121,9 +3121,9 @@ function pnMorph(cur, nxt) {
   cur.pnSt = { orig: orig, yOrig: yOrig };
   ya.forEach(function (s, k) { s.textContent = nxt === cur ? yOrig[k] : (yb[k] ? yb[k].textContent : yOrig[k]); });   // el eje ya con la escala nueva
   cur.classList.add("pn-morph");
-  var t0 = performance.now(), dur = 520;
+  var t0 = performance.now(), dur = 180;          // 22 dic, Mustapha: el cambio, rápido
   function paso(now) {
-    var x = Math.min(1, (now - t0) / dur), k = x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;   // entra y sale suave
+    var x = Math.min(1, (now - t0) / dur), k = 1 - Math.pow(1 - x, 3);   // sale ya y frena al llegar
     pares.forEach(function (p) {
       var out = p.tpl[0];
       for (var j = 0; j < p.na.length; j++) out += (p.na[j] + (p.nb[j] - p.na[j]) * k).toFixed(2) + p.tpl[j + 1];
