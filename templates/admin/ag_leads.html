@@ -27,7 +27,7 @@
         {% for l in ls %}{% set w = lead_times(l) %}
         <button type="button" class="rs-r{% if l.id == sel %} on{% endif %}" data-rs-r="{{ l.id }}" data-st="{{ l.status }}" aria-expanded="{{ 'true' if l.id == sel else 'false' }}" aria-controls="rs-{{ l.id }}">
           <span class="rs-w">{% if w %}<b>{{ dia(w.spain) }}</b><small class="tnum">{{ w.spain.strftime("%H:%M") }}</small>{% else %}<b>—</b>{% endif %}</span>
-          <span class="rs-n"><b>{{ l.brand or l.name }}</b><small>{{ l.name }}{% if l.plan %}, plan {{ l.plan }}{% endif %}</small></span>
+          <span class="rs-n"><b>{{ l.brand or l.name }}</b><small>{{ l.name }}{% if l.plan %}, <span class="pn-pc">plan </span>{{ l.plan }}{% endif %}</small></span>
           <span class="rs-b tnum">{{ l.budget or "" }}</span>
           <span class="rs-t {{ TAG[l.status] }}">{{ statuses[l.status] }}</span>
         </button>

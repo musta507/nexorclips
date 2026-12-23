@@ -6,7 +6,7 @@
 {% block title %}Resumen · Admin{% endblock %}
 {% block content %}
 {# 20 dic, Mustapha: una sola gráfica en el inicio (visitas por día); sin avisos; estructura de la maqueta de barra lateral. #}
-{% macro ylabels(mx) %}<div class="v2-yax">{% for i in range(4, -1, -1) %}<span>{{ (mx * i / 4)|int|short }}</span>{% endfor %}</div>{% endmacro %}
+{% macro ylabels(mx) %}<div class="v2-yax">{% for i in range(4, -1, -1) %}<span>{% if mx >= 4 or i in (0, 4) %}{{ (mx * i / 4)|int|short }}{% endif %}</span>{% endfor %}</div>{% endmacro %}
 {% macro grid() %}{% for i in range(5) %}<i class="g" style="bottom:calc(22px + (100% - 22px) * {{ i / 4 }});margin:0"></i>{% endfor %}{% endmacro %}
 
 <div class="pn-head">

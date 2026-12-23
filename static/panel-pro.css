@@ -1242,3 +1242,299 @@
   :root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro .pn-modes-h:not(:has(.pn-mh-r)){flex-wrap:wrap}
   :root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro .ag-acts{gap:6px;align-items:center}
 }
+
+/* ===== 23 dic: el panel en el móvil, pantalla a pantalla (Mustapha: «adáptala lo mejor posible, que no te vuelva a pedir
+   ni un cambio de adaptación»). Todo lo de móvil del panel nuevo está aquí, al final, y manda sobre lo de arriba.
+   .pn-mob = solo en el móvil · .pn-pc = solo en el ordenador. */
+:root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro.pn-pro{
+  @media (min-width:641px){ & .pn-mob:not(.pn-cl-who *,.tm-p *){display:none!important} }
+  @media (min-width:1241px){ & .tm-p .pn-mob{display:none!important} } @media (max-width:1240px){ & .tm-p .pn-pc{display:none!important} }
+  @media (min-width:1001px){ & .pn-cl-who .pn-mob{display:none!important} }
+  @media (max-width:640px){ & .pn-pc{display:none!important} }
+  @media (max-width:1000px){ & .pn-cl-who .pn-pc{display:none!important} }
+
+  /* interruptores: heredaban el relleno de los campos y la bolita se salía */
+  & input.tg{padding:0;width:42px;height:24px;min-height:0;border:0;box-shadow:none}
+  & input.tg:checked{background-color:#3566f0}
+  /* buscador: el aro azul va en la caja entera, no solo en la parte donde se escribe */
+  & .sr-form .cr-q input:focus,& .sr-form .cr-q input:focus-visible{box-shadow:none;outline:0} & .sr-form .cr-q:focus-within{border-color:#3566f0;box-shadow:0 0 0 3px rgba(53,102,240,.14)}
+  & .v2-wk small.lb-w{display:none}   /* periodos largos: con más de 13 fechas se pisaban también en el ordenador */
+  /* nombres muy largos o sin espacios (@cuentas, campañas de Meta): se parten, nunca empujan la página */
+  & :is(h1,h2,h3,.v2-act li b,.gl-acc b,.ad-best-in > b,.pn-cl-who b,.ad-head-t b,.rs-d dd,.rs-d a){overflow-wrap:anywhere} & .v2-act li > span{min-width:0}
+  & .dd-btn > span{line-height:1.4}   /* se cortaban por abajo la «g» y la «j» */
+  /* Equipo: quitar a la persona, separado de lo demás de su ventana */
+  & .tm-del{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+  /* Tabletas, móvil tumbado y ventanas estrechas (641-1340): las tablas pedían más ancho del que hay y se cortaban por la
+     derecha (Cuentas, Informes, Anuncios, Clientes, Tráfico). Se van quitando las columnas menos importantes. */
+  @container tbl (max-width:820px){ & table.tf-links tr:not(.tf-sr) > :is(th,td):is(:nth-child(4),:nth-child(5)){display:none} }
+  @media (min-width:641px){
+    /* nombres muy largos: bajan a otra línea en vez de empujar la tabla fuera de la tarjeta */
+    & :is(table:has(> #acc-rows),table.ad-table,table:has(.ag-acts),table.tm-table) td.m-t :is(b,.adm-camp-cell > span:last-child,.adm-camp-cell > span:last-child > span,.tm-p small),
+    & table:has(> #acc-rows) td:nth-child(2),& table:has(> #acc-rows) td:nth-child(2) *{white-space:normal;overflow-wrap:anywhere}
+    & :is(table:has(> #acc-rows),table.ad-table,table:has(.ag-acts)) td.m-t{min-width:190px} & table:has(> #acc-rows) td:nth-child(2){min-width:120px}
+    @container tbl (max-width:934px){ & table:has(> #acc-rows) :is(th,td):nth-child(4){display:none} }
+    @container tbl (max-width:810px){ & table:has(> #acc-rows) :is(th,td):nth-child(5){display:none} }
+    @container tbl (max-width:700px){ & table:has(> #acc-rows) :is(th,td):nth-child(2){display:none} }
+    @container tbl (max-width:958px){ & table.ad-table :is(th,td):nth-child(12){display:none} }
+    @container tbl (max-width:797px){ & table.ad-table :is(th,td):is(:nth-child(4),:nth-child(7)){display:none} }
+    @container tbl (max-width:660px){ & table.ad-table :is(th,td):nth-child(10){display:none} }
+    @container tbl (max-width:600px){ & table.ad-table :is(th,td):is(:first-child,:nth-child(2),:nth-child(8),:nth-child(9)){padding-left:12px;padding-right:12px} }
+    @container tbl (max-width:520px){ & table.ad-days :is(th,td):nth-child(5){display:none} }
+    @container tbl (max-width:900px){
+      & table:has(.ag-acts) :is(th,td):nth-child(2){display:none}
+      & .ag-acts .btn.m-ic{width:38px;height:38px;padding:0;gap:0;font-size:0;justify-content:center}
+    }
+    @container tbl (max-width:616px){ & .pn-bt .pn-bt-x{display:none} }
+  }
+  @media (min-width:1001px) and (max-width:1340px){
+    & .pn-cl-r{grid-template-columns:minmax(160px,1fr) 96px 64px 84px 92px 70px 16px;gap:12px} & .pn-cl-sp,& .pn-cl-sph{display:none}
+  }
+  @media (min-width:1001px) and (max-width:1180px){
+    & .pn-cl-r{grid-template-columns:minmax(150px,1fr) 64px 84px 92px 70px 16px} & .pn-cl-nets,& .pn-cl-h > span:nth-child(2){display:none}
+  }
+  @media (min-width:1341px){ & table.tm-table td.m-t{min-width:380px} }
+  /* «Por red» con cuatro redes: 2 y 2 en vez de 3 y un hueco */
+  @media (min-width:641px) and (max-width:1200px){ & .pn-net-g:has(> :nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))} }
+  @media (min-width:641px) and (max-width:1100px){
+    & .gl-r{grid-template-columns:minmax(120px,1fr) minmax(230px,1.6fr) 84px}
+    & .tf-new,& .tf-new.s{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} & .tf-new > [name=name]{grid-column:1 / -1} & .tf-new :is(.dd,.dd-btn){width:100%;min-width:0;max-width:100%}
+  }
+
+  /* --- Tableta y móvil (con la barra de abajo) --- */
+  @media (max-width:900px){
+    & .bell-menu{display:none}   /* en el ordenador ya no está; aquí abría una pantalla entera sin botón de cerrar */
+    & :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea){font-size:16px}   /* con menos, el iPhone hace zoom al tocar */
+    & .adm-main{padding-top:14px}
+    & .pn-link{padding:11px 0 11px 12px;margin:-11px 0}
+    & .btn.sm{min-height:36px}
+    & :is(.pn-tg,.seg,.ov-tg):not(.msel-on) > :is(a,button){min-height:38px}
+    & .ad-sort{display:inline-flex;align-items:center;min-height:36px} & .tf-url{min-height:32px} & .tf-ns summary,& .tf-add{min-height:38px}
+    & :is(.pn-donut,.fn2-rate) small{font-size:12px}
+    & .v2-wk small.lb-x{display:none}
+    & .mc-btn{min-width:40px;min-height:40px;display:inline-grid;place-items:center}
+    & .rowmenu-list{max-width:calc(100vw - 16px);max-height:62vh;overflow-y:auto}
+    & .rowmenu-list :is(a,button){min-height:42px;white-space:normal;text-align:left}
+    & .tf-mv{display:flex;flex-direction:column;align-items:stretch}
+
+    /* ventanas: casi todo el ancho, título y cerrar siempre a la vista y botón principal grande */
+    & .pn-dlg{width:min(560px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:0 18px 18px;overflow-y:auto;overscroll-behavior:contain}
+    & .pn-dlg-h{position:sticky;top:0;z-index:5;margin:0 -18px 2px;padding:14px 10px 8px 18px;background:#fff;border-radius:20px 20px 0 0}
+    & .pn-dlg-h h2{font-size:17px;line-height:1.25;overflow-wrap:anywhere}
+    & .pn-dlg-x{flex:none}
+  }
+
+  /* --- Clientes: una línea por cliente (≤1000) --- */
+  @media (max-width:1000px){
+    & .pn-cl-r{grid-template-columns:38px minmax(0,1fr) 46px 60px;gap:2px 10px;padding:12px 16px}
+    & .pn-cl-r > span,& .pn-cl-r > span[data-label]{display:none}
+    & .pn-cl-r > span[data-label]::before{display:none}
+    & .pn-cl-r > .pn-cl-who,& .pn-cl-r > .pn-cl-who > span:last-child{display:contents}
+    & .pn-cl-who .pn-cl-av{grid-column:1;grid-row:1 / 3;align-self:center}
+    & .pn-cl-r > .pn-cl-sp{display:block;grid-column:3;grid-row:1;align-self:end;margin:0;font-size:12px;line-height:1.3}
+    & .pn-cl-sp svg{display:block;width:100%;height:22px}
+    & .pn-cl-r > .pn-cl-v[data-label]{display:block;grid-column:4;grid-row:1;align-self:end;text-align:right;font-size:15px;line-height:1.3}
+    & .pn-cl-r > .pn-cl-c[data-label]{display:block;grid-column:4;grid-row:2;align-self:start;text-align:right;font-size:12.5px;line-height:1.3;white-space:nowrap}
+    & .pn-cl-who b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25;grid-column:2;grid-row:1;align-self:end;margin-left:2px}
+    & .pn-cl-who small.pn-mob{display:block;grid-column:2 / 4;grid-row:2;margin-left:2px;font-size:12.5px;line-height:1.3}
+    & .pn-cl-r.pn-cl-h{display:grid;padding:12px 16px 8px}
+    & .pn-cl-h > span:first-child{display:block;grid-column:1 / 3}
+    & .pn-cl-h > .pn-cl-hv{display:block;grid-column:3 / 5;text-align:right;white-space:nowrap}
+  }
+  @media (min-width:641px) and (max-width:1000px){ & .pn-cl-r{grid-template-columns:38px minmax(0,1fr) 180px 72px} & .pn-cl-r > .pn-cl-sp{grid-row:1 / 3;align-self:center} & .pn-cl-sp svg{height:32px} & .pn-cl-who small.pn-mob{grid-column:2} }
+  @media (max-width:350px){ & .pn-cl-r > .pn-cl-sp{display:none} & .pn-cl-who b{grid-column:2 / 4} }
+
+  @media (max-width:1240px){
+    /* --- Equipo: persona y «Editar» en la misma línea; debajo, lo que puede ver --- */
+    & table.tm-table tbody tr{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:10px 12px;align-items:center;padding:14px 16px!important}
+    & table.tm-table{display:block} & table.tm-table tbody{display:block}
+    & table.tm-table tbody tr > td{display:none!important;padding:0!important;border:0!important}
+    & table.tm-table tbody tr{border-bottom:1px solid #eceff4} & table.tm-table tbody tr:last-child{border-bottom:0}
+    & table.tm-table tbody tr > td.m-t{display:block!important;grid-column:1;grid-row:1}
+    & table.tm-table tbody tr > td.tm-act:not(:empty){display:block!important;grid-column:2;grid-row:1}
+    & table.tm-table tbody tr > td[data-label="Puede ver"]{display:block!important;grid-column:1 / -1;grid-row:2}
+    & table.tm-table tbody tr > td[colspan]{display:block!important;grid-column:1 / -1}
+    & table.tm-table td.m-t .tm-p{white-space:normal}
+    & .tm-av{width:40px;height:40px} & .tm-p b{white-space:normal;overflow-wrap:anywhere}
+    & table.tm-table td.m-t .tm-p small{display:block!important;white-space:normal;overflow-wrap:anywhere}
+    & .tm-m{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:1px;font-size:12.5px;color:var(--muted)}
+    & .tm-m .tm-seen{font-size:12.5px;gap:5px}
+    & table.tm-table thead{display:none}
+  }
+
+  @media (max-width:760px){
+    /* --- Ajustes: el estado o el botón, a la derecha del título; la explicación, debajo a lo ancho --- */
+    & .st-it:not(details),& .st-it > summary{grid-template-columns:34px minmax(0,1fr) auto;gap:3px 12px;padding:14px 0;align-items:center}
+    & .st-tx{display:contents}
+    & .st-ic{grid-column:1;grid-row:1}
+    & .st-tx b{grid-column:2;grid-row:1;line-height:1.3}
+    & .st-tx small{grid-column:2 / -1;grid-row:2;font-size:13px}
+    & .st-ct{grid-column:3;grid-row:1;margin:0;justify-content:flex-end;flex-wrap:nowrap}
+    & .st-it:not(.st-w) .st-ct .btn{height:36px;min-height:36px;padding:0 14px}
+    & .st-w .st-tx b{grid-column:2 / -1}
+    & .st-w .st-ct{grid-column:1 / -1;grid-row:3;justify-content:stretch;margin-top:10px}
+    & .st-w .st-ct form{width:100%}
+    & .st-num{flex:1 1 96px;min-width:0} & .st-num input,& .st-num input.st-mo{flex:1;width:0;min-width:44px}
+    & .st-w .st-url{flex:1 1 150px;width:0}
+    & .st-w .pn-chips label{flex:1 1 auto} & .st-w .pn-chips span{width:100%}
+    & .st-n input{width:84px;height:40px} & .st-n{min-height:40px}
+    & .st-c :is(select,.dd-btn){height:40px}
+    & .st-body .btn.sm{width:100%;justify-content:center;min-height:40px}
+  }
+
+  @media (max-width:640px){
+    /* --- Cabecera: título y botón en la misma línea; la frase, debajo --- */
+    & .page > .pn-head{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-height:40px}
+    & .pn-head > div:first-child{display:contents}
+    & .pn-head h1{flex:1 1 auto;min-width:0;font-size:22px}
+    & .pn-head-r{order:2;flex:none;width:auto;flex-wrap:nowrap}
+    & .pn-head .pn-sub{order:3;flex:1 1 100%;margin:0}
+    & .pn-head-r .btn{padding:0 14px}
+    & .table-card ~ .pn-dlg-b[data-open=nuevo]{display:none}   /* «Añadir persona» ya está arriba */
+
+    & .rg-btn{min-height:40px}
+
+    /* tarjetas: mismo aire en todas */
+    & .v2-card:not(.pn-ktc,.pn-cl,.rs-l,.st-list,.ad-daycard,.rs-d){padding:16px}
+    & .v2-kpis{gap:10px}
+    & .v2-card.v2-kpi{padding:14px}
+    & .tf-card{padding:16px}
+    & .pn-card-h{margin-bottom:12px} & .pn-sub{max-width:none}
+    & .pn-card-h:has(> div > .pn-sub){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;align-items:baseline}
+    & .pn-card-h:has(> div > .pn-sub) > div{display:contents}
+    & .pn-card-h > div > h2{grid-column:1;grid-row:1}
+    & .pn-card-h > div > .pn-sub{grid-column:1 / -1;grid-row:2;margin:0}
+    & .pn-card-h > :is(.pn-tot,.gl-tot){grid-column:2;grid-row:1;font-size:20px}
+    & .pn-card-h > .gl-tot{font-size:13px} & .gl-tot b{font-size:20px}
+
+    /* --- Gráficas: las fechas que caben, la última sin salirse y los botones en una línea --- */
+    & .v2-wk:nth-last-child(1 of .v2-wk) small{right:-8px}
+    & .pn-modes-h:has(.pn-mh-r){gap:12px;margin-bottom:16px}
+    & .pn-mh-r{flex-wrap:nowrap;gap:8px;width:100%}
+    & .pn-mh-r > .pn-tg:not(.pn-tg-m){flex:none}
+    & .pn-tg:not(.msel-on) > button{min-height:36px;padding:0 11px}
+    & .pn-tg-m.msel-on{flex:1 1 0;width:auto!important;min-width:0}
+
+    /* selectores (pestañas que no caben) con la misma forma que los campos */
+    & .msel .msel-b{display:flex;min-height:42px;margin:0;padding:0 12px 0 14px;border:1px solid #e3e4e8;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.04);font:500 14px/1.2 var(--font);color:var(--ink)}
+    & .msel .msel-m{min-width:176px;border:0;border-radius:14px;box-shadow:0 0 0 1px #e9eaee,0 12px 32px -8px rgba(16,24,40,.22)}
+    & .msel .msel-i{display:flex;min-height:44px;margin:0;padding:0 12px;border:0;border-radius:10px;background:none;box-shadow:none;font:500 14.5px/1.2 var(--font);color:#4b5060;text-align:left}
+    & .msel .msel-i.on{background:#f0f4ff;color:#2450c4;font-weight:600}
+
+    /* --- Filas de las listas: el texto se lee entero y sin huecos vacíos a los lados --- */
+    & table.rt.m-line tbody tr:not(.mc-more):not([hidden]):not(.f-out):not(:has(> td.m-a)),& table.rt.m-line tbody tr:not(.mc-more):not([hidden]):not(.f-out):not(:has(> td.m-v)){grid-template-columns:minmax(0,1fr) auto}
+    & table.rt.m-line tbody tr:not(.mc-more):not([hidden]):not(.f-out) > td.m-t:not(:has(.avatar,.ccov,.ta-av,.tm-av,.dthumb)){grid-template-columns:minmax(0,1fr)}   /* sin foto: no se guarda su hueco */
+    & table.rt.m-line td.m-t:not(:has(.avatar,.ccov,.ta-av,.tm-av,.dthumb)) > *:not(#x){grid-column:1}
+    & table.rt.m-line td.m-t .adm-camp-cell > span:first-child:not(:last-child){grid-row:1 / span 2;align-self:center}
+    & table.rt.m-line td.m-t .adm-camp-cell > span:last-child > b{align-self:end} & table.rt.m-line td.m-t .adm-camp-cell > span:last-child > .m-s{align-self:start}
+    & table.rt.m-line td.m-t .adm-camp-cell > span:last-child > b,& table.rt.m-line .tf-nt > b{white-space:normal;overflow-wrap:anywhere;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    & table.rt.m-line td.m-t .m-s{white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+    & .pn-table td:first-child :is(b,a,span){white-space:normal;overflow-wrap:anywhere} & .pn-table .r{padding-left:10px} & .gl-acc b{white-space:normal}
+    & .tf-tt td small,& .tf-tt td .muted{text-wrap:balance}
+    & table.rt.m-line td.m-a :is(.btn.m-ic,.m-ic){width:38px!important;height:38px!important;min-height:38px!important}
+    & table.rt.m-line td.m-a .rowmenu > summary{width:40px;height:40px;margin-right:-8px}
+
+    & .pn-filters .pn-bar-r{display:flex;flex-wrap:wrap;gap:8px} & .pn-bar-r > .pn-dd{flex:none;width:auto} & .pn-bar-r > :is(.pn-q,label,.search){flex:1 1 130px;width:auto;min-width:0}
+    & .pn-bar-r .pn-dd > summary{height:42px} & .pn-bar-r input{height:42px;padding-left:4px}
+
+    /* --- Ficha del cliente --- */
+    & .back{min-height:32px;margin-bottom:-2px}
+    & .pn-net-g{margin:0 -16px -16px}
+    & .pn-net-c{padding:16px}
+    & .pn-net-v{margin:8px 0 10px}
+    & .pn-net-c dl{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+    & .pn-net-c dl > dd{flex:1 1 calc(33.3% - 4px);min-width:0;padding:8px 10px;font-size:14.5px}
+    & .pn-net-c dl > dd.pn-w2{display:block;flex-basis:calc(50% - 3px)}
+    & .pn-net-c dl > dd.pn-w2::before{margin-bottom:3px}
+    & .pn-net-c dl > dd.na{display:none}
+    & .pn-net-c dl:has(> dd:nth-child(4 of dd:not(.na,.pn-w2))):not(:has(> dd:nth-child(5 of dd:not(.na,.pn-w2)))) > dd{flex-basis:calc(50% - 3px)}
+    & .pn-donut small{font-size:12px}
+    & .gl-tabs > :last-child:nth-child(odd):not(:only-child){grid-column:1 / -1}
+    & .gl-dest{margin-top:4px} & .gl-r{gap:8px 12px}
+    & .gl-ed,& .gl-link .btn{height:40px;min-height:40px}
+    & .pn-foot{gap:14px}
+    & .pn-foot-acts{display:grid;grid-template-columns:1fr 1fr;width:100%}
+    & .pn-foot-acts > .btn{width:100%;justify-content:center;padding:0 10px}
+    & .pn-foot-acts > [data-copy]{grid-column:1 / -1}
+    & .ds-plus{width:40px;height:40px;min-height:40px}
+    & .ds-set input[type=file],& .pn-dlg input[type=file]:not([data-nc-logo]){width:100%;max-width:100%;min-width:0;font-size:14px}
+    & .pn-dlg .field .inline form.inline{flex-wrap:wrap;width:100%}
+
+    /* --- Ventanas --- */
+    & .pn-nc-plans > *{height:100%} & .pn-nc-plan > span{height:100%}
+    & .ds-addform .btn.accent,& .pn-dlg form > .btn.accent,& .pn-dlg .form-grid > .btn{width:100%;align-self:stretch!important;justify-content:center}
+    & .pn-hr-f{gap:8px} & .pn-hr-f > *{flex:1;justify-content:center}
+    & .ri-row :is(select,.dd){flex:none;width:126px;min-width:0} & .ri-row .dd-btn{width:100%;min-width:0;padding-left:12px;padding-right:10px}
+    & .ri-at{padding-left:12px} & .ri-at input{padding-right:6px}
+    & .ri-add{min-height:40px}
+
+    /* --- Reservas --- */
+    & .rs-r{grid-template-columns:70px minmax(0,1fr) auto;gap:8px;padding:12px 16px} & .rs-w b{font-size:14px;text-overflow:clip}
+    & .rs-r .rs-n small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35}
+    & .rs-t{padding:3px 8px;font-size:12.5px}
+    & .rs-l section > h2{padding-left:16px} & .rs-l .rs-d{padding:16px}
+    & .rs-st button{height:42px}
+
+    /* --- Tu cuenta y buscador --- */
+    & .api-btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px} & .api-btns .btn{width:100%;min-width:0;padding:0 4px;gap:6px;justify-content:center;font-size:13px;white-space:nowrap}
+    & .sr-main .small{white-space:normal}
+
+    /* --- Tráfico --- */
+    & .tf-new,& .tf-new.s{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    & .tf-new > [name=name],& .tf-new:not(.s) > .btn{grid-column:1 / -1}
+    & .tf-new > .btn{justify-content:center;padding:0 10px}
+    & .tf-new :is(.dd,.dd-btn){width:100%;min-width:0;max-width:100%}
+    & .tf-ns summary,& .tf-add{min-height:40px}
+    & .tf-links tr.tf-sr td > div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 10px;align-items:center}
+    & .tf-sr h3{grid-column:1;grid-row:1} & .tf-sr td > div > .tf-add{grid-column:2;grid-row:1;padding:0} & .tf-sr td > div > .rowmenu{grid-column:3;grid-row:1;margin-right:-8px}
+    & .tf-sr td > div > span{grid-column:1 / -1;grid-row:2}
+    & table.rt.m-line.tf-links tbody tr{padding:11px 0!important}
+    & table.rt.m-line.tf-links tbody tr.tf-sr{padding:16px 0 4px!important} & table.rt.m-line.tf-links tbody tr.tf-s0{padding:0 0 12px!important} & table.rt.m-line.tf-links tbody:first-of-type tr.tf-sr{padding-top:4px!important}
+    & .tf-bars li span{white-space:normal;line-height:1.3}
+
+    /* --- Anuncios --- */
+    & .ad-bar{gap:8px}
+    & .ad-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
+    & .ad-st:nth-child(n){padding:12px 10px 12px 14px;border:0;border-left:1px solid var(--line);min-width:0}
+    & .ad-st:nth-child(3n+1){border-left:0} & .ad-st:nth-child(n+4){border-top:1px solid var(--line)}
+    & .ad-best-n{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    & .ad-table td.m-t{min-width:0}
+    & table.rt.m-line.ad-table tbody tr > td.m-t{grid-template-columns:minmax(0,1fr) 38px!important;column-gap:8px}
+    & table.rt.m-line.ad-table td.m-t .adm-camp-cell > span:last-child > *:not(#x){grid-column:1}
+    & table.rt.m-line.ad-table td.m-t > .ad-cp:not(#x){grid-column:2;grid-row:1 / span 2;width:38px;height:38px;min-height:38px;margin:0;padding:0;justify-content:center;border-radius:999px}
+    & .ad-cp-t{display:none}
+    & .ad-head{gap:10px 8px}
+    & .ad-head .dthumb{display:none}
+    & .ad-head-t{flex:1 1 0} & .ad-head-t b{font-size:20px;white-space:normal;overflow-wrap:anywhere} & .ad-head-t small{overflow-wrap:anywhere}
+    & .ad-head-r{gap:8px} & .ad-head-r > *{flex:1} & .ad-head-r .btn{width:100%;min-height:40px;justify-content:center}
+    & .page :is(.card,.v2-card) form.form-stack > .btn.accent:not(.pn-dlg *),& .ad-set form > .btn.accent{width:100%;justify-content:center}
+    & .ad-meta-pill{padding-left:11px;padding-right:11px;font-size:13px;gap:6px}
+    & .ad-best-in > small{display:block;margin-bottom:14px}
+    & .pn-card-h:has(> .pn-sub){align-items:baseline}
+    & .ad-daycard{padding:16px 0 0} & .ad-daycard .v2-ch-head{padding:0 16px} & .ad-daycard .ds-more-b{padding:12px 16px 16px}
+    & .ad-days td.m-t b{white-space:normal}
+  }
+  /* teléfonos muy estrechos */
+  @media (max-width:350px){
+    & .pn-mh-r{flex-wrap:wrap} & .pn-tg-m.msel-on{flex:1 1 100%}
+    & .v2-wk small.lb-y{display:none}
+    & .pn-foot-acts > .btn{font-size:13.5px}
+    & .rs-r{grid-template-columns:62px minmax(0,1fr) auto;gap:8px;padding:12px} & .rs-w b{font-size:12.5px} & .rs-t{padding:3px 6px;font-size:12px}
+    & table.rt.m-line td.m-a :is(.btn.m-ic,.m-ic){width:36px!important} & .ag-acts{gap:4px}
+    & .ad-cmp-r{grid-template-columns:minmax(0,1fr) auto} & .ad-cmp-n{white-space:normal}
+    & .fn2-lab small{font-size:11px}
+  }
+  /* embudo sin datos: sin las pastillas vacías de los porcentajes */
+  & .fn2-rate:not(:has(b)){visibility:hidden}
+  /* iPhone: la muesca de la cámara (a los lados con el móvil tumbado) no tapa nada; en los demás esto vale 0 */
+  & .adm{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+  @media (max-width:900px){ & .topbar{top:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)} }
+  @media (min-width:641px) and (max-width:900px){
+    & .adm-bar{padding-left:calc(6px + env(safe-area-inset-left,0px));padding-right:calc(6px + env(safe-area-inset-right,0px))}
+    & .adm-side{padding-left:calc(14px + env(safe-area-inset-left,0px));padding-right:calc(14px + env(safe-area-inset-right,0px))}
+  }
+  /* teléfono tumbado: la barra de abajo no se come la pantalla y las ventanas caben */
+  @media (max-width:900px) and (max-height:480px){
+    & .adm-side{max-height:calc(100dvh - 84px)}
+    & .topbar .user-menu .menu{max-height:calc(100dvh - 142px);overflow-y:auto;overscroll-behavior:contain}
+  }
+}

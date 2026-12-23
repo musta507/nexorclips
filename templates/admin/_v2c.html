@@ -1,5 +1,5 @@
 {# Piezas de las gráficas del Resumen (v2), para reutilizarlas en otras pantallas del panel de prueba #}
-{% macro ylabels(mx, eur=False) %}<div class="v2-yax">{% for i in range(4, -1, -1) %}<span>{{ (mx * i / 4)|int|short }}{{ " €" if eur and i }}</span>{% endfor %}</div>{% endmacro %}
+{% macro ylabels(mx, eur=False) %}<div class="v2-yax">{% for i in range(4, -1, -1) %}<span>{% if mx >= 4 or i in (0, 4) %}{{ (mx * i / 4)|int|short }}{{ " €" if eur and i }}{% endif %}</span>{% endfor %}</div>{% endmacro %}
 {% macro grid() %}{% for i in range(5) %}<i class="g" style="bottom:calc(22px + (100% - 22px) * {{ i / 4 }});margin:0"></i>{% endfor %}{% endmacro %}
 {% macro line(vals, mx, color) %}{% set n = vals|length %}{% set pts = [] %}{% for v in vals %}{% set _ = pts.append(((loop.index0 + 0.5) / n * 100)|round(2) ~ "," ~ (100 - v / (mx or 1) * 100)|round(2)) %}{% endfor %}
   <div class="ovc-line"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ pts|join(' ') }}" fill="none" stroke="{{ color }}" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
@@ -7,10 +7,11 @@
 {#- barras de `bk` y, encima, la línea de `lk` (escala propia); tips: [(nombre, clave, color, euros)] -#}
 {% macro bars(chart, bk, bcolor, lk=None, lcolor=None, tips=[], eur=False) %}
   {% set mb = (chart|map(attribute=bk)|max) or 1 %}
+  {% set lab = [] %}{% for p in chart %}{% if p.label %}{% set _ = lab.append(loop.index0) %}{% endif %}{% endfor %}{% set ls = [1, (lab|length / 5)|round(0, "ceil")|int]|max %}{% set lw = [1, (lab|length / 13)|round(0, "ceil")|int]|max %}
   <div class="v2-bars">{{ ylabels(mb, eur) }}
     <div class="v2-plot">{{ grid() }}
       {% for r in chart %}{% set tt = [] %}{% for nm, k, c, e in tips %}{% set _ = tt.append([nm, (("%.2f"|format(r[k]))|replace(".", ",") ~ " €") if e else (r[k]|int|short), c]) %}{% endfor %}
-      <div class="v2-wk" style="--d:{{ loop.index0 * 20 }}ms" data-tip-t="{{ r.when }}" data-tip='{{ tt|tojson }}'><div class="v2-trio"><span class="ovb" style="height:{{ (r[bk] / mb * 100)|round(1) }}%;background:{{ bcolor }}"></span></div><small>{{ r.label }}</small></div>
+      <div class="v2-wk" style="--d:{{ loop.index0 * 20 }}ms" data-tip-t="{{ r.when }}" data-tip='{{ tt|tojson }}'><div class="v2-trio"><span class="ovb" style="height:{{ (r[bk] / mb * 100)|round(1) }}%;background:{{ bcolor }}"></span></div><small{% if r.label %}{% set q = lab|length - 1 - lab.index(loop.index0) %}{% if lab|length > 1 %} class="{{ "lb-w " if q % lw }}{{ "lb-x" if q % ls else ("lb-y" if q % (ls * 2)) }}"{% endif %}{% endif %}>{{ r.label }}</small></div>
       {% endfor %}
       {% if lk %}{% set ml = (chart|map(attribute=lk)|max) or 1 %}{% set vv = [] %}{% for r in chart %}{% set _ = vv.append(r[lk] / ml * 0.92) %}{% endfor %}{{ line(vv, 1, lcolor) }}{% endif %}
     </div>

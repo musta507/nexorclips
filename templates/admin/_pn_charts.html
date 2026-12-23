@@ -63,8 +63,10 @@
   {% set _ = seg.append("C" ~ (x0 + dx)|round(2) ~ "," ~ c1|round(2) ~ " " ~ (x1 - dx)|round(2) ~ "," ~ c2|round(2) ~ " " ~ x1 ~ "," ~ y1) %}
 {% endfor %}
 {% set curve = ("M" ~ xy[0][0] ~ "," ~ xy[0][1] ~ " " ~ seg|join(" ")) if xy else "" %}
+{# en el móvil caben 5 fechas: el resto lleva lb-x y solo sale en el ordenador (23 dic) #}
+{% set lab = [] %}{% for p in pts %}{% if p.label %}{% set _ = lab.append(loop.index0) %}{% endif %}{% endfor %}{% set ls = [1, (lab|length / 5)|round(0, "ceil")|int]|max %}{% set lw = [1, (lab|length / 13)|round(0, "ceil")|int]|max %}
 <div class="v2-bars pn-lc">
-  <div class="v2-yax">{% for i in range(4, -1, -1) %}<span>{{ (top * i / 4)|int|short }}{{ " €" if eur }}</span>{% endfor %}</div>
+  <div class="v2-yax">{% for i in range(4, -1, -1) %}<span>{% if top >= 4 or i in (0, 4) %}{{ (top * i / 4)|int|short }}{{ " €" if eur }}{% endif %}</span>{% endfor %}</div>
   <div class="v2-plot">{% for i in range(5) %}<i class="g" style="bottom:calc(22px + (100% - 22px) * {{ i / 4 }});margin:0"></i>{% endfor %}
     <div class="ovc-line pn-line">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -75,7 +77,7 @@
       </svg>
       {% for x, y in xy %}<i class="ovc-dot" data-i="{{ loop.index0 }}" style="left:{{ x }}%;top:{{ y }}%;--c:{{ color }}"></i>{% endfor %}
     </div>
-    {% for p in pts %}<div class="v2-wk" data-tip-t="{{ p.when }}" data-tip='{{ ([[name, (("%.2f"|format(p.v))|replace(".", ",") ~ " €") if eur else p.v|int|short, color]] + ([["Periodo anterior", prev[loop.index0]|int|short, "#aab2c0"]] if prev else []) + (p.tips or []))|tojson }}'><small>{{ p.label }}</small></div>{% endfor %}
+    {% for p in pts %}<div class="v2-wk" data-tip-t="{{ p.when }}" data-tip='{{ ([[name, (("%.2f"|format(p.v))|replace(".", ",") ~ " €") if eur else p.v|int|short, color]] + ([["Periodo anterior", prev[loop.index0]|int|short, "#aab2c0"]] if prev else []) + (p.tips or []))|tojson }}'><small{% if p.label %}{% set q = lab|length - 1 - lab.index(loop.index0) %}{% if lab|length > 1 %} class="{{ "lb-w " if q % lw }}{{ "lb-x" if q % ls else ("lb-y" if q % (ls * 2)) }}"{% endif %}{% endif %}>{{ p.label }}</small></div>{% endfor %}
   </div>
 </div>
 {% endmacro %}

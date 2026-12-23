@@ -98,7 +98,7 @@
   </div>
   <form method="post" class="gl-dest"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="destino">
     <label for="gl-url">Web a la que llevan los enlaces</label>
-    <div class="gl-row"><input id="gl-url" name="go_url" type="url" inputmode="url" value="{{ camp.go_url }}" placeholder="Vacío: tu landing ({{ landing_host }})" autocomplete="off">
+    <div class="gl-row"><input id="gl-url" name="go_url" type="url" inputmode="url" value="{{ camp.go_url }}" placeholder="Tu landing ({{ landing_host }})" autocomplete="off">
       <button class="btn soft">Guardar</button></div>
   </form>
   {% if link_groups %}

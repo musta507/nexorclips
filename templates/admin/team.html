@@ -11,7 +11,7 @@
 {# 20 dic, Mustapha: ver la última vez que entró cada persona #}
 {% macro seen(u) %}{% if u.last_seen_at and (now_utc - u.last_seen_at).total_seconds() < 300 %}<span class="tm-seen on"><i></i>En línea</span>{% elif u.last_seen_at %}<span class="tm-seen"><i></i>{{ u.last_seen_at|ago }}</span>{% else %}<span class="tm-seen off">Nunca</span>{% endif %}{% endmacro %}
 {% block content %}
-{% call ui.head("Equipo") %}{% endcall %}
+{% call ui.head("Equipo") %}<button type="button" class="btn accent pn-mob" data-open="nuevo">{{ icon("plus") }} Añadir persona</button>{% endcall %}
 
 <div class="table-card">
   <div class="table-scroll"><table class="rt m-line tm-table">
@@ -19,7 +19,7 @@
     <tbody>
     {% for u in owners %}
     <tr>
-      <td data-label="Persona" class="m-t"><span class="tm-p"><span class="tm-av">{% if u.avatar_url %}<img src="{{ u.avatar_url }}" alt="" width="36" height="36" referrerpolicy="no-referrer">{% else %}{{ (u.name or u.email)[:1]|upper }}{% endif %}</span><span><b>{{ u.name }}</b><small>{{ u.email }}</small></span></span></td>
+      <td data-label="Persona" class="m-t"><span class="tm-p"><span class="tm-av">{% if u.avatar_url %}<img src="{{ u.avatar_url }}" alt="" width="36" height="36" referrerpolicy="no-referrer">{% else %}{{ (u.name or u.email)[:1]|upper }}{% endif %}</span><span><b>{{ u.name }}</b><small>{{ u.email }}</small><span class="tm-m pn-mob">Administrador · {{ seen(u) }}</span></span></span></td>
       <td data-label="Última conexión">{{ seen(u) }}</td>
       <td data-label="Puede ver"><span class="tm-tag tm-all">Todo el panel</span></td>
       <td data-label="Rol" class="tm-rol"><span class="tm-role">Administrador</span></td><td class="r tm-act"></td>
@@ -27,22 +27,12 @@
     {% endfor %}
     {% for u in members %}{% set ks = team_keys(u) %}
     <tr>
-      <td data-label="Persona" class="m-t"><span class="tm-p"><span class="tm-av">{% if u.avatar_url %}<img src="{{ u.avatar_url }}" alt="" width="36" height="36" referrerpolicy="no-referrer">{% else %}{{ (u.name or u.email)[:1]|upper }}{% endif %}</span><span><b>{{ u.name }}</b><small>{{ u.email }}{% if not u.google_sub and not u.password_hash %} · aún no ha entrado{% endif %}</small></span></span></td>
+      <td data-label="Persona" class="m-t"><span class="tm-p"><span class="tm-av">{% if u.avatar_url %}<img src="{{ u.avatar_url }}" alt="" width="36" height="36" referrerpolicy="no-referrer">{% else %}{{ (u.name or u.email)[:1]|upper }}{% endif %}</span><span><b>{{ u.name }}</b><small>{{ u.email }}{% if not u.google_sub and not u.password_hash %}<span class="pn-pc"> · aún no ha entrado</span>{% endif %}</small><span class="tm-m pn-mob">Equipo · {{ seen(u) }}</span></span></span></td>
       <td data-label="Última conexión">{{ seen(u) }}</td>
       <td data-label="Puede ver"><span class="tm-tags">{% for k in ks %}<span class="tm-tag">{{ perms[k][0] }}</span>{% endfor %}</span></td>
       <td data-label="Rol" class="tm-rol"><span class="tm-role">Equipo</span></td>
       <td data-label="" class="r tm-act">
-        <details class="tm-edit">
-          <summary class="btn soft sm">{{ icon("edit") }} Editar</summary>
-          <div class="tm-pop">
-            <form method="post" class="form-stack"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="editar"><input type="hidden" name="uid" value="{{ u.id }}">
-              <span class="small muted">Secciones que puede ver</span>
-              {{ checks(ks, u.id) }}
-              <div class="tm-acts"><button class="btn accent sm">Guardar</button></div>
-            </form>
-            <form method="post" data-confirm="¿Quitar a {{ u.name }} del equipo? Dejará de ver el panel."><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="quitar"><input type="hidden" name="uid" value="{{ u.id }}"><button class="btn sm red">{{ icon("trash") }} Quitar del equipo</button></form>
-          </div>
-        </details>
+        <button type="button" class="btn soft sm" data-open="eq-{{ u.id }}" aria-label="Editar a {{ u.name }}"><span class="pn-pc">{{ icon("edit") }}</span> Editar</button>
       </td>
     </tr>
     {% endfor %}
@@ -50,6 +40,18 @@
     </tbody>
   </table></div>
 </div>
+{# 23 dic: en una ventana, como el resto del panel (el recuadro que se abría dentro de la tabla se cortaba en el móvil) #}
+{% for u in members %}
+<dialog class="wd-dialog pn-dlg" id="eq-{{ u.id }}" aria-label="Editar a {{ u.name }}">
+  <div class="pn-dlg-h"><h2>{{ u.name }}</h2><button type="button" class="pn-dlg-x" data-close aria-label="Cerrar">×</button></div>
+  <form method="post" class="form-stack"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="editar"><input type="hidden" name="uid" value="{{ u.id }}">
+    <span class="small muted">Secciones que puede ver</span>
+    {{ checks(team_keys(u), u.id) }}
+    <button class="btn accent" style="align-self:flex-start">Guardar</button>
+  </form>
+  <form method="post" class="tm-del" data-confirm="¿Quitar a {{ u.name }} del equipo? Dejará de ver el panel."><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="quitar"><input type="hidden" name="uid" value="{{ u.id }}"><button class="btn sm red">{{ icon("trash") }} Quitar del equipo</button></form>
+</dialog>
+{% endfor %}
 
 <details class="card" id="nuevo">
   <summary>{{ icon("plus") }} Añadir persona</summary>

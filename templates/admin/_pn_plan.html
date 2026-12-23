@@ -47,13 +47,13 @@
       <div class="pn-split-l"><span><i class="on"></i>Hombres {{ "%.0f"|format(mp) }} %</span><span><i class="f"></i>Mujeres {{ "%.0f"|format(100 - mp) }} %</span></div>
       {% endif %}
       <dl>
-        <dt>Edad principal</dt><dd data-l="Edad principal">{% if v2 and v2.age %}{{ v2.top_age.label }} <small>{{ "%.0f"|format(v2.top_age.pct) }} %</small>{% else %}—{% endif %}</dd>
-        <dt>País principal</dt><dd data-l="País principal">{% if v2 and v2.country %}{{ v2.top_country.name }} <small>{{ "%.0f"|format(v2.top_country.pct) }} %</small>{% else %}—{% endif %}</dd>
+        <dt>Edad principal</dt><dd class="pn-w2{{ '' if v2 and v2.age else ' na' }}" data-l="Edad principal">{% if v2 and v2.age %}{{ v2.top_age.label }} <small>{{ "%.0f"|format(v2.top_age.pct) }} %</small>{% else %}—{% endif %}</dd>
+        <dt>País principal</dt><dd class="pn-w2{{ '' if v2 and v2.country else ' na' }}" data-l="País principal">{% if v2 and v2.country %}{{ v2.top_country.name }} <small>{{ "%.0f"|format(v2.top_country.pct) }} %</small>{% else %}—{% endif %}</dd>
         {% set x = (net_x|default({})).get(r.key, {}) %}
-        <dt>Seguidores</dt><dd class="tnum" data-l="Seguidores">{{ x.followers|short if x.followers is not none and x.followers is defined else "—" }}</dd>
+        <dt>Seguidores</dt><dd class="tnum{{ '' if x.followers is defined and x.followers is not none else ' na' }}" data-l="Seguidores">{{ x.followers|short if x.followers is not none and x.followers is defined else "—" }}</dd>
         <dt>Me gusta</dt><dd class="tnum" data-l="Me gusta">{{ (x.likes or 0)|short }}</dd>
         <dt>Comentarios</dt><dd class="tnum" data-l="Comentarios">{{ (x.comments or 0)|short }}</dd>
-        <dt>Compartidos</dt><dd class="tnum" data-l="Compartidos">{{ "—" if r.key in ("youtube", "facebook") else (x.shares or 0)|short }}</dd>
+        <dt>Compartidos</dt><dd class="tnum{{ ' na' if r.key in ("youtube", "facebook") }}" data-l="Compartidos">{{ "—" if r.key in ("youtube", "facebook") else (x.shares or 0)|short }}</dd>
         <dt>Vídeos</dt><dd class="tnum" data-l="Vídeos">{{ r.posts|num }}</dd>
         <dt>Cuentas</dt><dd class="tnum" data-l="Cuentas">{{ accs }}{% if x.api %} <small>{{ x.api }} con API</small>{% endif %}</dd>
       </dl>

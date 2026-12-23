@@ -96,13 +96,17 @@ document.addEventListener("toggle", function (e) {
   // Si algo de encima tiene «transform», «fixed» cuenta desde ahí y no desde la ventana: se mide dónde cae el 0,0 y se corrige
   list.style.animation = "none";
   list.style.position = "fixed"; list.style.right = "auto"; list.style.left = "0px"; list.style.top = "0px";
+  // Pantalla baja (móvil tumbado o con el teclado abierto): nunca más alto que la ventana, y si no cabe se desliza por dentro
+  if (list.offsetHeight > window.innerHeight - 16) { list.style.maxHeight = (window.innerHeight - 16) + "px"; list.style.overflowY = "auto"; }
   var o = list.getBoundingClientRect(), w = list.offsetWidth, h = list.offsetHeight;
   var x = Math.max(Math.min(r.right, window.innerWidth - 8) - w, 8);
   var y = (r.bottom + 6 + h > window.innerHeight - 8 && r.top - 6 - h > 8) ? r.top - 6 - h : r.bottom + 6;
+  y = Math.max(8, Math.min(y, window.innerHeight - 8 - h));
   list.style.left = (x - o.left) + "px"; list.style.top = (y - o.top) + "px";
   void list.offsetWidth; list.style.animation = "";
 }, true);
-window.addEventListener("scroll", function () {
+window.addEventListener("scroll", function (e) {
+  if (e.target && e.target.closest && e.target.closest(".rowmenu-list")) return;
   document.querySelectorAll("details.rowmenu[open]").forEach(function (d) { d.removeAttribute("open"); });
 }, { passive: true, capture: true });
 
@@ -1567,6 +1571,14 @@ document.addEventListener("change", function (e) {
   var inp = box.querySelector("input"); if (inp) { inp.required = on; if (on) inp.focus(); }
 });
 
+// Vista previa de una foto elegida: como «data:», porque la política de seguridad de la web (img-src) no deja «blob:»
+// y salía la imagen rota (23 dic)
+function verFoto(f, pinta) {
+  var r = new FileReader();
+  r.onload = function () { pinta(r.result); };
+  r.readAsDataURL(f);
+}
+
 // Selectores de archivo: enseñar el nombre del archivo elegido y, en la foto de perfil, la vista previa
 document.addEventListener("change", function (e) {
   var inp = e.target;
@@ -1576,7 +1588,7 @@ document.addEventListener("change", function (e) {
   if (name && f) name.textContent = f.name;
   if (inp.hasAttribute("data-photo-input") && f) {
     var prev = document.querySelector("[data-photo-prev]");
-    if (prev) { prev.innerHTML = ""; var img = document.createElement("img"); img.alt = ""; img.src = URL.createObjectURL(f); prev.appendChild(img); }
+    if (prev) verFoto(f, function (src) { prev.innerHTML = ""; var img = document.createElement("img"); img.alt = ""; img.src = src; prev.appendChild(img); });
   }
 });
 
@@ -1585,9 +1597,11 @@ document.addEventListener("change", function (e) {
   var inp = e.target.closest("[data-cover-input]");
   if (!inp || !inp.files || !inp.files[0]) return;
   var prev = document.querySelector("[data-cover-prev]");
-  if (prev) { prev.style.backgroundImage = "url('" + URL.createObjectURL(inp.files[0]) + "')"; prev.textContent = ""; }
   var pv = document.querySelector("[data-pv=cover]");
-  if (pv) pv.style.backgroundImage = "url('" + URL.createObjectURL(inp.files[0]) + "')";
+  verFoto(inp.files[0], function (src) {
+    if (prev) { prev.style.backgroundImage = "url('" + src + "')"; prev.textContent = ""; }
+    if (pv) pv.style.backgroundImage = "url('" + src + "')";
+  });
 });
 
 // Ajustes → «Avisos por correo»
@@ -2910,7 +2924,7 @@ document.addEventListener("keydown", function (e) {
     if (window.MutationObserver) new MutationObserver(function () { sync(bar); })
       .observe(bar, { subtree: true, attributes: true, attributeFilter: ["class", "aria-current"], childList: true });
   }
-  function todas() { document.querySelectorAll(".cn-tabs, .adm-main nav.seg, #pn-misclips").forEach(monta); }   // Mis clips: 8 dic
+  function todas() { document.querySelectorAll(".cn-tabs, .adm-main nav.seg, #pn-misclips, .pn-pro .rs-f, .pn-pro .pn-tg-m").forEach(monta); }   // Mis clips: 8 dic; Reservas y la gráfica de la ficha: 23 dic
   document.addEventListener("turbo:load", todas);
   document.addEventListener("turbo:frame-load", todas);
   if (document.readyState !== "loading") todas(); else document.addEventListener("DOMContentLoaded", todas);
@@ -3086,7 +3100,7 @@ document.addEventListener("change", function (e) {
   var f = e.target.closest("[data-nc-logo]");
   if (f && f.files && f.files[0]) {
     var img = f.closest(".pn-nc-photo").querySelector("[data-nc-prev]");
-    img.src = URL.createObjectURL(f.files[0]); img.hidden = false; f.closest(".pn-nc-photo").classList.add("has");
+    verFoto(f.files[0], function (src) { img.src = src; img.hidden = false; f.closest(".pn-nc-photo").classList.add("has"); });
   }
   var r = e.target.closest(".pn-nc input[name=tipo]");
   if (r) { var box = r.form.querySelector("[data-nc-custom]"); box.hidden = r.value !== "custom"; pnNcTotal(r.form); }

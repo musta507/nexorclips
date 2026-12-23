@@ -6996,3 +6996,59 @@ def test_mismas_visitas_en_todo_el_panel(monkeypatch):
     corto = A.app.jinja_env.filters["short"](ficha[did][0])
     for url in ("/admin", "/admin/distribucion", "/admin/informes"):
         assert corto in c.get(url).get_data(as_text=True), url
+
+
+# ------------------------------------------------------------------ 23 dic: el panel en el móvil
+def _estatico(n):
+    return open(os.path.join(os.path.dirname(A.__file__), "static", n), encoding="utf-8").read()
+
+
+def test_movil_equipo_se_edita_en_una_ventana(monkeypatch):
+    """Editar a alguien del equipo se abre en una ventana (antes un desplegable que en el móvil se salía), y desde ella
+    se cambian los permisos y se quita a la persona."""
+    c, _ = _stg(monkeypatch)
+    c.post("/admin/equipo", data={"_csrf": "t", "act": "nuevo", "name": "Marta", "email": "marta-movil@test.com", "perm": ["clientes"]})
+    with A.app.app_context():
+        uid = A.User.query.filter_by(email="marta-movil@test.com").first().id
+    html = c.get("/admin/equipo").get_data(as_text=True)
+    assert f'data-open="eq-{uid}"' in html and f'id="eq-{uid}"' in html and "tm-edit" not in html
+    dlg = html[html.index(f'id="eq-{uid}"'):]
+    dlg = dlg[:dlg.index("</dialog>")]
+    assert 'value="editar"' in dlg and "Quitar del equipo" in dlg and "data-confirm" in dlg
+    c.post("/admin/equipo", data={"_csrf": "t", "act": "editar", "uid": uid, "perm": ["clientes", "anuncios"]})
+    with A.app.app_context():
+        assert "anuncios" in (A.db.session.get(A.User, uid).team_perms or "")
+    c.post("/admin/equipo", data={"_csrf": "t", "act": "quitar", "uid": uid})
+    assert f'id="eq-{uid}"' not in c.get("/admin/equipo").get_data(as_text=True)
+
+
+def test_movil_tu_cuenta_dentro_del_panel(monkeypatch):
+    """«Tu cuenta» conserva la barra del panel: en el móvil se quedaba uno sin menú para volver."""
+    c, _ = _stg(monkeypatch)
+    html = c.get("/cuenta").get_data(as_text=True)
+    assert "admin-shell" in html and "adm-bar" in html and "data-adm-more" in html
+
+
+def test_movil_listas_y_graficas_caben(monkeypatch):
+    """En el móvil las listas llevan su línea corta, las fechas que no caben van marcadas y una gráfica sin datos no
+    repite ceros en el eje."""
+    c, did = _stg(monkeypatch)
+    li = c.get("/admin/distribucion").get_data(as_text=True)
+    assert "pn-mob" in li and "pn-cl-hv" in li
+    assert "lb-w" in c.get("/admin?dias=180").get_data(as_text=True)
+    css = _estatico("panel-pro.css")
+    assert "el panel en el móvil" in css and css.count("{") == css.count("}")
+    assert "pn-mob" in css and "@container tbl (max-width:934px)" in css
+    for n in ("ag_home.html", "_v2c.html"):
+        t = open(os.path.join(os.path.dirname(A.__file__), "templates", "admin", n), encoding="utf-8").read()
+        assert "mx >= 4 or i in (0, 4)" in t
+
+
+def test_vista_previa_de_fotos_sin_blob():
+    """La foto elegida se ve antes de guardar: la política de seguridad no deja imágenes «blob:» y salía rota."""
+    js = _estatico("app.js")
+    assert "function verFoto" in js and js.count("verFoto(") >= 4
+    assert "blob:" not in A.CSP
+    for linea in js.splitlines():
+        assert not ("createObjectURL" in linea and ("img" in linea or "backgroundImage" in linea)), linea
+    assert 'e.target.closest(".rowmenu-list")' in js and "window.innerHeight - 16" in js

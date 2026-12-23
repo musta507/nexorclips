@@ -4,7 +4,7 @@
 {% from "_icons.html" import icon %}
 {% block title %}Cuentas · Admin{% endblock %}
 {% block content %}
-{{ ui.head("Cuentas") }}
+{% call ui.head("Cuentas") %}<a class="btn accent pn-mob" href="#anadir" data-open-details="anadir">{{ icon("plus") }} Añadir cuenta</a>{% endcall %}
 <details class="card tight mods-add" id="anadir"{% if not rows %} open{% endif %}>
   <summary class="mods-add-sum">{{ icon("plus") }} <b>Añadir cuentas a un cliente</b></summary>
   {% if plans %}
@@ -34,7 +34,7 @@
   </div>
 </details>{% endif %}
 {% if rows|length > 8 or panel_nuevo() %}<label class="cr-q mc-q pn-q">{{ icon("search") }}<input type="search" placeholder="Buscar" aria-label="Buscar cuenta" data-live-search="#acc-rows"></label>{% endif %}
-<a class="btn accent" href="#anadir" data-open-details="anadir">{{ icon("plus") }} Añadir cuenta</a>
+<a class="btn accent pn-pc" href="#anadir" data-open-details="anadir">{{ icon("plus") }} Añadir cuenta</a>
 </div>
 </div>
 <div class="table-card">

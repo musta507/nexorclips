@@ -8,7 +8,7 @@
    periodo anterior en línea de puntos, y cada bloque con sus colores. El de siempre: admin/traffic.html. #}
 {% import "admin/_pn_charts.html" as pg with context %}
 <div class="pn-head">
-  <div><h1>Tráfico de la landing</h1><p class="pn-sub{{ ' tf-now' if st.live }}">{% if st.live %}<b class="tnum">{{ st.live }}</b> {{ "persona" if st.live == 1 else "personas" }} en la página ahora{% else %}Nadie en la página ahora mismo{% endif %}</p></div>
+  <div><h1>Tráfico<span class="pn-pc"> de la landing</span></h1><p class="pn-sub{{ ' tf-now' if st.live }}">{% if st.live %}<b class="tnum">{{ st.live }}</b> {{ "persona" if st.live == 1 else "personas" }} en la página ahora{% else %}Nadie en la página ahora mismo{% endif %}</p></div>
   <div class="pn-head-r">
     <form method="get" class="pn-rgf" data-autosubmit>
       <div class="rg" data-range-nav data-dias="{{ dias }}" data-first="{{ period.first }}" data-last="{{ period.last }}" data-from="{{ period.start }}" data-to="{{ period.end }}">
@@ -57,7 +57,7 @@
   <div class="table-scroll"><table class="pn-bt">
     <thead><tr><th>Red</th><th class="pn-bt-b"></th><th class="r">Visitas</th><th class="r pn-bt-x">Del total</th><th class="r pn-bt-x">Tiempo</th><th class="r pn-bt-x">Pulsan un botón</th><th class="r">Reservas</th><th class="r pn-bt-x">Reservan</th></tr></thead>
     <tbody>{% for r in tv.nets %}
-      <tr><td><b>{{ r.name }}</b>{% if r["from"]|length > 1 or r.name == "Otras webs" %}<small class="tf-fr">{% for x, k in r["from"][:4] %}{{ x }} {{ k|num }}{{ ", " if not loop.last }}{% endfor %}{% if r["from"]|length > 4 %} y {{ r["from"]|length - 4 }} más{% endif %}</small>{% endif %}</td><td class="pn-bt-b"><i class="pn-bb"><s{% if r.name in NET_KEY %} class="ps-k-{{ NET_KEY[r.name] }}"{% elif r.name in ("Directo", "Buscadores") %} class="ps-k-{{ r.name|lower }}"{% endif %} style="width:{{ (100 * r.visits / nmax)|round(1) }}%"></s></i></td><td class="r tnum"><b>{{ r.visits|num }}</b></td><td class="r tnum pn-bt-x">{{ pc(r.pct, 0) }}</td><td class="r tnum pn-bt-x">{{ r.avg|secs }}</td><td class="r tnum pn-bt-x">{{ r.clicked|num }}</td><td class="r tnum">{{ r.booked|num }}</td><td class="r tnum pn-bt-x">{{ pc(r.conv) }}</td></tr>
+      <tr><td><b>{{ r.name }}</b>{% if r["from"]|length > 1 or r.name == "Otras webs" %}<small class="tf-fr">{% for x, k in r["from"][:4] %}{{ x }}&nbsp;{{ k|num }}{{ ", " if not loop.last }}{% endfor %}{% if r["from"]|length > 4 %} y {{ r["from"]|length - 4 }} más{% endif %}</small>{% endif %}</td><td class="pn-bt-b"><i class="pn-bb"><s{% if r.name in NET_KEY %} class="ps-k-{{ NET_KEY[r.name] }}"{% elif r.name in ("Directo", "Buscadores") %} class="ps-k-{{ r.name|lower }}"{% endif %} style="width:{{ (100 * r.visits / nmax)|round(1) }}%"></s></i></td><td class="r tnum"><b>{{ r.visits|num }}</b></td><td class="r tnum pn-bt-x">{{ pc(r.pct, 0) }}</td><td class="r tnum pn-bt-x">{{ r.avg|secs }}</td><td class="r tnum pn-bt-x">{{ r.clicked|num }}</td><td class="r tnum">{{ r.booked|num }}</td><td class="r tnum pn-bt-x">{{ pc(r.conv) }}</td></tr>
     {% endfor %}</tbody>
   </table></div>
   <p class="tf-note">«Directo»: quien escribe la dirección a mano o llega desde una app que no dice de dónde viene (WhatsApp, correo…). Con tus enlaces esas visitas salen en su red.</p>
@@ -87,19 +87,19 @@
   {{ sec("link", "Crea un enlace y mira cuántos clics recibe", "Uno por cada sitio donde compartes la web", (st.link_clicks|num) ~ (" clic en total" if st.link_clicks == 1 else " clics en total")) }}
   <form method="post" class="tf-new{{ ' s' if sec_names }}" data-link-new>
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-    <input name="name" placeholder="Dónde lo vas a poner (p. ej. Bio Instagram)" aria-label="Nombre del enlace" maxlength="60" required>
+    <input name="name" placeholder="Dónde lo pones, p. ej. Bio Instagram" aria-label="Nombre del enlace" maxlength="60" required>
     <select name="network" aria-label="Red">
-      <option value="">{{ "Red automática" if sec_names else "Red (se adivina por el nombre)" }}</option>
+      <option value="">Red automática</option>
       {% for n in networks %}<option value="{{ n }}">{{ "Otra web" if n == "Otra" else n }}</option>{% endfor %}
     </select>
     {% if sec_names %}<select name="section" aria-label="Sección" data-no-chips><option value="">Sin sección</option>{% for n in sec_names %}<option>{{ n }}</option>{% endfor %}</select>{% endif %}
-    <input name="slug" placeholder="clipprofit.es/… (p. ej. ig, yt, 1)" aria-label="Final de la dirección" maxlength="40" pattern="[A-Za-z0-9\-]*">
+    <input name="slug" placeholder="clipprofit.es/ig" aria-label="Final de la dirección" maxlength="40" pattern="[A-Za-z0-9\-]*">
     <button class="btn">{{ icon("plus") }} Crear enlace</button>
   </form>
   {# 22 dic, Mustapha: secciones para ordenar los enlaces («vídeos de YouTube», «historias» o lo que sea) #}
   <details class="tf-ns"><summary>Nueva sección</summary>
     <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="seccion">
-      <input name="name" maxlength="40" required placeholder="P. ej. Vídeos de YouTube, Historias…" aria-label="Nombre de la sección"><button class="btn soft">Crear sección</button></form></details>
+      <input name="name" maxlength="40" required placeholder="P. ej. Historias" aria-label="Nombre de la sección"><button class="btn soft">Crear sección</button></form></details>
   {% if st.links or sec_names %}
   <div class="table-scroll"><table class="rt m-line tf-links">
     <thead><tr><th>Enlace</th><th class="r">Clics</th><th class="r">Visitas</th><th class="r">Tiempo medio</th><th class="r">Pulsaron un botón</th><th class="r">Reservas</th><th></th></tr></thead>
@@ -124,7 +124,7 @@
           <div class="tf-nt">
             <b>{{ l.name }}</b>
             <button type="button" class="tf-url" data-copy-text="{{ link_base }}{{ l.slug }}" title="Copiar enlace">{{ link_base|replace("https://", "") }}{{ l.slug }} {{ icon("link") }}</button>
-            <span class="m-s">{{ nn }} · {{ l.visits|num }} {{ "visita" if l.visits == 1 else "visitas" }} · {{ l.booked }} {{ "reserva" if l.booked == 1 else "reservas" }}</span>
+            <span class="m-s">{{ l.visits|num }} {{ "visita" if l.visits == 1 else "visitas" }} · {{ l.booked }} {{ "reserva" if l.booked == 1 else "reservas" }}</span>
           </div>
         </div>
       </td>
@@ -199,7 +199,7 @@
   <div class="card tf-card">
     {{ sec("down", "Hasta dónde bajan", "Qué parte de la página llegan a ver") }}
     <ul class="tf-bars">{% for k, n, pct in st.scroll %}
-      <li><span>{{ "Hasta el final" if k == 100 else "El " ~ k ~ " % de la página" }}</span><div class="tf-track"><i style="width:{{ pct }}%"></i></div><b class="tnum">{{ pc(pct, 0) }}</b></li>
+      <li><span>{% if k == 100 %}Hasta el final{% else %}El {{ k }} %<span class="pn-pc"> de la página</span>{% endif %}</span><div class="tf-track"><i style="width:{{ pct }}%"></i></div><b class="tnum">{{ pc(pct, 0) }}</b></li>
     {% endfor %}</ul>
   </div>
   <div class="card tf-card">

@@ -6,7 +6,8 @@
   <title>{% if note.unread %}({{ note.unread }}) {% endif %}{% block title %}{{ APP_NAME }}{% endblock %}</title>
 </head>
 {% set ep = request.endpoint or "" %}
-{% set admin_page = ep.startswith("admin_") and current_user.is_authenticated and (current_user.is_admin or admin_can(ep)) %}
+{# «Tu cuenta» abierta desde el panel nuevo sigue siendo el panel (23 dic): en el móvil la barra de abajo cambiaba a la de los clippers #}
+{% set admin_page = current_user.is_authenticated and ((ep.startswith("admin_") and (current_user.is_admin or admin_can(ep))) or (ep == "account" and panel_nuevo() and (current_user.is_admin or team_keys()))) %}
 <body class="{{ 'admin-shell' if admin_page else 'has-tabs' }}{{ ' pn-pro' if admin_page and panel_nuevo() }}{{ ' page-support' if ep == 'support' }}{{ ' page-hub' if ep == 'campaign' and hub }}" data-notices="{{ url_for('notices') }}" data-unread="{{ note.unread }}" {% if current_user.is_authenticated and current_user.is_admin %}data-staff {% endif %}data-on-chat="{{ 1 if (request.endpoint or '') in ['support', 'admin_chat', 'admin_inbox'] else 0 }}">
 {% if STAGING %}<div class="stg-badge">Web de pruebas</div>{% endif %}
 
@@ -153,7 +154,7 @@
       {% for e, eps, label, ico, n in ([("admin_home", ["admin_home"], "Resumen", "grid", 0), ("admin_dists", ["admin_dists", "admin_dist"], "Clientes", "users", 0), ("admin_leads", ["admin_leads"], "Reservas", "phone", nc.leads)] if panel_nuevo() else [("admin_home", ["admin_home"], "Resumen", "grid", 0), ("admin_campaigns", camp_eps + ["admin_clips", "admin_requests"], "Campañas", "flag", 0), ("admin_inbox", ["admin_inbox", "admin_chat"], "Mensajes", "chat", nc.messages)]) %}
       {% if admin_can(e) %}{% if bar_eps.extend(eps) %}{% endif %}<a class="adm-bi{% if ep in eps %} on{% endif %}" href="{{ url_for(e) }}"{% if ep in eps %} aria-current="page"{% endif %}>{{ icon(ico) }}<span>{{ label }}</span>{% if n %}<b class="adm-n">{{ n }}</b>{% endif %}</a>{% endif %}
       {% endfor %}
-      {% set more_n = (nc.tech or 0) if panel_nuevo() else ((nc.payouts or 0) + (nc.tech or 0) + (nc.creators_alert or 0)) %}
+      {% set more_n = 0 if panel_nuevo() else ((nc.payouts or 0) + (nc.tech or 0) + (nc.creators_alert or 0)) %}
       <button type="button" class="adm-bi{% if ep not in bar_eps %} on{% endif %}" data-adm-more aria-expanded="false" aria-controls="adm-side"><svg class="adm-ud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/></svg>{{ icon("menu") }}<span>Más</span>{% if more_n %}<b class="adm-n">{{ more_n }}</b>{% endif %}</button>
     </nav>
     <div class="adm-shade" data-adm-shade hidden></div>

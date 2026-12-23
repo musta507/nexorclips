@@ -4,8 +4,8 @@
 {% block title %}Ajustes · Admin{% endblock %}
 {# Ajustes del panel nuevo (20 dic, Mustapha: «una línea larga de un montón de cosas útiles, sin secciones»): una sola
    lista; cada fila dice qué es y tiene su botón o su campo a la derecha. Lo que tiene más cosas se abre en la fila. #}
-{% macro row(ic, title, sub) %}
-<div class="st-it">
+{% macro row(ic, title, sub, wide=False) %}
+<div class="st-it{{ ' st-w' if wide }}">
   <span class="st-ic">{{ icon(ic) }}</span>
   <span class="st-tx"><b>{{ title }}</b><small>{{ sub }}</small></span>
   <span class="st-ct">{{ caller() }}</span>
@@ -17,7 +17,7 @@
 
 <div class="v2-card st-list">
 
-  {% call row("pulse", "Cómo se leen los datos", "Visitas, vídeos y audiencia de cada cuenta. Se leen solos cada día a las " ~ refresh_at ~ " (hora de España).") %}
+  {% call row("pulse", "Cómo se leen los datos", "Visitas, vídeos y audiencia de cada cuenta. Se leen solos cada día a las " ~ refresh_at ~ " (hora de España).", True) %}
   <form method="post" action="{{ url_for('admin_api_mode') }}" data-autosubmit>{{ csrf() }}
     <div class="pn-chips" role="radiogroup" aria-label="Cómo se leen">
       {% for k, label in [("solo", "Solo por la API"), ("required", "API y lectura pública")] %}
@@ -44,14 +44,14 @@
   {% endcall %}
 
   {% set cm, cmo = client_plan %}
-  {% call row("cash", "Lo que paga cada cliente", "Cuota al mes y cuántos meses se queda de media. Con eso Anuncios calcula ingresos y retorno" ~ ((" (ahora un cliente vale " ~ ("%.0f"|format(client_value)) ~ " €).") if client_value else ".")) %}
+  {% call row("cash", "Lo que paga cada cliente", "Cuota al mes y cuántos meses se queda de media. Con eso Anuncios calcula ingresos y retorno" ~ ((" (ahora un cliente vale " ~ ("%.0f"|format(client_value)) ~ " €).") if client_value else "."), True) %}
   <form method="post" action="{{ url_for('admin_ag_data') }}" class="st-inl">{{ csrf() }}<input type="hidden" name="act" value="valor">
     <span class="st-num"><input name="month" inputmode="decimal" value="{{ '%.0f'|format(cm) if cm else '' }}" placeholder="150" aria-label="Cuota al mes en euros"><i>€/mes</i></span>
     <span class="st-num"><input name="months" inputmode="decimal" value="{{ '%g'|format(cmo) if cmo else '' }}" placeholder="4" aria-label="Meses que se queda de media" class="st-mo"><i>meses</i></span>
     <button class="btn soft">Guardar</button></form>
   {% endcall %}
 
-  {% call row("link", "Web de los enlaces de las cuentas", "A dónde llevan los enlaces de la bio de las cuentas que no tienen una web propia en su ficha.") %}
+  {% call row("link", "Web de los enlaces de las cuentas", "A dónde llevan los enlaces de la bio de las cuentas que no tienen una web propia en su ficha.", True) %}
   <form method="post" action="{{ url_for('admin_ag_data') }}" class="st-inl">{{ csrf() }}<input type="hidden" name="act" value="go_default">
     <input class="st-url" name="url" type="url" inputmode="url" value="{{ go_default }}" placeholder="Tu landing ({{ landing_host }})" aria-label="Web por defecto de los enlaces">
     <button class="btn soft">Guardar</button></form>

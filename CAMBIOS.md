@@ -15,6 +15,21 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 23 dic 2026, 23:30 · Claude Code
+- **El panel, entero en el móvil** (Mustapha: «adapta la web a móvil lo mejor posible», «solo la parte del panel»). Repasadas todas las pantallas del panel nuevo con sus menús, ventanas y formularios:
+  - Título y botón en la misma línea, botones principales de lado a lado, ventanas casi a todo el ancho con el título y la × siempre a la vista, y campos que no hacen zoom en iPhone.
+  - **Clientes, Cuentas, Informes, Reservas, Anuncios y Tráfico:** una fila corta por elemento, con lo importante. Los nombres muy largos bajan a otra línea.
+  - **Equipo:** «Editar» abre una ventana (permisos y «Quitar del equipo») en vez del desplegable que se salía. Vale también en PC.
+  - **Gráficas:** en el móvil salen menos fechas para que no se pisen; con más de 13 puntos también en PC.
+  - **Tableta, móvil tumbado y ventana estrecha (641-1340 px):** varias tablas se cortaban por la derecha. Ahora se van quitando las columnas menos importantes (`@container tbl`). «Por red» con cuatro redes va 2 y 2.
+  - **iPhone tumbado:** la muesca de la cámara ya no tapa el borde del panel (`safe-area-inset`).
+  - La campanita no sale en el móvil. «Más» ya no lleva número.
+- **«Tu cuenta» dentro del panel**, también en PC: antes se perdía la barra y no había forma de volver.
+- **Arreglado de paso:** la foto elegida en «Nuevo cliente» (y la de perfil y la portada) salía rota antes de guardar, porque la política de seguridad no deja `blob:`; ahora se lee como `data:` (`verFoto()`). El menú «···» y el del perfil se quedaban fuera de la pantalla con el móvil tumbado. Una gráfica sin datos ya no repite ceros en el eje.
+- **Para quien toque el código:** lo del móvil está al final de `static/panel-pro.css` («el panel en el móvil»). `.pn-mob` solo sale en el móvil y `.pn-pc` solo en PC. No anidar `:has()` dentro de `:has()`: el navegador tira la regla entera.
+- Comprobado: tests en verde; todas las pantallas a 320, 360, 375, 390, 430 y 768 px, tumbado (812×375) y 15 anchos entre 600 y 1341; con datos de prueba, con nombres larguísimos, con el panel vacío y entrando como persona del equipo; y crear cliente, persona, enlace y sección, editar informe y cambiar una reserva con toques. PC comparado con la versión anterior.
+- **Pendiente:** no se ha probado en un iPhone de verdad (Safari), solo en Chrome con tamaño de móvil. Las páginas públicas no se han tocado.
+
 ### 22 dic 2026, 18:42 · Claude Code
 - **Las mismas visitas en todo el panel** (Mustapha: «arregla el último»). Antes Clientes, Cuentas, Informes y Resumen sumaban solo los vídeos publicados en los últimos 30 días (7,4 M en la demo) y la ficha y el informe, todas las visitas ganadas en esos días (7,8 M). Ahora todas usan lo de la ficha, también el número de vídeos, el «Cambio %», la mini gráfica de Clientes y la gráfica del Resumen.
 - En el Resumen, la tabla de clientes sigue el periodo elegido arriba (antes siempre eran 30 días).

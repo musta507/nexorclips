@@ -11,7 +11,7 @@
 {% set PN = panel_nuevo() %}{# 20 dic, Mustapha: en el panel nuevo, solo Meta Ads y todo por la API (nada a mano) #}
 {% call ui.head("Anuncios") %}
   {% if PN %}
-    {% if meta.account %}<form method="post" action="{{ url_for('admin_meta_ads') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="leer"><button class="btn soft">{{ icon("pulse") }} Leer Meta Ads ahora</button></form>
+    {% if meta.account %}<form method="post" action="{{ url_for('admin_meta_ads') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="leer"><button class="btn soft">{{ icon("pulse") }} <span>Leer Meta Ads<span class="pn-pc"> ahora</span></span></button></form>
     {% elif meta.ready %}<a class="btn accent" href="{{ url_for('admin_meta_ads_connect') }}" data-turbo="false">{{ icon("link") }} Conectar Meta Ads</a>{% endif %}
   {% else %}
   <a class="btn soft" href="#importar" data-open-details="importar">{{ icon("doc") }} Importar archivo</a>
@@ -24,7 +24,7 @@
     <input type="hidden" name="dias" value="{{ dias }}">{% if sort != "gasto" %}<input type="hidden" name="orden" value="{{ sort }}">{% endif %}
     {{ range_ui(ranges.get(dias, "Rango personalizado")) }}
   </div>
-  <span class="ad-meta-pill">{% if meta.account %}<i class="m-dot ok"></i>Meta Ads conectado{% if meta.synced %} · leído {{ meta.synced|ago }}{% endif %}{% else %}<i class="m-dot"></i>Meta Ads sin conectar{% endif %}</span>
+  <span class="ad-meta-pill">{% if meta.account %}<i class="m-dot ok"></i>Meta Ads conectado{% if meta.synced %} · leído {{ meta.synced|ago }}{% endif %}{% else %}<i class="m-dot"></i><span>Meta<span class="pn-pc"> Ads</span> sin conectar</span>{% endif %}</span>
 </form>
 
 <div class="v2-kpis">
