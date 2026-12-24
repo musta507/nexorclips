@@ -2,6 +2,7 @@
 {% from "_icons.html" import icon %}
 {% from "_range.html" import range_nav %}
 {% from "admin/_rep_edit.html" import rep_dialog with context %}
+{% from "admin/_pn_sw.html" import sw, sp %}
 {# Informe del cliente de un plan de distribución con el estilo del panel nuevo (20 dic, Mustapha: «el informe del cliente
    hazlo también al estilo de la página»). Usa las mismas piezas que su ficha (admin/_pn_plan.html), sin menú ni ajustes. #}
 {% block title %}Informe · {{ camp.artist }} · {{ APP_NAME }}{% endblock %}
@@ -63,13 +64,14 @@
 {% set nets = [] %}{% for r in rx.nets if r.views or r.clips or r.key in net_x %}{% set _ = nets.append(r) %}{% endfor %}
 {% set fol = rx.followers is not none %}
 {% if nets and "redes" in ver %}
-<section class="v2-card rp-nets">
+<section class="v2-card rp-nets pn-sws pn-sws-t" data-pn-sws>
   <div class="pn-card-h"><h2>En qué red te ven</h2></div>
   {% if total %}<div class="rp-share" aria-hidden="true">{% for r in nets if r.views %}<i style="flex:{{ r.views }};background:{{ NET_C.get(r.key, '#686971') }}"></i>{% endfor %}</div>{% endif %}
+  {% if nets|length > 1 %}{{ sw(nets|map(attribute="key")|map("net_short")|list, "Red") }}{% endif %}
   <div class="table-scroll"><table class="pn-bt rp-t">
     <thead><tr><th>Red</th><th class="r">Visitas</th><th class="r">Del total</th><th class="r">Vídeos</th><th class="r">Media por vídeo</th><th class="r">Me gusta</th><th class="r">Comentarios</th><th class="r">Compartidos</th><th class="r">Interacción</th>{% if fol %}<th class="r">Seguidores</th>{% endif %}</tr></thead>
     <tbody>{% for r in nets %}{% set x = net_x.get(r.key, {}) %}
-      <tr><td><i class="rp-dot" style="background:{{ NET_C.get(r.key, '#686971') }}"></i><b>{{ r.name }}</b></td><td class="r tnum" data-l="Visitas"><b>{{ r.views|short }}</b></td><td class="r tnum" data-l="Del total">{{ pct(r.pct, 0) }}</td><td class="r tnum" data-l="Vídeos">{{ r.clips|num }}</td><td class="r tnum" data-l="Media">{{ r.avg|int|short }}</td><td class="r tnum" data-l="Me gusta">{{ r.likes|short }}</td><td class="r tnum" data-l="Comentarios">{{ r.comments|short }}</td><td class="r tnum" data-l="Compartidos">{{ sh(r.key, r.shares) }}</td><td class="r tnum" data-l="Interacción">{{ pct(r.eng) }}</td>{% if fol %}<td class="r tnum" data-l="Seguidores">{{ x.followers|short if x.followers is defined and x.followers is not none else "—" }}</td>{% endif %}</tr>
+      <tr {{ sp(loop.index0) }}><td><i class="rp-dot" style="background:{{ NET_C.get(r.key, '#686971') }}"></i><b>{{ r.name }}</b></td><td class="r tnum" data-l="Visitas"><b>{{ r.views|short }}</b></td><td class="r tnum" data-l="Del total">{{ pct(r.pct, 0) }}</td><td class="r tnum" data-l="Vídeos">{{ r.clips|num }}</td><td class="r tnum" data-l="Media">{{ r.avg|int|short }}</td><td class="r tnum" data-l="Me gusta">{{ r.likes|short }}</td><td class="r tnum" data-l="Comentarios">{{ r.comments|short }}</td><td class="r tnum" data-l="Compartidos">{{ sh(r.key, r.shares) }}</td><td class="r tnum" data-l="Interacción">{{ pct(r.eng) }}</td>{% if fol %}<td class="r tnum" data-l="Seguidores">{{ x.followers|short if x.followers is defined and x.followers is not none else "—" }}</td>{% endif %}</tr>
     {% endfor %}</tbody>
   </table></div>
 </section>
@@ -123,13 +125,15 @@
 {% set aud_title = "Quién lo ve" %}
 {% if "audiencia" in ver %}{% include "admin/_pn_aud.html" %}{% endif %}
 {% if aud_by and "audiencia_redes" in ver %}
-<section class="v2-card rp-audn">
+{% set anets = [] %}{% for r in nets if aud_by.get(r.key) %}{% set _ = anets.append(r) %}{% endfor %}
+<section class="v2-card rp-audn pn-sws pn-sws-t" data-pn-sws>
   <div class="pn-card-h"><h2>Quién lo ve en cada red</h2></div>
+  {% if anets|length > 1 %}{{ sw(anets|map(attribute="key")|map("net_short")|list, "Red") }}{% endif %}
   <div class="table-scroll"><table class="pn-bt rp-t">
     <thead><tr><th>Red</th><th class="r">Hombres</th><th class="r">Mujeres</th><th class="r">Edad principal</th><th class="r">País principal</th></tr></thead>
-    <tbody>{% for r in nets if aud_by.get(r.key) %}{% set a2 = aud_by[r.key] %}{% set v2 = audience_view(a2) %}
+    <tbody>{% for r in anets %}{% set a2 = aud_by[r.key] %}{% set v2 = audience_view(a2) %}
       {% set m = (v2.gender|selectattr("label", "equalto", "Hombres")|first) %}{% set f = (v2.gender|selectattr("label", "equalto", "Mujeres")|first) %}
-      <tr><td><i class="rp-dot" style="background:{{ NET_C.get(r.key, '#686971') }}"></i><b>{{ r.name }}</b>{% if a2.est %}<small class="muted">Estimación</small>{% endif %}</td><td class="r tnum" data-l="Hombres">{{ pct(m.pct, 0) if m else "—" }}</td><td class="r tnum" data-l="Mujeres">{{ pct(f.pct, 0) if f else "—" }}</td><td class="r tnum" data-l="Edad principal">{% if v2.age %}{{ v2.top_age.label }}, {{ pct(v2.top_age.pct, 0) }}{% else %}—{% endif %}</td><td class="r tnum" data-l="País principal">{% if v2.country %}{{ v2.top_country.name }}, {{ pct(v2.top_country.pct, 0) }}{% else %}—{% endif %}</td></tr>
+      <tr {{ sp(loop.index0) }}><td><i class="rp-dot" style="background:{{ NET_C.get(r.key, '#686971') }}"></i><b>{{ r.name }}</b>{% if a2.est %}<small class="muted">Estimación</small>{% endif %}</td><td class="r tnum" data-l="Hombres">{{ pct(m.pct, 0) if m else "—" }}</td><td class="r tnum" data-l="Mujeres">{{ pct(f.pct, 0) if f else "—" }}</td><td class="r tnum" data-l="Edad principal">{% if v2.age %}{{ v2.top_age.label }}, {{ pct(v2.top_age.pct, 0) }}{% else %}—{% endif %}</td><td class="r tnum" data-l="País principal">{% if v2.country %}{{ v2.top_country.name }}, {{ pct(v2.top_country.pct, 0) }}{% else %}—{% endif %}</td></tr>
     {% endfor %}</tbody>
   </table></div>
 </section>

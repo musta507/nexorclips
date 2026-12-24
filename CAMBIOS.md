@@ -15,6 +15,16 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 24 dic 2026, 11:55 · Claude Code
+- **Botón deslizante en las secciones largas del móvil** (Mustapha: «donde secciones de una cosa ocupan mucho, esos botones que se deslizan, el típico de acumulado y diario»). En vez de ir todo apilado sale una parte y se cambia con el botón:
+  - **Ficha del cliente:** Audiencia (Sexo, Edad, Países) y Por red (una por red). La página pasa de unos 5.800 a 4.200 px de alto.
+  - **Informe del cliente:** Quién lo ve, En qué red te ven y Quién lo ve en cada red.
+  - **Tráfico:** Quién entra (Dispositivo, País, Navegador) y Qué pulsan (Planes y llamada, Miran la página).
+- En PC y en el PDF del informe no cambia nada: se ven todas las partes. En Audiencia sale primero la primera parte que tenga datos.
+- **Arreglado de paso:** en tableta (768 px) la tabla de redes del informe se salía por la derecha; a 320 px se partían palabras.
+- **Para quien toque el código:** `templates/admin/_pn_sw.html` (macros `sw` y `sp`) y al final de `static/panel-pro.css` («Partes de una misma cosa»). Filtro nuevo `net_short` (nombre corto de la red).
+- Comprobado: tests en verde; tocando cada botón a 320, 375 y 700 px; volver atrás, girar el móvil, PDF desde el móvil, clientes sin datos de sexo o sin audiencia; y PC comparado con la versión anterior. Sin probar en un iPhone real.
+
 ### 23 dic 2026, 23:30 · Claude Code
 - **El panel, entero en el móvil** (Mustapha: «adapta la web a móvil lo mejor posible», «solo la parte del panel»). Repasadas todas las pantallas del panel nuevo con sus menús, ventanas y formularios:
   - Título y botón en la misma línea, botones principales de lado a lado, ventanas casi a todo el ancho con el título y la × siempre a la vista, y campos que no hacen zoom en iPhone.

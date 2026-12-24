@@ -3130,6 +3130,17 @@ document.addEventListener("click", function (e) {
   pnPanes(box);
 });
 
+// 24 dic, Mustapha: las partes de una misma cosa (sexo, edad y países; cada red…) se cambian en el móvil con el mismo
+// botón deslizante. En el ordenador el botón no sale y se ven todas (panel-pro.css, «.pn-sws»).
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-pn-sw]");
+  if (!b) return;
+  var box = b.closest("[data-pn-sws]"), n = b.getAttribute("data-pn-sw");
+  box.classList.add("pn-swd");                            // el fundido, solo al tocar (no al abrir la página)
+  box.querySelectorAll("[data-pn-sw]").forEach(function (x) { var on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+  box.querySelectorAll("[data-pn-sp]").forEach(function (p) { p.toggleAttribute("data-pn-spon", p.getAttribute("data-pn-sp") === n); });
+});
+
 function pnPanes(box) {                                   // enseña la gráfica de la forma de ver (y la métrica) elegidas
   var on = box.querySelector("[data-pn-mode].on"), m = on ? on.getAttribute("data-pn-mode") : "d";
   var met = box.getAttribute("data-pn-metric-now"), cur = null, nxt = null;

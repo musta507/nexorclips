@@ -1,0 +1,6 @@
+{# Botón deslizante para las partes de una misma cosa (24 dic, Mustapha: «donde secciones de una cosa ocupan mucho, esos
+   botones que se deslizan, el típico de acumulado y diario»). Solo sale en el móvil, donde las partes irían una debajo de
+   otra; en el ordenador y en el PDF se ven todas. Se usa así: el bloque lleva class="pn-sws" y data-pn-sws, dentro va
+   sw([...nombres], "qué se elige", parte_que_sale), y cada parte lleva {{ sp(n, parte_que_sale) }}. #}
+{% macro sw(names, label, on=0) %}<div class="pn-tg pn-sw" role="group" aria-label="{{ label }}">{% for n in names %}<button type="button"{% if loop.index0 == on %} class="on"{% endif %} data-pn-sw="{{ loop.index0 }}" aria-pressed="{{ 'true' if loop.index0 == on else 'false' }}">{{ n }}</button>{% endfor %}</div>{% endmacro %}
+{% macro sp(n, on=0) %}data-pn-sp="{{ n }}"{% if n == on %} data-pn-spon{% endif %}{% endmacro %}

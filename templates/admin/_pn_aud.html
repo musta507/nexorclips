@@ -11,22 +11,25 @@
 </div>
 {% endmacro %}
 
-<section class="v2-card pn-aud">
+{% from "admin/_pn_sw.html" import sw, sp %}
+<section class="v2-card pn-aud pn-sws" data-pn-sws>
   <div class="pn-card-h"><div><h2>{{ aud_title|default("Audiencia") }}</h2><p class="pn-sub">{{ "Audiencia de los vídeos de todas tus cuentas" if aud_title is defined else "Quién ve los vídeos de todas sus cuentas" }}</p></div></div>
   {% if aud %}{% set av = audience_view(aud) %}
   {% set NETN = {"tiktok": "TikTok", "instagram": "Instagram", "youtube": "YouTube", "facebook": "Facebook"} %}
   {% if aud.est_nets %}<p class="small muted pn-est">{{ "Datos que dan las propias redes." if aud_title is defined else "Datos de las cuentas conectadas por API." }} {% for n_ in aud.est_nets %}{{ NETN.get(n_, n_) }}{{ " y " if loop.revindex == 2 else (", " if not loop.last else "") }}{% endfor %} no {{ "da" if aud.est_nets|length == 1 else "dan" }} audiencia: se estima con la media de las demás redes.</p>{% endif %}
+  {% set ini = 0 if av.gender else (1 if av.age else (2 if av.country else 0)) %}{# la primera parte que tenga datos #}
+  {{ sw(["Sexo", "Edad", "Países"], "Qué ver de la audiencia", ini) }}
   <div class="pn-aud-g">
-    <div class="pn-sexo"><span class="pn-al">Sexo</span>
+    <div class="pn-sexo" {{ sp(0, ini) }}><span class="pn-al">Sexo</span>
       {% if av.gender %}{{ sexo(av) }}
       <div class="pn-leg">{% for g in av.gender[:2] %}<div{% if loop.first %} class="on"{% endif %}><i style="background:{{ '#3566f0' if g.label == 'Hombres' else '#8b6cf0' }}"></i>{{ g.label }}<b class="tnum">{{ "%.0f"|format(g.pct) }} %</b></div>{% endfor %}</div>
       {% else %}<p class="small muted">Esta red no da este dato.</p>{% endif %}
     </div>
-    <div><span class="pn-al">Edad</span>
+    <div {{ sp(1, ini) }}><span class="pn-al">Edad</span>
       {% for a_ in av.age %}<div class="pn-ab"><span>{{ a_.label }}</span><b class="tnum">{{ "%.0f"|format(a_.pct) }} %</b><i><s style="width:{{ a_.w }}%"></s></i></div>
       {% else %}<p class="small muted">Esta red no da este dato.</p>{% endfor %}
     </div>
-    <div><span class="pn-al">Países</span>
+    <div {{ sp(2, ini) }}><span class="pn-al">Países</span>
       {% for c in av.country %}<div class="pn-ab"><span>{{ c.name }}</span><b class="tnum">{{ "%.0f"|format(c.pct) }} %</b><i><s style="width:{{ c.pct }}%"></s></i></div>
       {% else %}<p class="small muted">Esta red no da este dato.</p>{% endfor %}
     </div>

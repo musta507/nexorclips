@@ -2,6 +2,7 @@
    audiencia como su referencia (anillo de sexo, barras de edad y de países, sin frase de resumen) y debajo cada red
    con su reparto de sexo, edad y país principales. Necesita sm, an, aud, aud_by. #}
 {% import "admin/_pn_charts.html" as pc with context %}
+{% from "admin/_pn_sw.html" import sw, sp %}
 {% set MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"] %}
 {% set NET_C = {"tiktok": "#14b8a6", "instagram": "#8b6cf0", "youtube": "#f08a24", "facebook": "#e8577a"} %}
 <div class="v2-kpis">
@@ -32,14 +33,16 @@
 
 {% include "admin/_pn_aud.html" %}
 
-<section class="v2-card pn-nets">
+<section class="v2-card pn-nets pn-sws" data-pn-sws>
   {% set tot = (an.by_platform|map(attribute="views")|sum) %}
   <div class="pn-card-h"><div><h2>Por red</h2><p class="pn-sub">Visitas desde el principio y audiencia de cada red</p></div><b class="pn-tot tnum">{{ tot|int|num }}<small>visitas</small></b></div>
+  {% set redes = an.by_platform|sort(attribute="views", reverse=True) %}
+  {% if redes|length > 1 %}{{ sw(redes|map(attribute="key")|map("net_short")|list, "Red") }}{% endif %}
   <div class="pn-net-g">
-    {% for r in an.by_platform|sort(attribute="views", reverse=True) %}{% set pct = (r.views / tot * 100) if tot else 0 %}
+    {% for r in redes %}{% set pct = (r.views / tot * 100) if tot else 0 %}
     {% set a2 = aud_by.get(r.key) %}{% set v2 = audience_view(a2) if a2 else none %}
     {% set accs = sm.accounts|selectattr("a.platform", "equalto", r.key)|list|length %}
-    <div class="pn-net-c">
+    <div class="pn-net-c" {{ sp(loop.index0) }}>
       <div class="pn-net-t"><i style="background:{{ NET_C.get(r.key, '#9ba0a8') }}"></i><b>{{ r.name }}</b>{% if a2 and a2.est %}<small class="pn-est-t" title="Esta red no da audiencia: media de las demás redes">Estimación</small>{% endif %}</div>
       <div class="pn-net-v"><b class="tnum">{{ r.views|short }}</b><small class="tnum">{{ ("<1" if 0 < pct < 1 else pct|round|int) }} % de las visitas</small></div>
       {% if v2 and v2.gender %}{% set m = (v2.gender|selectattr("label", "equalto", "Hombres")|first) %}{% set mp = m.pct if m else 0 %}

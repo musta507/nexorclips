@@ -4950,6 +4950,12 @@ def pair_platform(p):
     return (p, PLATFORMS.get(p, p))
 
 
+@app.template_filter("net_short")
+def net_short(p):
+    """El nombre corto de una red («YouTube», no «YouTube Shorts»), para los botones estrechos."""
+    return PLATFORMS.get(p, p).split()[0]
+
+
 @app.template_filter("iso")
 def iso_f(dt):
     """Fecha en UTC para que el navegador la pase a la hora del país de quien mira."""

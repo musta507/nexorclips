@@ -7052,3 +7052,55 @@ def test_vista_previa_de_fotos_sin_blob():
     for linea in js.splitlines():
         assert not ("createObjectURL" in linea and ("img" in linea or "backgroundImage" in linea)), linea
     assert 'e.target.closest(".rowmenu-list")' in js and "window.innerHeight - 16" in js
+
+
+# ------------------------------------------------------------------ 24 dic: botón deslizante en las secciones largas
+def _partes(html, titulo):
+    """Botones, partes y parte que sale de la sección con ese título."""
+    i = html.index(f"<h2>{titulo}</h2>")
+    trozo = html[html.rindex("data-pn-sws", 0, i):]
+    trozo = trozo[:trozo.index("</section>")] if "</section>" in trozo else trozo
+    botones = re.findall(r'data-pn-sw="(\d)" aria-pressed="(true|false)">([^<]+)<', trozo)
+    partes = re.findall(r'data-pn-sp="(\d)"( data-pn-spon)?', trozo)
+    assert [b[0] for b in botones] == [p[0] for p in partes]
+    assert [b[0] for b in botones if b[1] == "true"] == [p[0] for p in partes if p[1]] and len([p for p in partes if p[1]]) == 1
+    return [b[2] for b in botones], next(int(p[0]) for p in partes if p[1])
+
+
+def test_partes_con_boton_deslizante(monkeypatch):
+    """Audiencia y «Por red» llevan el botón deslizante en la ficha y en el informe; sale la primera parte con datos."""
+    admin = client_for("admin@test.com", panel="nuevo")
+    with A.app.app_context():
+        me = A.User.query.filter_by(email="admin@test.com").one()
+        plan = A.Campaign(song="Plan partes", artist="Partes", status=A.DIST_STATUS, budget=0, rate=0, report_token="tok-partes")
+        A.db.session.add(plan); A.db.session.flush()
+        pid = plan.id
+        for i, red in enumerate(("instagram", "youtube")):
+            A.db.session.add_all([
+                A.CampaignAccount(user_id=me.id, campaign_id=pid, platform=red, handle="partes_" + red, status="aceptada"),
+                A.Submission(user_id=me.id, campaign_id=pid, url=f"https://{red}.com/partes{i}", platform=red, author="partes_" + red,
+                             video_key=f"{red}:partes{i}", status="aprobado", views=1000 - i, likes=5, posted_at=datetime.utcnow())])
+        # sin sexo: la primera parte con datos es la edad
+        A.db.session.add(A.AudienceStat(platform="instagram", handle="partes_instagram", data='{"country": {"ES": 100}, "age": {"18-24": 40, "25-34": 60}}'))
+        A.db.session.commit()
+    ficha = admin.get(f"/admin/distribucion/{pid}").get_data(as_text=True)
+    assert _partes(ficha, "Audiencia") == (["Sexo", "Edad", "Países"], 1)
+    redes, sale = _partes(ficha, "Por red")
+    assert redes[:2] == ["Instagram", "YouTube"] and sale == 0
+    inf = A.app.test_client().get("/informe/tok-partes").get_data(as_text=True)
+    assert _partes(inf, "Quién lo ve") == (["Sexo", "Edad", "Países"], 1)
+    assert sorted(_partes(inf, "Quién lo ve en cada red")[0]) == ["Instagram", "YouTube"]
+
+
+def test_partes_solo_en_el_movil():
+    """El botón solo sale en pantallas pequeñas: en el ordenador y en el PDF se ven todas las partes."""
+    css, js = _estatico("panel-pro.css"), _estatico("app.js")
+    fin = css[css.index("--- Partes de una misma cosa"):]
+    assert "& .pn-sw{display:none}" in fin and css.count("{") == css.count("}")
+    for linea in fin.splitlines():
+        if "@media" in linea and "max-width" in linea and "350px" not in linea:
+            assert "@media screen and" in linea, linea                  # en el PDF (print) no se esconde nada
+    assert "data-pn-spon" in js and 'closest("[data-pn-sws]")' in js
+    t = open(os.path.join(os.path.dirname(A.__file__), "templates", "admin", "ag_traffic.html"), encoding="utf-8").read()
+    assert 'sw(["Dispositivo", "País", "Navegador"]' in t and 'sw(["Planes y llamada", "Miran la página"]' in t
+    assert A.net_short("youtube") == "YouTube" and A.net_short("facebook") == "Facebook"

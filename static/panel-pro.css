@@ -1214,6 +1214,8 @@
     & .rp-kt .pn-kt{grid-auto-flow:row;grid-template-columns:1fr 1fr}
     & .rp-kt .pn-kt button:nth-child(-n+3){border-bottom:1px solid var(--line)} & .rp-kt .pn-kt button:nth-child(3){border-right:0}
     & .rp-kt .pn-kt button:first-child{grid-column:1 / -1;border-right:0}
+  }
+  @media screen and (max-width:900px){   /* 24 dic: también en tableta, donde la tabla de redes se salía por la derecha */
     & .rp-c:not(.rp-m),& .rp-last{display:none} & .rp-c{width:auto} & .rp-vid .rp-n b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
     & .rp-t thead{display:none} & .rp-t :is(tbody,tr){display:block}
     & .rp-t tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;padding:14px 0;border-top:1px solid var(--line)}
@@ -1537,4 +1539,28 @@
     & .adm-side{max-height:calc(100dvh - 84px)}
     & .topbar .user-menu .menu{max-height:calc(100dvh - 142px);overflow-y:auto;overscroll-behavior:contain}
   }
+  /* --- Partes de una misma cosa (24 dic, Mustapha: «esos botones que se deslizan, el típico de acumulado y diario») ---
+     En el móvil sale una parte y el botón cambia a las otras; en el ordenador, y en el PDF del informe, se ven todas. */
+  & .pn-sw{display:none}
+  & .pn-donut svg{overflow:visible}   /* el borde del anillo salía cortado por arriba y por los lados */
+  @media screen and (max-width:900px){
+    & .pn-sws-t .pn-sw{display:flex;width:100%;margin:0 0 16px;overflow-x:auto;scrollbar-width:none}
+    & .pn-sws-t .pn-sw > button:not(#x){flex:1 1 0;min-width:max-content;min-height:38px;padding:0 5px;white-space:nowrap;text-align:center}
+    & .pn-sws-t [data-pn-sp]:not([data-pn-spon]):not(#x){display:none}
+    & .pn-sws-t .rp-share{margin-bottom:14px}
+    & .pn-sws-t .rp-t tr[data-pn-spon]{border-top:0;padding:2px 0 0}
+    & .rp-audn .rp-t tr{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media screen and (max-width:640px){
+    & .pn-sws:not(.pn-sws-t) .pn-sw{display:flex;width:100%;margin:0 0 16px;overflow-x:auto;scrollbar-width:none}
+    & .pn-sws:not(.pn-sws-t) .pn-sw > button:not(#x){flex:1 1 0;min-width:max-content;min-height:38px;padding:0 5px;white-space:nowrap;text-align:center}
+    & .pn-sws:not(.pn-sws-t) [data-pn-sp]:not([data-pn-spon]):not(#x){display:none}
+    & .pn-sws .pn-aud-g{gap:0} & .pn-sws :is(.pn-aud-g > div > .pn-al,.tf-wh,[data-pn-sp] > h3.pn-sub){display:none}
+    & .pn-nets.pn-sws:has(.pn-sw) .pn-net-g{border-top:0;margin-top:-16px} & .pn-nets.pn-sws:has(.pn-sw) .pn-net-c{border-top:0}
+    & .pn-sws.pn-swd [data-pn-spon]{animation:pn-sp-in .18s ease-out}
+  }
+  @media screen and (max-width:350px){ & .rp-nets .rp-t tr{grid-template-columns:repeat(2,minmax(0,1fr))} }
+  @media (max-width:350px){ & .pn-sws.pn-sws.pn-sws .pn-sw > button:not(#x){font-size:12.5px;padding:0 3px} }
+  @media (prefers-reduced-motion:reduce){ & .pn-sws.pn-swd [data-pn-spon]{animation:none} }
 }
+@keyframes pn-sp-in{from{opacity:.25}}

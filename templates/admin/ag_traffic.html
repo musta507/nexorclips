@@ -7,6 +7,7 @@
 {# Tráfico del panel nuevo (22 dic, Mustapha eligió la propuesta de diseño): tres cifras que mueven la gráfica, con el
    periodo anterior en línea de puntos, y cada bloque con sus colores. El de siempre: admin/traffic.html. #}
 {% import "admin/_pn_charts.html" as pg with context %}
+{% from "admin/_pn_sw.html" import sw, sp %}
 <div class="pn-head">
   <div><h1>Tráfico<span class="pn-pc"> de la landing</span></h1><p class="pn-sub{{ ' tf-now' if st.live }}">{% if st.live %}<b class="tnum">{{ st.live }}</b> {{ "persona" if st.live == 1 else "personas" }} en la página ahora{% else %}Nadie en la página ahora mismo{% endif %}</p></div>
   <div class="pn-head-r">
@@ -164,11 +165,13 @@
 {% endif %}
 {%- endmacro %}
 <div class="tf-two tf-det">
-  <section class="v2-card">
+  {% set dos = bt.reservar and bt.pagina %}
+  <section class="v2-card{{ " pn-sws" if dos }}" data-pn-sws>
     <div class="pn-card-h"><h2>Qué pulsan</h2></div>
+    {% if dos %}{{ sw(["Planes y llamada", "Miran la página"], "Qué botones ver") }}{% endif %}
     {% if bt.reservar or bt.pagina %}
-    {{ bars("Planes y llamada", bt.reservar, "#14b8a6") }}
-    {{ bars("Miran la página", bt.pagina, "#f08a24") }}
+    <div {{ sp(0) }}>{{ bars("Planes y llamada", bt.reservar, "#14b8a6") }}</div>
+    <div {{ sp(1) }}>{{ bars("Miran la página", bt.pagina, "#f08a24") }}</div>
     {% else %}<p class="tf-note">Aún nadie ha pulsado ningún botón en estas fechas.</p>{% endif %}
   </section>
   <div class="tf-col">
@@ -212,12 +215,13 @@
   </div>
 </div>
 
-<div class="card tf-card">
+<div class="card tf-card pn-sws" data-pn-sws>
   {% set top3 = [st.devices[0].name if st.devices else "", st.countries[0].name if st.countries else "", st.browsers[0].name if st.browsers else ""] %}
   {{ sec("users", "Quién entra", ("Sobre todo desde " ~ top3[0]|lower ~ ", en " ~ top3[1] ~ " y con " ~ top3[2]) if st.devices else "Dispositivo, país y navegador de las visitas") }}
+  {{ sw(["Dispositivo", "País", "Navegador"], "Qué ver de quién entra") }}
   <div class="tf-three">
     {% for title, ic, items in [("Dispositivo", "grid", st.devices), ("País", "pin", st.countries), ("Navegador", "search", st.browsers)] %}
-    <div class="tf-who">
+    <div class="tf-who" {{ sp(loop.index0) }}>
       <div class="tf-wh"><span class="tf-wi" aria-hidden="true">{{ icon(ic) }}</span><span class="tf-wt">{{ title }}</span></div>
       {% if items %}
       <div class="tf-wtop"><b>{{ items[0].name }}</b><span class="tnum">{{ pc(items[0].pct, 0) }}</span></div>
