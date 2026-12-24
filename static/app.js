@@ -2983,12 +2983,70 @@ document.addEventListener("click", function (e) {
   if (!abrir) b.scrollIntoView({ block: "center" });     // al cerrar, la página no se queda más abajo de la lista
 });
 
-// Informe del cliente: desplegable de días de la lista de vídeos (22 dic). Las filas ya están en la página
-document.addEventListener("change", function (e) {
-  var sel = e.target.closest("[data-vdays]");
-  if (!sel) return;
-  sel.closest("section").querySelectorAll("[data-vd]").forEach(function (x) { x.hidden = x.dataset.vd.split(" ").indexOf(sel.value) < 0; });
-});
+// Informe del cliente: la lista de vídeos (24 dic, Mustapha: 8 y «Ver más», y todos los que elija ver el cliente). El
+// calendario pide la lista de esos días; «Ver más» enseña primero los que ya vienen en la página y luego trae el resto.
+(function () {
+  var turno = 0;
+  function pedir(url) {
+    return fetch(url, { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.text();
+    }).then(function (h) { var t = document.createElement("template"); t.innerHTML = h; return t.content; });
+  }
+  function dias(rg) {
+    var sec = rg.closest("section"), mio = ++turno, lista = sec.querySelector("[data-rp-vl]");
+    lista.setAttribute("aria-busy", "true");
+    pedir(rg.getAttribute("data-url") + "?dias=" + rg.getAttribute("data-dias")).then(function (c) {
+      if (mio !== turno) return;                            // eligió otros días mientras llegaban estos
+      sec.querySelector("[data-rp-vs]").replaceWith(c.querySelector("[data-rp-vs]"));
+      sec.querySelector("[data-rp-vl]").replaceWith(c.querySelector("[data-rp-vl]"));
+    }).catch(function () {
+      if (mio !== turno) return;
+      lista.removeAttribute("aria-busy");
+      sec.querySelector("[data-rp-vs]").textContent = "No se han podido cargar los vídeos";
+      lista.innerHTML = '<button type="button" class="rp-mas no-print" data-rp-vre>Volver a intentarlo</button>';
+    });
+  }
+  function rotulo(b, lista) {
+    var resto = lista.querySelector(".rp-rest"), total = +lista.dataset.total;
+    var faltan = total - (resto.hidden ? lista.querySelectorAll(".rp-rows .rp-vid").length : +lista.dataset.next);
+    b.textContent = faltan > 0 ? "Ver más vídeos (" + String(faltan).replace(/\B(?=(\d{3})+$)/g, ".") + ")" : "Ver menos";
+    b.setAttribute("aria-expanded", resto.hidden ? "false" : "true");
+  }
+  document.addEventListener("click", function (e) {
+    var re = e.target.closest("[data-rp-vre]"), b = e.target.closest("[data-rp-vmas]");
+    if (re) { dias(re.closest("section").querySelector("[data-rp-range]")); return; }
+    if (!b || b.disabled) return;
+    var lista = b.closest("[data-rp-vl]"), resto = lista.querySelector(".rp-rest"), next = +lista.dataset.next, total = +lista.dataset.total;
+    if (resto.hidden) { resto.hidden = false; rotulo(b, lista); return; }
+    if (next >= total) { resto.hidden = true; rotulo(b, lista); b.scrollIntoView({ block: "center" }); return; }
+    var rg = lista.closest("section").querySelector("[data-rp-range]");
+    b.disabled = true; b.textContent = "Cargando…";
+    pedir(rg.getAttribute("data-url") + "?dias=" + rg.getAttribute("data-dias") + "&desde=" + next).then(function (c) {
+      var n = c.querySelectorAll(".rp-vid").length;
+      resto.appendChild(c);
+      if (!n) lista.dataset.total = next;                   // se quitó algún vídeo mientras miraba: ya no hay más
+      lista.dataset.next = next + n;
+      var pdf = lista.closest("section").querySelector("[data-rp-vn]");
+      if (pdf) pdf.textContent = next + n < total && n ? ", los " + (next + n) + " más vistos" : "";
+      b.disabled = false; rotulo(b, lista);
+    }).catch(function () { b.disabled = false; b.textContent = "No se han podido cargar. Volver a intentarlo"; });
+  });
+  function calendario() {
+    document.querySelectorAll("[data-rp-range]").forEach(function (rg) {
+      if (rg.rgListo) return;
+      rg.rgListo = true;
+      var d = rg.getAttribute("data-dias");
+      selectorFechas(rg, [rg.getAttribute("data-first"), rg.getAttribute("data-last")], function (i0, i1, s) {
+        rg.setAttribute("data-dias", s.days === null ? s.from + "_" + s.to : s.days);    // también para volver con «atrás»
+        rg.setAttribute("data-from", s.from); rg.setAttribute("data-to", s.to);
+        dias(rg);
+      }, { from: rg.getAttribute("data-from"), to: rg.getAttribute("data-to"), days: d.indexOf("_") < 0 ? +d : null });
+    });
+  }
+  document.addEventListener("turbo:load", calendario);
+  document.addEventListener("DOMContentLoaded", calendario);
+})();
 
 // Plan de distribución: el + de arriba a la derecha abre el formulario para añadir cuentas (2 dic)
 document.addEventListener("click", function (e) {

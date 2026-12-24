@@ -3158,22 +3158,31 @@ REPORT_SECTIONS = (("grafica", "Gráfica y cifras"), ("mejores", "Los que mejor 
                    ("videos", "Vídeos con más visitas"))
 
 
-REPORT_VIDEO_DAYS = ((7, "Últimos 7 días"), (15, "Últimos 15 días"), (30, "Últimos 30 días"), (90, "Últimos 3 meses"))
+REPORT_VIDEOS_FIRST, REPORT_VIDEOS_MORE = 20, 30     # los que van en la página (y en el PDF) y los que trae cada «Ver más»
 
 
-def report_videos(subs, limit=20):
-    """Lista de vídeos del informe por días de publicación (22 dic, Mustapha: desplegable, con un máximo de 3 meses).
-    Van en la página los más vistos de cada opción, cada uno con las opciones en las que sale: cambiar es al momento.
-    `subs` llega ordenado por visitas."""
-    today = datetime.now(ZoneInfo(APP_TZ)).date()
-    rows, opts = {}, []
-    for d, label in REPORT_VIDEO_DAYS:
-        inside = [s for s in subs if (today - _local(s.posted_at or s.created_at).date()).days < d]
-        for s in inside[:limit]:
-            rows.setdefault(s.id, (s, []))[1].append(d)
-        opts.append({"d": d, "label": label, "n": len(inside), "shown": min(limit, len(inside))})
-    sel = next((o["d"] for o in opts if o["d"] >= 30 and o["n"]), 30)
-    return {"opts": opts, "sel": sel, "rows": sorted(rows.values(), key=lambda x: -(x[0].views or 0))}
+def report_videos(camp, raw="30", skip=0, auto=False):
+    """Vídeos del informe del cliente, del más visto al menos visto (24 dic, Mustapha: «todos los vídeos que elija ver el
+    cliente, como nosotros en el panel»): los publicados en el periodo de su calendario, por tandas y sin tope.
+    `auto`: el periodo no lo ha elegido nadie, así que si está vacío se abre a 3 meses y, si no, a todo."""
+    when = db.func.coalesce(Submission.posted_at, Submission.created_at)
+    ok = (Submission.campaign_id == camp.id, Submission.status == "aprobado")
+    first, today = db.session.query(db.func.min(when)).filter(*ok).scalar(), _local().date()
+    tz = ZoneInfo(APP_TZ)
+    for opt in (raw, "90", "0") if auto else (raw,):
+        rng = pick_range(opt, _local(first).date() if first else today, today)
+        t0, t1 = (datetime.combine(d, datetime.min.time(), tz).astimezone(timezone.utc).replace(tzinfo=None)
+                  for d in (rng["start"], rng["end"] + timedelta(days=1)))
+        q = Submission.query.filter(*ok, when >= t0, when < t1)
+        total = q.count()
+        if total:
+            break
+    subs = q.order_by(db.func.coalesce(Submission.views, 0).desc(), Submission.id.desc()).offset(skip).limit(
+        REPORT_VIDEOS_MORE if skip else REPORT_VIDEOS_FIRST).all() if total > skip else []
+    accs = {(a.platform, a.handle.lower()): a for a in CampaignAccount.query.filter_by(campaign_id=camp.id)}
+    rows = [(s, report_name(s.platform, s.author, accs.get((s.platform, s.author.lower()))) if s.author else PLATFORMS[s.platform],
+             public_clip_cover(s)) for s in subs]
+    return {**rng, "rows": rows, "total": total, "skip": skip, "next": skip + len(rows)}
 
 
 def can_edit_report(camp=None):
@@ -4413,7 +4422,7 @@ ONBOARDING_FREE = {"onboarding", "logout", "static", "terms", "privacy", "legal_
 
 _BOOT = time.time()                                       # cuándo arrancó este proceso (Panel técnico → Salud)
 STAT_SKIP = {"static", "health", "notices", "support_poll", "browser_error", "clip_cover", "account_photo", "cover",
-             "avatar", "landing_cover", "report_photo"}   # archivos y consultas automáticas: no cuentan como páginas
+             "avatar", "landing_cover", "report_photo", "report_videos_list"}   # archivos y consultas automáticas: no cuentan como páginas
 _stat, _stat_lock = {"hour": None, "flushed": 0.0, "n": {}}, threading.Lock()
 
 
@@ -5692,7 +5701,8 @@ def report(token):
         best = [(s, public_clip_cover(s)) for s in per["best"]]    # los mejores entre los publicados en el periodo
         resp = Response(render_template(
             "report_plan.html", camp=camp, ver=report_shown(camp), rep_secs=REPORT_SECTIONS, can_edit=can_edit_report(camp), sm=dist_summary(camp), an=an, public_clip_cover=public_clip_cover, per=per, best=best, rx=report_extra(camp, an, subs, per),
-            top=approved[:20], vids=report_videos(approved), aud=plan_audience(camp, aud_real), report=True, pn_public=True,
+            top=approved[:20], vids=report_videos(camp, str(per["dias"]), auto=not any(request.args.get(k) for k in ("dias", "p", "desde"))),
+            aud=plan_audience(camp, aud_real), report=True, pn_public=True,
             aud_by=aud_by, net_x=plan_net_extra(camp, subs)))
         resp.headers["X-Robots-Tag"] = "noindex, nofollow"
         return resp
@@ -5700,6 +5710,18 @@ def report(token):
                                     creators=len({s.user_id for s in approved}), an=campaign_analytics(camp),
                                     dist=camp.status == DIST_STATUS,
                                     aud=plan_audience(camp, audience_for(approved)) if camp.status == DIST_STATUS else audience_for(approved)))
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return resp
+
+
+@app.route("/informe/<token>/videos")
+def report_videos_list(token):
+    """La lista de vídeos del informe al cambiar de días en su calendario o al pedir más. Con el enlace del informe basta."""
+    camp = Campaign.query.filter_by(report_token=token, status=DIST_STATUS).first() or abort(404)
+    if "videos" not in report_shown(camp):
+        abort(404)
+    skip = min(max(0, request.args.get("desde", 0, type=int)), 10 ** 6)
+    resp = Response(render_template("_rep_videos_mas.html", v=report_videos(camp, request.args.get("dias", "30"), skip)))
     resp.headers["X-Robots-Tag"] = "noindex, nofollow"
     return resp
 

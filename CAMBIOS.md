@@ -15,6 +15,15 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 24 dic 2026, 12:20 · Claude Code
+- **Informe del cliente: todos los vídeos, y 8 a la vista** (Mustapha: «deja 8 y un ver más», «poner todos los vídeos que elija ver el cliente, como nosotros en el panel»). En «Vídeos con más visitas»:
+  - El desplegable de días (tope de 3 meses y 20 vídeos) pasa a ser el calendario del panel: 7 días, 14, 30, 3 meses, 6 meses, todo el tiempo o las fechas que elija. Solo cambia esa lista, no el resto del informe.
+  - Salen los 8 más vistos y «Ver más vídeos (N)» va trayendo el resto hasta el último; luego «Ver menos». Igual en móvil y PC.
+  - Empieza con el mismo periodo que el informe. Si nadie ha elegido días y ese mes no hay vídeos, se abre a 3 meses o a todo.
+  - El PDF sigue llevando los 20 más vistos (o más, si el cliente ha abierto más).
+- **Para quien toque el código:** `report_videos()` y la ruta pública `/informe/<token>/videos?dias=&desde=` en `app.py`; `templates/_rep_videos.html`; en `app.js`, «la lista de vídeos». Si se quita la sección «Vídeos» del informe, la ruta da 404.
+- Comprobado: tests en verde; con 600 vídeos hasta el último sin repetir ni saltarse ninguno a 320, 375, 768 y 1366 px; dos fechas a mano, volver atrás, cambiar rápido de días, sin conexión y reintento, y el PDF. Sin probar en un iPhone real.
+
 ### 24 dic 2026, 11:55 · Claude Code
 - **Botón deslizante en las secciones largas del móvil** (Mustapha: «donde secciones de una cosa ocupan mucho, esos botones que se deslizan, el típico de acumulado y diario»). En vez de ir todo apilado sale una parte y se cambia con el botón:
   - **Ficha del cliente:** Audiencia (Sexo, Edad, Países) y Por red (una por red). La página pasa de unos 5.800 a 4.200 px de alto.

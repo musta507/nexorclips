@@ -1,0 +1,23 @@
+{# Lista de vídeos del informe del cliente (24 dic, Mustapha: «deja 8 y un ver más» y «todos los vídeos que elija ver el
+   cliente, como nosotros en el panel»). Salen 8; «Ver más» enseña los que ya vienen en la página y luego pide el resto a
+   /informe/<token>/videos. Los `v.rows` de la primera tanda son también los que salen en el PDF. `v`: report_videos(). #}
+{% from "_icons.html" import icon %}
+{% macro fecha(d) %}{{ d.day }} {{ ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][d.month - 1] }}{% if d.year != local_dt().year %} {{ d.year }}{% endif %}{% endmacro %}
+
+{% macro filas(rows) %}{% for s, name, cov in rows %}
+    <a class="rp-row rp-vid" href="{{ s.url }}" target="_blank" rel="noopener">
+      <span class="rp-cov">{% if cov %}<img src="{{ cov }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-hide-broken>{% endif %}<span class="ta-pl">{{ icon(s.platform) }}</span></span>
+      <span class="rp-n"><b>{{ s.caption or name }}</b><small>{% if s.caption %}{{ name }} · {% endif %}{{ fecha(local_dt(s.posted_at or s.created_at)) }}</small></span>
+      <span class="rp-c rp-m tnum"><b>{{ s.views|short }}</b><small>{{ "visita" if s.views == 1 else "visitas" }}</small></span>
+      <span class="rp-c tnum"><b>{{ (s.likes or 0)|short }}</b><small>me gusta</small></span>
+      <span class="rp-c tnum"><b>{{ (s.comments or 0)|short }}</b><small>{{ "comentario" if s.comments == 1 else "comentarios" }}</small></span>
+      <span class="rp-c tnum"><b>{{ "—" if s.platform in ("youtube", "facebook") else (s.shares or 0)|short }}</b><small>compartidos</small></span>
+    </a>{% endfor %}{% endmacro %}
+
+{% macro resumen(v) %}<p class="pn-sub" data-rp-vs role="status">{% if not v.total %}No hay vídeos publicados en estos días{% else %}{{ v.total|num }} {{ "publicado" if v.total == 1 else "publicados" }}{% endif %}<span class="rp-only-print"><span data-rp-vn>{% if v.next < v.total %}, los {{ v.next }} más vistos{% endif %}</span> ({{ v.label|lower }})</span></p>{% endmacro %}
+
+{% macro lista(v) %}<div class="rp-vl" data-rp-vl data-next="{{ v.next }}" data-total="{{ v.total }}">
+  <div class="rp-rows">{{ filas(v.rows[:8]) }}</div>
+  {% if v.total > 8 %}<div class="rp-rest" hidden>{{ filas(v.rows[8:]) }}</div>
+  <button type="button" class="rp-mas no-print" data-rp-vmas aria-expanded="false">Ver más vídeos ({{ (v.total - 8)|num }})</button>{% endif %}
+</div>{% endmacro %}

@@ -1,6 +1,7 @@
 {% extends "_plain.html" %}
 {% from "_icons.html" import icon %}
-{% from "_range.html" import range_nav %}
+{% from "_range.html" import range_nav, range_ui %}
+{% import "_rep_videos.html" as rv with context %}
 {% from "admin/_rep_edit.html" import rep_dialog with context %}
 {% from "admin/_pn_sw.html" import sw, sp %}
 {# Informe del cliente de un plan de distribución con el estilo del panel nuevo (20 dic, Mustapha: «el informe del cliente
@@ -141,18 +142,10 @@
 
 {% if top %}{% if "videos" in ver %}
 <section class="v2-card rp-top" id="videos">
-  <div class="pn-card-h"><div><h2>Vídeos con más visitas</h2>{% for o in vids.opts %}<p class="pn-sub" data-vd="{{ o.d }}"{% if o.d != vids.sel %} hidden{% endif %}>{% if not o.n %}No hay vídeos publicados en estos días{% elif o.n > o.shown %}Los {{ o.shown }} más vistos de {{ o.n|num }} publicados{% else %}{{ o.n }} {{ "publicado" if o.n == 1 else "publicados" }}{% endif %}<span class="rp-only-print"> ({{ o.label|lower }})</span></p>{% endfor %}</div>
-    <div class="rp-vsel no-print"><select aria-label="Vídeos publicados en" data-no-chips data-vdays>{% for o in vids.opts %}<option value="{{ o.d }}"{% if o.d == vids.sel %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div></div>
-  <div class="rp-rows">{% for s, ds in vids.rows %}{% set cov = public_clip_cover(s) %}
-    <a class="rp-row rp-vid" data-vd="{{ ds|join(' ') }}"{% if vids.sel not in ds %} hidden{% endif %} href="{{ s.url }}" target="_blank" rel="noopener">
-      <span class="rp-cov">{% if cov %}<img src="{{ cov }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-hide-broken>{% endif %}<span class="ta-pl">{{ icon(s.platform) }}</span></span>
-      <span class="rp-n"><b>{{ s.caption or cuenta(s) }}</b><small>{% if s.caption %}{{ cuenta(s) }} · {% endif %}{{ dia(local_dt(s.posted_at or s.created_at)) }}</small></span>
-      <span class="rp-c rp-m tnum"><b>{{ s.views|short }}</b><small>{{ "visita" if s.views == 1 else "visitas" }}</small></span>
-      <span class="rp-c tnum"><b>{{ (s.likes or 0)|short }}</b><small>me gusta</small></span>
-      <span class="rp-c tnum"><b>{{ (s.comments or 0)|short }}</b><small>{{ "comentario" if s.comments == 1 else "comentarios" }}</small></span>
-      <span class="rp-c tnum"><b>{{ sh(s.platform, s.shares or 0) }}</b><small>compartidos</small></span>
-    </a>
-  {% endfor %}</div>
+  <div class="pn-card-h"><div><h2>Vídeos con más visitas</h2>{{ rv.resumen(vids) }}</div>
+    {# el calendario de siempre, solo para esta lista: el cliente elige los días y ve todos sus vídeos (24 dic) #}
+    <div class="rp-vsel no-print"><div class="pn-rgf"><div class="rg" data-rp-range data-url="{{ url_for('report_videos_list', token=camp.report_token) }}" data-dias="{{ vids.dias }}" data-first="{{ vids.first }}" data-last="{{ vids.today }}" data-from="{{ vids.start }}" data-to="{{ vids.end }}">{{ range_ui(vids.label) }}</div></div></div></div>
+  {{ rv.lista(vids) }}
 </section>
 {% endif %}
 {% else %}

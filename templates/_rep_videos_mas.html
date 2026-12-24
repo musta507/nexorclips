@@ -1,0 +1,1 @@
+{% import "_rep_videos.html" as rv with context %}{% if v.skip %}{{ rv.filas(v.rows) }}{% else %}{{ rv.resumen(v) }}{{ rv.lista(v) }}{% endif %}

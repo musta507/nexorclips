@@ -6846,20 +6846,58 @@ def test_elegir_secciones_del_informe(monkeypatch):
     assert "<h1>" in html and not any(m in html for m in marks.values()) and "Quién lo ve" not in html
 
 
-def test_videos_del_informe_por_dias(monkeypatch):
-    """22 dic, Mustapha: desplegable de días en la lista de vídeos del informe, con un máximo de 3 meses."""
-    from types import SimpleNamespace as NS
-    now = datetime.utcnow()
-    v = [NS(id=i, views=1000 - i, posted_at=now - timedelta(days=d), created_at=now) for i, d in enumerate([200, 60, 20, 10, 1])]
-    r = A.report_videos(v)
-    assert [o["n"] for o in r["opts"]] == [1, 2, 3, 4] and r["sel"] == 30
-    assert [(s.id, ds) for s, ds in r["rows"]] == [(1, [90]), (2, [30, 90]), (3, [15, 30, 90]), (4, [7, 15, 30, 90])]    # el de hace 200 días, fuera
-    assert A.report_videos(v[:2])["sel"] == 90 and A.report_videos(v, limit=1)["opts"][3] == {"d": 90, "label": "Últimos 3 meses", "n": 4, "shown": 1}
+def test_videos_del_informe_todos_los_que_elija(monkeypatch):
+    """24 dic, Mustapha: «deja 8 y un ver más», y que el cliente vea todos los vídeos de los días que elija, como en el
+    panel. 8 a la vista, 20 en la página (los del PDF) y el resto por tandas, del más visto al menos visto."""
+    import re as _re
     c, did = _stg(monkeypatch)
     with A.app.app_context():
-        token = A.db.session.get(A.Campaign, did).report_token
-    html = A.app.test_client().get(f"/informe/{token}").get_data(as_text=True)
-    assert "data-vdays" in html and '<option value="30" selected>Últimos 30 días</option>' in html and 'class="rp-net"' in html
+        camp = A.db.session.get(A.Campaign, did)
+        token, now = camp.report_token, A.datetime.utcnow()
+        A.Submission.query.filter_by(campaign_id=did).delete()
+        uid = A.User.query.first().id
+        for i in range(75):                       # 70 de hace un año y 5 de esta semana, con las visitas mezcladas
+            A.db.session.add(A.Submission(campaign_id=did, user_id=uid, platform="tiktok", url=f"https://www.tiktok.com/@ana/video/{i}",
+                                          video_key=f"tiktok:{900000 + i}", author="ana", caption=f"Vídeo número {i}.", status="aprobado",
+                                          views=(i * 37) % 75, posted_at=now - timedelta(days=2 if i < 5 else 365)))
+        A.db.session.add(A.Submission(campaign_id=did, user_id=uid, platform="tiktok", url="https://www.tiktok.com/@ana/video/x", video_key="tiktok:x",
+                                      author="ana", caption="RECHAZADO", status="rechazado", views=9999, posted_at=now))
+        A.db.session.commit()
+        with A.app.test_request_context("/"):
+            assert A.report_videos(camp, "30")["total"] == A.dist_period(A.campaign_analytics(camp, split=True), list(camp.submissions))["clips"] == 5
+    anon = A.app.test_client()
+    ids = lambda h: [int(x) for x in _re.findall(r"Vídeo número (\d+)\.", h)]  # noqa: E731
+    url = f"/informe/{token}/videos"
+    page = anon.get(f"/informe/{token}?dias=0").get_data(as_text=True)
+    sec = page.split('id="videos"')[1].split("</section>")[0]
+    assert "data-rp-range" in sec and "data-vdays" not in page and "75 publicados" in sec and "Ver más vídeos (67)" in sec
+    seen = sec.split('class="rp-rest" hidden')
+    assert len(ids(seen[0])) == 8 and len(ids(seen[1])) == 12                           # 8 a la vista y 20 en el PDF
+    got, n = ids(sec), 20
+    while True:                                                                         # «Ver más» hasta el último, sin repetir ni saltarse ninguno
+        more = ids(anon.get(f"{url}?dias=0&desde={n}").get_data(as_text=True))
+        if not more:
+            break
+        got, n = got + more, n + len(more)
+    assert sorted(got) == list(range(75)) and [(i * 37) % 75 for i in got] == sorted(range(75), reverse=True)
+    week = anon.get(f"{url}?dias=7").get_data(as_text=True)
+    assert sorted(ids(week)) == [0, 1, 2, 3, 4] and "5 publicados" in week and "Ver más" not in week and "RECHAZADO" not in week
+    day = (now - timedelta(days=200)).date()
+    assert "No hay vídeos publicados en estos días" in anon.get(f"{url}?dias={day}_{day}").get_data(as_text=True)
+    for q in ("?dias=loquesea&desde=-3", "?dias=0&desde=abc", "?desde=99999999999999999999", ""):
+        assert anon.get(url + q).status_code == 200, q
+    # sin elegir periodo y sin vídeos este mes, la lista no sale vacía: se abre sola a todo
+    with A.app.app_context():
+        A.Submission.query.filter(A.Submission.campaign_id == did, A.Submission.posted_at > now - timedelta(days=30)).delete()
+        A.db.session.commit()
+    assert "70 publicados" in anon.get(f"/informe/{token}").get_data(as_text=True)
+    # el enlace manda: ni otro enlace ni una campaña normal, y si Mustapha quita la sección tampoco se puede pedir
+    assert anon.get("/informe/nada/videos").status_code == 404
+    with A.app.app_context():
+        camp = A.db.session.get(A.Campaign, did)
+        camp.report_hide = "videos"
+        A.db.session.commit()
+    assert anon.get(url).status_code == 404
 
 
 def test_boton_editar_informe(monkeypatch):
