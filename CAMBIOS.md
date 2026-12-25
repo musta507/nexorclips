@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 25 dic 2026, 20:35 · Claude Code
+- **El enlace de GoHighLevel ya no parece roto al abrirlo** (Mustapha lo abrió en el navegador y salía «405 Method Not Allowed»). Ahora dice «El enlace funciona» y dónde hay que pegarlo. Lo que recibe de GoHighLevel sigue igual.
+- Comprobado: tests en verde, y la página en PC y móvil.
+
 ### 25 dic 2026, 19:45 · Claude Code
 - **Reservas conectadas con GoHighLevel en los dos sentidos** (lo pide Felipe; Mustapha: «hazlo al pie de la letra»).
   - **De GoHighLevel al panel:** enlace privado (Ajustes → GoHighLevel → «Copiar enlace»). Lo que llega crea la reserva o pone al día la que ya está: datos, hora y estado. No repite la que se hizo en la landing con la misma persona y hora.

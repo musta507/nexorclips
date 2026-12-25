@@ -1,0 +1,9 @@
+{% extends "_plain.html" %}
+{% block title %}El enlace funciona · {{ APP_NAME }}{% endblock %}
+{# Lo que ve quien abre en el navegador el enlace privado de GoHighLevel (25 dic: antes salía un 405 y parecía roto) #}
+{% block content %}
+<div class="error-box">
+  <h1>El enlace funciona</h1>
+  <p class="muted">No hace falta abrirlo. Pégalo en GoHighLevel, en la acción «Webhook» de tu automatización, con el método POST.</p>
+</div>
+{% endblock %}
