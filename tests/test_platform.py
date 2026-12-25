@@ -7142,3 +7142,183 @@ def test_partes_solo_en_el_movil():
     t = open(os.path.join(os.path.dirname(A.__file__), "templates", "admin", "ag_traffic.html"), encoding="utf-8").read()
     assert 'sw(["Dispositivo", "País", "Navegador"]' in t and 'sw(["Planes y llamada", "Miran la página"]' in t
     assert A.net_short("youtube") == "YouTube" and A.net_short("facebook") == "Facebook"
+
+
+# ---------------------------------------------------------------- GoHighLevel (25 dic): Reservas en los dos sentidos
+class _GHL:
+    """Un GoHighLevel de mentira: fichas con etiquetas, citas y lo que se le ha pedido."""
+
+    def __init__(self, monkeypatch, contacts=None, fail=None):
+        self.contacts, self.tags, self.appts, self.calls, self.fail = contacts or {}, {}, {}, [], fail
+        monkeypatch.setattr(A.ghl, "TOKEN", "clave-de-prueba")
+        monkeypatch.setattr(A.ghl.requests, "request", self.request)
+
+    def request(self, method, url, headers=None, params=None, json=None, timeout=None):
+        path = url.replace("https://services.leadconnectorhq.com", "")
+        self.calls.append((method, path, params or json))
+        assert headers["Authorization"] == "Bearer clave-de-prueba" and headers["Version"] and timeout
+        code, out = self.fail or 200, {}
+        if not self.fail:
+            cid = path.split("/")[2] if path.startswith("/contacts/") else ""
+            if path == "/contacts/search/duplicate":
+                found = self.contacts.get(params.get("email") or params.get("number"))
+                out = {"contact": {"id": found} if found else None}
+            elif path.endswith("/tags/remove"):
+                self.tags[cid] = self.tags.get(cid, set()) - set(json["tags"])
+            elif path.endswith("/tags"):
+                self.tags.setdefault(cid, set()).update(json["tags"])
+            elif path.startswith("/calendars/events/appointments/"):
+                assert method == "PUT"
+                self.appts[path.split("/")[-1]] = json["appointmentStatus"]
+            else:
+                code = 404
+
+        class R:
+            status_code = code
+
+            @staticmethod
+            def json():
+                return out
+        return R
+
+
+def _ghl_aviso(**extra):
+    d = {"contact_id": "c1", "first_name": "Juan", "last_name": "Ruiz", "full_name": "Juan Ruiz", "email": "Juan@x.com", "phone": "+34600111222",
+         "contact_source": "Anuncio A", "tags": "x", "location": {"id": "loc"}, "Presupuesto": "2.000 €",
+         "calendar": {"id": "cal", "appointmentId": "ap1", "selectedTimezone": "America/Mexico_City", "startTime": "2027-01-12T11:00:00",
+                      "status": "booked", "appoinmentStatus": "confirmed"}}
+    d.update(extra)
+    return d
+
+
+def _ghl_path():
+    with A.app.app_context():
+        return A.urlparse(A.ghl_hook_url()).path
+
+
+def _marca(admin, lid, status):
+    return post(admin, "/admin/solicitudes", lead_id=lid, status=status)
+
+
+def test_ghl_recibe_reservas_y_cambios():
+    path, c = _ghl_path(), A.app.test_client()
+    assert c.post(path[:-3] + "zzz", json=_ghl_aviso()).status_code == 404 and c.get(path).status_code == 405
+    assert c.post(path, json={"tags": "x"}).status_code == 400 and c.post(path, json=[1]).status_code == 400
+    r = c.post(path, json=_ghl_aviso())
+    assert r.status_code == 200 and r.get_json()["resultado"] == "nueva" and "Set-Cookie" not in r.headers
+    assert c.post(path, json=_ghl_aviso()).get_json()["resultado"] == "actualizada"       # el mismo aviso no la repite
+    with A.app.app_context():
+        l = A.CampaignLead.query.one()
+        assert (l.name, l.email, l.phone, l.status, l.ghl_contact_id, l.ghl_appt_id) == \
+            ("Juan Ruiz", "juan@x.com", "+34600111222", "nueva", "c1", "ap1")
+        assert l.meet_at == datetime(2027, 1, 12, 17, 0) and "Origen: Anuncio A" in l.message and "Presupuesto: 2.000 €" in l.message
+        assert "loc" not in l.message
+        lid = l.id
+    admin = client_for("admin@test.com", panel="nuevo")
+    page = admin.get("/admin/solicitudes").get_data(as_text=True)
+    assert "Juan Ruiz" in page and "Anuncio A" in page and "18:00" in page
+    # cambia de hora, la cancelan y vuelve a quedar
+    cal = _ghl_aviso()["calendar"]
+    for change, status, hour in (({"startTime": "2027-01-13T12:00:00"}, "nueva", 18), ({"appoinmentStatus": "cancelled"}, "cancelada", 17),
+                                 ({}, "nueva", 17), ({"appoinmentStatus": "noshow"}, "no_asistio", 17), ({"appoinmentStatus": "showed"}, "asistio", 17)):
+        assert c.post(path, json=_ghl_aviso(calendar={**cal, **change})).status_code == 200
+        with A.app.app_context():
+            l = get(A.CampaignLead, lid)
+            assert (l.status, l.meet_at.hour, l.ghl_state) == (status, hour, "")
+    # los estados que una cita no tiene llegan escritos en «estado»; uno raro no cambia nada
+    for word, status in (("En seguimiento", "seguimiento"), ("Cliente", "convertida"), ("¿?", "convertida"), ("no asistió", "no_asistio"), ("Descartado", "descartada")):
+        c.post(path, json={"contact_id": "c1", "customData": {"estado": word}})
+        with A.app.app_context():
+            assert get(A.CampaignLead, lid).status == status, word
+    # otra cita de la misma persona es otra reserva; y también vale como formulario
+    c.post(path, json=_ghl_aviso(calendar={**cal, "appointmentId": "ap2", "startTime": "2027-02-01T10:00:00"}))
+    assert c.post(path, data={"email": "ana@x.com", "full_name": "Ana"}).status_code == 200
+    with A.app.app_context():
+        assert A.CampaignLead.query.count() == 3 and A.get_setting("ghl_last_in")
+
+
+def test_ghl_no_repite_la_reserva_hecha_en_la_landing():
+    c = A.app.test_client()
+    with A.app.app_context():
+        at = A.book_slots()[0]
+    c.post("/reservar", data={"at": at.strftime("%Y-%m-%dT%H:%M"), "name": "Lucía", "phone": "+34 600 11 12 22", "email": "lu@x.com", "brand": "Lucía TV"})
+    c.post(_ghl_path(), json=_ghl_aviso(email="lu@x.com", full_name="Otro nombre", calendar={
+        "appointmentId": "ap9", "startTime": at.strftime("%Y-%m-%dT%H:%M:%S") + "Z", "appoinmentStatus": "cancelled"}))
+    with A.app.app_context():
+        l = A.CampaignLead.query.one()
+        assert (l.name, l.brand, l.meet_at, l.ghl_appt_id, l.status) == ("Lucía", "Lucía TV", at, "ap9", "cancelada")
+        assert at in A.book_slots()                                     # cancelada: su hora queda libre
+
+
+def test_ghl_envia_cada_estado(monkeypatch):
+    g = _GHL(monkeypatch)
+    path, c = _ghl_path(), A.app.test_client()
+    c.post(path, json=_ghl_aviso())
+    admin = client_for("admin@test.com", panel="nuevo")
+    assert not g.calls                                                   # lo que llega de allí no se devuelve
+    for label in ("Asistió", "En seguimiento", "No asistió", "Cancelada", "Cliente", "Descartado"):
+        assert f">{label}</button>" in admin.get("/admin/solicitudes").get_data(as_text=True)
+    with A.app.app_context():
+        lid = A.CampaignLead.query.one().id
+    for status, tag, appt in (("asistio", "asistio", "showed"), ("seguimiento", "en-seguimiento", "showed"), ("no_asistio", "no-asistio", "noshow"),
+                              ("cancelada", "cancelada", "cancelled"), ("convertida", "cliente", "cancelled"), ("descartada", "descartado", "cancelled")):
+        _marca(admin, lid, status)
+        assert g.tags["c1"] == {"clipprofit-" + tag} and g.appts["ap1"] == appt
+        with A.app.app_context():
+            l = get(A.CampaignLead, lid)
+            assert (l.status, l.ghl_state) == (status, "ok")
+        # el aviso de vuelta de la cita no deshace lo marcado, ni enseguida ni más tarde
+        c.post(path, json=_ghl_aviso(calendar={**_ghl_aviso()["calendar"], "appoinmentStatus": "showed"}))
+        with A.app.app_context():
+            l = get(A.CampaignLead, lid)
+            assert l.status == status
+            l.ghl_appt = appt; A.db.session.commit()
+    assert "Enviado a GoHighLevel" in admin.get("/admin/solicitudes").get_data(as_text=True)
+    n = len(g.calls)
+    _marca(admin, lid, "descartada"); _marca(admin, lid, "nueva"); _marca(admin, lid, "contactada")
+    assert len(g.calls) == n                                             # repetido, «Nueva» y «Contactada» no se mandan
+
+
+def test_ghl_busca_la_ficha_y_avisa_si_falla(monkeypatch):
+    g = _GHL(monkeypatch, contacts={"+34600": "c7"})
+    with A.app.app_context():
+        A.db.session.add_all([A.CampaignLead(name="Con ficha", email="a@x.com", brand="A", phone="+34600"),
+                              A.CampaignLead(name="Sin ficha", email="b@x.com", brand="B")])
+        A.db.session.commit()
+        a, b = [l.id for l in A.CampaignLead.query.order_by(A.CampaignLead.id)]
+    admin = client_for("admin@test.com", panel="nuevo")
+    _marca(admin, a, "asistio"); _marca(admin, b, "asistio")
+    assert g.tags == {"c7": {"clipprofit-asistio"}} and not g.appts      # por el teléfono; la que no está no se crea
+    assert "esta persona no está en GoHighLevel" in admin.get("/admin/solicitudes").get_data(as_text=True)
+    g.fail = 503
+    _marca(admin, a, "convertida")
+    with A.app.app_context():
+        assert get(A.CampaignLead, a).ghl_state == "pendiente"
+        g.fail = None
+        A.ghl_retry()
+    with A.app.app_context():
+        assert get(A.CampaignLead, a).ghl_state == "ok" and g.tags["c7"] == {"clipprofit-cliente"}
+    g.fail = 401
+    _marca(admin, a, "descartada")
+    page = admin.get("/admin/solicitudes").get_data(as_text=True)
+    assert "la clave no vale o le falta un permiso" in page and "clave-de-prueba" not in page
+    g.fail = None
+    _marca(admin, a, "descartada")                                       # pulsar otra vez lo reintenta
+    assert g.tags["c7"] == {"clipprofit-descartado"}
+
+
+def test_ghl_sin_clave_no_envia_y_el_enlace_solo_en_ajustes(monkeypatch):
+    monkeypatch.setattr(A.ghl, "TOKEN", "")
+    monkeypatch.setattr(A.ghl.requests, "request", lambda *a, **k: pytest.fail("no debe llamar a nadie"))
+    path = _ghl_path()
+    A.app.test_client().post(path, json=_ghl_aviso())
+    admin = client_for("admin@test.com", panel="nuevo")
+    with A.app.app_context():
+        lid = A.CampaignLead.query.one().id
+    _marca(admin, lid, "asistio")
+    with A.app.app_context():
+        l = get(A.CampaignLead, lid)
+        assert (l.status, l.ghl_state) == ("asistio", "")
+    page = admin.get("/admin/ajustes").get_data(as_text=True)
+    assert path in page and "Falta su clave" in page and _ghl_path() == path
+    assert path not in admin.get("/admin/solicitudes").get_data(as_text=True)

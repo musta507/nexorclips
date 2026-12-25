@@ -31,6 +31,8 @@ from functools import wraps
 from urllib.parse import quote, urlencode, urlparse
 
 import requests
+
+import ghl
 from flask import (Flask, Response, abort, flash as _flask_flash, has_request_context, jsonify, redirect, render_template,
                    g, request, send_from_directory, session, url_for)
 from flask_login import (LoginManager, UserMixin, current_user, login_required,
@@ -949,6 +951,12 @@ class CampaignLead(db.Model):
     ip = db.Column(db.String(64), default="")
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
     visit_id = db.Column(db.Integer, nullable=True, index=True)  # la visita de la landing que acabó en esta reserva (anuncios)
+    status_at = db.Column(db.DateTime, nullable=True)            # cuándo se cambió el estado en el panel
+    ghl_contact_id = db.Column(db.String(64), default="", index=True)   # su ficha en GoHighLevel
+    ghl_appt_id = db.Column(db.String(64), default="", index=True)      # su cita en GoHighLevel
+    ghl_appt = db.Column(db.String(20), default="")              # último estado de la cita que se sabe de allí
+    ghl_state = db.Column(db.String(20), default="")             # envío del estado: "" / pendiente / ok / sin_ficha / error
+    ghl_note = db.Column(db.String(200), default="")             # por qué no se pudo enviar
 
 
 class Notice(db.Model):
@@ -4269,6 +4277,11 @@ def _auto_refresh_loop():
                     set_setting("dist_orphans_19dic", "1")
                 call_reminders()
                 try:
+                    ghl_retry()
+                except Exception:  # noqa: BLE001
+                    db.session.rollback()
+                    log.exception("Fallo reintentando los envíos a GoHighLevel")
+                try:
                     poll_bunny_copies()
                 except Exception:  # noqa: BLE001
                     log.exception("Fallo mirando las copias de Bunny")
@@ -4314,7 +4327,7 @@ def csrf_token():
     return session["_csrf"]
 
 
-CSRF_EXEMPT = {"meta_data_deletion", "landing_lead", "book_call", "browser_error", "mail_unsubscribe", "traffic_event"}     # Meta (firmada) y el formulario de la landing de clipprofit.es (otra web)
+CSRF_EXEMPT = {"meta_data_deletion", "landing_lead", "book_call", "browser_error", "mail_unsubscribe", "traffic_event", "ghl_hook"}     # Meta (firmada) y el formulario de la landing de clipprofit.es (otra web)
 
 
 @app.before_request
@@ -4422,7 +4435,7 @@ ONBOARDING_FREE = {"onboarding", "logout", "static", "terms", "privacy", "legal_
 
 _BOOT = time.time()                                       # cuándo arrancó este proceso (Panel técnico → Salud)
 STAT_SKIP = {"static", "health", "notices", "support_poll", "browser_error", "clip_cover", "account_photo", "cover",
-             "avatar", "landing_cover", "report_photo", "report_videos_list"}   # archivos y consultas automáticas: no cuentan como páginas
+             "avatar", "landing_cover", "report_photo", "report_videos_list", "ghl_hook"}   # archivos y consultas automáticas: no cuentan como páginas
 _stat, _stat_lock = {"hour": None, "flushed": 0.0, "n": {}}, threading.Lock()
 
 
@@ -11889,12 +11902,14 @@ def admin_campaign_form(cid=None):
                 Campaign.query.filter(Campaign.id != camp.id).update({"featured": False})
             from_lead = db.session.get(CampaignLead, request.args.get("solicitud", type=int) or 0) if not cid else None
             if from_lead:
-                from_lead.status = "convertida"
+                lead_set_status(from_lead, "convertida")
             if not cid and camp.status == "activa":
                 announce_campaign(camp)
             audit("campaña_creada" if not cid else "campaña_editada",
                   f"#{camp.id} {camp.song} · {money(camp.rate, 0)}/1M · presupuesto {money(camp.budget, 0)} · {camp.status}")
             db.session.commit()
+            if from_lead:
+                ghl_send_now(from_lead)
             flash(return_msg, "ok")
             return redirect(url_for("admin_campaign", cid=camp.id))
         db.session.rollback()
@@ -12650,7 +12665,7 @@ def ag_settings():
         auds[c.id] = {"gender": a.get("gender") or {}, "age": a.get("age") or {}, "country": a.get("country") or {},
                       "fixed": bool(get_setting(f"aud_fix:{c.id}", ""))}
     # 20 dic, Mustapha: Ajustes como una sola lista larga de cosas útiles, sin secciones
-    return render_template("admin/ag_settings.html", nets=nets, mode=api_mode(), meta=meta_ads_state(), plans=plans,
+    return render_template("admin/ag_settings.html", nets=nets, mode=api_mode(), meta=meta_ads_state(), plans=plans, ghl=ghl_info(),
                            auds=auds, ages=AUD_AGES, countries=COUNTRIES, last_refresh=get_setting("last_refresh", "Nunca"),
                            client_value=ads_client_value(), client_plan=ads_client_plan(),
                            go_default=get_setting("go_default", ""), go_domain=GO_DOMAIN, landing_host=urlparse(LANDING_URL).netloc,
@@ -15233,8 +15248,10 @@ def admin_campaign_member(mid, accion):
 
 # ---------------------------------------------------------------- portada y solicitudes de campaña
 BUDGETS = ["Menos de $500", "$500 – $2.000", "$2.000 – $10.000", "Más de $10.000", "Aún no lo sé"]
-LEAD_SHORT = {"nueva": "Nueva", "contactada": "Contactada", "convertida": "Cliente", "descartada": "Descartada"}   # panel nuevo
-LEAD_STATUSES = {"nueva": "Nueva", "contactada": "Contactada", "convertida": "Campaña creada", "descartada": "Descartada"}
+_LEAD_NEW = {"asistio": "Asistió", "seguimiento": "En seguimiento", "no_asistio": "No asistió", "cancelada": "Cancelada"}   # 25 dic
+LEAD_SHORT = {"nueva": "Nueva", "contactada": "Contactada", **_LEAD_NEW, "convertida": "Cliente", "descartada": "Descartado"}   # panel nuevo
+LEAD_STATUSES = {"nueva": "Nueva", "contactada": "Contactada", **_LEAD_NEW, "convertida": "Campaña creada", "descartada": "Descartada"}
+LEAD_FREE = ("descartada", "cancelada")          # estas ya no ocupan su hora en el calendario
 
 
 def landing_context():
@@ -15381,7 +15398,7 @@ def book_slots(now=None):
     now = (now or datetime.utcnow()).replace(tzinfo=timezone.utc)
     first = now + timedelta(hours=cfg["ahead"])
     taken = {l.meet_at for l in CampaignLead.query.filter(CampaignLead.meet_at >= now.replace(tzinfo=None),
-                                                         CampaignLead.status != "descartada").all()}
+                                                         CampaignLead.status.notin_(LEAD_FREE)).all()}
     out, today = [], now.astimezone(tz).date()
     for d in range(cfg["horizon"] + 1):
         day = today + timedelta(days=d)
@@ -16048,7 +16065,7 @@ def book_call():
         elif recent >= 5:
             error = "Has hecho varias reservas seguidas. Inténtalo más tarde."
         # 21 dic (auditoría): que nadie llene el calendario con reservas falsas desde varias direcciones
-        elif (CampaignLead.query.filter(CampaignLead.meet_at >= datetime.utcnow(), CampaignLead.status != "descartada",
+        elif (CampaignLead.query.filter(CampaignLead.meet_at >= datetime.utcnow(), CampaignLead.status.notin_(LEAD_FREE),
                                          db.or_(CampaignLead.email == form["email"][:255].lower(),
                                                 CampaignLead.phone.like(f"%{digits[-9:]}"))).count() >= BOOK_PER_PERSON):
             error = "Ya tienes una llamada reservada. Si necesitas cambiarla, escríbenos."
@@ -16167,9 +16184,10 @@ def admin_leads():
             flash("Reserva borrada.", "ok")
             return redirect(url_for("admin_leads"))
         if status in LEAD_STATUSES:
-            lead.status = status
+            lead_set_status(lead, status)
             audit("solicitud_actualizada", f"#{lead.id} {lead.brand} → {LEAD_STATUSES[status]}")
             db.session.commit()
+            ghl_send_now(lead)
         return redirect(url_for("admin_leads", ver=lead.id) if panel_nuevo() else url_for("admin_leads"))
     leads = CampaignLead.query.order_by(CampaignLead.created_at.desc()).all()
     if panel_nuevo():
@@ -16187,6 +16205,231 @@ def admin_leads():
     return render_template("admin/leads.html", leads=leads, statuses=LEAD_STATUSES, cfg=book_cfg(), weekdays=WEEKDAYS,
                            by_plan=by_plan, by_button=by_button,
                            madrid=lambda d: d.replace(tzinfo=timezone.utc).astimezone(ZoneInfo(APP_TZ)), lead_times=lead_times)
+
+
+# ---------------------------------------------------------------- GoHighLevel (25 dic, Felipe): Reservas en los dos sentidos
+# Panel → GoHighLevel: cada estado es una etiqueta en la ficha del contacto (con ella saltan sus correos) y, si la reserva
+# tiene cita allí, los tres que existen en una cita se ponen también en la cita. «Nueva» y «Contactada» no se mandan.
+GHL_OUT = {"asistio": ("clipprofit-asistio", "showed"), "seguimiento": ("clipprofit-en-seguimiento", ""),
+           "no_asistio": ("clipprofit-no-asistio", "noshow"), "cancelada": ("clipprofit-cancelada", "cancelled"),
+           "convertida": ("clipprofit-cliente", ""), "descartada": ("clipprofit-descartado", "")}
+GHL_APPT_IN = {"showed": "asistio", "noshow": "no_asistio", "cancelled": "cancelada", "canceled": "cancelada"}
+GHL_WORDS = {"nueva": "nueva", "contactada": "contactada", "contactado": "contactada", "asistio": "asistio",
+             "enseguimiento": "seguimiento", "seguimiento": "seguimiento", "noasistio": "no_asistio", "cancelada": "cancelada",
+             "cancelado": "cancelada", "cliente": "convertida", "descartado": "descartada", "descartada": "descartada"}
+# Lo que GoHighLevel manda siempre y ya tiene su sitio (o no dice nada): el resto sale en la ficha como pregunta y respuesta
+GHL_KNOWN = {"contact_id", "contactid", "first_name", "last_name", "full_name", "name", "email", "phone", "tags", "address1", "city",
+             "state", "country", "timezone", "date_created", "postal_code", "company_name", "website", "date_of_birth",
+             "contact_source", "full_address", "contact_type", "gclid", "estado", "appointment_id", "start_time", "id"}
+_ghl_lock = threading.Lock()
+
+
+def ghl_on():
+    return bool(ghl.TOKEN) and not STAGING
+
+
+def ghl_hook_url():
+    """El enlace privado que se pone en GoHighLevel. La primera vez se crea su parte secreta, que se queda guardada."""
+    tok = get_setting("ghl_hook", "")
+    if not tok:
+        tok = secrets.token_urlsafe(32)
+        set_setting("ghl_hook", tok)
+    return public_url("/conexion/gohighlevel/" + tok)
+
+
+def ghl_info():
+    last = get_setting("ghl_last_in", "")
+    return {"url": ghl_hook_url(), "on": ghl_on(), "last": datetime.fromisoformat(last) if last else None}
+
+
+def lead_set_status(lead, status):
+    """Cambia el estado desde el panel y, si toca, lo deja pendiente de enviar (se manda con ghl_send_now tras guardar)."""
+    again = lead.status == status and lead.ghl_state == "ok"
+    if lead.status != status:
+        lead.status, lead.status_at = status, datetime.utcnow()
+    if again:
+        return
+    lead.ghl_state, lead.ghl_note = ("pendiente" if ghl_on() and status in GHL_OUT else ""), ""
+
+
+def ghl_send_now(lead):
+    """Envía en segundo plano; se espera un momento para que la página ya diga si ha llegado."""
+    if lead.ghl_state == "pendiente":
+        t = threading.Thread(target=ghl_send, args=(lead.id,), daemon=True, name="gohighlevel")
+        t.start()
+        t.join(5)
+        db.session.expire_all()
+
+
+def ghl_send(lid):
+    with _ghl_lock, app.app_context():
+        for _ in range(5):                               # si lo cambian mientras se envía, se manda también el último
+            lead = db.session.get(CampaignLead, lid)
+            if not lead or lead.ghl_state != "pendiente" or lead.status not in GHL_OUT:
+                return
+            status, contact, appt = lead.status, lead.ghl_contact_id or "", lead.ghl_appt_id or ""
+            email, phone, since = lead.email, lead.phone, lead.status_at
+            tag, appt_status = GHL_OUT[status]
+            if appt and appt_status:
+                lead.ghl_appt = appt_status              # antes de enviar: su aviso de vuelta ya no cambia nada
+            db.session.commit()                          # sin la base de datos ocupada mientras se espera a su web
+            state, note = "ok", ""
+            try:
+                contact = contact or ghl.find_contact(email, phone)
+                if contact:
+                    ghl.set_tag(contact, tag, [t for t, _a in GHL_OUT.values() if t != tag])
+                    if appt and appt_status:
+                        ghl.set_appointment(appt, appt_status)
+                else:
+                    state = "sin_ficha"
+            except ghl.GhlError as e:
+                old = not since or datetime.utcnow() - since > timedelta(hours=24)
+                state, note = ("pendiente" if e.retry and not old else "error"), str(e)[:200]
+                log.warning("GoHighLevel: no se pudo enviar el estado de la reserva #%s: %s", lid, e)
+            except Exception as e:  # noqa: BLE001
+                state, note = "error", type(e).__name__
+                log.exception("GoHighLevel: fallo enviando la reserva #%s", lid)
+            db.session.expire_all()
+            lead = db.session.get(CampaignLead, lid)
+            if not lead:
+                return
+            lead.ghl_contact_id = contact or lead.ghl_contact_id
+            if lead.status == status:
+                lead.ghl_state, lead.ghl_note = state, note
+                db.session.commit()
+                return
+            db.session.commit()
+
+
+def ghl_retry():
+    """Los que se quedaron a medias por un fallo de paso (cada 10 min, con la tarea de fondo)."""
+    if ghl_on():
+        for (lid,) in db.session.query(CampaignLead.id).filter_by(ghl_state="pendiente").limit(50).all():
+            ghl_send(lid)
+
+
+def _ghl_word(v):
+    v = unicodedata.normalize("NFKD", str(v or "")).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z]", "", v)
+
+
+def _ghl_text(v, n):
+    if isinstance(v, (list, tuple)):
+        v = ", ".join(str(x) for x in v if isinstance(x, (str, int, float)))
+    return " ".join(str(v).split())[:n] if isinstance(v, (str, int, float)) and not isinstance(v, bool) else ""
+
+
+def _ghl_time(raw, tz):
+    """La hora de la cita (viene sin zona, en la del calendario) en UTC; None si no se entiende."""
+    try:
+        d = datetime.fromisoformat(str(raw or "").strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if not d.tzinfo:
+        d = d.replace(tzinfo=ZoneInfo(tz or APP_TZ))
+    return d.astimezone(timezone.utc).replace(tzinfo=None, second=0, microsecond=0)
+
+
+def ghl_receive(d):
+    """Un aviso de GoHighLevel: crea la reserva o pone al día la que ya está. Devuelve (reserva, «nueva»/«actualizada»), o
+    (None, motivo) si no dice de quién es."""
+    extra = d.get("customData") if isinstance(d.get("customData"), dict) else {}
+    cal = d.get("calendar") if isinstance(d.get("calendar"), dict) else {}
+
+    def get(*keys, n=200):
+        return next((t for src in (extra, d) for k in keys if (t := _ghl_text(src.get(k), n))), "")
+    contact, email, phone = get("contact_id", "contactId", n=64), get("email", n=255).lower(), get("phone", n=30)
+    name = get("full_name", "name", n=120) or " ".join(filter(None, [get("first_name"), get("last_name")]))[:120]
+    if not (contact or email or phone):
+        return None, "falta contact_id, email o phone"
+    appt = _ghl_text(cal.get("appointmentId"), 64) or get("appointment_id", n=64)
+    cal_tz = clean_tz(_ghl_text(cal.get("selectedTimezone"), 64))
+    raw = _ghl_text(cal.get("startTime"), 40) or get("start_time", n=40)
+    at = _ghl_time(raw, cal_tz)
+    if raw and not at:
+        log.warning("GoHighLevel: hora de cita que no se entiende: %s", raw)
+    appt_st = _ghl_word(cal.get("appoinmentStatus") or cal.get("appointmentStatus") or cal.get("status"))   # así lo escriben ellos
+    digits = re.sub(r"\D", "", phone)[-9:]
+    who = [c for c in (CampaignLead.ghl_contact_id == contact if contact else None,
+                       db.func.lower(CampaignLead.email) == email if email else None,
+                       CampaignLead.phone.like(f"%{digits}") if len(digits) == 9 else None) if c is not None]
+    lead = CampaignLead.query.filter_by(ghl_appt_id=appt).first() if appt else None
+    if not lead:
+        mine = CampaignLead.query.filter(db.or_(*who)).order_by(CampaignLead.id.desc()).limit(50).all()
+        if appt or at:                                   # una cita: la misma hora, o una reserva suya aún sin hora
+            free = [l for l in mine if not l.ghl_appt_id or not appt]
+            lead = next((l for l in free if at and l.meet_at == at), None) or next((l for l in free if not l.meet_at), None)
+        else:                                            # solo datos de la persona: su última reserva
+            lead = mine[0] if mine else None
+    new = lead is None
+    if new:
+        lead = CampaignLead(name=name or email or phone or "Sin nombre", email=email, brand="", category="streamer", status="nueva",
+                            button="GoHighLevel")
+        db.session.add(lead)
+    ours = lead.button == "GoHighLevel"                  # la que se hizo en la landing conserva lo que escribió la persona
+    company, site = get("company_name"), get("website", n=500)
+    for field, val in (("name", name), ("email", email), ("phone", phone), ("brand", company), ("link", site),
+                       ("tz", clean_tz(get("timezone", n=64)) or cal_tz)):
+        if val and (ours or not getattr(lead, field)):
+            setattr(lead, field, val)
+    lead.brand = lead.brand or lead.name
+    lead.ghl_contact_id, lead.ghl_appt_id = contact or lead.ghl_contact_id or "", appt or lead.ghl_appt_id or ""
+    if ours or not lead.message:
+        facts, seen = [("Origen", get("contact_source"))], set()
+        for src in (extra, d):
+            for k, v in src.items():
+                q = " ".join(str(k).replace("_", " ").split())[:60]
+                if str(k).lower() not in GHL_KNOWN and q.lower() not in seen:
+                    seen.add(q.lower())
+                    facts.append((q[:1].upper() + q[1:], _ghl_text(v, 500)))
+        lines = [f"{q}: {v}" for q, v in facts if v][:25]
+        if lines:
+            lead.message = "\n".join(lines)[:3000]
+    if at:
+        lead.meet_at = at
+    # El estado. Lo que se acaba de marcar en el panel manda: su aviso de vuelta llega unos segundos después
+    want, word = "", get("estado", n=40)
+    if word:
+        want = GHL_WORDS.get(_ghl_word(word), "")
+        if not want:
+            log.warning("GoHighLevel: estado que no se conoce: %s", word)
+    elif appt_st and appt_st != lead.ghl_appt:           # solo si ha cambiado allí: un aviso repetido no pisa el del panel
+        want = GHL_APPT_IN.get(appt_st, "")
+        if appt_st in ("new", "confirmed") and lead.status in ("cancelada", "no_asistio"):
+            want = "nueva"                               # ha vuelto a quedar
+    if appt_st:
+        lead.ghl_appt = appt_st[:20]
+    fresh = lead.status_at and datetime.utcnow() - lead.status_at < timedelta(minutes=2)
+    if want and want != lead.status and not fresh:
+        lead.status, lead.ghl_state, lead.ghl_note = want, "", ""
+    return lead, "nueva" if new else "actualizada"
+
+
+@app.route("/conexion/gohighlevel/<token>", methods=["POST"])
+def ghl_hook(token):
+    """Enlace privado: GoHighLevel deja aquí las reservas y sus cambios (acción «Webhook» de sus automatizaciones)."""
+    mine = get_setting("ghl_hook", "")
+    if not mine or not secrets.compare_digest(token.encode(), mine.encode()):
+        abort(404)
+    if (request.content_length or 0) > 100_000:
+        return {"ok": False, "error": "demasiado grande"}, 413
+    d = request.get_json(silent=True)
+    if d is None:
+        d = request.form.to_dict()
+    if not isinstance(d, dict):
+        return {"ok": False, "error": "formato no válido"}, 400
+    if db.engine.dialect.name == "postgresql":           # de uno en uno: dos avisos a la vez no crean dos reservas
+        db.session.execute(text("SELECT pg_advisory_xact_lock(251225)"))
+    lead, what = ghl_receive(d)
+    if not lead:
+        db.session.rollback()
+        return {"ok": False, "error": what}, 400
+    db.session.flush()
+    audit("solicitud_gohighlevel", f"#{lead.id} {lead.brand} {what} · {LEAD_SHORT.get(lead.status, lead.status)}")
+    lid, status = lead.id, LEAD_SHORT.get(lead.status, lead.status)
+    db.session.commit()
+    set_setting("ghl_last_in", datetime.utcnow().isoformat(timespec="seconds"))
+    return {"ok": True, "reserva": lid, "resultado": what, "estado": status}
 
 
 _js_errs = {}

@@ -43,6 +43,11 @@
   {% else %}<span class="st-pill off">Sin activar</span>{% endif %}
   {% endcall %}
 
+  {% call row("link", "GoHighLevel", "Enlace privado para que GoHighLevel mande aquí las reservas. Pásaselo solo a quien lo lleva." ~ ((" Último dato recibido " ~ ghl.last|ago ~ ".") if ghl.last else " Aún no ha llegado nada."), True) %}
+  <span class="st-pill {{ 'ok' if ghl.on else 'off' }}">{{ "Clave puesta" if ghl.on else "Falta su clave" }}</span>
+  <button type="button" class="btn soft" data-copy-text="{{ ghl.url }}">Copiar enlace</button>
+  {% endcall %}
+
   {% set cm, cmo = client_plan %}
   {% call row("cash", "Lo que paga cada cliente", "Cuota al mes y cuántos meses se queda de media. Con eso Anuncios calcula ingresos y retorno" ~ ((" (ahora un cliente vale " ~ ("%.0f"|format(client_value)) ~ " €).") if client_value else "."), True) %}
   <form method="post" action="{{ url_for('admin_ag_data') }}" class="st-inl">{{ csrf() }}<input type="hidden" name="act" value="valor">

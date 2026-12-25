@@ -5,7 +5,7 @@
 {# Reservas del panel nuevo (22 dic, Mustapha eligió la propuesta de diseño): lista por fecha de llamada y, al lado, la ficha
    de la que se pulsa (en el móvil se abre debajo de su línea). Datos de lead_groups(). #}
 {% set DN = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"] %}
-{% set TAG = {"nueva": "n", "contactada": "c", "convertida": "c", "descartada": "d"} %}
+{% set TAG = {"nueva": "n", "contactada": "c", "asistio": "c", "seguimiento": "n", "no_asistio": "d", "cancelada": "d", "convertida": "c", "descartada": "d"} %}
 {% macro dia(d) %}{% set k = (d.date() - today).days %}{{ "Hoy" if k == 0 else "Mañana" if k == 1 else "Ayer" if k == -1 else DN[d.weekday()] ~ " " ~ d.day ~ "/" ~ d.month }}{% endmacro %}
 {% block content %}
 {% call ui.head("Reservas") %}{% endcall %}
@@ -17,7 +17,7 @@
 <div class="rs" data-rs>
   <div class="seg rs-f" role="group" aria-label="Estado">
     <button type="button" class="on" data-rs-f="" aria-pressed="true">Todas</button>
-    {% for k, t in [("nueva", "Nuevas"), ("contactada", "Contactadas"), ("convertida", "Clientes"), ("descartada", "Descartadas")] if counts[k] %}<button type="button" data-rs-f="{{ k }}" aria-pressed="false">{{ t }}</button>{% endfor %}
+    {% for k, t in [("nueva", "Nuevas"), ("contactada", "Contactadas"), ("asistio", "Asistió"), ("seguimiento", "En seguimiento"), ("no_asistio", "No asistió"), ("cancelada", "Canceladas"), ("convertida", "Clientes"), ("descartada", "Descartados")] if counts[k] %}<button type="button" data-rs-f="{{ k }}" aria-pressed="false">{{ t }}</button>{% endfor %}
   </div>
   <div class="rs-g">
     <div class="v2-card rs-l">
@@ -48,7 +48,7 @@
           {% if l.budget %}<dt>Presupuesto</dt><dd>{{ l.budget }}</dd>{% endif %}
           {% for t, a, q in facts %}<dt{% if t != q %} title="{{ q }}"{% endif %}>{{ t }}</dt><dd>{{ a }}</dd>{% endfor %}
           {% if l.phone %}<dt>WhatsApp</dt><dd class="selectable">{{ l.phone }}</dd>{% endif %}
-          <dt>Correo</dt><dd class="selectable">{{ l.email }}</dd>
+          {% if l.email %}<dt>Correo</dt><dd class="selectable">{{ l.email }}</dd>{% endif %}
           {% if l.link %}<dt>Enlace</dt><dd><a class="link" href="{{ l.link if l.link.startswith('http') else 'https://' ~ l.link }}" target="_blank" rel="noopener nofollow">{{ l.link|truncate(60) }}</a></dd>{% endif %}
           {% if l.button %}<dt>Botón</dt><dd>{{ l.button }}</dd>{% endif %}
           <dt>Reservó</dt><dd>{{ l.created_at|ago }}</dd>
@@ -58,6 +58,7 @@
           <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="lead_id" value="{{ l.id }}">
           <span class="rs-k muted">Cómo va</span>
           <div class="rs-st">{% for k, t in statuses.items() %}<button name="status" value="{{ k }}"{% if l.status == k %} class="on" aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>{{ t }}</button>{% endfor %}</div>
+          {% if l.ghl_state %}<p class="rs-ghl{{ ' bad' if l.ghl_state in ('error', 'sin_ficha') }}" role="status">{% if l.ghl_state == "ok" %}Enviado a GoHighLevel{% elif l.ghl_state == "sin_ficha" %}No enviado: esta persona no está en GoHighLevel{% elif l.ghl_state == "pendiente" %}Pendiente de enviar a GoHighLevel, se reintenta solo{% else %}No enviado a GoHighLevel: {{ l.ghl_note }}. Pulsa el estado otra vez para reintentar{% endif %}</p>{% endif %}
         </form>
         {% if l.phone %}<a class="btn accent rs-wa" href="{{ url_for('admin_lead_whatsapp', lid=l.id) }}" target="_blank" rel="noopener" data-turbo="false">Enviar enlace por WhatsApp</a>{% endif %}
         <form method="post" class="rs-del">

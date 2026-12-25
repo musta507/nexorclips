@@ -15,6 +15,16 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 25 dic 2026, 19:45 · Claude Code
+- **Reservas conectadas con GoHighLevel en los dos sentidos** (lo pide Felipe; Mustapha: «hazlo al pie de la letra»).
+  - **De GoHighLevel al panel:** enlace privado (Ajustes → GoHighLevel → «Copiar enlace»). Lo que llega crea la reserva o pone al día la que ya está: datos, hora y estado. No repite la que se hizo en la landing con la misma persona y hora.
+  - **Del panel a GoHighLevel:** estados nuevos Asistió, En seguimiento, No asistió y Cancelada, además de Cliente y Descartado. Cada uno deja una etiqueta en la ficha (`clipprofit-asistio`, `clipprofit-en-seguimiento`, `clipprofit-no-asistio`, `clipprofit-cancelada`, `clipprofit-cliente`, `clipprofit-descartado`) y quita la del estado anterior. Asistió, No asistió y Cancelada cambian también la cita, si se sabe cuál es. «Nueva» y «Contactada» no se mandan.
+  - En la ficha de la reserva sale si se ha enviado o por qué no. Los fallos de paso se reintentan solos cada 10 min, durante 24 h. Si la persona no está en GoHighLevel, no se crea.
+  - Una reserva cancelada deja libre su hora en el calendario de la landing.
+- **Para quien toque el código:** `ghl.py` (su API) y en `app.py` «GoHighLevel (25 dic, Felipe)». Variables: `GHL_TOKEN` (Private Integration de la subcuenta, permisos `contacts.readonly`, `contacts.write`, `calendars/events.write`) y, si hiciera falta, `GHL_API_VERSION` (por defecto `v4`). La web de pruebas nunca envía.
+- Comprobado: tests en verde con un GoHighLevel simulado; Reservas y Ajustes a 320, 360, 390, 430, 768 y 1366 px. **Sin probar con el GoHighLevel de verdad:** falta el acceso.
+- Pendiente: que Felipe ponga el enlace en su GoHighLevel, `GHL_TOKEN` en Railway y hacer la prueba con ellos.
+
 ### 24 dic 2026, 12:20 · Claude Code
 - **Informe del cliente: todos los vídeos, y 8 a la vista** (Mustapha: «deja 8 y un ver más», «poner todos los vídeos que elija ver el cliente, como nosotros en el panel»). En «Vídeos con más visitas»:
   - El desplegable de días (tope de 3 meses y 20 vídeos) pasa a ser el calendario del panel: 7 días, 14, 30, 3 meses, 6 meses, todo el tiempo o las fechas que elija. Solo cambia esa lista, no el resto del informe.
