@@ -16405,14 +16405,12 @@ def ghl_receive(d):
     return lead, "nueva" if new else "actualizada"
 
 
-@app.route("/conexion/gohighlevel/<token>", methods=["GET", "POST"])
+@app.route("/conexion/gohighlevel/<token>", methods=["POST"])
 def ghl_hook(token):
     """Enlace privado: GoHighLevel deja aquí las reservas y sus cambios (acción «Webhook» de sus automatizaciones)."""
     mine = get_setting("ghl_hook", "")
     if not mine or not secrets.compare_digest(token.encode(), mine.encode()):
         abort(404)
-    if request.method != "POST":                         # abierto en el navegador: que no parezca roto
-        return render_template("hook_ok.html"), 200, {"X-Robots-Tag": "noindex", "Cache-Control": "no-store"}
     if (request.content_length or 0) > 100_000:
         return {"ok": False, "error": "demasiado grande"}, 413
     d = request.get_json(silent=True)

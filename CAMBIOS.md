@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 25 dic 2026, 21:40 · Claude Code
+- **Fuera la página «El enlace funciona»** (Mustapha: «mejor no pongas nada aquí, déjalo como estaba antes»). El enlace privado de GoHighLevel, abierto en el navegador, vuelve a dar 405: es lo normal, solo recibe avisos (POST). El enlace es el mismo y lo que recibe no cambia. No volver a ponerle una página.
+- Comprobado: tests en verde.
+
 ### 25 dic 2026, 20:35 · Claude Code
 - **El enlace de GoHighLevel ya no parece roto al abrirlo** (Mustapha lo abrió en el navegador y salía «405 Method Not Allowed»). Ahora dice «El enlace funciona» y dónde hay que pegarlo. Lo que recibe de GoHighLevel sigue igual.
 - Comprobado: tests en verde, y la página en PC y móvil.

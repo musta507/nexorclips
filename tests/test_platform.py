@@ -7202,11 +7202,7 @@ def _marca(admin, lid, status):
 
 def test_ghl_recibe_reservas_y_cambios():
     path, c = _ghl_path(), A.app.test_client()
-    assert c.post(path[:-3] + "zzz", json=_ghl_aviso()).status_code == 404 and c.get(path[:-3] + "zzz").status_code == 404
-    abierto = c.get(path)                                                # en el navegador dice que funciona y no apunta nada
-    assert abierto.status_code == 200 and "El enlace funciona" in abierto.get_data(as_text=True) and abierto.headers["X-Robots-Tag"] == "noindex"
-    with A.app.app_context():
-        assert not A.CampaignLead.query.count() and not A.get_setting("ghl_last_in")
+    assert c.post(path[:-3] + "zzz", json=_ghl_aviso()).status_code == 404 and c.get(path).status_code == 405
     assert c.post(path, json={"tags": "x"}).status_code == 400 and c.post(path, json=[1]).status_code == 400
     r = c.post(path, json=_ghl_aviso())
     assert r.status_code == 200 and r.get_json()["resultado"] == "nueva" and "Set-Cookie" not in r.headers
