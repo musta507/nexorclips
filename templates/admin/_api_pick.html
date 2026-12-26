@@ -1,0 +1,29 @@
+{# 26 dic, Mustapha: al conectar Facebook o Instagram en un plan se elige qué cuentas entran (Meta las da todas de golpe) #}
+{% set pk = api_pick_view() %}
+{% if pk %}
+{% set what = "páginas de Facebook" if pk.platform == "facebook" else "cuentas de Instagram" %}
+<dialog class="wd-dialog pn-dlg apk" id="api-pick" aria-labelledby="apk-t" data-auto-open data-turbo-temporary>
+  <div class="pn-dlg-h"><h2 id="apk-t">Elige qué cuentas añadir</h2><button type="button" class="pn-dlg-x" data-close aria-label="Cancelar">×</button></div>
+  <p class="small muted apk-sub">Hemos encontrado {{ pk.rows|length }} {{ what }}. Solo entran en <b>{{ pk.camp.artist }}</b> las que marques.</p>
+  <form method="post" action="{{ url_for('api_pick_done') }}" data-apk>
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path if request.query_string else request.path }}">
+    {% if pk.rows|length > 8 %}<input type="search" class="apk-q" placeholder="Buscar cuenta" aria-label="Buscar cuenta" autocomplete="off" data-apk-q>{% endif %}
+    {% if pk.free > 1 %}<label class="apk-all"><input type="checkbox" data-apk-all> <span>Marcar todas</span></label>{% endif %}
+    <div class="apk-list">
+      {% for r in pk.rows %}
+      <label class="apk-row{% if r.state == 'api' %} is-in{% endif %}" data-apk-t="{{ (r.name ~ ' ' ~ r.handle)|lower }}">
+        <input type="checkbox" {% if r.state == 'api' %}checked disabled{% else %}name="acc" value="{{ r.id }}"{% endif %}>
+        <span class="apk-ph" aria-hidden="true">{{ r.name[:1]|upper }}{% if r.avatar %}<img src="{{ r.avatar }}" alt="" referrerpolicy="no-referrer" loading="lazy">{% endif %}</span>
+        <span class="apk-n"><b>{{ r.name }}</b><small>{% if r.handle %}@{{ r.handle }}{% endif %}{% if r.handle and r.followers is not none %} · {% endif %}{% if r.followers is not none %}{{ r.followers|short }} {{ "seguidor" if r.followers == 1 else "seguidores" }}{% endif %}</small></span>
+        {% if r.state != 'nueva' %}<span class="apk-st">{{ "Ya está" if r.state == "api" else "Ya está, sin API" }}</span>{% endif %}
+      </label>
+      {% endfor %}
+      <p class="small muted apk-none" hidden>Ninguna cuenta con ese nombre.</p>
+    </div>
+    <div class="apk-foot">
+      <button class="btn soft" name="act" value="cancelar" data-apk-no>Cancelar</button>
+      <button class="btn accent" name="act" value="anadir" data-apk-ok>Añadir</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}

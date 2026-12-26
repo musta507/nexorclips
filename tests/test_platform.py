@@ -6007,6 +6007,9 @@ def test_connecting_facebook_adds_every_page_of_the_profile(monkeypatch):
     monkeypatch.setattr(A, "dist_import_start", lambda fn, *a: started.append(a))
     r = admin.get(f"/conectar/facebook/vuelta?code=c&state={state}")
     assert r.headers["Location"].endswith(f"/admin/distribucion/{did}")
+    with A.app.app_context():                    # 26 dic: antes de elegir no entra nada
+        assert A.CampaignAccount.query.filter_by(campaign_id=did).count() == 0 and A.ApiToken.query.count() == 0
+    post(admin, "/admin/elegir-cuentas", act="anadir", acc=["PG1", "PG2", "PG3"])
     with A.app.app_context():
         assert {a.handle for a in A.CampaignAccount.query.filter_by(campaign_id=did)} == set(names.values())
         assert {a.display_name for a in A.CampaignAccount.query.filter_by(campaign_id=did)} == {"Nombre PG1", "Nombre PG2", "Nombre PG3"}
@@ -7322,3 +7325,68 @@ def test_ghl_sin_clave_no_envia_y_el_enlace_solo_en_ajustes(monkeypatch):
     page = admin.get("/admin/ajustes").get_data(as_text=True)
     assert path in page and "Falta su clave" in page and _ghl_path() == path
     assert path not in admin.get("/admin/solicitudes").get_data(as_text=True)
+
+
+def test_choose_which_meta_accounts_enter_the_plan(monkeypatch):
+    """26 dic, Mustapha: al conectar Meta se elige qué cuentas entran; de las demás no se guarda nada."""
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    monkeypatch.setattr(A, "api_ready", lambda p: True)
+    admin = client_for("admin@test.com")
+    post(admin, "/admin/distribucion", client="Marca", accounts="facebook @vieja")
+    with A.app.app_context():
+        did = A.Campaign.query.filter_by(status=A.DIST_STATUS).one().id
+        A.set_setting("api_mode", "on"); A.db.session.commit()
+    who = {"PERMISO-1": ("111", "111", "Tienda Uno"), "PERMISO-2": ("222", "222", "ClipsNetwork"), "PERMISO-3": ("333", "vieja", "Página Vieja")}
+    monkeypatch.setattr(A.official, "exchange_code", lambda p, c, ru: {"access": "PERMISO-1", "extra": [{"access": "PERMISO-2"}, {"access": "PERMISO-3"}, {"access": "MAL"}]})
+
+    def prof(p, t):
+        if t == "MAL":
+            raise A.official.ApiError("Facebook: no se puede leer")
+        i, h, n = who[t]
+        return {"id": i, "handle": h, "name": n, "followers": 1200, "avatar": "javascript:1"}
+    monkeypatch.setattr(A.official, "profile", prof)
+    started = []
+    monkeypatch.setattr(A, "dist_import_start", lambda fn, *a: started.append(a))
+
+    def connect():
+        admin.get(f"/conectar/facebook?cid={did}&next=/admin/distribucion/{did}")
+        with admin.session_transaction() as s_:
+            state = s_["api_state"]["s"]
+        admin.get(f"/conectar/facebook/vuelta?code=c&state={state}")
+        return admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
+    page = connect()
+    assert 'id="api-pick"' in page and "Tienda Uno" in page and "ClipsNetwork" in page and "Ya está, sin API" in page
+    assert "javascript:1" not in page and "PERMISO-" not in page.split('id="api-pick"')[1]      # ni fotos raras ni permisos
+    with A.app.app_context():
+        raw = A.Setting.query.filter(A.Setting.key.like("api_pick:%")).one().value
+        assert "PERMISO-" not in raw and "Tienda" not in raw and A.ApiToken.query.count() == 0
+    # solo entra la marcada; un id inventado no hace nada
+    r = post(admin, "/admin/elegir-cuentas", act="anadir", acc=["111", "999"], next=f"/admin/distribucion/{did}")
+    with A.app.app_context():
+        assert {a.handle for a in A.CampaignAccount.query.filter_by(campaign_id=did)} == {"vieja", "111"}
+        assert [t.ext_id for t in A.ApiToken.query.all()] == ["111"]
+        assert A.Setting.query.filter(A.Setting.key.like("api_pick:%")).count() == 0
+    assert len(started) == 1
+    page = admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
+    assert 'id="api-pick"' not in page and "Tienda Uno" in page
+    # otra vez: la que ya está sale fija, y cancelar no añade nada
+    page = connect()
+    assert "Ya está</span>" in page
+    with A.app.app_context():                    # y a esa se le ha renovado el permiso sola
+        t_ = A.ApiToken.query.one()
+        t_.status = "caducado"; A.db.session.commit()
+    connect()
+    with A.app.app_context():
+        assert A.ApiToken.query.one().status == "ok"
+    post(admin, "/admin/elegir-cuentas", act="cancelar")
+    with A.app.app_context():
+        assert A.ApiToken.query.count() == 1 and A.Setting.query.filter(A.Setting.key.like("api_pick:%")).count() == 0
+    # pasado el rato caduca, y la limpieza lo borra
+    connect()
+    monkeypatch.setattr(A, "API_PICK_MIN", -1)
+    assert 'id="api-pick"' not in admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
+    post(admin, "/admin/elegir-cuentas", act="anadir", acc=["222"])
+    with A.app.app_context():
+        assert A.ApiToken.query.count() == 1 and A.Setting.query.filter(A.Setting.key.like("api_pick:%")).count() == 0
+    # quien no puede ver los planes no llega
+    assert post(client_for("a@test.com"), "/admin/elegir-cuentas", act="anadir", acc=["222"]).status_code == 404

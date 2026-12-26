@@ -5538,3 +5538,27 @@ body.rp-plan .rp-note{margin-top:8px}
   body.rp-plan .rp-head .cn-title{flex:1 1 100%}
   body.rp-plan .rp-head .pn-per{width:100%;margin-left:0;justify-content:space-between}}
 @media print{body.rp-plan .rg-btn{pointer-events:none}}
+
+/* Elegir qué cuentas de Meta entran en el plan (26 dic) */
+.apk{width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:hidden}
+.apk[open]{display:flex;flex-direction:column}
+.apk-sub{margin:0 0 12px}
+.apk form{display:flex;flex-direction:column;min-height:0;margin:0}
+.apk-q{width:100%;margin-bottom:10px}
+
+.apk-all{display:flex;align-items:center;gap:12px;padding:8px 6px;font-size:13px;color:var(--muted);cursor:pointer}
+.apk-list{overflow-y:auto;overscroll-behavior:contain;min-height:0;border-top:1px solid var(--line);margin:0 -4px;padding:4px}
+.apk-row{display:flex;align-items:center;gap:12px;padding:9px 6px;border-radius:12px;cursor:pointer}
+:is(.apk-row,.apk-all)[hidden]{display:none}
+.apk-row.is-in{cursor:default}
+.apk-row.is-in :is(.apk-ph,.apk-n){opacity:.55}
+@media (hover:hover){.apk-row:not(.is-in):hover{background:var(--soft)}}
+.apk input[type=checkbox]{width:18px;height:18px;min-height:0;flex:none;margin:0;padding:0}
+.apk-ph{position:relative;width:38px;height:38px;border-radius:999px;background:var(--soft);display:grid;place-items:center;font-size:14px;font-weight:600;flex:none;overflow:hidden}
+.apk-ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.apk-n{display:flex;flex-direction:column;min-width:0;flex:1}
+.apk-n b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.apk-n small{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.apk-st{font-size:12px;color:var(--muted);flex:none}
+.apk-foot{display:flex;gap:8px;justify-content:flex-end;padding-top:14px;border-top:1px solid var(--line)}
+@media (max-width:640px){.apk-foot .btn{flex:1;justify-content:center}}

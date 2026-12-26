@@ -1166,6 +1166,41 @@ function graficasClips() {
   clipActual = 0;
 }
 
+// Elegir qué cuentas de Meta entran en el plan (admin/_api_pick.html)
+(function () {
+  function boxes(f, vistas) {
+    return Array.prototype.filter.call(f.querySelectorAll("input[name=acc]"), function (b) { return !vistas || !b.closest(".apk-row").hidden; });
+  }
+  function pintar(f) {
+    var n = boxes(f).filter(function (b) { return b.checked; }).length, ok = f.querySelector("[data-apk-ok]"), all = f.querySelector("[data-apk-all]"), v = boxes(f, true);
+    if (ok) { ok.disabled = !n; ok.textContent = n > 1 ? "Añadir " + n + " cuentas" : n ? "Añadir 1 cuenta" : "Añadir"; }
+    if (all) { all.closest("label").hidden = !v.length; var m = v.filter(function (b) { return b.checked; }).length; all.checked = m > 0 && m === v.length; all.indeterminate = m > 0 && m < v.length; }
+  }
+  document.addEventListener("change", function (e) {
+    var f = e.target.closest("[data-apk]");
+    if (!f) return;
+    if (e.target.matches("[data-apk-all]")) boxes(f, true).forEach(function (b) { b.checked = e.target.checked; });
+    pintar(f);
+  });
+  document.addEventListener("input", function (e) {
+    if (!e.target.matches("[data-apk-q]")) return;
+    var f = e.target.closest("[data-apk]"), q = e.target.value.trim().toLowerCase(), n = 0;
+    f.querySelectorAll(".apk-row").forEach(function (r) { r.hidden = r.getAttribute("data-apk-t").indexOf(q) < 0; if (!r.hidden) n++; });
+    f.querySelector(".apk-none").hidden = n > 0;
+    pintar(f);
+  });
+  // Intro en el buscador no manda el formulario
+  document.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target.matches && e.target.matches("[data-apk-q]")) e.preventDefault(); });
+  // Un clic fuera no la cierra (se perdería lo marcado); la × y Escape cancelan de verdad
+  document.addEventListener("click", function (e) { if (e.target.id === "api-pick") e.stopImmediatePropagation(); }, true);
+  document.addEventListener("close", function (e) {
+    if (e.target.id !== "api-pick") return;
+    var no = e.target.querySelector("[data-apk-no]");
+    if (no) no.form.requestSubmit(no);
+  }, true);
+  document.addEventListener("turbo:load", function () { var f = document.querySelector("[data-apk]"); if (f) pintar(f); });
+})();
+
 // Casilla «Todos»: marca o desmarca todas las de la lista
 document.addEventListener("change", function (e) {
   var all = e.target.closest("[data-check-all]");

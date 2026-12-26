@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 26 dic 2026, 11:27 · chat
+- **Elegir qué cuentas de Meta entran en un plan** (Mustapha: «una ventana para elegir qué cuentas meter para que no se meta todo de una»). Al conectar Facebook o Instagram en un plan, si el perfil tiene más de una cuenta sale una ventana con todas (foto, nombre, seguidores, buscador si hay más de 8, «Marcar todas») y solo entran las marcadas. Cancelar no guarda nada.
+- Las que ya estaban en el plan salen fijas («Ya está») y se les renueva el permiso solas. Con una sola cuenta, entra directa. Clippers y Ajustes, sin cambios.
+- Por dentro: `api_pick_*`, `plan_connect`, `plan_token`, `templates/admin/_api_pick.html`. La elección pendiente va cifrada en `Setting` («api_pick:…») y caduca a los 30 min.
+
 ### 25 dic 2026, 21:40 · Claude Code
 - **Fuera la página «El enlace funciona»** (Mustapha: «mejor no pongas nada aquí, déjalo como estaba antes»). El enlace privado de GoHighLevel, abierto en el navegador, vuelve a dar 405: es lo normal, solo recibe avisos (POST). El enlace es el mismo y lo que recibe no cambia. No volver a ponerle una página.
 - Comprobado: tests en verde.

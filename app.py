@@ -4907,7 +4907,7 @@ def static_url(filename):
 
 @app.context_processor
 def inject_globals():
-    return {"csrf_token": csrf_token, "DARK_MODE": DARK_MODE, "REQUIRE_CREATOR": REQUIRE_CREATOR, "admin_can": admin_can, "team_keys": team_keys, "legal_info": legal_info, "LEGAL_FIELDS": LEGAL_FIELDS, "LEGAL_UPDATED": LEGAL_UPDATED, "SENTRY_ON": bool(SENTRY_DSN), "site_verify": site_verify, "camp_admin_url": camp_admin_url, "is_tech": is_tech, "panel_nuevo": panel_nuevo, "ag_alert_count": ag_alert_count, "CLIPPER_WITHDRAW": CLIPPER_WITHDRAW, "storage_ready": storage_ready, "BACKUP_AT": BACKUP_AT, "staff_keys": staff_keys, "staff_home_url": staff_home_url, "bell_data": bell_data, "wallet_ready": wallet_ready, "ADMIN_ROLES": ADMIN_ROLES, "static_url": static_url, "APP_NAME": APP_NAME, "CUR": CURRENCY, "CUR_CODE": CURRENCY_CODE,
+    return {"csrf_token": csrf_token, "api_pick_view": api_pick_view, "DARK_MODE": DARK_MODE, "REQUIRE_CREATOR": REQUIRE_CREATOR, "admin_can": admin_can, "team_keys": team_keys, "legal_info": legal_info, "LEGAL_FIELDS": LEGAL_FIELDS, "LEGAL_UPDATED": LEGAL_UPDATED, "SENTRY_ON": bool(SENTRY_DSN), "site_verify": site_verify, "camp_admin_url": camp_admin_url, "is_tech": is_tech, "panel_nuevo": panel_nuevo, "ag_alert_count": ag_alert_count, "CLIPPER_WITHDRAW": CLIPPER_WITHDRAW, "storage_ready": storage_ready, "BACKUP_AT": BACKUP_AT, "staff_keys": staff_keys, "staff_home_url": staff_home_url, "bell_data": bell_data, "wallet_ready": wallet_ready, "ADMIN_ROLES": ADMIN_ROLES, "static_url": static_url, "APP_NAME": APP_NAME, "CUR": CURRENCY, "CUR_CODE": CURRENCY_CODE,
             "PLATFORMS": PLATFORMS, "cover_src": cover_src, "chan_icon": chan_icon, "cover_meta": cover_meta, "min_pay": min_pay, "MIN_WITHDRAW": MIN_WITHDRAW,
             "PAYOUT_METHODS": PAYOUT_METHODS, "PAYOUT_AVAILABLE": PAYOUT_AVAILABLE, "USDT_METHOD": USDT_METHOD, "WHOP_METHOD": WHOP_METHOD, "WHOP_CLIENT_ID": WHOP_CLIENT_ID, "WHOP_AUTO_MAX": WHOP_AUTO_MAX, "whop_enabled": whop_enabled, "account_verified": account_verified, "profile_url": profile_url, "CATEGORIES": CATEGORIES, "CATEGORY_ONE": CATEGORY_ONE,
             "LOGO_MAIN": LOGO_MAIN, "LOGO_SUB": LOGO_SUB, "SUPPORT_EMAIL": SUPPORT_EMAIL,
@@ -9643,13 +9643,25 @@ def api_callback(platform):
     if not ext_id:
         flash("La red no nos ha dicho qué cuenta es. Inténtalo de nuevo.", "error")
         return redirect(back)
+    camp = db.session.get(Campaign, st["cid"]) if st.get("cid") else None
+    if camp and camp.status == DIST_STATUS:          # plan de distribución: las cuentas del cliente entran conectadas
+        if not plan_can_connect(camp):
+            abort(403)
+        found = [api_found(prof, tk)] + api_found_extra(platform, tk.get("extra") or [], {ext_id})
+        if len(found) > 1:                           # 26 dic, Mustapha: «una ventana para elegir qué cuentas meter»
+            if api_pick_renew(camp, platform, found):
+                session["api_pick"] = api_pick_save(camp, platform, found)
+            else:
+                flash("Todas las cuentas encontradas ya estaban en el plan. Hemos renovado su permiso.", "ok")
+            return redirect(back)
+        plan_connect(camp, platform, found)
+        return redirect(back)
     tok = _store_api_token(platform, ext_id, handle, prof, tk)
     if not tok:
         flash(f"La cuenta @{handle} ya está conectada por otro clipper. Si es tuya, escríbenos.", "error")
         return redirect(back)
     # 19 dic, Mustapha: con un perfil de Facebook se conectan TODAS sus páginas (o todos los Instagram unidos a ellas)
     conns = [(tok, handle)]
-    names = {handle: (prof.get("name") or "")[:200]}
     for x in tk.get("extra") or []:
         try:
             px = official.profile(platform, x["access"])
@@ -9660,32 +9672,7 @@ def api_callback(platform):
         tx = _store_api_token(platform, xid, xh, px, x) if xid and xh else None
         if tx and all(t_.id != tx.id for t_, _ in conns):
             conns.append((tx, xh))
-            names[xh] = (px.get("name") or "")[:200]
     added = ""
-    camp = db.session.get(Campaign, st["cid"]) if st.get("cid") else None
-    if camp and camp.status == DIST_STATUS:          # plan de distribución: las cuentas del cliente entran conectadas
-        if not admin_can("admin_dist") or (camp.private_to and camp.private_to != current_user.id):
-            abort(403)
-        dist_add_accounts(camp, [(platform, h_) for _, h_ in conns])
-        db.session.flush()
-        for t_, h_ in conns:                       # nombre y foto de la red (las páginas de Facebook solo tienen un número)
-            acc_ = CampaignAccount.query.filter_by(campaign_id=camp.id, platform=platform, handle=h_).first()
-            if acc_:
-                if names.get(h_) and names[h_] != h_:
-                    acc_.display_name = names[h_]
-                if t_.avatar_url and not acc_.avatar_ok:
-                    acc_.avatar_url = t_.avatar_url
-        for _, h_ in conns:
-            audit("cuenta_conectada", f"{official.LABELS[platform]} @{h_} · plan {camp.artist}")
-        db.session.commit()
-        # 19 dic, Mustapha: al conectar, traer ya los vídeos de los últimos 30 días con sus cifras y la audiencia
-        for t_, h_ in conns:
-            dist_import_start(dist_api_import, camp.id, platform, h_, t_.id)
-        names = ", ".join(f"@{h_}" for _, h_ in conns)
-        flash(f"{official.LABELS[platform]} conectado con la API: {names} "
-              f"{'añadida' if len(conns) == 1 else f'añadidas ({len(conns)} cuentas)'} a {camp.artist}. "
-              f"Estamos trayendo sus vídeos de los últimos {DIST_IMPORT_DAYS} días: recarga en un minuto.", "ok")
-        return redirect(back)
     if camp:                                           # «Añadir cuenta → Conectar»: la cuenta entra en la campaña ya verificada
         member = campaign_member(current_user.id, camp.id)
         mine = CampaignAccount.query.filter_by(campaign_id=camp.id, platform=platform, handle=handle, user_id=current_user.id).first()
@@ -9718,6 +9705,214 @@ def api_callback(platform):
     flash(f"{official.LABELS[platform]} conectado: @{handle}." + (added or (" Cuenta verificada en tu campaña." if n else "")), "ok")
     if not st.get("next"):                 # conectada desde Ajustes: vuelve ahí con «Ver tus vídeos» de esa cuenta ya abierto
         return redirect(url_for("account", abrir=tok.id, _anchor="redes"))
+    return redirect(back)
+
+
+# ---------- Elegir qué cuentas entran en el plan (26 dic, Mustapha: «para que no se meta todo de una») ----------
+# Meta da de golpe todas las páginas (o Instagram) del perfil. Se guardan cifradas y aparte hasta que se elige; lo que no se
+# elige se borra sin guardar su permiso. La ventana es templates/admin/_api_pick.html y sale en cualquier página del panel.
+API_PICK_MIN = 30          # minutos para elegir
+
+
+def plan_can_connect(camp):
+    return bool(camp and camp.status == DIST_STATUS and admin_can("admin_dist")
+                and (not camp.private_to or camp.private_to == current_user.id))
+
+
+def api_found(prof, tk):
+    """Una cuenta encontrada al conectar: lo que se enseña y su permiso."""
+    return {"id": str(prof.get("id") or tk.get("open_id") or ""), "handle": viewcounter.clean_handle(prof.get("handle") or ""),
+            "name": (prof.get("name") or "")[:200], "avatar": (prof.get("avatar") or "")[:1000], "followers": prof.get("followers"),
+            "access": tk.get("access") or "", "refresh": tk.get("refresh") or "", "expires_in": tk.get("expires_in")}
+
+
+def api_found_extra(platform, extra, seen):
+    """Las demás cuentas del mismo perfil de Facebook. Se preguntan varias a la vez: un perfil puede tener 50 páginas."""
+    def ask(x):
+        try:
+            return official.profile(platform, x["access"])
+        except Exception as e:  # noqa: BLE001 — una página que falla no impide conectar las demás
+            return e
+    if not extra:
+        return []
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        profs = list(pool.map(ask, extra))
+    out, seen = [], set(seen)
+    for x, px in zip(extra, profs):
+        if isinstance(px, Exception):
+            note_error(f"Fallo conectando otra cuenta de {official.LABELS[platform]}", detail=str(px)[:600], kind="aviso")
+            continue
+        f = api_found(px, x)
+        if f["id"] and f["handle"] and f["id"] not in seen:
+            seen.add(f["id"])
+            out.append(f)
+    return out
+
+
+def acc_title(name, handle):
+    """Cómo se nombra una cuenta: el @, o el nombre si la red solo da un número (páginas de Facebook)."""
+    return name if name and (not handle or handle.isdigit()) else f"@{handle}"
+
+
+def plan_token(platform, f):
+    """Guarda el permiso de una cuenta. Si la conectó antes otra persona del equipo, vale el suyo; de fuera, None."""
+    tok = _store_api_token(platform, f["id"], f["handle"], f, f)
+    if tok:
+        return tok
+    tok = ApiToken.query.filter_by(platform=platform, ext_id=f["id"]).first()
+    if not tok or not tok.user or not admin_can("admin_dist", tok.user):
+        return None
+    if tok.status != "ok":                           # el suyo ya no vale: se queda con el nuevo
+        tok.user_id = current_user.id
+        db.session.flush()
+        tok = _store_api_token(platform, f["id"], f["handle"], f, f)
+    return tok
+
+
+def api_pick_inside(camp, platform, found):
+    """Ids de las encontradas que ya están en el plan y conectadas con la API."""
+    inside = {(a.handle or "").lower() for a in CampaignAccount.query.filter_by(campaign_id=camp.id, platform=platform)}
+    have = {t.ext_id for t in ApiToken.query.filter(ApiToken.platform == platform, ApiToken.ext_id.in_([f["id"] for f in found]))}
+    return {f["id"] for f in found if f["handle"].lower() in inside and f["id"] in have}
+
+
+def api_pick_renew(camp, platform, found):
+    """A las que ya estaban en el plan se les renueva el permiso sin preguntar. Devuelve cuántas quedan por elegir."""
+    inside = api_pick_inside(camp, platform, found)
+    for f in found:
+        if f["id"] in inside:
+            plan_token(platform, f)
+    db.session.commit()
+    return len(found) - len(inside)
+
+
+def plan_connect(camp, platform, items):
+    """Mete en un plan las cuentas dadas (api_found) ya conectadas y trae sus vídeos de los últimos 30 días."""
+    conns, busy = [], []
+    for f in items:
+        tok = plan_token(platform, f)
+        if tok:
+            conns.append((tok, f))
+        else:
+            busy.append(f)
+    if busy:
+        flash("No se ha añadido " + ", ".join(acc_title(f["name"], f["handle"]) for f in busy) +
+              ": ya está conectada por otra persona de fuera del equipo.", "error")
+    if not conns:
+        db.session.commit()
+        return
+    dist_add_accounts(camp, [(platform, f["handle"]) for _, f in conns])
+    db.session.flush()
+    for t_, f in conns:                              # nombre y foto de la red (las páginas de Facebook solo tienen un número)
+        acc_ = CampaignAccount.query.filter_by(campaign_id=camp.id, platform=platform, handle=f["handle"]).first()
+        if acc_:
+            if f["name"] and f["name"] != f["handle"]:
+                acc_.display_name = f["name"]
+            if t_.avatar_url and not acc_.avatar_ok:
+                acc_.avatar_url = t_.avatar_url
+        audit("cuenta_conectada", f"{official.LABELS[platform]} {acc_title(f['name'], f['handle'])} · plan {camp.artist}")
+    todo = [(f["handle"], t_.id) for t_, f in conns]
+    db.session.commit()
+    # 19 dic, Mustapha: al conectar, traer ya los vídeos de los últimos 30 días con sus cifras y la audiencia
+    for h_, tid in todo:
+        dist_import_start(dist_api_import, camp.id, platform, h_, tid)
+    names = ", ".join(acc_title(f["name"], f["handle"]) for _, f in conns)
+    flash(f"{official.LABELS[platform]} conectado con la API: {names} "
+          f"{'añadida' if len(conns) == 1 else f'añadidas ({len(conns)} cuentas)'} a {camp.artist}. "
+          f"Estamos trayendo sus vídeos de los últimos {DIST_IMPORT_DAYS} días: recarga en un minuto.", "ok")
+
+
+def api_pick_clean(now=None):
+    """Borra las elecciones que se quedaron sin contestar (llevan permisos cifrados)."""
+    limit = ((now or datetime.utcnow()) - timedelta(minutes=API_PICK_MIN)).isoformat()
+    for row in Setting.query.filter(Setting.key.like("api_pick:%")).all():
+        try:
+            old = json.loads(row.value).get("at", "") < limit
+        except (ValueError, AttributeError):
+            old = True
+        if old:
+            db.session.delete(row)
+    db.session.commit()
+
+
+def api_pick_save(camp, platform, found):
+    api_pick_clean()
+    api_pick_drop()
+    key = secrets.token_urlsafe(16)
+    set_setting(f"api_pick:{key}", json.dumps({"uid": current_user.id, "cid": camp.id, "p": platform,
+                                               "at": datetime.utcnow().isoformat(), "enc": enc(json.dumps(found))}))
+    return key
+
+
+def api_pick_drop():
+    key = session.pop("api_pick", None)
+    if key:
+        Setting.query.filter_by(key=f"api_pick:{key}").delete()
+        db.session.commit()
+
+
+def api_pick_load():
+    """(plan, red, cuentas) de la elección pendiente de quien mira, o None."""
+    key = session.get("api_pick")
+    if not key or not current_user.is_authenticated:
+        return None
+    try:
+        d = json.loads(get_setting(f"api_pick:{key}") or "{}")
+    except ValueError:
+        d = {}
+    fresh = d.get("at", "") >= (datetime.utcnow() - timedelta(minutes=API_PICK_MIN)).isoformat()
+    camp = db.session.get(Campaign, d["cid"]) if d.get("uid") == current_user.id and fresh else None
+    if not plan_can_connect(camp):
+        api_pick_drop()
+        return None
+    try:
+        return camp, d["p"], json.loads(dec(d["enc"]) or "[]")
+    except ValueError:
+        return None
+
+
+def api_pick_view():
+    """Lo que enseña la ventana (nunca los permisos). Las que ya están en el plan con API salen fijas."""
+    got = api_pick_load()
+    if not got:
+        return None
+    camp, platform, found = got
+    inside = {(a.handle or "").lower() for a in CampaignAccount.query.filter_by(campaign_id=camp.id, platform=platform)}
+    with_api, rows = api_pick_inside(camp, platform, found), []
+    for f in found:
+        state = "api" if f["id"] in with_api else ("normal" if f["handle"].lower() in inside else "nueva")
+        rows.append({"id": f["id"], "handle": "" if f["handle"].isdigit() else f["handle"], "name": f["name"] or f["handle"],
+                     "avatar": f["avatar"] if (f["avatar"] or "").startswith("https://") else "", "followers": f["followers"],
+                     "state": state})
+    rows.sort(key=lambda r: (r["state"] == "api", r["name"].lower()))
+    return {"camp": camp, "platform": platform, "rows": rows, "free": sum(r["state"] != "api" for r in rows)}
+
+
+@app.route("/admin/elegir-cuentas", methods=["POST"])
+@login_required
+def api_pick_done():
+    """Respuesta de la ventana: entran solo las marcadas. Cancelar borra todo sin guardar nada."""
+    got = api_pick_load()
+    if not got:
+        api_pick_drop()
+        if not admin_can("admin_dist"):
+            abort(404)
+        if request.form.get("act") != "cancelar":
+            flash("La elección de cuentas ha caducado. Vuelve a pulsar «Conectar».", "info")
+        return redirect(url_for("admin_dists"))
+    camp, platform, found = got
+    back = safe_next(request.form.get("next", "")) if request.form.get("next") else url_for("admin_dist", did=camp.id)
+    if request.form.get("act") == "cancelar":
+        api_pick_drop()
+        flash("No se ha añadido ninguna cuenta.", "info")
+        return redirect(back)
+    ids = set(request.form.getlist("acc"))
+    chosen = [f for f in found if f["id"] in ids]
+    if not chosen:
+        flash("Marca al menos una cuenta.", "info")
+        return redirect(back)
+    plan_connect(camp, platform, chosen)
+    api_pick_drop()
     return redirect(back)
 
 
@@ -13636,6 +13831,7 @@ def purge_old_records(now=None):
                                AuditLog.created_at < now - timedelta(days=365 * PAYMENTS_KEEP_YEARS + 2)).delete(synchronize_session=False)
     n += AuditLog.query.filter(AuditLog.action != "pagos_conservados",          # registro de actividad del equipo: 2 años
                                AuditLog.created_at < now - timedelta(days=365 * AUDIT_KEEP_YEARS + 1)).delete(synchronize_session=False)
+    api_pick_clean(now)                                                        # cuentas de Meta que se quedaron sin elegir
     old = now - timedelta(days=LANDING_KEEP_DAYS)                              # visitas de la landing: 13 meses
     ids = [i for (i,) in db.session.query(LandingVisit.id).filter(LandingVisit.started_at < old)]
     for a in range(0, len(ids), 1000):
