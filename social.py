@@ -8,7 +8,7 @@ import re
 import time
 
 import requests
-from flask import abort
+from flask import abort, g, has_request_context
 from flask_login import current_user
 
 import app as A
@@ -31,7 +31,10 @@ def connect_extra(platform, camp):
 
 def account_state(acc, what):
     """(¿se puede?, por qué no) de una cuenta para contestar comentarios («comment») o escribir por privado («message»)."""
-    tok = ApiToken.query.filter(ApiToken.platform == acc.platform, db.func.lower(ApiToken.handle) == (acc.handle or "").lower()).first()
+    seen, key = g.setdefault("_social_tok", {}) if has_request_context() else {}, (acc.platform, (acc.handle or "").lower())      # una pantalla pregunta muchas veces por la misma cuenta
+    if key not in seen:
+        seen[key] = ApiToken.query.filter(ApiToken.platform == key[0], db.func.lower(ApiToken.handle) == key[1]).first()
+    tok = seen[key]
     if not tok:
         return False, "Sin conectar"
     if tok.status != "ok":

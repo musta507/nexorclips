@@ -1030,43 +1030,69 @@ class ApiToken(db.Model):
         return {x for x in re.split(r"[ ,]+", self.scopes or "") if x}
 
 
-# ---------- respuestas automáticas (28 dic, Felipe: «un ManyChat propio»; Mustapha: «con IA»). La lógica está en social_auto.py ----------
-class AutoRule(db.Model):
-    """Una respuesta automática de un cliente: qué comentarios o mensajes contesta, quién escribe (textos fijos o la IA) y a qué
-    ritmo. Nace apagada."""
+# ---------- agentes que contestan solos (28 dic, Felipe: «un ManyChat propio»; Mustapha: «un agente que trabaje solo»). Van en social_auto.py y social_agent.py ----------
+def _json_list(name):
+    """Una lista guardada en JSON dentro de una columna de texto, para leerla y escribirla como lista."""
+    def get(self):
+        try:
+            v = json.loads(getattr(self, name) or "[]")
+        except ValueError:
+            return []
+        return v if isinstance(v, list) else []
+    return property(get, lambda self, v: setattr(self, name, json.dumps(v, ensure_ascii=False)))
+
+
+class AutoAgent(db.Model):
+    """El agente de un cliente: contesta solo comentarios y privados en todas sus cuentas. Nace apagado. Se cambia hablando con él."""
     id = db.Column(db.Integer, primary_key=True)
-    campaign_id = db.Column(db.Integer, db.ForeignKey("campaign.id"), nullable=False, index=True)
-    name = db.Column(db.String(80), default="")
-    kind = db.Column(db.String(10), default="comentario")        # comentario · privado
-    accounts = db.Column(db.Text, default="")                    # números de CampaignAccount separados por comas
-    videos = db.Column(db.Text, default="")                      # enlaces de los vídeos, uno por línea; vacío = todos
-    words = db.Column(db.String(400), default="")                # palabras que lo activan; vacío = cualquier comentario
-    skip = db.Column(db.String(400), default="")                 # si dice una de estas, no se contesta
-    ai = db.Column(db.Boolean, default=False)                    # escribe la IA (social_ia.py); si no, los textos fijos de abajo
-    ai_info = db.Column(db.Text, default="")                     # lo que la IA sabe del cliente: solo puede contar esto
-    ai_tone = db.Column(db.String(400), default="")              # cómo habla
-    ai_check = db.Column(db.Boolean, default=True)               # el equipo ve cada respuesta de la IA antes de mandarla
-    replies = db.Column(db.Text, default="")                     # respuestas públicas, una por línea (se van turnando)
-    dm = db.Column(db.Text, default="")                          # mensaje privado
-    link = db.Column(db.String(500), default="")                 # a dónde lleva su enlace
-    say_auto = db.Column(db.Boolean, default=False)              # avisar de que la respuesta es automática
+    campaign_id = db.Column(db.Integer, db.ForeignKey("campaign.id"), nullable=False, unique=True)
+    web = db.Column(db.String(500), default="")                  # la web que lee para aprender
+    knows_js = db.Column(db.Text, default="")                    # lo que sabe: [{t: texto, by: web · equipo}]
+    asks_js = db.Column(db.Text, default="")                     # lo que no ha encontrado y le pregunta al equipo
+    orders_js = db.Column(db.Text, default="")                   # lo que le ha mandado el equipo
+    links_js = db.Column(db.Text, default="")                    # enlaces que puede mandar: [{n: para qué, u: dirección}]
+    tone = db.Column(db.String(400), default="")                 # cómo habla
+    off = db.Column(db.Text, default="")                         # cuentas en las que no contesta (números de CampaignAccount)
+    comments = db.Column(db.Boolean, default=True)               # contesta comentarios
+    dms = db.Column(db.Boolean, default=True)                    # escribe por privado
+    robot = db.Column(db.Boolean, default=True)                  # pone 🤖 al final de los comentarios
     every_min = db.Column(db.Integer, default=10)                # minutos entre dos respuestas públicas de la misma cuenta
-    max_day = db.Column(db.Integer, default=60)
+    max_day = db.Column(db.Integer, default=60)                  # respuestas públicas al día en cada cuenta
     hour_from = db.Column(db.Integer, default=9)
     hour_to = db.Column(db.Integer, default=23)
+    exam_js = db.Column(db.Text, default="")                     # el examen: qué habría contestado, sin mandar nada
+    exam_at = db.Column(db.DateTime, nullable=True)
+    exam_old = db.Column(db.Boolean, default=False)              # se le ha cambiado algo después del examen
+    busy = db.Column(db.String(10), default="")                  # aprender · examen: lo está haciendo ahora
+    busy_at = db.Column(db.DateTime, nullable=True)
     on = db.Column(db.Boolean, default=False, index=True)
-    on_at = db.Column(db.DateTime, nullable=True)                # solo se contesta lo escrito después de encenderla
+    on_at = db.Column(db.DateTime, nullable=True)                # solo contesta lo escrito después de encenderlo
+    stop_until = db.Column(db.DateTime, nullable=True)           # «para hasta el lunes»
     note = db.Column(db.String(300), default="")                 # el último problema, en claro
     created_by = db.Column(db.Integer, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     campaign = db.relationship("Campaign")
+    knows, asks, orders = _json_list("knows_js"), _json_list("asks_js"), _json_list("orders_js")
+    links, exam = _json_list("links_js"), _json_list("exam_js")
+
+
+class AgentMsg(db.Model):
+    """La conversación del equipo con el agente de un cliente."""
+    id = db.Column(db.Integer, primary_key=True)
+    agent_id = db.Column(db.Integer, index=True, nullable=False)
+    mine = db.Column(db.Boolean, default=False)                  # lo escribe el equipo
+    text = db.Column(db.Text, default="")
+    done = db.Column(db.Text, default="")                        # lo que cambió con ese mensaje, una cosa por línea
+    before = db.Column(db.Text, default="")                      # cómo estaba antes, para «Deshacer»
+    user_id = db.Column(db.Integer, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
 class AutoEvent(db.Model):
     """Una persona que comentó o escribió, lo que se le contestó y lo que hizo después (clic y reserva)."""
     __table_args__ = (db.UniqueConstraint("platform", "ext_id", name="uq_auto_event"),)
     id = db.Column(db.Integer, primary_key=True)
-    rule_id = db.Column(db.Integer, index=True)
+    agent_id = db.Column(db.Integer, index=True)                 # vacío: lo contestó el equipo a mano
     campaign_id = db.Column(db.Integer, index=True)
     platform = db.Column(db.String(20), nullable=False)
     handle = db.Column(db.String(100), default="", index=True)
@@ -1077,14 +1103,17 @@ class AutoEvent(db.Model):
     person = db.Column(db.String(120), default="", index=True)   # número de la persona en esa red
     who = db.Column(db.String(120), default="")
     text = db.Column(db.String(300), default="")
-    # estados: "" · pensar (la escribe la IA) · revisar (la mira el equipo) · espera (su turno) · hecho · saltado · error
+    # estados: "" · pensar (la escribe la IA) · espera (su turno) · mandando · hecho · saltado · error
     reply_state = db.Column(db.String(10), default="", index=True)
     reply_text = db.Column(db.String(300), default="")
     reply_at = db.Column(db.DateTime, nullable=True, index=True)
     dm_state = db.Column(db.String(10), default="", index=True)
     dm_text = db.Column(db.Text, default="")                     # lo que se le mandó (o lo que propone la IA)
     dm_at = db.Column(db.DateTime, nullable=True, index=True)
-    ai = db.Column(db.Boolean, default=False)
+    hot = db.Column(db.Boolean, default=False)                   # le interesa lo que ofrece el cliente
+    team_at = db.Column(db.DateTime, nullable=True, index=True)  # el agente se lo ha pasado al equipo
+    team_done = db.Column(db.DateTime, nullable=True)            # el equipo ya lo ha atendido
+    team_text = db.Column(db.Text, default="")                   # lo que le contestó el equipo desde el panel
     note = db.Column(db.String(300), default="")
     code = db.Column(db.String(12), unique=True, index=True)     # su enlace: /r/<código>
     clicks = db.Column(db.Integer, default=0)
@@ -1268,7 +1297,7 @@ TEAM_PERMS = {
     "cuentas": ("Cuentas", "Ver y añadir cuentas de los clientes", {"admin_ag_accounts", "admin_find"}),
     "informes": ("Informes", "Los enlaces de informe de cada cliente", {"admin_ag_reports"}),
     "respuestas": ("Respuestas automáticas", "Contestar comentarios y mensajes de las cuentas de los clientes",
-                   {"admin_autos", "admin_auto", "admin_auto_act", "admin_auto_check", "admin_auto_try"}),
+                   {"admin_autos", "admin_agent_new", "admin_agent_talk", "admin_agent_act", "admin_agent_case", "admin_auto_last", "admin_auto_hand"}),
     "reservas": ("Reservas", "Las llamadas reservadas y el horario", {"admin_leads", "admin_lead_whatsapp", "admin_book_hours"}),
     "trafico": ("Tráfico de la landing", "Visitas y conversión de la web", {"admin_traffic"}),
     "anuncios": ("Anuncios", "Las campañas de Meta Ads", {"admin_ag_ads", "admin_ag_ad"}),   # conectar Meta Ads: solo el técnico
@@ -5229,7 +5258,7 @@ def mail_ready():
 MAIL_DAY_MAX = int(os.environ.get("MAIL_DAY_MAX", "100"))
 MAIL_MONTH_MAX = int(os.environ.get("MAIL_MONTH_MAX", "3000"))
 MAIL_RESERVE = int(os.environ.get("MAIL_RESERVE", "15"))
-MAIL_ESSENTIAL = {"confirmar", "recuperar", "reserva"}      # «reserva»: aviso al equipo de una llamada reservada
+MAIL_ESSENTIAL = {"confirmar", "recuperar", "reserva", "agente"}      # «reserva» y «agente»: avisos al equipo
 
 
 def mail_counts(now=None):
@@ -5730,7 +5759,7 @@ LEGAL_DEFAULT = {"owner": "Daxia Normativas, S.L.", "trade_name": "ClipProfit Hi
                  "registry": "Registro Mercantil de Zaragoza, tomo 3772, libro 0, folio 116, hoja Z-50025"}
 # Versión de los Términos que acepta cada cuenta nueva con la casilla (se guarda en User.terms_version).
 TERMS_VERSION = "2026-11-29"
-LEGAL_UPDATED = "28 de diciembre de 2026"
+LEGAL_UPDATED = "29 de diciembre de 2026"
 
 
 def legal_info():
@@ -7758,9 +7787,11 @@ def dist_visible(q):
 
 
 def drop_social(camp_ids):
-    """Al borrar un cliente, fuera también sus respuestas automáticas y la gente a la que se contestó."""
+    """Al borrar un cliente, fuera también su agente, lo hablado con él y la gente a la que contestó."""
     AutoEvent.query.filter(AutoEvent.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
-    AutoRule.query.filter(AutoRule.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
+    mine = AutoAgent.query.filter(AutoAgent.campaign_id.in_(camp_ids or [0]))
+    AgentMsg.query.filter(AgentMsg.agent_id.in_([a.id for a in mine] or [0])).delete(synchronize_session=False)
+    mine.delete(synchronize_session=False)
 
 
 def dist_plans_q():
@@ -17127,7 +17158,8 @@ def cron_refresh():
 sys.modules.setdefault("app", sys.modules[__name__])       # con «python app.py» el módulo se llama __main__
 import social  # noqa: E402 — cuentas conectadas de los clientes: necesita que app.py esté entero
 import social_ia  # noqa: E402 — la IA que escribe las respuestas
-import social_auto  # noqa: E402 — respuestas automáticas y de qué reel viene cada persona
+import social_auto  # noqa: E402 — el motor de los agentes que contestan, y de qué reel viene cada persona
+import social_agent  # noqa: E402,F401 — cómo aprende cada agente, el chat con él y su pantalla
 
 
 if __name__ == "__main__":

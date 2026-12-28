@@ -1712,7 +1712,7 @@ document.addEventListener("turbo:load", function () {         // páginas guarda
 function desplegables() {
   desplegablesCopia();
   document.querySelectorAll("select:not([multiple]):not([data-native])").forEach(function (sel) {
-    if (sel.closest(".dd")) return;
+    if (sel.closest(".dd") || sel.hasAttribute("data-pn-chips")) return;      // los que ya son botones no llevan además desplegable
     var box = document.createElement("div");
     box.className = "dd";
     var btn = document.createElement("button");

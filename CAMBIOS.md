@@ -15,6 +15,16 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 00:20 · Claude Code
+- **Respuestas pasa a ser un agente por cliente.** Mustapha: «es muy poco intuitivo… la idea es que sea un agente que trabaje solo, totalmente solo, que requiera hablarle si es necesario cambiar una cosa». Desaparecen los formularios, los tipos de respuesta y las palabras clave.
+- Cómo va: se pone la web del cliente y se pulsa «Crear agente». Lee la web y los textos de sus vídeos, saca lo que tiene que saber y se examina con comentarios recientes de verdad, sin mandar nada. Se le corrige hablándole y se enciende con el botón. A partir de ahí contesta solo comentarios y privados en todas las cuentas del cliente.
+- Hablándole se le cambia cualquier cosa (datos, órdenes, enlaces, tono, horas, ritmo, parar hasta un día), con «Deshacer», y también se le pregunta («¿Qué vídeo trae más clientes?»). Encenderlo la primera vez solo se puede con el botón.
+- Lo que no hace solo: quejas, cobros, temas legales y lo que no sabe. Dice que el equipo le escribe, avisa por correo y sale en «Necesita que lo mires».
+- Por dentro: `social_agent.py` (nuevo), `social_auto.py` y `social_ia.py` rehechos, tablas `auto_agent` y `agent_msg`, y `agent_id` en `auto_event`. Las dos respuestas «PRUEBA…» de Fixcal quedan sin uso en `auto_rule`; nunca estuvieron encendidas. «Contestar a mano» sigue igual. Privacidad 2.4 al día.
+- Arreglado de paso: el desplegable de cliente ya no sale repetido junto a sus botones.
+- Comprobado: batería entera en verde (354) y la pantalla de 320 a 1440 de ancho, con datos de ejemplo.
+- Pendiente: probarlo con la IA de verdad en un cliente. Sin probar aún: Instagram, gente de fuera de la app de Meta, el privado a quien solo ha comentado y YouTube. **No hay ningún agente creado ni encendido.** Crear uno cuesta unos 25 céntimos de IA; no encenderlo sin que Mustapha lo diga.
+
 ### 28 dic 2026, 23:15 · Claude Code
 - **Primera prueba de verdad de las respuestas, en la página de Facebook Fixcal World** (Mustapha dio el sí a los textos). El perfil Adrian Mollina comentó y escribió por privado; el panel lo recibió al momento y contestó por la API al privado y al comentario. Comprobado en Facebook: llegaron los dos.
 - Falta probar: Instagram, escribir por privado a quien solo ha comentado, y todo ello con alguien de fuera de la app de Meta (Adrian Mollina está dentro).
