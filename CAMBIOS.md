@@ -15,6 +15,12 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 28 dic 2026, 23:15 · Claude Code
+- **Primera prueba de verdad de las respuestas, en la página de Facebook Fixcal World** (Mustapha dio el sí a los textos). El perfil Adrian Mollina comentó y escribió por privado; el panel lo recibió al momento y contestó por la API al privado y al comentario. Comprobado en Facebook: llegaron los dos.
+- Falta probar: Instagram, escribir por privado a quien solo ha comentado, y todo ello con alguien de fuera de la app de Meta (Adrian Mollina está dentro).
+- En el panel hay dos respuestas automáticas «PRUEBA…» de Fixcal World, **apagadas**. No encenderlas sin que Mustapha lo diga.
+- Pendiente: en Edge, el desplegable de cliente de Respuestas sale repetido junto a sus botones.
+
 ### 28 dic 2026, 21:50 · Claude Code
 - **Respuestas: pantalla «Contestar a mano».** Enseña lo último que han escrito en cada cuenta de un cliente (comentarios y privados) y deja contestar a una persona, en público o por privado, con el texto que escriba el equipo. Pide confirmación antes de mandar y no deja contestar dos veces a lo mismo.
 - Lo pidió Mustapha para la primera prueba de verdad: «dime qué mensaje es y qué mensaje le vas a enviar, yo te lo apruebo».
