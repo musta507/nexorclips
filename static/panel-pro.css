@@ -751,7 +751,7 @@
   & .gl-dest{display:flex;flex-direction:column;gap:6px;margin:14px 0 6px}
   & .gl-dest label{font-size:13px;color:#6a6f78}
   & .gl-row{display:flex;gap:8px;max-width:560px}
-  & .gl-row input{flex:1;min-width:0;height:40px;border-radius:11px}
+  & .gl-row input{flex:1;min-width:0;height:40px;border-radius:11px;text-overflow:ellipsis}
   & .gl-list{display:flex;flex-direction:column;margin-top:12px}
   & .gl-r{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(220px,1.6fr) minmax(80px,1fr) 92px;align-items:center;gap:16px;padding:12px 0;border-top:1px solid #eceff4}
   & .gl-acc{display:flex;align-items:center;gap:10px;min-width:0}
@@ -1451,7 +1451,7 @@
     & .pn-net-c dl:has(> dd:nth-child(4 of dd:not(.na,.pn-w2))):not(:has(> dd:nth-child(5 of dd:not(.na,.pn-w2)))) > dd{flex-basis:calc(50% - 3px)}
     & .pn-donut small{font-size:12px}
     & .gl-tabs > :last-child:nth-child(odd):not(:only-child){grid-column:1 / -1}
-    & .gl-dest{margin-top:4px} & .gl-r{gap:8px 12px}
+    & .gl-dest{margin-top:4px} & .gl-row{flex-wrap:wrap} & .gl-row input{flex:1 1 100%} & .gl-row .btn{flex:1;justify-content:center} & .gl-r{gap:8px 12px}
     & .gl-ed,& .gl-link .btn{height:40px;min-height:40px}
     & .pn-foot{gap:14px}
     & .pn-foot-acts{display:grid;grid-template-columns:1fr 1fr;width:100%}

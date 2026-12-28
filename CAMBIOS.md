@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 28 dic 2026, 14:59 · Claude Code
+- **Campo «Web a la que llevan los enlaces» de la ficha del cliente** (Mustapha: «quita lo de tu landing y pon ejemplos de lo que se puede poner; no pongas ClipProfit, eso sería para el cliente»). Ahora sale «Ej.: suweb.com, wa.me/34600000000, calendly.com/cliente» y vale escribirlo sin https://. En el móvil, el campo va a todo el ancho y el botón debajo.
+- No cambia: si se deja vacío, los enlaces siguen yendo a la web por defecto de Ajustes (o a clipprofit.es si tampoco hay).
+- Comprobado: tests en verde, y el campo en PC y móvil (320 a 768).
+
 ### 28 dic 2026, 14:47 · Claude Code
 - **Desplegable con todos los datos de cada clip** (Mustapha, con la captura de otra plataforma: «un desplegable con toda la información de cada clip, una gráfica de cómo ha ido creciendo y toda la información que puedas»). Al tocar la fila (o la flecha) se abre debajo. Está en la ficha del cliente («Últimos vídeos»), en la ficha de cada clipper y en Mis clips.
 - Qué trae: vistas, me gusta, comentarios y compartidos (tocando cada uno cambia la gráfica), Acumulado/Diario, línea de rayas los días sin datos nuevos, línea «Mínimo para cobrar», todas las lecturas con lo que subió cada una, dinero (solo en campañas que pagan) y datos del clip (cuenta, fechas, próxima lectura, media al día, mayor subida, interacción, comparado con su cuenta, puesto).

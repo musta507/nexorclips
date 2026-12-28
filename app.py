@@ -8255,7 +8255,7 @@ def admin_dist(did):
         link_groups.sort(key=lambda g: -g["clicks"])
     return render_template("admin/dist.html", quota=plan_quota(camp), rep_secs=REPORT_SECTIONS, rep_on=report_shown(camp), camp=camp, sm=dist_summary(camp), an=an, clips=clips, links=links,
                            link_groups=link_groups, go_base=(f"{GO_DOMAIN}/" if GO_DOMAIN else urlparse(BASE_URL or request.host_url).netloc + "/go/"),
-                           go_domain=GO_DOMAIN, landing_host=urlparse(LANDING_URL).netloc,
+                           go_domain=GO_DOMAIN,
                            aud=plan_audience(camp, aud_real if panel_nuevo() else audience_for(subs)), aud_by=aud_by,
                            net_x=net_x, per=per,
                            report_url=report_url, dist=True, backfills=DIST_BACKFILL,

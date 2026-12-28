@@ -6253,6 +6253,9 @@ def test_account_links_and_period_picker(monkeypatch):
     c.get(f"/go/{code}", headers={"User-Agent": "facebookexternalhit/1.1"})          # las vistas previas no cuentan
     with A.app.app_context():
         assert A.AccountClick.query.filter_by(account_id=aid).count() == before + 1
+    # 28 dic, Mustapha: el campo es de la web del cliente: ejemplos, sin nombrar ClipProfit, y vale sin escribir https://
+    field = re.search(r'<input id="gl-url"[^>]*>', c.get(f"/admin/distribucion/{did}").get_data(as_text=True)).group(0)
+    assert "suweb.com" in field and "clipprofit" not in field.lower() and 'type="text"' in field
     c.post(f"/admin/distribucion/{did}", data={"_csrf": "t", "act": "destino", "go_url": "cliente.es/oferta"})
     r = c.get(f"/go/{code}", headers={"User-Agent": "Mozilla/5.0"})
     assert r.headers["Location"].startswith("https://cliente.es/oferta?utm_source=")
