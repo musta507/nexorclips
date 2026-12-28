@@ -126,7 +126,8 @@ def recent_comments(platform, access, account, handle):
             link = m.get("permalink_url") or ""
             for c in rows:
                 f = c.get("from") or {}
-                if str(f.get("id")) == str(account):
+                # Facebook esconde a menudo quién escribe: una respuesta sin autor puede ser de la propia página, así que no se toca
+                if str(f.get("id")) == str(account) or c.get("parent") and not f.get("id"):
                     continue
                 out.append({"id": c["id"], "text": c.get("message") or "", "at": _when(c.get("created_time")), "who": f.get("name") or "",
                             "person": str(f.get("id") or ""), "media": m["id"], "done": c["id"] in mine,

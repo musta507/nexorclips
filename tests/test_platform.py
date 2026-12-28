@@ -7764,6 +7764,18 @@ def test_auto_check_button_reads_and_never_answers(monkeypatch, tmp_path):
     assert post(client_for("nadie-mira@test.com"), "/admin/respuestas/comprobar", acc=ids["instagram"]).status_code in (302, 403, 404)
 
 
+def test_auto_answers_everyone_when_the_network_hides_names(monkeypatch, tmp_path):
+    """Facebook no dice quién comenta: cada comentario es de una persona distinta, no todos de la misma."""
+    cid, ids = _social_plan(monkeypatch, tmp_path, nets=("facebook",))
+    AU, out = _auto_net(monkeypatch, [_comment("h1", who="", person=""), _comment("h2", who="", person="")])
+    with A.app.app_context():
+        _auto_rule(cid, ids, nets=("facebook",))
+        now = A.datetime.utcnow()
+        assert AU.scan(now, force=True) == 2 and AU.scan(now, force=True) == 0
+        AU.answer(now)
+        assert {x[0] for x in out["dm"]} == {"ch1", "ch2"} and all(t.startswith("Toma: ") for _, t in out["dm"])
+
+
 def test_auto_private_messages_and_network_reading(monkeypatch, tmp_path):
     """Leer comentarios y mensajes de cada red (respuestas simuladas) y contestar a quien escribe por privado."""
     import social_api as SA
@@ -7782,7 +7794,9 @@ def test_auto_private_messages_and_network_reading(monkeypatch, tmp_path):
         if url.endswith("/video_reels"):
             return _R(200, {"data": [{"id": "5", "permalink_url": "/reel/5/", "comments": {"data": [
                 {"id": "f1", "message": "guía", "created_time": "2026-12-28T10:00:00+0000", "from": {"id": "8", "name": "Ana Ruiz"}},
-                {"id": "f2", "message": "hecho", "created_time": "2026-12-28T10:01:00+0000", "from": {"id": "pg"}, "parent": {"id": "f1"}}]}}]})
+                {"id": "f2", "message": "hecho", "created_time": "2026-12-28T10:01:00+0000", "from": {"id": "pg"}, "parent": {"id": "f1"}},
+                {"id": "f3", "message": "sin autor", "created_time": "2026-12-28T10:02:00+0000"},
+                {"id": "f4", "message": "respuesta sin autor", "created_time": "2026-12-28T10:03:00+0000", "parent": {"id": "f3"}}]}}]})
         return _R(200, {"items": [{"id": "y1", "snippet": {"videoId": "v1", "totalReplyCount": 0, "topLevelComment": {"id": "y1", "snippet": {
             "textOriginal": "guía", "authorDisplayName": "@luis", "authorChannelId": {"value": "UCx"}, "publishedAt": "2026-12-28T10:00:00Z"}}}}]})
     monkeypatch.setattr(SA.requests, "get", fake_get)
@@ -7790,7 +7804,7 @@ def test_auto_private_messages_and_network_reading(monkeypatch, tmp_path):
     ig = SA.recent_comments("instagram", "a", "1", "marca")
     assert [(x["id"], x["done"], x["url"]) for x in ig] == [("c1", True, "https://www.instagram.com/reel/abc/")] and ig[0]["at"].hour == 10
     fb = SA.recent_comments("facebook", "a", "pg", "marca")
-    assert [(x["id"], x["who"], x["done"]) for x in fb] == [("f1", "Ana Ruiz", True)]
+    assert [(x["id"], x["who"], x["done"]) for x in fb] == [("f1", "Ana Ruiz", True), ("f3", "", False)]
     assert SA.recent_comments("youtube", "a", "UCme", "marca")[0]["who"] == "luis"
     assert [x["id"] for x in SA.inbox("instagram", "a", "1", "marca")] == ["msg1"]
     err = _R(400, {"error": {"code": 10, "error_subcode": 2534022, "message": "outside window"}})

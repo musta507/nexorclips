@@ -232,7 +232,8 @@ def _fail(rule, ev, e, what, now):
 def note(rule, acc, it, now):
     """Apunta a una persona a la que hay que contestar. None si ya se le contestó en ese vídeo."""
     chat = rule.ai and rule.kind == "privado"                  # la IA sigue la conversación: contesta a cada mensaje
-    same = AutoEvent.query.filter(AutoEvent.rule_id == rule.id, AutoEvent.person == it["person"][:120])
+    person = (it["person"] or "?" + it["id"])[:120]            # si la red no dice quién es, cada comentario cuenta como una persona
+    same = AutoEvent.query.filter(AutoEvent.rule_id == rule.id, AutoEvent.person == person)
     if rule.kind == "comentario":
         same = same.filter(AutoEvent.media == it["media"][:120])
     else:
@@ -243,7 +244,7 @@ def note(rule, acc, it, now):
         same.filter(AutoEvent.dm_state.in_(("pensar", "revisar", "espera"))).update(
             {"dm_state": "saltado", "note": "Escribió algo más después."}, synchronize_session=False)
     ev = AutoEvent(rule_id=rule.id, campaign_id=rule.campaign_id, platform=acc.platform, handle=acc.handle, kind=rule.kind,
-                   ext_id=it["id"][:190], media=it["media"][:120], url=it["url"][:500], person=it["person"][:120], who=it["who"][:120],
+                   ext_id=it["id"][:190], media=it["media"][:120], url=it["url"][:500], person=person, who=it["who"][:120],
                    text=it["text"][:300], said_at=it["at"], created_at=now, code=_code(), ai=bool(rule.ai),
                    reply_state="" if not public(rule) else "pensar" if rule.ai else "espera",
                    dm_state="pensar" if chat else "espera" if private(rule) and not rule.ai and acc.platform != "youtube" else "")

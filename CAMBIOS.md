@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 28 dic 2026, 20:05 · Claude Code
+- **Respuestas en Facebook: contesta a todos aunque Facebook no diga quién comenta.** Antes tomaba a todos los comentarios sin nombre por la misma persona y solo habría contestado al primero de cada vídeo. Las respuestas sin autor dentro de un hilo no se tocan (podrían ser de la propia página).
+- Visto con las cuentas de verdad de Fixcal, solo leyendo: Instagram da comentarios y nombres en las 4; Facebook da los comentarios, casi todos sin nombre. Mensajes privados: 3 conversaciones en Facebook de Fixcal World y ninguna en las demás; falta saber si es que no tienen o que Meta no los enseña.
+- Comprobado: batería entera en verde con otra prueba nueva. No se ha contestado a nadie.
+
 ### 28 dic 2026, 19:35 · Claude Code
 - **Respuestas: botón «Comprobar» en las cuentas.** Lee los comentarios y los mensajes de cada cuenta del cliente y dice cuántos ha encontrado o el fallo que da la red. No contesta a nadie ni guarda nada, y no hace falta encender ninguna respuesta.
 - **Fixcal Asesores: vueltas a conectar sus 4 cuentas de Instagram y 4 de Facebook con el permiso para contestar** (Mustapha dijo que sí). En Ajustes, «Permiso para contestar» queda marcado en Instagram y Facebook; YouTube, sin marcar.
