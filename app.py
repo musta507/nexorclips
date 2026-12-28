@@ -32,6 +32,7 @@ from urllib.parse import quote, urlencode, urlparse
 
 import requests
 
+import clipdata
 import ghl
 from flask import (Flask, Response, abort, flash as _flask_flash, has_request_context, jsonify, redirect, render_template,
                    g, request, send_from_directory, session, url_for)
@@ -9962,6 +9963,201 @@ def net_videos(tid):
         info["link"] = ""
     return render_template("_net_videos.html", tok=tok, vids=vids, info=info, error=error, countries=countries, gender=gender, ages=ages,
                            label=official.LABELS[tok.platform])
+
+
+# ---------------------------------------------------------------- todo lo que se sabe de un clip (desplegable, 28 dic)
+# 28 dic, Mustapha: «un desplegable con toda la información de cada clip, una gráfica de cómo ha ido creciendo y toda la
+# información que puedas». Sale en la ficha del cliente, en la de cada clipper y en Mis clips; se carga al abrirlo.
+CLIP_DETAIL = (("views", "Visitas"), ("likes", "Me gusta"), ("comments", "Comentarios"), ("shares", "Compartidos"))
+YT_SOURCES = {"SHORTS": "Pantalla de Shorts", "YT_SEARCH": "Búsqueda de YouTube", "RELATED_VIDEO": "Vídeos sugeridos", "SUBSCRIBER": "Inicio y suscripciones",
+              "YT_CHANNEL": "Página del canal", "EXT_URL": "Webs y apps de fuera", "NOTIFICATION": "Notificaciones", "PLAYLIST": "Listas de reproducción",
+              "HASHTAGS": "Hashtags", "SOUND_PAGE": "Página del sonido", "ADVERTISING": "Anuncios", "END_SCREEN": "Pantallas finales",
+              "NO_LINK_OTHER": "Directo o sin saber", "NO_LINK_EMBEDDED": "Insertado en otra web", "YT_OTHER_PAGE": "Otras páginas de YouTube"}
+
+
+def clip_or_404(sid):
+    """El clip, si quien mira puede ver sus datos: en un plan, quien entra en la ficha del cliente; en una campaña, su dueño
+    y quien puede abrir la ficha de los clippers. Para los demás no existe."""
+    sub = db.session.get(Submission, sid)
+    camp = sub.campaign if sub else None
+    if not camp or (camp.private_to and camp.private_to != current_user.id):
+        abort(404)
+    ok = admin_can("admin_dist") if camp.status == DIST_STATUS else (sub.user_id == current_user.id or admin_can("admin_clipper"))
+    if not ok:
+        abort(404)
+    return sub, camp
+
+
+def clip_token(sub):
+    """La conexión de la cuenta del clip, si quien mira puede ver lo que da: un clipper, solo las cuentas que conectó él."""
+    tok = api_token_for(sub.platform, sub.author or "") if api_mode() != "off" else None
+    return tok if tok and (tok.user_id == current_user.id or admin_can("admin_dist") or admin_can("admin_clipper")) else None
+
+
+def clip_next_read(sub, camp, now=None):
+    """(cuándo toca leerlo otra vez en UTC, por qué no toca más). Uno de los dos va vacío."""
+    now = now or datetime.utcnow()
+    if is_fake(sub):
+        return None, "Clip de ejemplo"
+    if sub.status == "rechazado":
+        return None, "Rechazado: ya no se lee"
+    if camp.status not in ("activa", DIST_STATUS) or (camp.status != DIST_STATUS and camp.exhausted):
+        return None, "La campaña ha terminado"
+    nxt = next_scan_utc(now)
+    if not nxt:
+        return None, ""
+    if api_mode() != "off" and api_token_for(sub.platform, sub.author or ""):      # cuenta conectada: todos los días
+        return nxt, ""
+    for _ in range(READ_STALLED_MAX + 1):
+        if read_due(sub, nxt):
+            return nxt, ""
+        nxt += timedelta(days=1)
+    return None, f"Tiene más de {READ_STOP_DAYS} días: ya no se lee"
+
+
+def _day_es(d, year=False):
+    return f"{d.day} {MESES_ES[d.month - 1]}" + (f" {d.year}" if year else "")
+
+
+@app.template_filter("cuando")
+def cuando(dt):
+    """Una fecha guardada en UTC, corta y en hora de España: «27 dic, 03:04» (con el año si no es este)."""
+    d = _local(dt)
+    return f"{_day_es(d, d.year != _local().year)}, {d:%H:%M}"
+
+
+def _tip_num(v):
+    return num(round(v)) if v >= 10 or v == int(v) else f"{v:.1f}".replace(".", ",")
+
+
+def clip_charts(pts, min_views=0, names=CLIP_DETAIL):
+    """Las gráficas del desplegable: por métrica, la acumulada («a») y la diaria («d»), ya con sus trazos y avisos."""
+    marks, dashed, out = clipdata.labels(len(pts), 4 if len(pts) > 8 else 5), [p["avg"] for p in pts], {}
+    same = len(pts) == 2 and pts[0]["d"] == pts[1]["d"]            # publicado y leído el mismo día
+    for key, name in names:
+        both = {}
+        for mode, field in (("a", "acc"), ("d", "day")):
+            vals = [p[field][key] for p in pts]
+            peak = max(vals)
+            line = min_views if key == "views" and mode == "a" and min_views and min_views <= max(peak, 1) * 4 else 0
+            top = clipdata.nice_top(max(peak, line))
+            cols = []
+            for i, p in enumerate(pts):
+                when = _day_es(p["d"]) if p["d"] == p["e"] else f"{_day_es(p['d'])} – {_day_es(p['e'])}"
+                if p.get("zero"):
+                    when, tip = f"{when} · se publica", [[name, "0", "#3566f0"]]
+                elif mode == "a":
+                    tip = [[name, num(round(vals[i])), "#3566f0"]] if p["read"] else [["Sin datos nuevos este día", "", "#aab2c0"]]
+                    if p["read"] and p["day"][key] and not p["avg"]:
+                        tip.append(["Sube", f"+{num(round(p['day'][key]))}", "#aab2c0"])
+                elif p["avg"]:
+                    tip = [[f"{name} al día", f"≈ {_tip_num(vals[i])}", "#3566f0"]]
+                    if p.get("from"):
+                        tip.append([f"Media del {_day_es(p['from'])} al {_day_es(p['to'])}", "", "#aab2c0"])
+                else:
+                    tip = [[name, f"+{num(round(vals[i]))}", "#3566f0"]]
+                cols.append({"when": when, "tip": tip, "label": ("Publicado", "Ahora")[i] if same else _day_es(p["e"]) if i in marks else ""})
+            both[mode] = {**clipdata.paths(vals, dashed, top), "cols": cols, "ticks": [top * i // 4 for i in range(4, -1, -1)],
+                          "min": round(line / top * 100, 2) if line else 0}
+        out[key] = both
+    return out
+
+
+def clip_info(sub, camp):
+    """Todo lo que se sabe de un clip: crecimiento, lecturas, puesto, dinero (si la campaña paga) y avisos."""
+    dist, now = camp.status == DIST_STATUS, datetime.utcnow()
+    seen = "visitas" if dist else "vistas"
+    names = tuple((k, seen.capitalize() if k == "views" else n) for k, n in CLIP_DETAIL)
+    snaps = ViewSnapshot.query.filter_by(submission_id=sub.id).order_by(ViewSnapshot.taken_at, ViewSnapshot.id).all()
+    born = sub.posted_at or sub.created_at or now
+    cur = {k: getattr(sub, k) or 0 for k, _ in names}
+    low = 0 if dist else camp.min_views_for(sub.platform)
+    pts = clipdata.growth(_local(born).date(), [(_local(x.taken_at).date(), {k: getattr(x, k) for k, _ in names}) for x in snaps],
+                          cur, _local(sub.checked_at).date() if sub.checked_at else None)
+    # lecturas, de la más nueva a la más vieja, con lo que subió cada una desde la anterior
+    reads, prev = [], 0
+    for x in snaps:
+        reads.append({"at": x.taken_at, "day": _day_es(_local(x.taken_at)), "views": x.views or 0, "up": (x.views or 0) - prev, "likes": x.likes or 0, "comments": x.comments or 0})
+        prev = x.views or 0
+    best = max(reads[1:], key=lambda r: r["up"], default=None)
+    days = max(1.0, ((sub.checked_at or now) - born).total_seconds() / 86400)
+    v = cur["views"]
+    # frente a los demás: en un plan, contra los vídeos del plan; en una campaña, contra los del propio clipper
+    peers = Submission.query.filter(Submission.campaign_id == camp.id, Submission.status != "rechazado")
+    if not dist:
+        peers = peers.filter(Submission.user_id == sub.user_id)
+    total = peers.count()
+    rank = peers.filter(Submission.views > v).count() + 1
+    n_acc, avg_acc = (peers.filter(Submission.platform == sub.platform, db.func.lower(Submission.author) == (sub.author or "").lower(), Submission.id != sub.id)
+                      .with_entities(db.func.count(Submission.id), db.func.avg(Submission.views)).one())
+    nxt, stop = clip_next_read(sub, camp, now)
+    a, b = (snaps[-2] if len(snaps) > 1 else None), (snaps[-1] if snaps else None)      # lo que trajo la última lectura
+    grow = {k: max(0, (getattr(b, k) or 0) - (getattr(a, k) or 0)) if a and b else 0 for k, _ in names}
+    D = {"dist": dist, "seen": seen, "born": born, "added": sub.created_at,
+         "has": bool(snaps or v),
+         "metrics": [{"key": k, "label": n, "short": {"comments": "Coment.", "shares": "Compart."}.get(k), "total": cur[k], "up": grow[k]} for k, n in names if k == "views" or cur[k] or k != "shares"],
+         "checked": sub.checked_at or (snaps[-1].taken_at if snaps else None), "next": nxt, "stop": stop,
+         "reads": reads[::-1], "gaps": any(p["avg"] for p in pts), "best": best if best and best["up"] > 0 else None,
+         "rate": round((cur["likes"] + cur["comments"] + cur["shares"]) * 100 / v, 1) if v else None, "per_day": round(v / days),
+         "rank": rank if v and sub.status != "rechazado" and total > 1 else None, "of": total,
+         "vs": round(v / float(avg_acc), 1) if v and n_acc and avg_acc else None, "avg_acc": round(float(avg_acc or 0)), "money": None}
+    D["charts"] = clip_charts(pts, low, tuple((m["key"], m["label"]) for m in D["metrics"]))
+    if not dist:
+        worth, top = raw_earning(sub, camp), camp.max_for(sub.platform)
+        goal = low if v < low else (int(math.ceil(top * 1_000_000 / camp.rate_for(sub.platform))) if top and camp.rate_for(sub.platform) else 0)
+        D["money"] = {"earned": float(sub.earned or 0) if sub.status == "aprobado" else 0.0, "worth": worth, "rate": camp.rate_for(sub.platform),
+                      "min": camp.min_for(sub.platform), "min_views": low, "max": top, "left": max(0, low - v),
+                      "goal": goal, "pct": min(100, round(v * 100 / goal, 1)) if goal else None, "to_min": v < low}
+    return D
+
+
+@app.route("/clip/<int:sid>/datos")
+@login_required
+def clip_data(sid):
+    """El desplegable de un clip (turbo-frame que se carga al abrirlo). Solo mira lo que ya está guardado: no gasta nada."""
+    sub, camp = clip_or_404(sid)
+    tok = clip_token(sub)
+    return render_template("_clip_data.html", s=sub, camp=camp, d=clip_info(sub, camp), has_api=bool(tok),
+                           net=PLATFORMS.get(sub.platform, sub.platform))
+
+
+@app.route("/clip/<int:sid>/red")
+@login_required
+def clip_net(sid):
+    """La segunda parte del desplegable: lo que solo sabe la red (alcance, guardados, retención…), leído al momento con la
+    API oficial de la cuenta conectada. Es gratis y se guarda 10 minutos. Si falla no se toca la conexión de la cuenta:
+    puede ser solo que falte ese permiso, y de avisar de una cuenta caída ya se encarga la lectura diaria."""
+    sub, camp = clip_or_404(sid)
+    tok = clip_token(sub)
+    x = {}
+    if tok and sub.platform != "tiktok" and not is_fake(sub):
+        vid, plat = vid_of(sub.video_key), sub.platform
+
+        def read():
+            try:
+                return official.video_extra(plat, api_access(tok), vid)
+            except (official.ApiError, requests.RequestException) as e:
+                log.warning("Sin datos extra del clip %s (%s): %s", sid, plat, str(e)[:200])
+                return {}
+        x = ttl_cache(f"clipx:{sid}", 600, read)
+    curve = [(a, b) for a, b in x.get("retention") or [] if 0 <= a <= 100]
+    ret = None
+    if len(curve) > 2:
+        top = max(100, int(-(-max(b for _, b in curve) // 20) * 20))
+        half = min(curve, key=lambda r: abs(r[0] - 50))[1]
+        at = {0: "Empieza", min(range(len(curve)), key=lambda i: abs(curve[i][0] - 50)): "Mitad", len(curve) - 1: "Acaba"}
+        ret = {**clipdata.paths([b for _, b in curve], [False] * len(curve), top), "top": top, "half": round(half), "end": round(curve[-1][1]),
+               "cols": [{"when": f"En el {round(a)} % del vídeo", "tip": [["Siguen viéndolo", f"{round(b)} %", "#3566f0"]], "label": at.get(i, "")}
+                        for i, (a, b) in enumerate(curve)]}
+    tot = sum(n for _, n in x.get("sources") or []) or 0
+    src = [(YT_SOURCES.get(k, "Otros sitios"), n, round(n * 100 / tot)) for k, n in (x.get("sources") or [])[:6] if n] if tot else []
+    aud = AudienceStat.query.filter_by(submission_id=sub.id).first()
+    aud = json.loads(aud.data or "{}") if aud and not aud.demo else {}
+    who = {"country": [(COUNTRIES.get(k, k), round(p)) for k, p in sorted((aud.get("country") or {}).items(), key=lambda kv: -kv[1])[:5]],
+           "age": [(k.replace("-", "–"), round(p)) for k, p in sorted((aud.get("age") or {}).items()) if p >= 1],
+           "gender": [({"female": "Mujeres", "male": "Hombres"}.get(k, "Otro"), round(p)) for k, p in (aud.get("gender") or {}).items() if p >= 1]}
+    return render_template("_clip_net.html", s=sub, x=x, ret=ret, src=src, who=who, has_api=bool(tok), net=official.LABELS.get(sub.platform, sub.platform),
+                           each=round((sub.views or 0) / x["reach"], 1) if x.get("reach") else None)
 
 
 @app.route("/desconectar/<int:tid>", methods=["POST"])

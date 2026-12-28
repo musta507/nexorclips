@@ -2,7 +2,7 @@
 {% from "_plat_split.html" import plat_split %}
 {% from "_icons.html" import icon %}
 {% from "_range.html" import range_ui %}
-{% from "_clip.html" import clip_cover, clip_title with context %}
+{% from "_clip.html" import clip_cover, clip_title, clip_toggle, clip_frame with context %}
 {% block title %}Mis clips · {{ APP_NAME }}{% endblock %}
 {% block content %}
 <h1 class="sr-only">Mis clips</h1>
@@ -88,7 +88,7 @@
       {% set stg = clip_stage(s) %}{% set mv = s.campaign.min_views_for(s.platform) %}
       {% set can_del = clip_deletable(s) %}{% set can_appeal = s.status == 'rechazado' and not s.appeal_status and s.reject_code != 'caducado' %}
       {% set more = s.reject_reason or can_appeal or s.appeal_status or stg == 'estadisticas' %}
-      <tr>
+      <tr class="cd-tr" data-row-toggle="mr{{ s.id }}">
         <td data-label="Clip" class="m-t"><div class="mc-clip">{{ clip_cover(s) }}<div class="mc-ct"><b title="{{ clip_title(s) }}">{{ clip_title(s) }}</b><small>#{{ s.id }} · {% if s.caption %}{{ s.campaign.song }} · {% endif %}{% if s.author %}@{{ s.author }} · {% endif %}{{ (s.posted_at or s.created_at)|ago }}{% if s.source == 'auto' %} · detectado solo{% endif %}</small>
           <span class="m-s"><span class="m-dot {{ STAGE_DOTS.get(stg, '') }}"></span>{% if stg == 'contando' and mv %}Faltan {{ [mv - (s.views or 0), 0]|max|num }} vistas{% elif stg == 'estadisticas' %}<a class="m-warn" href="{{ url_for('my_clips', tab='estadisticas') }}#st{{ s.id }}">Sube la verificación</a>{% elif s.status == 'aprobado' %}{{ "Cobrando" if s.campaign.status != 'finalizada' else "Listo para retirar" if CLIPPER_WITHDRAW else "Por cobrar" }}{% elif s.status == 'rechazado' %}Rechazado{% if more %} · <button type="button" class="m-link" data-row-toggle="mr{{ s.id }}" aria-controls="mr{{ s.id }}">ver el motivo</button>{% endif %}{% else %}{{ STAGE_LABELS[stg] }}{% endif %} · {{ (s.posted_at or s.created_at)|ago }}</span></div></div></td>
         <td data-label="Estado"><span class="status {{ stg }}">{{ STAGE_LABELS[stg] }}</span></td>
@@ -109,16 +109,17 @@
             <summary class="mc-btn" aria-label="Más opciones" title="Más opciones">⋯</summary>
             <div class="rowmenu-list" role="menu">
               <a role="menuitem" href="{{ s.url }}" target="_blank" rel="noopener">{{ icon("ext") }} Abrir el clip</a>
-              {% if more %}<button type="button" role="menuitem" data-row-toggle="mr{{ s.id }}" aria-controls="mr{{ s.id }}">{{ icon("doc") }} Ver detalles</button>{% endif %}
+              <button type="button" role="menuitem" data-row-toggle="mr{{ s.id }}" aria-controls="mr{{ s.id }}">{{ icon("doc") }} Ver todos los datos</button>
               {% if can_appeal %}<button type="button" role="menuitem" data-row-toggle="mr{{ s.id }}" data-focus="#ap{{ s.id }}" aria-controls="mr{{ s.id }}">{{ icon("chat") }} Apelar</button>{% endif %}
               <button type="button" role="menuitem" data-copy-text="{{ s.url }}">{{ icon("link") }} Copiar enlace</button>
               {% if can_del %}<form method="post" action="{{ url_for('delete_clip', sid=s.id) }}" data-confirm="¿Eliminar este clip de Mis clips? Dejará de contar vistas y no volverá a aparecer solo."><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button role="menuitem" class="danger">{{ icon("trash") }} Eliminar clip</button></form>{% endif %}
             </div>
           </details>
+          {{ clip_toggle(s) }}
         </td>
       </tr>
-      {% if more %}
-      <tr class="mc-more" id="mr{{ s.id }}" hidden><td colspan="7">
+      <tr class="mc-more cd-row" id="mr{{ s.id }}" hidden><td colspan="7">
+        {% if more %}<div class="cd-top">
         {% if s.reject_reason %}<p class="small"><b>Motivo:</b> {{ s.reject_reason }}</p>{% endif %}
         {% if stg == 'estadisticas' %}<p class="small">Este clip ha llegado al mínimo: sube la grabación de sus estadísticas para que lo revisen. <a class="link" href="{{ url_for('my_clips', tab='estadisticas') }}#st{{ s.id }}">Verificar vistas →</a></p>{% endif %}
         {% if can_appeal %}
@@ -131,8 +132,9 @@
         {% elif s.appeal_status == 'pendiente' %}<p class="small muted">Apelación en revisión.</p>
         {% elif s.appeal_status == 'rechazada' %}<p class="small muted">Apelación rechazada.</p>
         {% elif s.appeal_status == 'aceptada' %}<p class="small muted">Apelación aceptada.</p>{% endif %}
+        </div>{% endif %}
+        {{ clip_frame(s) }}
       </td></tr>
-      {% endif %}
       {% endfor %}
       </tbody>
     </table></div>

@@ -15,6 +15,15 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 28 dic 2026, 14:47 · Claude Code
+- **Desplegable con todos los datos de cada clip** (Mustapha, con la captura de otra plataforma: «un desplegable con toda la información de cada clip, una gráfica de cómo ha ido creciendo y toda la información que puedas»). Al tocar la fila (o la flecha) se abre debajo. Está en la ficha del cliente («Últimos vídeos»), en la ficha de cada clipper y en Mis clips.
+- Qué trae: vistas, me gusta, comentarios y compartidos (tocando cada uno cambia la gráfica), Acumulado/Diario, línea de rayas los días sin datos nuevos, línea «Mínimo para cobrar», todas las lecturas con lo que subió cada una, dinero (solo en campañas que pagan) y datos del clip (cuenta, fechas, próxima lectura, media al día, mayor subida, interacción, comparado con su cuenta, puesto).
+- Si la cuenta está conectada, al final sale lo que da su red: Instagram (alcance, guardados, republicados, tiempo medio y cuántos se van al empezar), Facebook (alcance, tiempo medio, retención), YouTube (tiempo medio, retención, de dónde llega la gente, suscriptores; con 2 o 3 días de retraso). TikTok no da nada de esto a otras webs y se dice. Son las API oficiales, gratis; guardado 10 min. Si falla, no marca la cuenta como desconectada.
+- Los días sin lectura no se inventan: en Acumulado el aviso dice «Sin datos nuevos este día» y en Diario sale «≈» con la media de esos días.
+- Quién lo ve: el clipper, solo sus clips; los vídeos de clientes, quien tenga el permiso de clientes; un plan «solo lo veo yo» da 404 a los demás. El informe público del cliente no cambia.
+- Por dentro: `clipdata.py` (puntos y trazos de la gráfica), `clip_info`, `clip_charts`, rutas `/clip/<id>/datos` y `/clip/<id>/red`, `official.video_extra`, `_clip_data.html`, `_clip_net.html`, `_clip_chart.html`, macros `clip_toggle` y `clip_frame`. Se carga al abrirlo, así las listas no van más lentas. Ojo: el panel pone `text-wrap` a los títulos y eso anula un `white-space:nowrap` normal; ahí hace falta `!important`.
+- Comprobado: tests en verde (5 nuevos), PC y móvil a 320, 360, 375, 390, 430 y 768, con datos de ejemplo. Sin probar con una cuenta conectada de verdad: lo que da cada red.
+
 ### 26 dic 2026, 11:27 · chat
 - **Elegir qué cuentas de Meta entran en un plan** (Mustapha: «una ventana para elegir qué cuentas meter para que no se meta todo de una»). Al conectar Facebook o Instagram en un plan, si el perfil tiene más de una cuenta sale una ventana con todas (foto, nombre, seguidores, buscador si hay más de 8, «Marcar todas») y solo entran las marcadas. Cancelar no guarda nada.
 - Las que ya estaban en el plan salen fijas («Ya está») y se les renueva el permiso solas. Con una sola cuenta, entra directa. Clippers y Ajustes, sin cambios.

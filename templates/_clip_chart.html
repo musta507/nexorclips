@@ -1,0 +1,20 @@
+{# Gráfica de línea del desplegable de cada clip (28 dic). Los trazos vienen hechos de clipdata.py; aquí solo se pintan.
+   Usa los mismos ganchos que las gráficas del panel: el aviso al pasar el ratón y el cambio Diario/Acumulado. #}
+{% macro clip_chart(c, uid, ticks, color="#3566f0") %}
+<div class="v2-bars pn-lc{{ " cd-many" if c.cols|length > 8 }}">
+  <div class="v2-yax" aria-hidden="true">{% for t in ticks %}<span>{{ t }}</span>{% endfor %}</div>
+  <div class="v2-plot">{% for i in range(5) %}<i class="g" style="bottom:calc(22px + (100% - 22px) * {{ i / 4 }});margin:0"></i>{% endfor %}
+    {% if c.min %}<i class="cd-min" style="bottom:calc(22px + (100% - 22px) * {{ (c.min / 100)|round(4) }})"><span>Mínimo para cobrar</span></i>{% endif %}
+    <div class="ovc-line pn-line">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="cdg-{{ uid }}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{ color }}" stop-opacity=".18"/><stop offset="1" stop-color="{{ color }}" stop-opacity="0"/></linearGradient></defs>
+        <path d="{{ c.fill }}" fill="url(#cdg-{{ uid }})"/>
+        <path d="{{ c.line }}" fill="none" stroke="{{ color }}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+        <path d="{{ c.dash }}" fill="none" stroke="{{ color }}" stroke-width="2" stroke-linejoin="round" stroke-dasharray="4 5" stroke-opacity=".65" vector-effect="non-scaling-stroke"/>
+      </svg>
+      {% for x, y in c.xy %}<i class="ovc-dot" data-i="{{ loop.index0 }}" style="left:{{ x }}%;top:{{ y }}%;--c:{{ color }}"></i>{% endfor %}
+    </div>
+    {% for p in c.cols %}<div class="v2-wk" data-tip-t="{{ p.when }}" data-tip='{{ p.tip|tojson }}'>{% if p.label %}<small>{{ p.label }}</small>{% endif %}</div>{% endfor %}
+  </div>
+</div>
+{% endmacro %}

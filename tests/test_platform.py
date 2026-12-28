@@ -7390,3 +7390,179 @@ def test_choose_which_meta_accounts_enter_the_plan(monkeypatch):
         assert A.ApiToken.query.count() == 1 and A.Setting.query.filter(A.Setting.key.like("api_pick:%")).count() == 0
     # quien no puede ver los planes no llega
     assert post(client_for("a@test.com"), "/admin/elegir-cuentas", act="anadir", acc=["222"]).status_code == 404
+
+
+# ---------------------------------------------------------------- desplegable con todos los datos de un clip (28 dic)
+def _clip_with_reads(camp_id, uid, days_reads, posted_days, platform="tiktok", key="tiktok:cd1", status="aprobado", **kw):
+    """Un clip publicado hace «posted_days» días, con lecturas {hace N días: vistas}."""
+    now = datetime.utcnow().replace(hour=12, minute=0, second=0, microsecond=0)
+    s = A.Submission(user_id=uid, campaign_id=camp_id, url="https://www.tiktok.com/@ana/video/1", platform=platform, video_key=key,
+                     author="ana", status=status, posted_at=now - timedelta(days=posted_days), created_at=now - timedelta(days=posted_days),
+                     caption="Mi vídeo", **kw)
+    A.db.session.add(s)
+    A.db.session.flush()
+    for ago, v in sorted(days_reads.items(), reverse=True):
+        A.db.session.add(A.ViewSnapshot(submission_id=s.id, views=v, likes=v // 10, comments=v // 100, shares=0, taken_at=now - timedelta(days=ago)))
+        s.views, s.likes, s.comments, s.checked_at = v, v // 10, v // 100, now - timedelta(days=ago)
+    A.db.session.commit()
+    return s.id
+
+
+def test_clip_growth_points_and_gaps():
+    """La gráfica empieza en 0 al publicarse, pasa por cada lectura y no inventa los días sin datos."""
+    from datetime import date
+    import clipdata as C
+    d = date(2026, 12, 1)
+    v = lambda n: {"views": n, "likes": 0, "comments": 0, "shares": 0}      # noqa: E731
+    pts = C.growth(d, [(d + timedelta(days=1), v(100)), (d + timedelta(days=5), v(500))], v(500), d + timedelta(days=5))
+    assert [round(p["acc"]["views"]) for p in pts] == [0, 100, 200, 300, 400, 500]
+    assert [round(p["day"]["views"]) for p in pts] == [0, 100, 100, 100, 100, 100]
+    assert [p["read"] for p in pts] == [True, True, False, False, False, True]
+    assert [p["avg"] for p in pts] == [False, False, True, True, True, True]
+    # leído después sin nada nuevo: se sabe que no subió, no va de rayas
+    pts = C.growth(d, [(d + timedelta(days=1), v(100))], v(100), d + timedelta(days=4))
+    assert [round(p["acc"]["views"]) for p in pts] == [0, 100, 100, 100, 100] and not any(p["avg"] for p in pts)
+    # sin lecturas y publicado hoy: dos puntos, sin fallar; con muchos días se agrupan y no se pierde nada
+    assert len(C.growth(d, [], v(0))) == 2
+    pts = C.growth(d, [(d + timedelta(days=i), v(i * 10)) for i in range(1, 201)], v(2000), d + timedelta(days=200))
+    assert len(pts) <= C.MAX_POINTS and pts[-1]["acc"]["views"] == 2000 and round(sum(p["day"]["views"] for p in pts)) == 2000
+    for n in (0, 1, 3, 7, 99, 101, 999, 1234, 48000, 1011760):
+        top = C.nice_top(n)
+        assert top >= n and top % 4 == 0
+    p = C.paths([0, 5, 9, 9], [False, False, True, True], 12)
+    assert p["line"].count("C") == 1 and p["dash"].count("C") == 2 and p["fill"].endswith("Z") and len(p["xy"]) == 4
+
+
+def test_clip_data_panel_for_plan_and_who_can_see_it():
+    did = make_campaign(status=A.DIST_STATUS, song="Plan", artist="Cliente", budget=0, rate=0)
+    with A.app.app_context():
+        client_for("otra@test.com")
+        boss = A.User.query.filter_by(email="otra@test.com").first()
+        sid = _clip_with_reads(did, boss.id, {3: 1000, 2: 2500, 0: 4000}, 4)
+    admin = client_for("admin@test.com", panel="nuevo")
+    page = admin.get(f"/admin/distribucion/{did}").get_data(as_text=True)
+    assert f'src="/clip/{sid}/datos"' in page and f'data-row-toggle="mr{sid}"' in page
+    html = admin.get(f"/clip/{sid}/datos").get_data(as_text=True)
+    assert f'<turbo-frame id="cd{sid}">' in html and "4.000" in html and "+1.500" in html
+    assert "Días sin datos nuevos" in html and "Lecturas" in html and "Puesto en el plan" not in html      # es el único vídeo
+    assert "<h3>Dinero</h3>" not in html                                      # un plan no paga por visitas
+    # un clipper cualquiera (aunque el vídeo esté a su nombre) no abre los datos de un cliente; sin entrar, tampoco
+    cli = client_for("otra@test.com")
+    assert cli.get(f"/clip/{sid}/datos").status_code == 404 and cli.get(f"/clip/{sid}/red").status_code == 404
+    assert A.app.test_client().get(f"/clip/{sid}/datos").status_code in (302, 401)
+    assert admin.get("/clip/999999/datos").status_code == 404
+    # un plan «solo lo veo yo» de otra persona no existe
+    with A.app.app_context():
+        A.db.session.get(A.Campaign, did).private_to = 999
+        A.db.session.commit()
+    assert admin.get(f"/clip/{sid}/datos").status_code == 404
+    # del Equipo entra quien puede ver clientes
+    with A.app.app_context():
+        A.db.session.get(A.Campaign, did).private_to = None
+        A.User.query.filter_by(email="otra@test.com").first().team_perms = "clientes"
+        A.db.session.commit()
+    assert cli.get(f"/clip/{sid}/datos").status_code == 200
+
+
+def test_clip_data_panel_in_my_clips_shows_money():
+    cid = make_campaign(rate=200, min_views=5000, max_per_video=10)
+    a, b = client_for("ana@test.com"), client_for("beto@test.com")
+    with A.app.app_context():
+        ana = A.User.query.filter_by(email="ana@test.com").first()
+        sid = _clip_with_reads(cid, ana.id, {2: 900, 1: 3000}, 3, status="pendiente")
+        top = _clip_with_reads(cid, ana.id, {1: 90000}, 3, key="tiktok:cd2", earned=10)
+        zero = _clip_with_reads(cid, ana.id, {}, 0, key="tiktok:cd3", status="pendiente")
+        bad = _clip_with_reads(cid, ana.id, {1: 50}, 3, key="tiktok:cd4", status="rechazado", reject_reason="Sin enlace")
+    page = a.get("/mis-clips").get_data(as_text=True)
+    assert all(f'src="/clip/{x}/datos"' in page for x in (sid, top, zero, bad)) and "Sin enlace" in page
+    html = a.get(f"/clip/{sid}/datos").get_data(as_text=True)
+    assert "Faltan <b class=\"tnum\">2.000</b> vistas" in html and "Mínimo para cobrar" in html and "visitas" not in html
+    html = a.get(f"/clip/{top}/datos").get_data(as_text=True)
+    assert "Ha llegado al máximo que paga un clip" in html
+    html = a.get(f"/clip/{zero}/datos").get_data(as_text=True)
+    assert "La gráfica empieza con la primera lectura" in html and "data-pn-pane" not in html
+    assert "ya no se lee" in a.get(f"/clip/{bad}/datos").get_data(as_text=True)
+    assert b.get(f"/clip/{sid}/datos").status_code == 404                      # el clip de otro no se ve
+    c = client_for("admin@test.com", panel="nuevo")
+    with A.app.app_context():
+        uid = A.User.query.filter_by(email="ana@test.com").first().id
+    assert f'src="/clip/{sid}/datos"' in c.get(f"/admin/clipper/{uid}").get_data(as_text=True)
+    assert "Rechazado." in c.get(f"/clip/{bad}/datos").get_data(as_text=True)
+
+
+def test_clip_net_part_reads_api_and_never_disconnects(monkeypatch):
+    """La parte de la red sale con lo que dé cada API; si falla, no se toca la conexión de la cuenta."""
+    did = make_campaign(status=A.DIST_STATUS, song="Plan", artist="Cliente", budget=0, rate=0)
+    c = client_for("admin@test.com", panel="nuevo")
+    with A.app.app_context():
+        uid = A.User.query.first().id
+        sid = _clip_with_reads(did, uid, {1: 1000}, 3, platform="youtube", key="youtube:abc")
+        tik = _clip_with_reads(did, uid, {1: 1000}, 3, key="tiktok:t1")
+        for p in ("youtube", "tiktok"):
+            A.db.session.add(A.ApiToken(user_id=uid, platform=p, ext_id="x" + p, handle="ana", status="ok", access_enc=A.enc("tok")))
+        A.db.session.commit()
+    monkeypatch.setattr(A, "api_mode", lambda: "auto")
+    monkeypatch.setattr(A.official, "video_extra", lambda p, a, v: {"avg_s": 12.5, "avg_pct": 61.0, "reach": 800, "follows": 3,
+                                                                     "retention": [(1, 120.0), (50, 60.0), (100, 31.0)], "sources": [("SHORTS", 90), ("RARO", 10)]})
+    assert f'src="/clip/{sid}/red"' in c.get(f"/clip/{sid}/datos").get_data(as_text=True)
+    html = c.get(f"/clip/{sid}/red").get_data(as_text=True)
+    assert "12,5 s" in html and "61 % del vídeo" in html and "60 % a la mitad · 31 % al final" in html
+    assert "Pantalla de Shorts" in html and "90 %" in html and "Otros sitios" in html and "RARO" not in html
+    assert "TikTok no da a otras webs" in c.get(f"/clip/{tik}/datos").get_data(as_text=True)
+
+    # un clipper con un clip de una cuenta que conectó otra persona no ve lo que da esa cuenta
+    cid, ana = make_campaign(), client_for("ana@test.com")
+    with A.app.app_context():
+        other = _clip_with_reads(cid, A.User.query.filter_by(email="ana@test.com").first().id, {1: 1000}, 3, platform="youtube", key="youtube:zzz")
+    html = ana.get(f"/clip/{other}/red").get_data(as_text=True)
+    assert "12,5 s" not in html and "Pantalla de Shorts" not in html
+    assert "12,5 s" in c.get(f"/clip/{other}/red").get_data(as_text=True)
+
+    def down(*a):
+        raise A.official.ApiError("sin permiso", expired=True)
+    monkeypatch.setattr(A.official, "video_extra", down)
+    r = c.get(f"/clip/{sid}/red")
+    assert r.status_code == 200 and "no ha dado más datos" in r.get_data(as_text=True)
+    with A.app.app_context():
+        assert {t.status for t in A.ApiToken.query.all()} == {"ok"}
+
+
+def test_video_extra_per_network(monkeypatch):
+    """Lo que da cada red de un vídeo; una métrica que la red no deja no tumba las demás."""
+    import official
+
+    class R:
+        def __init__(self, d, code=200):
+            self.d, self.status_code, self.text = d, code, json.dumps(d)
+
+        def json(self):
+            return self.d
+
+    def met(vals):
+        return R({"data": [{"name": k, "values": [{"value": v}]} for k, v in vals.items()]})
+    ig = {"reach": 700, "saved": 9, "ig_reels_avg_watch_time": 8600, "ig_reels_video_view_total_time": 6_020_000, "reposts": 2}
+
+    def get(url, params=None, headers=None, timeout=None):
+        params = params or {}
+        if url.endswith("/media"):
+            return R({"data": [{"id": "77", "permalink": "https://www.instagram.com/reel/COD/"}]})
+        if url.endswith("/77/insights"):
+            ms = params["metric"].split(",")
+            return R({"error": "no"}, 400) if "reels_skip_rate" in ms else met({m: ig[m] for m in ms})
+        if url.endswith("/video_insights"):
+            return met({"post_impressions_unique": 50, "post_video_avg_time_watched": 4200,
+                        "post_video_retention_graph": {str(i): 1 - i / 50 for i in range(41)}}) if "post_impressions_unique" in params["metric"] else met({})
+        if "youtubeanalytics" in url:
+            dim = params.get("dimensions")
+            return R({"rows": [[10, 15, 55.5, 4, 2]] if not dim else [[0.01, 1.2], [0.5, 0.6], [1.0, 0.3]] if dim.startswith("elapsed") else [["SHORTS", 9]]})
+        raise AssertionError(url)
+    monkeypatch.setattr(official.requests, "get", get)
+    x = official.video_extra("instagram", "tok", "COD")
+    assert x == {"reach": 700, "saves": 9, "reposts": 2, "avg_s": 8.6, "total_s": 6020.0}
+    assert official.video_extra("instagram", "tok", "OTRO") == {}
+    x = official.video_extra("facebook", "tok", "5")
+    assert x["reach"] == 50 and x["avg_s"] == 4.2 and x["retention"][0] == (0.0, 100.0) and x["retention"][-1] == (100.0, 20.0)
+    x = official.video_extra("youtube", "tok", "v")
+    assert x["avg_s"] == 15 and x["total_s"] == 600 and x["avg_pct"] == 55.5 and x["follows"] == 4
+    assert x["retention"] == [(1.0, 120.0), (50.0, 60.0), (100.0, 30.0)] and x["sources"] == [("SHORTS", 9)]
+    assert official.video_extra("tiktok", "tok", "1") == {}

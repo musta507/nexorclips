@@ -8,6 +8,7 @@ Todo lo que se devuelve de un vídeo tiene la misma forma que lo que da Apify (v
 Las funciones no tocan la base de datos: app.py guarda los tokens (cifrados) y los resultados.
 """
 import os
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from urllib.parse import urlencode
 
@@ -665,4 +666,133 @@ def stats_by_ids(platform, access, ids, handle=""):
             if not nxt or want <= set(out):
                 break
             url, params = nxt, None
+    return out
+
+
+# ---------------------------------------------------------------- 6) todo lo que la red cuenta de UN vídeo (desplegable de cada clip, 28 dic)
+def video_extra(platform, access, vid):
+    """Lo que solo sabe la propia red: alcance, guardados, tiempo de visionado, retención, de dónde llega la gente…
+    Devuelve solo lo que la red ha dado (puede venir vacío). Claves posibles:
+    reach, saves, reposts, follows, avg_s, total_s, avg_pct, skip_pct, retention [(% del vídeo, % que sigue viendo)], sources [(clave, visitas)].
+    - Instagram: alcance, guardados, republicados, tiempos y los que se van en los 3 primeros segundos. No da la curva de retención.
+    - Facebook: alcance, tiempos y curva de retención, si la página tiene esos permisos.
+    - YouTube: tiempos, retención, suscriptores ganados y de dónde llega la gente (con 2 o 3 días de retraso).
+    - TikTok: nada (su API solo da visitas, me gusta, comentarios y compartidos)."""
+    fn = {"youtube": _yt_extra, "instagram": _ig_extra, "facebook": _fb_extra}.get(platform)
+    return {k: v for k, v in (fn(access, vid) if fn else {}).items() if v not in (None, [], "")}
+
+
+def _float(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _ask_metrics(url, names, token, what, **extra):
+    """Pide varias métricas de una vez y, si la red no deja alguna, de una en una: un dato que falte no tumba los demás."""
+    def ask(ms):
+        d = _check(requests.get(url, params={"metric": ",".join(ms), "access_token": token, **extra}, timeout=TIMEOUT), what)
+        return {x.get("name"): (x.get("values") or [{}])[0].get("value", (x.get("total_value") or {}).get("value")) for x in d.get("data") or []}
+
+    def alone(m):
+        try:
+            return ask([m])
+        except (ApiError, requests.RequestException):
+            return {}
+    try:
+        return ask(names)
+    except ApiError:
+        out = {}
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            for r in pool.map(alone, names):
+                out.update(r)
+        return out
+
+
+def _ms(v):
+    """Tiempo de Meta en segundos. Lo da en milésimas; un valor suelto muy pequeño solo puede ser de segundos."""
+    v = _float(v)
+    return None if v is None else round(v / 1000, 1) if v >= 300 else round(v, 1)
+
+
+def _ig_media_id(access, code):
+    """El número interno de un reel a partir del código de su enlace (se busca en los últimos 200 de la cuenta)."""
+    base, node, token = _ig(access)
+    url, params = f"{base}/{node}/media", {"fields": "id,permalink", "limit": 50, "access_token": token}
+    for _page in range(4):
+        d = _check(requests.get(url, params=params, timeout=TIMEOUT), "Instagram")
+        for m in d.get("data") or []:
+            if (m.get("permalink") or "").rstrip("/").split("/")[-1] == code or m.get("id") == code:
+                return m["id"]
+        url, params = (d.get("paging") or {}).get("next"), None
+        if not url:
+            return None
+    return None
+
+
+def _ig_extra(access, vid):
+    base, _node, token = _ig(access)
+    mid = _ig_media_id(access, vid)
+    if not mid:
+        return {}
+    v = _ask_metrics(f"{base}/{mid}/insights", ["reach", "saved", "reposts", "ig_reels_avg_watch_time",
+                                                "ig_reels_video_view_total_time", "reels_skip_rate"], token, "Instagram")
+    skip = _float(v.get("reels_skip_rate"))
+    return {"reach": _int(v.get("reach")), "saves": _int(v.get("saved")), "reposts": _int(v.get("reposts")),
+            "avg_s": _ms(v.get("ig_reels_avg_watch_time")), "total_s": _ms(v.get("ig_reels_video_view_total_time")),
+            "skip_pct": None if skip is None else round(skip, 1)}
+
+
+def _fb_curve(g):
+    """La curva de retención de Facebook, venga como lista o como {posición: valor}: [(% del vídeo, % que sigue viendo)]."""
+    if isinstance(g, dict):
+        rows = sorted(((_float(k), _float(v)) for k, v in g.items()), key=lambda r: r[0] if r[0] is not None else -1)
+    elif isinstance(g, list):
+        rows = [(i, _float(v)) for i, v in enumerate(g)]
+    else:
+        return []
+    rows = [(k, v) for k, v in rows if k is not None and v is not None]
+    if len(rows) < 3 or not rows[-1][0]:
+        return []
+    k = 100 if max(v for _, v in rows) <= 1.5 else 1       # viene de 0 a 1
+    return [(round(x * 100 / rows[-1][0], 1), round(v * k, 1)) for x, v in rows]
+
+
+def _fb_extra(access, vid):
+    url = f"{FB_GRAPH}/{vid}/video_insights"
+    v = _ask_metrics(url, ["post_impressions_unique", "post_video_avg_time_watched", "post_video_view_time",
+                           "post_video_retention_graph", "post_video_followers"], access, "Facebook")
+    if not any(v.get(k) is not None for k in ("post_video_avg_time_watched", "post_impressions_unique")):   # vídeo normal, no reel
+        w = _ask_metrics(url, ["total_video_views_unique", "total_video_avg_time_watched", "total_video_view_total_time",
+                               "total_video_retention_graph"], access, "Facebook")
+        v = {"post_impressions_unique": w.get("total_video_views_unique"), "post_video_avg_time_watched": w.get("total_video_avg_time_watched"),
+             "post_video_view_time": w.get("total_video_view_total_time"), "post_video_retention_graph": w.get("total_video_retention_graph")}
+    return {"reach": _int(v.get("post_impressions_unique")), "avg_s": _ms(v.get("post_video_avg_time_watched")),
+            "total_s": _ms(v.get("post_video_view_time")), "follows": _int(v.get("post_video_followers")),
+            "retention": _fb_curve(v.get("post_video_retention_graph"))}
+
+
+def _yt_extra(access, vid):
+    base = {"ids": "channel==MINE", "startDate": "2020-01-01", "endDate": datetime.utcnow().strftime("%Y-%m-%d"), "filters": f"video=={vid}"}
+
+    def ask(extra):
+        try:
+            return _check(requests.get("https://youtubeanalytics.googleapis.com/v2/reports", params={**base, **extra},
+                                       headers={"Authorization": f"Bearer {access}"}, timeout=TIMEOUT), "YouTube Analytics").get("rows") or []
+        except (ApiError, requests.RequestException):
+            return []
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        tot, ret, src = pool.map(ask, (
+            {"metrics": "estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,shares"},
+            {"metrics": "audienceWatchRatio", "dimensions": "elapsedVideoTimeRatio", "sort": "elapsedVideoTimeRatio"},
+            {"metrics": "views", "dimensions": "insightTrafficSourceType", "sort": "-views"}))
+    out = {}
+    if tot and len(tot[0]) >= 5:
+        mins, dur, pct, subs, shares = tot[0][:5]
+        out = {"total_s": (_float(mins) or 0) * 60, "avg_s": _float(dur), "avg_pct": round(_float(pct) or 0, 1),
+               "follows": _int(subs), "shares": _int(shares)}
+    out["retention"] = [(round(_float(r[0]) * 100, 1), round(_float(r[1]) * 100, 1)) for r in ret
+                        if len(r) >= 2 and _float(r[0]) is not None and _float(r[1]) is not None]
+    out["sources"] = [(str(r[0]), _int(r[1]) or 0) for r in src if len(r) >= 2]
     return out

@@ -1,0 +1,35 @@
+{# Segunda parte del desplegable de un clip: lo que solo sabe la red (alcance, tiempos, retención…), leído al momento. #}
+{% from "_clip_chart.html" import clip_chart with context %}
+{% macro dec(v) %}{{ ("%.1f"|format(v))|replace(".0", "")|replace(".", ",") }}{% endmacro %}
+{% macro secs(v) %}{% if v >= 3600 %}{{ (v / 3600)|round|int|num }} h{% elif v >= 60 %}{{ (v // 60)|int }} min {{ (v % 60)|int }} s{% else %}{{ dec(v) }} s{% endif %}{% endmacro %}
+{% macro bars(rows) %}<ul class="cd-bars">{% for n, p in rows %}<li><span>{{ n }}</span><i><s style="width:{{ [p, 100]|min }}%"></s></i><b class="tnum">{{ p }} %</b></li>{% endfor %}</ul>{% endmacro %}
+<turbo-frame id="cdx{{ s.id }}">
+{% set facts = [] %}
+{% if x.reach is defined %}{% set _ = facts.append(("Alcance", x.reach|num, "personas distintas")) %}{% endif %}
+{% if each and each >= 1.1 %}{% set _ = facts.append(("Veces por persona", dec(each), "de media")) %}{% endif %}
+{% if x.avg_s is defined %}{% set _ = facts.append(("Tiempo medio", secs(x.avg_s), (dec(x.avg_pct) ~ " % del vídeo") if x.avg_pct else "por visita")) %}{% endif %}
+{% if x.skip_pct is defined %}{% set _ = facts.append(("Se van al empezar", dec(x.skip_pct) ~ " %", "en los 3 primeros segundos")) %}{% endif %}
+{% if x.total_s is defined and x.total_s %}{% set _ = facts.append(("Tiempo total visto", secs(x.total_s), "entre todos")) %}{% endif %}
+{% if x.saves is defined %}{% set _ = facts.append(("Guardados", x.saves|num, "")) %}{% endif %}
+{% if x.reposts is defined %}{% set _ = facts.append(("Republicados", x.reposts|num, "")) %}{% endif %}
+{% if x.shares is defined %}{% set _ = facts.append(("Compartidos", x.shares|num, "")) %}{% endif %}
+{% if x.follows is defined %}{% set _ = facts.append(("Suscriptores ganados" if s.platform == "youtube" else "Seguidores ganados", x.follows|num, "")) %}{% endif %}
+{% if facts or ret or src or who.country or who.age or who.gender %}
+<div class="cd-net">
+  {% if facts %}
+  <section class="cd-c"><div class="cd-h"><h3>Lo que cuenta {{ net }}</h3></div>
+    <div class="cd-f">{% for n, v, sub in facts %}<div><span>{{ n }}</span><b class="tnum">{{ v }}</b>{% if sub %}<small>{{ sub }}</small>{% endif %}</div>{% endfor %}</div>
+    {% if s.platform == "youtube" %}<p class="cd-em">YouTube da estos datos con 2 o 3 días de retraso.</p>{% endif %}
+  </section>
+  {% endif %}
+  {% if ret %}
+  <section class="cd-c"><div class="cd-h"><h3>Retención</h3><span class="cd-n">{{ ret.half }} % a la mitad · {{ ret.end }} % al final</span></div>
+    <div class="v2-chart cd-ret">{{ clip_chart(ret, "r" ~ s.id, [ret.top ~ " %", (ret.top * 0.75)|int ~ " %", (ret.top * 0.5)|int ~ " %", (ret.top * 0.25)|int ~ " %", "0 %"]) }}</div>
+  </section>
+  {% endif %}
+  {% if src %}<section class="cd-c"><div class="cd-h"><h3>De dónde llega la gente</h3></div><ul class="cd-bars">{% for n, v, p in src %}<li><span>{{ n }}</span><i><s style="width:{{ p }}%"></s></i><b class="tnum">{{ p }} %</b></li>{% endfor %}</ul></section>{% endif %}
+  {% if who.country %}<section class="cd-c"><div class="cd-h"><h3>Países</h3></div>{{ bars(who.country) }}</section>{% endif %}
+  {% if who.age or who.gender %}<section class="cd-c"><div class="cd-h"><h3>Edad y sexo</h3></div>{{ bars(who.age + who.gender) }}</section>{% endif %}
+</div>
+{% else %}<p class="cd-foot">{{ net }} no ha dado más datos de este vídeo por ahora.</p>{% endif %}
+</turbo-frame>

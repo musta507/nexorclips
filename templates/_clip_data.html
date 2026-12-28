@@ -1,0 +1,85 @@
+{# Todo lo que se sabe de un clip: se carga al abrir su fila (turbo-frame perezoso). 28 dic, Mustapha: «un desplegable con
+   toda la información de cada clip, una gráfica de cómo ha ido creciendo y toda la información que puedas». #}
+{% from "_icons.html" import icon %}
+{% from "_clip_chart.html" import clip_chart with context %}
+{% macro when(dt) %}<time datetime="{{ dt|iso }}"{% if not d.dist %} data-local data-local-short{% endif %}>{{ dt|cuando }}</time>{% endmacro %}
+{% macro row(k) %}<div class="cd-r"><dt>{{ k }}</dt><dd>{{ caller() }}</dd></div>{% endmacro %}
+{% macro dec(v) %}{{ ("%.1f"|format(v))|replace(".0", "")|replace(".", ",") }}{% endmacro %}
+<turbo-frame id="cd{{ s.id }}">
+<div class="cd">
+  {% if s.status == "rechazado" %}{% if s.user_id != current_user.id %}<p class="cd-note bad"><b>Rechazado.</b> {{ s.reject_reason or "Ya no suma." }}</p>{% endif %}
+  {% elif s.views_error %}<p class="cd-note">{{ s.views_error }}</p>{% endif %}
+
+  <div class="cd-g">
+    <div class="cd-col">
+      <section class="cd-c cd-ch" data-pn-modes data-pn-metric-now="views">
+        <div class="cd-k" role="group" aria-label="Qué ver en la gráfica">
+          {% for m in d.metrics %}<button type="button"{% if loop.first %} class="on"{% endif %} data-pn-metric="{{ m.key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{% if m.short %}<span class="cd-w">{{ m.label }}</span><span class="cd-s">{{ m.short }}</span>{% else %}<span>{{ m.label }}</span>{% endif %}<b class="tnum"><span class="cd-w">{{ m.total|num }}</span><span class="cd-s">{{ m.total|short }}</span></b>{% if d.metrics|sum(attribute="up") %}<small{% if m.up %} title="Lo que subió en la última lectura"{% endif %}>{% if m.up %}+{{ m.up|short }}<span class="cd-w"> la última vez</span>{% else %}igual{% endif %}</small>{% endif %}</button>{% endfor %}
+        </div>
+        <div class="cd-h"><h3>Crecimiento</h3>
+          {% if d.has %}<div class="pn-tg" role="group" aria-label="Forma de ver"><button type="button" class="on" data-pn-mode="a" aria-pressed="true">Acumulado</button><button type="button" data-pn-mode="d" aria-pressed="false">Diario</button></div>{% endif %}</div>
+        {% if d.has %}<div class="v2-chart">
+          {% for m in d.metrics %}{% for mode in ("a", "d") %}{% set c = d.charts[m.key][mode] %}
+          {% set ticks = [] %}{% for t in c.ticks %}{% set _ = ticks.append(t|short) %}{% endfor %}
+          <div data-pn-pane="{{ mode }}" data-pn-m="{{ m.key }}"{% if m.key != "views" or mode != "a" %} hidden{% endif %}>{{ clip_chart(c, s.id ~ "-" ~ m.key ~ mode, ticks) }}</div>
+          {% endfor %}{% endfor %}
+        </div>
+        {% else %}<p class="cd-em">La gráfica empieza con la primera lectura{% if d.next %} ({{ when(d.next) }}){% endif %}.</p>{% endif %}
+        {% if d.has and d.gaps %}<p class="cd-lg"><span><i></i>Con datos</span><span><i class="cd-l2"></i>Días sin datos nuevos</span></p>{% endif %}
+      </section>
+
+      <section class="cd-c">
+        <div class="cd-h"><h3>Lecturas</h3>{% if d.reads %}<span class="cd-n">{{ d.reads|length }}</span>{% endif %}</div>
+        {% if d.reads %}
+        {% macro lect(rs) %}{% for r in rs %}<li><span>{{ when(r.at) }}</span><b class="tnum">{{ r.views|num }}</b><em class="tnum{{ ' up' if r.up > 0 }}">{{ "+" ~ (r.up|num) if r.up > 0 else "igual" }}</em></li>{% endfor %}{% endmacro %}
+        <ul class="cd-ls"><li class="cd-lh"><span>Cuándo</span><span>{{ d.seen|capitalize }}</span><span>Sube</span></li>{{ lect(d.reads[:6]) }}</ul>
+        {% if d.reads|length > 6 %}<details class="cd-more"><summary>Ver las {{ d.reads|length }} lecturas</summary><ul class="cd-ls">{{ lect(d.reads[6:]) }}</ul></details>{% endif %}
+        {% else %}<p class="cd-em">Todavía no hay ninguna. La primera{% if d.next %} será el {{ when(d.next) }}{% else %} saldrá aquí{% endif %}.</p>{% endif %}
+      </section>
+    </div>
+
+    <div class="cd-col">
+      {% if d.money %}{% set m = d.money %}
+      <section class="cd-c">
+        <div class="cd-h"><h3>Dinero</h3></div>
+        <div class="cd-pay"><b class="tnum">{{ m.earned|money }}</b><small>ganado</small></div>
+        {% if m.pct is not none %}
+        <div class="cd-pb" role="img" aria-label="{{ m.pct|round|int }} %"><i style="width:{{ m.pct }}%"></i></div>
+        <p class="cd-ps">{% if m.to_min %}Faltan <b class="tnum">{{ m.left|num }}</b> vistas para empezar a cobrar{% elif m.pct >= 100 %}Ha llegado al máximo que paga un clip{% else %}{{ m.pct|round|int }} % del máximo que paga un clip{% endif %}</p>
+        {% endif %}
+        <dl>
+          {% call row("Vale por sus vistas") %}{{ m.worth|money }}{% endcall %}
+          {% call row("Pago por 1.000 vistas") %}{{ m.rate|rate_k }}{% endcall %}
+          {% if m.min %}{% call row("Mínimo para cobrar") %}{{ m.min_views|num }} vistas<span class="cd-w"> · {{ m.min|money }}</span>{% endcall %}{% endif %}
+          {% call row("Máximo por clip") %}{{ m.max|money if m.max else "Sin máximo" }}{% endcall %}
+        </dl>
+      </section>
+      {% endif %}
+      <section class="cd-c">
+        <div class="cd-h"><h3>Datos del {{ "vídeo" if d.dist else "clip" }}</h3></div>
+        {% if s.caption %}<p class="cd-t">{{ s.caption }}</p>{% endif %}
+        <dl>
+          {% call row("Cuenta") %}{% if s.author %}@{{ s.author }}{% else %}Sin saber{% endif %} · {{ s.platform|net_short }}{% endcall %}
+          {% if not d.dist %}{% call row("Campaña") %}{{ camp.song }}{% endcall %}{% endif %}
+          {% call row("Publicado") %}{{ when(d.born) }}{% endcall %}
+          {% call row("Última lectura") %}{% if d.checked %}{{ when(d.checked) }}{% else %}Pendiente{% endif %}{% endcall %}
+          {% if d.next or d.stop %}{% call row("Próxima lectura") %}{% if d.next %}{{ when(d.next) }}{% else %}{{ d.stop }}{% endif %}{% endcall %}{% endif %}
+          {% if d.has %}{% call row("Media al día") %}{{ d.per_day|num }} {{ d.seen }}{% endcall %}{% endif %}
+          {% if d.best %}{% call row("Mayor subida") %}+{{ d.best.up|num }} · {{ d.best.day|replace(" ", " ") }}{% endcall %}{% endif %}
+          {% if d.rate is not none %}{% call row("Interacción") %}{{ dec(d.rate) }} %{% endcall %}{% endif %}
+          {% if d.vs is not none %}{% call row("Frente a su cuenta") %}{% if d.vs >= 1.1 %}{{ dec(d.vs) }} veces la media{% elif d.vs > 0.9 %}Como la media{% else %}Por debajo de la media{% endif %} <small class="cd-w">({{ d.avg_acc|short }})</small>{% endcall %}{% endif %}
+          {% if d.rank %}{% call row("Puesto en el plan" if d.dist else "Puesto entre sus clips") %}{{ d.rank }}.º de {{ d.of|num }}{% endcall %}{% endif %}
+          {% call row("Añadido") %}{% if d.added %}{{ when(d.added) }}{% endif %}{% endcall %}
+          {% call row("Número") %}#{{ s.id }}{% endcall %}
+        </dl>
+        <div class="cd-b"><a class="btn soft sm" href="{{ s.url }}" target="_blank" rel="noopener">Abrir el {{ "vídeo" if d.dist else "clip" }}</a><button type="button" class="btn soft sm" data-copy-text="{{ s.url }}">Copiar enlace</button></div>
+      </section>
+    </div>
+  </div>
+
+  {% if has_api and s.platform != "tiktok" %}
+  <turbo-frame id="cdx{{ s.id }}" src="{{ url_for('clip_net', sid=s.id) }}" loading="lazy" target="_top"><section class="cd-c cd-wait" aria-busy="true"><i></i><i></i><i></i></section></turbo-frame>
+  {% elif s.platform == "tiktok" %}<p class="cd-foot">TikTok no da a otras webs el alcance ni la retención de cada vídeo.</p>
+  {% else %}<p class="cd-foot">Si se conecta la cuenta con la API de {{ s.platform|net_short }}, aquí salen también {{ "el tiempo medio, la retención y de dónde llega la gente" if s.platform == "youtube" else "el alcance, los guardados y el tiempo medio" if s.platform == "instagram" else "el alcance, el tiempo medio y la retención" }}.{% if s.user_id == current_user.id and not d.dist %} <a class="link" href="{{ url_for('account', _anchor='redes') }}" data-turbo-frame="_top">Conectar</a>{% endif %}</p>{% endif %}
+</div>
+</turbo-frame>

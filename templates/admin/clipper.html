@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_clip.html" import clip_cover, clip_title with context %}
+{% from "_clip.html" import clip_cover, clip_title, clip_toggle, clip_frame with context %}
 {% from "_icons.html" import icon, av %}
 {% block title %}{{ user.name }} · Ficha del clipper{% endblock %}
 {% block content %}
@@ -86,16 +86,18 @@
   <div class="section-head"><h2>Clips ({{ subs|length }})</h2></div>
   <div class="table-card">
   {% if subs %}
-    <div class="table-scroll"><table class="rt cl-clips m-line">
-      <thead><tr><th>Clip</th><th>Estado</th><th class="r">Vistas</th><th class="r">Ganado</th></tr></thead>
+    <div class="table-scroll"><table class="rt cl-clips m-line cd-tb">
+      <thead><tr><th>Clip</th><th>Estado</th><th class="r">Vistas</th><th class="r">Ganado</th><th><span class="sr-only">Datos</span></th></tr></thead>
       <tbody>
       {% for s in subs %}{% set stg = clip_stage(s) %}
-      <tr{% if s.flag_list %} class="row-flag"{% endif %}>
+      <tr class="cd-tr{% if s.flag_list %} row-flag{% endif %}" data-row-toggle="mr{{ s.id }}">
         <td data-label="Clip" class="m-t"><div class="mc-clip">{{ clip_cover(s) }}<div class="mc-ct"><a class="link" href="{{ s.url }}" target="_blank" rel="noopener"><b title="{{ clip_title(s) }}">{{ clip_title(s) }}</b></a><small>#{{ s.id }} · {{ s.campaign.song }} · {{ s.created_at|date }}</small><span class="m-s"><span class="m-dot {{ STAGE_DOTS.get(stg, '') }}"></span>{{ STAGE_LABELS[stg] }}{% if s.flag_list %} · <b class="m-pend">{{ s.flag_list|length }} aviso{{ 's' if s.flag_list|length != 1 }}</b>{% endif %} · {{ s.created_at|date }}</span><div class="cl-flags">{% include "admin/_flags.html" %}</div></div></div></td>
         <td data-label="Estado"><span class="status {{ stg }}">{{ STAGE_LABELS[stg] }}</span>{% if s.reject_reason %}<div class="small muted" title="{{ s.reject_reason }}">{{ s.reject_reason|truncate(40, True, '…') }}</div>{% endif %}</td>
         <td data-label="Vistas" class="r tnum"><b>{{ s.views|num }}</b></td>
         <td data-label="Ganado" class="r tnum m-v"><b class="m-only">{{ s.views|short }} vistas</b><span class="m-s">{{ (s.earned if s.status == 'aprobado' else 0)|earn }}</span><span class="m-h">{{ (s.earned if s.status == 'aprobado' else 0)|earn }}</span></td>
+        <td class="r m-a">{{ clip_toggle(s) }}</td>
       </tr>
+      <tr class="mc-more cd-row" id="mr{{ s.id }}" hidden><td colspan="5">{{ clip_frame(s) }}</td></tr>
       {% endfor %}
       </tbody>
     </table></div>

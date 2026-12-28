@@ -324,6 +324,14 @@ function horasLocales() {
       if (zona) zona.textContent = /Madrid|Ceuta/.test(tz) ? "(hora de España)" : "(tu hora)";
       return;
     }
+    if (el.hasAttribute("data-local-short")) {            // «27 dic, 03:04» (con el año si no es este)
+      try {
+        var dd = d.toLocaleDateString("es-ES", { day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" }).replace(".", "").replace(/ de /g, " ").replace("sept", "sep");
+        el.textContent = dd + ", " + d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+        el.title = FMT_FECHA.format(d).replace(",", "") + " (tu hora)";
+      } catch (err) {}
+      return;
+    }
     if (el.hasAttribute("data-local-full")) {             // «jueves 13 nov · 12:00»
       try {
         var dia = d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "short" }).replace(",", "").replace(".", "");
@@ -1587,10 +1595,16 @@ document.addEventListener("click", function (e) {
 document.addEventListener("click", function (e) {
   var b = e.target.closest && e.target.closest("[data-row-toggle]");
   if (!b) return;
+  // 28 dic: la fila entera también abre, menos sus enlaces, botones y menús (y si se está seleccionando texto)
+  if (b.tagName === "TR" && (e.target.closest("a, button, summary, details, form, input, label") || String(window.getSelection && window.getSelection()))) return;
   var row = document.getElementById(b.getAttribute("data-row-toggle"));
   if (!row) return;
   row.hidden = b.hasAttribute("data-focus") ? false : !row.hidden;   // «Apelar» siempre abre (y lleva al cuadro de texto); el resto abre y cierra
-  document.querySelectorAll('[data-row-toggle="' + row.id + '"]').forEach(function (x) { x.setAttribute("aria-expanded", row.hidden ? "false" : "true"); });
+  document.querySelectorAll('[data-row-toggle="' + row.id + '"]').forEach(function (x) {
+    if (x.tagName === "TR") x.classList.toggle("cd-open", !row.hidden); else x.setAttribute("aria-expanded", row.hidden ? "false" : "true");
+  });
+  var fr = !row.hidden && row.querySelector('turbo-frame[loading="lazy"]');
+  if (fr) fr.setAttribute("loading", "eager");                       // se pide al abrir, aunque quede por debajo de la pantalla
   var dd = b.closest("details"); if (dd) dd.removeAttribute("open");
   var f = !row.hidden && b.getAttribute("data-focus");
   if (f) { var el = row.querySelector(f); if (el) el.focus(); }
@@ -3371,6 +3385,7 @@ document.addEventListener("click", function (e) {
     if (plot && !plot.contains(e.relatedTarget)) plot.classList.remove("pn-hov");
   });
   document.addEventListener("turbo:load", preparar);
+  document.addEventListener("turbo:frame-load", preparar);          // el desplegable de cada clip llega después de la página
   document.addEventListener("DOMContentLoaded", preparar);
   var rz; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(preparar, 150); });
 })();

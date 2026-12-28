@@ -10,3 +10,7 @@
 {%- endmacro %}
 {# Título de un clip: su texto si lo tenemos; si no, la campaña #}
 {% macro clip_title(s) -%}{{ s.caption if s.caption else s.campaign.song }}{%- endmacro %}
+{# Desplegable con todos los datos de un clip (28 dic): el botón de la fila y la fila de debajo, que se carga al abrirla.
+   La fila de arriba lleva data-row-toggle="mr<id>" para que se abra tocando en cualquier sitio. #}
+{% macro clip_toggle(s) -%}<button type="button" class="mc-btn cd-btn" data-row-toggle="mr{{ s.id }}" aria-controls="mr{{ s.id }}" aria-expanded="false" aria-label="Ver todos los datos" title="Ver todos los datos"><i class="mc-chev" aria-hidden="true"></i></button>{%- endmacro %}
+{% macro clip_frame(s) -%}<turbo-frame id="cd{{ s.id }}" src="{{ url_for('clip_data', sid=s.id) }}" loading="lazy" target="_top"><div class="cd"><section class="cd-c cd-wait" aria-busy="true" aria-label="Cargando"><i></i><i></i><i></i></section></div></turbo-frame>{%- endmacro %}
