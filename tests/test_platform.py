@@ -7857,6 +7857,16 @@ def test_ai_text_guards(monkeypatch):
     tries.clear(); say("Son 20 €")
     got = go()
     assert got["do"] == "equipo" and got["text"] == "" and "cifra" in got["why"] and len(tries) == 2
+    # no puede decir que ha escrito por privado si no lo ha hecho, tampoco cuando se lo pasa al equipo
+    for t in ("Se la paso al equipo. Mientras, te he escrito por privado", "Te lo acabo de enviar por privado 👉", "Te mando la info por mensaje", "¡Mira tus mensajes!", "Te hemos escrito por privado"):
+        assert IA._SAYS_DM.search(t), t
+    for t in ("Se lo paso al equipo y te escriben por privado", "Escríbeme por privado y lo vemos", "Te dejo la idea: guarda las facturas", "Gracias por el mensaje", "Te paso con el equipo"):
+        assert not IA._SAYS_DM.search(t), t
+    tries.clear()
+    monkeypatch.setattr(IA, "_call", lambda sc, sy, m, **k: tries.append(m) or {"que_hacer": "equipo", "texto": "Te he escrito por privado" if len(tries) == 1 else "Se lo paso al equipo",
+                                                                               "privado": "Hola", "interesado": True, "motivo": "No sé el precio"})
+    got = IA.write("comentario", "instagram", "marta", "Marta", KNOW, can_dm=True, text="¿precio?")
+    assert got["do"] == "equipo" and got["text"] == "Se lo paso al equipo" and got["dm"] == "" and got["why"] == "No sé el precio" and len(tries) == 2
 
 
 def test_ai_spending_stops_it(monkeypatch, tmp_path):

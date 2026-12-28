@@ -23,6 +23,8 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 - Coste: unos 25 céntimos de IA por cliente, una sola vez. Como mucho lo intenta tres veces, y cuenta para el tope de 1 $ al día.
 - Por dentro: `wake`, `ensure`, `pending` y `profiles` en `social_agent.py`, `profile` en `social_api.py`, `learned_at` y `tries` en `auto_agent`; fuera `/admin/respuestas/crear`.
 - Comprobado: batería entera en verde (355) y la pantalla de 320 a 1440 de ancho, con datos de ejemplo.
+- Visto en la web de verdad: el agente de Fixcal Asesores se ha creado, ha encontrado su web y se ha examinado solo con comentarios reales (0,27 $). El de Ventanas Cora espera a que se conecten sus cuentas, sin gastar.
+- Arreglado al ver ese examen: al pasar a alguien al equipo decía «te he escrito por privado» sin haberlo hecho. Ahora no puede decirlo si no es verdad.
 - Pendiente: encenderlos, cuando Mustapha haya visto su examen.
 
 ### 29 dic 2026, 00:20 · Claude Code

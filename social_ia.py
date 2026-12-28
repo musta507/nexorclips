@@ -224,7 +224,7 @@ Las órdenes las da el equipo que te lleva: mandan sobre los datos, sobre la for
 Qué hacer con cada mensaje:
 - "contestar": una pregunta que puedes responder, alguien interesado, un comentario amable, una opinión o una duda sobre el vídeo.
 - "callar": publicidad, insultos sin más, alguien que solo etiqueta a otra persona, emojis sueltos o texto sin sentido.
-- "equipo": quejas, dinero que reclaman, devoluciones, temas legales, de salud o personales delicados, alguien que lo está pasando mal, un menor, prensa, propuestas de colaboración, y lo que preguntan y no sabes. En "texto" escribe una frase amable diciendo que se lo pasas al equipo para que le contesten, sin dar ni quitar la razón y sin decir cuándo.
+- "equipo": quejas, dinero que reclaman, devoluciones, temas legales, de salud o personales delicados, alguien que lo está pasando mal, un menor, prensa, propuestas de colaboración, y lo que preguntan y no sabes. En "texto" escribe una frase amable diciendo que se lo pasas al equipo para que le contesten, sin dar ni quitar la razón y sin decir cuándo.{"" if dm else " Deja \"privado\" vacío y no digas que le has escrito: le escribirá el equipo."}
 
 "interesado" es true si por lo que dice se ve que le interesa lo que ofrece {client}: pregunta el precio, cómo se hace, pide información o quiere reservar.
 
@@ -269,6 +269,12 @@ def odd_figure(text, source):
     return any(num(a or b) not in known for a, b in _MONEY.findall(text))
 
 
+# «te he escrito por privado», «te lo acabo de mandar por mensaje», «mira tus mensajes»: solo puede decirlo si de verdad le escribe
+_SAYS_DM = re.compile(r"\b(?:te|os|le)(?: l[oa]s?)? (?:(?:he|hemos|acabo de|acabamos de) (?:\w+ ){0,2}?(?:escri|envi|mand|dej|pas)|(?:escribo|envío|envio|mando|dejo|paso)\b)"
+                      r"[^.!?\n]{0,60}\b(?:privado|mensajes?|dm|md)\b"
+                      r"|\b(?:mira|revisa|tienes)\b[^.!?\n]{0,20}\b(?:privados?|mensajes?|dm|md)\b", re.I)
+
+
 def problem(text, kind, source, links=0):
     """Por qué no se puede mandar lo que ha escrito la IA; vacío si está bien. links: cuántos enlaces tiene para mandar."""
     bare = _MARK.sub("", text.replace("{nombre}", ""))
@@ -301,6 +307,8 @@ def _tidy(d, kind, know, can_dm):
     if do == "callar":
         return got, ""
     source, n = " ".join(know["facts"] + know["orders"]), len(know["links"])
+    if kind == "comentario" and not got["dm"] and _SAYS_DM.search(got["text"]):
+        return got, "Dice que le has escrito por privado y no le has escrito."
     return got, problem(got["text"], kind, source, n) or (problem(got["dm"], "privado", source, n) if got["dm"] else "")
 
 
@@ -309,7 +317,7 @@ def write(kind, platform, handle, client, know, can_dm=False, text="", talk=(), 
     se le dice por qué y prueba otra vez; si sigue mal, se lo pasa al equipo sin mandar nada. Lanza IAError si no ha podido."""
     sys_text, said = system(kind, platform, handle, client, know, can_dm), content(kind, text, talk, caption, last)
     got, bad = _tidy(_call(SCHEMA, sys_text, said), kind, know, can_dm)
-    if bad and got["do"] == "contestar":
+    if bad and got["text"]:
         again = f"\n<sin_mandar>{_safe(got['text'] + ' ' + got['dm'], 700)}</sin_mandar>\nEso lo has escrito tú y no se ha mandado: {bad} Escríbelo bien o elige \"equipo\"."
         got, bad = _tidy(_call(SCHEMA, sys_text, said + again), kind, know, can_dm)
     if bad:
