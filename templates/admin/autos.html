@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% import "admin/_ui.html" as ui %}
+{% import "admin/_ag.html" as ag with context %}
+{% from "_icons.html" import icon %}
+{% block title %}Respuestas automáticas · Admin{% endblock %}
+{% block content %}
+{# El «ManyChat propio» (28 dic, Felipe). Arriba los números, luego las respuestas de cada cliente, de qué vídeo viene la gente y las personas. #}
+{% call ui.head("Respuestas automáticas") %}<a class="btn accent" href="{{ url_for('admin_auto', cliente=cli) }}">{{ icon("plus") }} Nueva</a>{% endcall %}
+{% if plans|length > 1 %}<form method="get" class="so-cli au-cli"><select name="cliente" aria-label="Cliente" data-go>
+  <option value="">Todos los clientes</option>{% for p in plans %}<option value="{{ p.id }}"{% if cli == p.id %} selected{% endif %}>{{ p.artist }}</option>{% endfor %}</select></form>{% endif %}
+
+<section class="v2-card au-tot" aria-label="Últimos 30 días">
+  {% for n, t in [(tot.people, "personas"), (tot.replies, "respuestas"), (tot.dms, "privados"), (tot.clicks, "abren el enlace"), (tot.booked, "reservas")] %}
+  <div><b class="tnum">{{ "{:,}".format(n)|replace(",", ".") }}</b><small>{{ t }}</small></div>{% endfor %}
+  <p class="pn-sub">Últimos 30 días{% if waiting %} · {{ waiting }} esperando su turno{% endif %}</p>
+</section>
+
+{% if checks %}
+<section class="v2-card" id="revisar"><div class="pn-card-h"><div><h2>Esperan tu visto bueno</h2></div><span class="pn-sub">{{ checks|length }}</span></div>
+  {% for e in checks %}{% if loop.index == 6 %}<details class="so-more"><summary>Ver {{ checks|length - 5 }} más</summary>{% endif %}
+  <form method="post" action="{{ url_for('admin_auto_check', eid=e.id) }}" class="au-ck"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% if cli %}<input type="hidden" name="cliente" value="{{ cli }}">{% endif %}
+    <div class="so-do"><i class="ps-k-{{ e.platform }}">{{ icon(e.platform) }}</i><span class="so-tx"><b>{{ e.who or "Sin nombre" }}</b><small>{{ "Privado" if e.kind == "privado" else "Comentario" }} a @{{ e.handle }} · {{ ag.ago(e.said_at) }}{% if e.url %} · <a class="link" href="{{ e.url }}" target="_blank" rel="noopener">vídeo</a>{% endif %}</small></span></div>
+    <p class="au-said">{{ e.text or "(foto, audio u otra cosa que no es texto)" }}</p>
+    {% if e.note %}<p class="au-why">{{ e.note }}</p>{% endif %}
+    <textarea name="texto" rows="2" maxlength="{{ 880 if e.kind == 'privado' else 290 }}" aria-label="Respuesta a {{ e.who or 'esta persona' }}" placeholder="Escribe tú la respuesta">{{ (e.dm_text if e.kind == "privado" else e.reply_text) or "" }}</textarea>
+    <div class="au-ok-r">{% if e.kind == "comentario" and rule_of[e.rule_id].dm and e.platform != "youtube" %}<label class="au-ch"><input type="checkbox" name="privado"{% if e.dm_state == "revisar" %} checked{% endif %}><span>Mandarle también el privado</span></label>{% endif %}
+      <span class="so-acts"><button class="btn soft sm" name="act" value="no">No contestar</button><button class="btn accent sm" name="act" value="mandar">Mandar</button></span></div></form>
+  {% if loop.last and checks|length > 5 %}</details>{% endif %}{% endfor %}
+</section>
+{% endif %}
+
+{% if rules %}
+<section class="v2-card">
+  {% for r in rules %}
+  <div class="so-do au-r">
+    <span class="so-tx"><a href="{{ url_for('admin_auto', rid=r.id) }}"><b>{{ r.name }}</b></a>
+      <small>{{ r.campaign.artist }} · {{ "comentarios" if r.kind == "comentario" else "privados" }}{% if r.words %} con «{{ r.words }}»{% endif %} · {% if r.ai %}{{ "IA, la revisas tú" if r.ai_check else "IA sola" }} · {% endif %}{% for a in accs[r.id] %}@{{ a.display_name if a.handle.isdigit() and a.display_name else a.handle }}{{ ", " if not loop.last }}{% else %}sin cuentas{% endfor %}</small>
+      {% for a in accs[r.id] if stops[(a.platform, a.handle)] %}<small class="au-bad">@{{ a.handle }}: parada hasta las {{ local_dt(stops[(a.platform, a.handle)]).strftime("%H:%M del %d/%m") }}</small>{% endfor %}
+      {% if r.note %}<small class="au-bad">{{ r.note }}</small>{% endif %}</span>
+    <span class="so-acts"><form method="post" action="{{ url_for('admin_auto_act', rid=r.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="volver" value="lista">
+      {{ ag.pill(("ok", "Encendida") if r.on else ("", "Apagada")) }}
+      <button class="btn soft sm" name="act" value="{{ 'apagar' if r.on else 'encender' }}"{% if not r.on %} data-confirm="¿Encender «{{ r.name }}»? {{ "La IA escribirá y tú das el visto bueno." if r.ai and r.ai_check else "Contestará sola a lo que escriban desde ahora." }}"{% endif %}>{{ "Apagar" if r.on else "Encender" }}</button></form></span>
+  </div>
+  {% endfor %}
+</section>
+{% else %}
+<section class="v2-card au-new">
+  {% for k, t, d in [("comentarios", "Comentarios con IA", "Lee cada comentario y contesta en público"), ("privados", "Privados con IA", "Sigue la conversación y manda el enlace"), ("enlace", "Mandar un enlace", "Comentan una palabra y les llega por privado")] %}
+  <a href="{{ url_for('admin_auto', tipo=k, cliente=cli) }}"><b>{{ t }}</b><small>{{ d }}</small></a>{% endfor %}
+</section>
+{% endif %}
+
+{% if videos %}
+<section class="v2-card"><div class="pn-card-h"><div><h2>De qué vídeo viene la gente</h2></div></div>
+  <div class="au-v au-vh" aria-hidden="true"><span>Vídeo</span><span>Personas</span><span>Privados</span><span>Clics</span><span>Reservas</span></div>
+  {% for v in videos %}{% if loop.index == 9 %}<details class="so-more"><summary>Ver {{ videos|length - 8 }} más</summary>{% endif %}
+  <div class="au-v"><span class="au-vn"><i class="ps-k-{{ v.platform }}">{{ icon(v.platform) }}</i><span class="so-tx"><b>{{ v.title or "@" ~ v.handle }}</b><small>{% if v.title %}@{{ v.handle }} · {% endif %}{% if v.url %}<a class="link" href="{{ v.url }}" target="_blank" rel="noopener">Ver el vídeo</a>{% else %}{{ v.media }}{% endif %}</small></span></span>
+    <span data-t="Personas">{{ v.people }}</span><span data-t="Privados">{{ v.dms }}</span><span data-t="Clics">{{ v.clicks }}</span><span data-t="Reservas"><b>{{ v.booked }}</b></span></div>
+  {% if loop.last and videos|length > 8 %}</details>{% endif %}{% endfor %}
+</section>
+{% endif %}
+
+{% if people %}
+<section class="v2-card"><div class="pn-card-h"><div><h2>Últimas personas</h2></div></div>
+  {% for e in people %}{% if loop.index == 9 %}<details class="so-more"><summary>Ver {{ people|length - 8 }} más</summary>{% endif %}
+  <div class="so-do"><i class="ps-k-{{ e.platform }}">{{ icon(e.platform) }}</i>
+    <span class="so-tx"><b>{{ e.who or "Sin nombre" }}</b><small>«{{ e.text|truncate(80, true, "…") }}» · {{ ag.ago(e.said_at) }}{% if e.url %} · <a class="link" href="{{ e.url }}" target="_blank" rel="noopener">vídeo</a>{% endif %}</small>
+      <small>{% if "revisar" in (e.reply_state, e.dm_state) %}Espera tu visto bueno{% elif "pensar" in (e.reply_state, e.dm_state) %}La IA lo está leyendo{% elif e.dm_state == "hecho" %}Privado enviado{% elif e.dm_state == "espera" %}Privado pendiente{% elif e.dm_state == "error" %}<span class="au-bad">Privado no enviado</span>{% elif e.reply_state == "hecho" %}Contestado{% elif e.reply_state == "espera" %}Esperando su turno{% elif e.reply_state == "error" %}<span class="au-bad">No contestado</span>{% else %}Sin contestar{% endif %}{% if e.clicks %} · abrió el enlace{% endif %}{% if e.booked_at %} · <b class="au-ok">reservó</b>{% endif %}{% if e.note %} · {{ e.note|truncate(90, true, "…") }}{% endif %}</small></span>
+    <span class="so-acts"><form method="post" action="{{ url_for('admin_auto_act', rid=e.rule_id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="eid" value="{{ e.id }}"><input type="hidden" name="volver" value="lista"><button class="btn soft sm" name="act" value="reservo">{{ "Quitar reserva" if e.booked_at else "Marcar reserva" }}</button></form></span></div>
+  {% if loop.last and people|length > 8 %}</details>{% endif %}{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

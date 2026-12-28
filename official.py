@@ -144,31 +144,33 @@ def _check(resp, what):
 
 
 # ---------------------------------------------------------------- 1) conectar la cuenta (OAuth)
-def auth_url(platform, state, redirect_uri, slot=1):
-    """Adónde mandar al clipper para que dé permiso. «slot»: la sandbox de TikTok."""
+def auth_url(platform, state, redirect_uri, slot=1, extra=()):
+    """Adónde mandar al clipper para que dé permiso. «slot»: la sandbox de TikTok. «extra»: permisos para contestar
+    (solo cuentas de clientes y solo si están encendidos en Ajustes)."""
+    extra = list(extra)
     if platform == "youtube":
         return "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({
             "client_id": GOOGLE_CLIENT_ID, "redirect_uri": redirect_uri, "response_type": "code",
-            "scope": " ".join(SCOPES["youtube"]), "access_type": "offline", "prompt": "consent",
+            "scope": " ".join(SCOPES["youtube"] + extra), "access_type": "offline", "prompt": "consent",
             "include_granted_scopes": "true", "state": state})
     if platform == "tiktok":
         return "https://www.tiktok.com/v2/auth/authorize/?" + urlencode({
             "client_key": tiktok_keys(slot)[0], "redirect_uri": redirect_uri, "response_type": "code",
-            "scope": ",".join(SCOPES["tiktok"]), "state": state})
+            "scope": ",".join(SCOPES["tiktok"] + extra), "state": state})
     if platform == "instagram" and ig_via_fb():
-        return _fb_dialog(IG_FB_SCOPES, state, redirect_uri)
+        return _fb_dialog(IG_FB_SCOPES + [x for x in extra if x not in IG_FB_SCOPES], state, redirect_uri)
     if platform == "instagram":
         return "https://www.instagram.com/oauth/authorize?" + urlencode({
             "client_id": INSTAGRAM_APP_ID, "redirect_uri": redirect_uri, "response_type": "code",
-            "scope": ",".join(SCOPES["instagram"]), "state": state, "enable_fb_login": "0", "force_authentication": "1"})
+            "scope": ",".join(SCOPES["instagram"] + extra), "state": state, "enable_fb_login": "0", "force_authentication": "1"})
     if platform == "facebook":
-        return _fb_dialog(SCOPES["facebook"], state, redirect_uri)
+        return _fb_dialog(SCOPES["facebook"] + extra, state, redirect_uri)
     raise ApiError("Red no soportada")
 
 
 def _fb_dialog(scopes, state, redirect_uri):
     q = {"client_id": FACEBOOK_APP_ID, "redirect_uri": redirect_uri, "response_type": "code", "state": state}
-    if FACEBOOK_CONFIG_ID:
+    if FACEBOOK_CONFIG_ID:                      # en este modo los permisos se eligen en la configuración de Meta, no aquí
         q["config_id"] = FACEBOOK_CONFIG_ID
     else:
         q["scope"] = ",".join(scopes)
@@ -184,6 +186,16 @@ def _fb_user_token(code, redirect_uri):
         "grant_type": "fb_exchange_token", "client_id": FACEBOOK_APP_ID, "client_secret": FACEBOOK_APP_SECRET,
         "fb_exchange_token": d.get("access_token", "")}, timeout=TIMEOUT), "Facebook")
     return long_.get("access_token", "")
+
+
+def _fb_granted(user_token, asked):
+    """Los permisos que la persona ha dado de verdad (en Facebook se pueden desmarcar). Si no se puede saber, los de leer."""
+    try:
+        d = _check(requests.get(f"{FB_GRAPH}/me/permissions", params={"access_token": user_token}, timeout=TIMEOUT), "Facebook")
+        got = [x["permission"] for x in d.get("data") or [] if x.get("status") == "granted"]
+    except (ApiError, requests.RequestException, KeyError, TypeError):
+        got = []
+    return ",".join(got or asked)
 
 
 def _ig_from_pages(user_token):
@@ -225,10 +237,12 @@ def exchange_code(platform, code, redirect_uri, slot=1):
         return {"access": d.get("access_token", ""), "refresh": _tt_join(slot, d.get("refresh_token", "")),
                 "expires_in": d.get("expires_in"), "refresh_expires_in": d.get("refresh_expires_in"), "scope": d.get("scope", ""), "open_id": d.get("open_id", "")}
     if platform == "instagram" and ig_via_fb():
-        found = _ig_from_pages(_fb_user_token(code, redirect_uri))
+        user_token = _fb_user_token(code, redirect_uri)
+        found = _ig_from_pages(user_token)
+        granted = _fb_granted(user_token, IG_FB_SCOPES)
         # el permiso de una página sacado de un permiso largo no caduca
         one = [{"access": f"{IG_VIA_FB}{ig_id}:{page_token}", "refresh": "", "expires_in": 60 * 24 * 3600,
-                "scope": ",".join(IG_FB_SCOPES)} for ig_id, page_token in found]
+                "scope": granted} for ig_id, page_token in found]
         return {**one[0], "extra": one[1:]}               # «extra»: las demás cuentas del mismo perfil
     if platform == "instagram":
         d = _check(requests.post("https://api.instagram.com/oauth/access_token", data={
@@ -239,16 +253,20 @@ def exchange_code(platform, code, redirect_uri, slot=1):
             "grant_type": "ig_exchange_token", "client_secret": INSTAGRAM_APP_SECRET, "access_token": short},
             timeout=TIMEOUT), "Instagram")
         # Instagram no tiene «refresh token»: el token largo (60 días) se renueva a sí mismo
-        return {"access": long_.get("access_token", ""), "refresh": "", "expires_in": long_.get("expires_in"), "scope": ""}
+        perms = d.get("permissions") or ((d.get("data") or [{}])[0].get("permissions")) or ""
+        return {"access": long_.get("access_token", ""), "refresh": "", "expires_in": long_.get("expires_in"),
+                "scope": ",".join(perms) if isinstance(perms, list) else str(perms)}
     if platform == "facebook":
+        user_token = _fb_user_token(code, redirect_uri)
         pages = _check(requests.get(f"{FB_GRAPH}/me/accounts", params={
-            "fields": "id,name,access_token", "limit": 100, "access_token": _fb_user_token(code, redirect_uri)},
+            "fields": "id,name,access_token", "limit": 100, "access_token": user_token},
             timeout=TIMEOUT), "Facebook")
         found = [p for p in pages.get("data") or [] if p.get("access_token")]
         if not found:
             raise ApiError("Facebook: esta cuenta no tiene ninguna página (los perfiles personales no se pueden leer)")
         # el token de una página sacado de un token largo no caduca: se guarda ese. Todas las páginas del perfil (19 dic)
-        one = [{"access": p["access_token"], "refresh": "", "expires_in": 60 * 24 * 3600, "scope": ",".join(SCOPES["facebook"]),
+        granted = _fb_granted(user_token, SCOPES["facebook"])
+        one = [{"access": p["access_token"], "refresh": "", "expires_in": 60 * 24 * 3600, "scope": granted,
                 "page_id": p.get("id", "")} for p in found]
         return {**one[0], "extra": one[1:]}
     raise ApiError("Red no soportada")

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% import "admin/_ui.html" as ui %}
+{% import "admin/_ag.html" as ag with context %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ r.name if r else "Nueva respuesta" }} · Admin{% endblock %}
+{% macro v(k, d="") %}{{ (r[k] if r else pre.get(k, d)) or "" }}{% endmacro %}
+{# «Solo si…»: qué partes del formulario se ven según quién escribe (ia · fijo) y dónde contesta (comentario · privado). Lo cambia social.js #}
+{% macro si(tokens, kind, ia) %}data-au-if="{{ tokens }}"{% for t in tokens.split() %}{% if t not in (kind, "ia" if ia else "fijo") %} hidden{% endif %}{% endfor %}{% endmacro %}
+{% block content %}
+{% set kind = r.kind if r else pre.get("kind", "comentario") %}
+{% set ia = True if (r.ai if r else pre.get("ai")) else False %}
+<a class="back" href="{{ url_for('admin_autos') }}">← Respuestas automáticas</a>
+{% call ui.head(r.name if r else "Nueva respuesta") %}{% if r %}{{ ag.pill(("ok", "Encendida") if r.on else ("", "Apagada")) }}{% endif %}{% endcall %}
+{% if not r %}<nav class="pn-chips au-pre" aria-label="Empezar con un ejemplo">{% for k, t in [("comentarios", "Comentarios con IA"), ("privados", "Privados con IA"), ("enlace", "Mandar un enlace")] %}<a href="{{ url_for('admin_auto', tipo=k, cliente=cli) }}"{% if request.args.get("tipo", "comentarios") == k %} class="on" aria-current="true"{% endif %}>{{ t }}</a>{% endfor %}</nav>{% endif %}
+{% if r and r.note %}<section class="card tight so-warn"><b>Último problema.</b> {{ r.note }}</section>{% endif %}
+{% if missing %}<section class="card tight so-warn"><b>Para encenderla falta:</b><ul class="au-miss">{% for m in missing %}<li>{{ m }}</li>{% endfor %}</ul></section>{% endif %}
+
+<form method="post" class="so-form" data-so-form data-au>
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <section class="v2-card so-a">
+    <div class="field"><label for="au-n">Nombre</label><input id="au-n" name="name" maxlength="80" value="{{ v('name') }}" placeholder="Solo lo ve el equipo"></div>
+    <div class="field"><span class="label">Cuándo contesta</span><div class="pn-chips" role="radiogroup" aria-label="Cuándo contesta">{% for k, t in kinds.items() %}<label><input type="radio" name="kind" value="{{ k }}" data-au-kind{% if kind == k %} checked{% endif %}><span>{{ t }}</span></label>{% endfor %}</div></div>
+    <div class="field"><span class="label">Quién escribe</span><div class="pn-chips" role="radiogroup" aria-label="Quién escribe">{% for k, t in [("1", "La IA"), ("0", "Textos fijos")] %}<label><input type="radio" name="ai" value="{{ k }}" data-au-kind{% if (k == "1") == ia %} checked{% endif %}><span>{{ t }}</span></label>{% endfor %}</div></div>
+    <div class="field" {{ si("ia", kind, ia) }}><label for="au-i">Qué tiene que saber la IA</label><textarea id="au-i" name="ai_info" rows="9" maxlength="8000" placeholder="Qué ofrece y a quién ayuda&#10;Precios que sí se pueden decir&#10;Cómo se reserva&#10;Preguntas que le hacen siempre y su respuesta&#10;Lo que no hay que decir">{{ v('ai_info') }}</textarea><span class="hint">Solo contará lo que pongas aquí. Si le preguntan otra cosa, te la deja a ti.</span></div>
+    <div class="field" {{ si("ia", kind, ia) }}><label for="au-o">Cómo habla</label><input id="au-o" name="ai_tone" maxlength="400" value="{{ v('ai_tone') }}" placeholder="Ej.: cercana, de tú, con algo de humor"></div>
+    <div class="field" {{ si("ia", kind, ia) }}><span class="label">Antes de mandar</span><div class="pn-chips" role="radiogroup" aria-label="Antes de mandar">{% for k, t in [("1", "Enséñamelas primero"), ("0", "Que conteste sola")] %}<label><input type="radio" name="ai_check" value="{{ k }}"{% if (k == "1") == ((r.ai_check is not false) if r else True) %} checked{% endif %}><span>{{ t }}</span></label>{% endfor %}</div></div>
+    <div class="field"><label for="au-w">Palabras</label><input id="au-w" name="words" maxlength="400" value="{{ v('words') }}" placeholder="guía, info"><span class="hint">Contesta si dice alguna. Vacío: contesta siempre.</span></div>
+    <div class="field" {{ si("fijo comentario", kind, ia) }}><label for="au-re">Respuestas en público, una por línea</label><textarea id="au-re" name="replies" rows="6" maxlength="6000">{{ v('replies') }}</textarea><span class="hint">Mínimo 3 distintas: se van turnando. {nombre} pone su nombre.</span></div>
+    <div class="field" data-au-if="fijo|comentario"{% if ia and kind == "privado" %} hidden{% endif %}><label for="au-dm">Mensaje privado</label><textarea id="au-dm" name="dm" rows="5" maxlength="800">{{ v('dm') }}</textarea><span class="hint"><span {{ si("ia", kind, ia) }}>Si lo escribes, la IA se lo manda a quien le interese. </span>{enlace} pone su enlace: cada persona tiene el suyo y así se sabe de qué vídeo viene. YouTube no tiene privados.</span></div>
+    <div class="field"><label for="au-l">A dónde lleva el enlace</label><input id="au-l" name="link" maxlength="500" inputmode="url" value="{{ v('link') }}" placeholder="Ej.: suweb.com, calendly.com/cliente"><span class="hint" {{ si("ia privado", kind, ia) }}>La IA lo manda cuando viene a cuento.</span></div>
+    <details class="au-more"><summary>Más opciones</summary>
+      <div class="field" {{ si("comentario", kind, ia) }}><label for="au-v">Solo en estos vídeos</label><textarea id="au-v" name="videos" rows="3" placeholder="Pega sus enlaces, uno por línea. Vacío: en todos">{{ v('videos') }}</textarea></div>
+      <div class="field"><label for="au-s">No contestar si dice</label><input id="au-s" name="skip" maxlength="400" value="{{ v('skip', 'estafa, timo, fraude, denuncia') }}"></div>
+      <label class="au-ch" {{ si("fijo", kind, ia) }}><input type="checkbox" name="say_auto"{% if r and r.say_auto and not r.ai %} checked{% endif %}><span>Añadir «Mensaje automático» al final del privado</span></label>
+      <label class="au-ch" {{ si("ia comentario", kind, ia) }}><input type="checkbox" name="firma"{% if not (r and r.ai) or r.say_auto %} checked{% endif %}><span>Poner 🤖 en los comentarios de la IA</span></label>
+    </details>
+  </section>
+  <section class="v2-card so-b">
+    <div class="field"><label for="so-cli">Cliente</label><select id="so-cli" name="did" data-so-cli>{% for g in groups %}<option value="{{ g.plan.id }}"{% if g.plan.id == cli %} selected{% endif %}>{{ g.plan.artist }}</option>{% endfor %}</select></div>
+    <div class="field"><span class="label">Cuentas</span>
+      {% for g in groups %}<div class="so-accs" data-so-accs="{{ g.plan.id }}"{% if g.plan.id != cli %} hidden{% endif %}>
+        {% for x in g.accs %}{% set a = x.a %}<label class="so-ac{% if not x.ok %} no{% endif %}"><input type="checkbox" name="acc" value="{{ a.id }}" data-net="{{ a.platform }}"{% if a.id in on %} checked{% endif %}{% if g.plan.id != cli %} disabled{% endif %}><i class="ps-k-{{ a.platform }}">{{ icon(a.platform) }}</i><span><b>{{ a.display_name if a.handle.isdigit() and a.display_name else "@" ~ a.handle }}</b><small>{{ PLATFORMS[a.platform] if x.ok else x.why }}</small></span></label>
+        {% else %}<p class="small muted">Este cliente no tiene cuentas.</p>{% endfor %}</div>{% endfor %}</div>
+    <div {{ si("comentario", kind, ia) }}>
+      <div class="so-when"><div class="field"><label for="au-e">Minutos entre respuestas</label><input id="au-e" name="every_min" type="number" min="2" max="240" value="{{ r.every_min if r else 10 }}"></div>
+        <div class="field"><label for="au-m">Máximo al día</label><input id="au-m" name="max_day" type="number" min="1" max="200" value="{{ r.max_day if r else 60 }}"></div>
+        <div class="field"><label for="au-f">Desde las</label><input id="au-f" name="hour_from" type="number" min="0" max="23" value="{{ r.hour_from if r else 9 }}"></div>
+        <div class="field"><label for="au-t">Hasta las</label><input id="au-t" name="hour_to" type="number" min="1" max="24" value="{{ r.hour_to if r else 23 }}"></div></div>
+      <p class="hint au-safe">Con 10 minutos el riesgo es bajo. Lo peligroso es contestar muy seguido o siempre lo mismo. Si la red avisa, la cuenta se para sola un día.</p></div>
+    <p class="hint au-safe" {{ si("ia", kind, ia) }}>La ley europea pide avisar de que contesta una IA. En los privados, el primer mensaje lo dice siempre.</p>
+    {% if r and r.on %}<button class="btn accent" name="act" value="guardar">Guardar</button>
+    {% else %}<button class="btn accent" name="act" value="encender" data-confirm="¿Guardar y encender? Contestará sola a lo que escriban desde ahora.">Guardar y encender</button>
+    <button class="btn soft" name="act" value="guardar">Guardar apagada</button>{% endif %}
+  </section>
+  <section class="v2-card au-try" {{ si("ia", kind, ia) }} data-au-try="{{ url_for('admin_auto_try') }}">
+    <div class="field"><label for="au-p">Pruébala</label><div class="au-tr"><input id="au-p" name="prueba" maxlength="600" placeholder="Escribe lo que diría alguien" autocomplete="off"><button type="button" class="btn soft" data-au-go>Probar</button></div><span class="hint">No se manda a nadie.</span></div>
+    <div class="au-out" data-au-out aria-live="polite" hidden></div>
+  </section>
+</form>
+{% if r %}<div class="au-end">{% if r.on %}<form method="post" action="{{ url_for('admin_auto_act', rid=r.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm soft" name="act" value="apagar">Apagar</button></form>{% endif %}
+  <form method="post" action="{{ url_for('admin_auto_act', rid=r.id) }}" data-confirm="¿Borrar esta respuesta? No se puede deshacer."><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm red" name="act" value="borrar">Borrar</button></form></div>{% endif %}
+<details class="v2-card au-how"><summary>Contar las reservas de la web de un cliente</summary>
+  <p>En clipprofit.es y en GoHighLevel se cuentan solas. Para la web de un cliente, pega esta línea en su página. Si su calendario de Calendly o GoHighLevel está dentro de la página, no hace falta nada más.</p>
+  <code class="selectable">&lt;script src="{{ script }}" defer&gt;&lt;/script&gt;</code>
+  <p>Si al reservar se va a una página de gracias, pega esta otra en ella:</p>
+  <code class="selectable">&lt;script src="{{ script }}" data-reserva defer&gt;&lt;/script&gt;</code>
+  <p class="muted">Guarda el código del enlace hasta que se cierra la pestaña. El cliente tiene que decirlo en su aviso de cookies.</p></details>
+{% endblock %}

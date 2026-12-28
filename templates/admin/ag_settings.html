@@ -37,6 +37,20 @@
   {% endcall %}
   {% endfor %}
 
+  <span id="contestar"></span>
+  {% call row("chat", "Permiso para contestar", "Para las respuestas automáticas. Marca las redes cuya app ya tenga activados estos permisos. Desde ese momento se piden al conectar la cuenta de un cliente. Si marcas una sin tenerlos, esa red dará error al conectar.", True) %}
+  <form method="post" action="{{ url_for('admin_ag_data') }}" class="st-perm">{{ csrf() }}<input type="hidden" name="act" value="permisos">
+    {% for n in nets if n.key in soc.need %}<label><input type="checkbox" name="red" value="{{ n.key }}"{% if n.key in soc.on %} checked{% endif %}><span><b>{{ n.label }}</b><small>{{ soc.need[n.key]|join(", ") }}</small></span></label>{% endfor %}
+    <button class="btn soft">Guardar</button></form>
+  {% endcall %}
+  {% call row("bulb", "IA de las respuestas", ("Hoy lleva " ~ "%.2f"|format(ia.today) ~ " $ y este mes " ~ "%.2f"|format(ia.month) ~ " $. Al llegar al tope del día, se para sola.") if ia.ready else "Falta la clave de Claude (ANTHROPIC_API_KEY). Cuesta dinero por cada respuesta.", True) %}
+  <form method="post" action="{{ url_for('admin_ag_data') }}" class="st-perm">{{ csrf() }}<input type="hidden" name="act" value="ia">
+    {% if ia.why %}<p class="au-bad st-w">{{ ia.why }}</p>{% endif %}
+    {% for k, m in ia.models.items() %}<label><input type="radio" name="modelo" value="{{ k }}"{% if k == ia.model %} checked{% endif %}><span><b>{{ m.name }}</b><small>{{ m.each|capitalize }} por respuesta, más o menos</small></span></label>{% endfor %}
+    <span class="st-tope"><label for="ia-t">Tope al día, en $</label><input id="ia-t" name="tope" inputmode="decimal" value="{{ '%g'|format(ia.cap) }}"></span>
+    <button class="btn soft">Guardar</button></form>
+  {% endcall %}
+
   {% call row("megaphone", "Meta Ads", ("Lee cada noche el gasto, las impresiones y los clics de tus campañas" ~ (" · leído " ~ meta.synced|ago if meta.synced else "") ~ ".") if meta.account else "Conéctalo para que Anuncios se rellene solo.") %}
   {% if meta.account %}<form method="post" action="{{ url_for('admin_meta_ads') }}">{{ csrf() }}<input type="hidden" name="act" value="leer"><button class="btn soft">Leer ahora</button></form>
   {% elif meta.ready %}<a class="btn accent" href="{{ url_for('admin_meta_ads_connect') }}" data-turbo="false">Conectar</a>

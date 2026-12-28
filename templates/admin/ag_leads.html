@@ -51,6 +51,7 @@
           {% if l.email %}<dt>Correo</dt><dd class="selectable">{{ l.email }}</dd>{% endif %}
           {% if l.link %}<dt>Enlace</dt><dd><a class="link" href="{{ l.link if l.link.startswith('http') else 'https://' ~ l.link }}" target="_blank" rel="noopener nofollow">{{ l.link|truncate(60) }}</a></dd>{% endif %}
           {% if l.button %}<dt>Botón</dt><dd>{{ l.button }}</dd>{% endif %}
+          {% set de = lead_origin(l) %}{% if de %}<dt>Vino de</dt><dd>{% if de.url %}<a class="link" href="{{ de.url }}" target="_blank" rel="noopener">un vídeo de @{{ de.handle }}</a>{% else %}un privado de @{{ de.handle }}{% endif %}{% if de.who %} ({{ de.who }}){% endif %}</dd>{% endif %}
           <dt>Reservó</dt><dd>{{ l.created_at|ago }}</dd>
         </dl>
         {% if texto %}<p class="rs-m">{{ texto }}</p>{% endif %}

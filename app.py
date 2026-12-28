@@ -17,7 +17,7 @@ STAGING = os.environ.get("STAGING") == "1"
 if STAGING:
     for _k in list(os.environ):
         if _k.startswith(("APIFY_TOKEN", "WHOP_", "RESEND_", "SMTP_", "MAIL_FROM", "BUNNY_", "NTFY_", "SENTRY_",
-                          "WHATSAPP_", "VAPID_", "CRON_SECRET")):
+                          "WHATSAPP_", "VAPID_", "CRON_SECRET", "ANTHROPIC_")):
             os.environ.pop(_k, None)
 import re
 import secrets
@@ -873,6 +873,7 @@ class LandingVisit(db.Model):
     clicks = db.Column(db.Integer, default=0)
     booking_opened = db.Column(db.Boolean, default=False)
     booked = db.Column(db.Boolean, default=False)
+    auto_code = db.Column(db.String(12), default="")               # vino del enlace de una respuesta automática (AutoEvent.code)
 
 
 class LandingEvent(db.Model):
@@ -1021,7 +1022,77 @@ class ApiToken(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     last_read_at = db.Column(db.DateTime, nullable=True)
     audience_at = db.Column(db.DateTime, nullable=True)
+    scopes = db.Column(db.Text, default="")                   # permisos que dio al conectar (para saber si deja contestar)
     user = db.relationship("User")
+
+    @property
+    def scope_set(self):
+        return {x for x in re.split(r"[ ,]+", self.scopes or "") if x}
+
+
+# ---------- respuestas automáticas (28 dic, Felipe: «un ManyChat propio»; Mustapha: «con IA»). La lógica está en social_auto.py ----------
+class AutoRule(db.Model):
+    """Una respuesta automática de un cliente: qué comentarios o mensajes contesta, quién escribe (textos fijos o la IA) y a qué
+    ritmo. Nace apagada."""
+    id = db.Column(db.Integer, primary_key=True)
+    campaign_id = db.Column(db.Integer, db.ForeignKey("campaign.id"), nullable=False, index=True)
+    name = db.Column(db.String(80), default="")
+    kind = db.Column(db.String(10), default="comentario")        # comentario · privado
+    accounts = db.Column(db.Text, default="")                    # números de CampaignAccount separados por comas
+    videos = db.Column(db.Text, default="")                      # enlaces de los vídeos, uno por línea; vacío = todos
+    words = db.Column(db.String(400), default="")                # palabras que lo activan; vacío = cualquier comentario
+    skip = db.Column(db.String(400), default="")                 # si dice una de estas, no se contesta
+    ai = db.Column(db.Boolean, default=False)                    # escribe la IA (social_ia.py); si no, los textos fijos de abajo
+    ai_info = db.Column(db.Text, default="")                     # lo que la IA sabe del cliente: solo puede contar esto
+    ai_tone = db.Column(db.String(400), default="")              # cómo habla
+    ai_check = db.Column(db.Boolean, default=True)               # el equipo ve cada respuesta de la IA antes de mandarla
+    replies = db.Column(db.Text, default="")                     # respuestas públicas, una por línea (se van turnando)
+    dm = db.Column(db.Text, default="")                          # mensaje privado
+    link = db.Column(db.String(500), default="")                 # a dónde lleva su enlace
+    say_auto = db.Column(db.Boolean, default=False)              # avisar de que la respuesta es automática
+    every_min = db.Column(db.Integer, default=10)                # minutos entre dos respuestas públicas de la misma cuenta
+    max_day = db.Column(db.Integer, default=60)
+    hour_from = db.Column(db.Integer, default=9)
+    hour_to = db.Column(db.Integer, default=23)
+    on = db.Column(db.Boolean, default=False, index=True)
+    on_at = db.Column(db.DateTime, nullable=True)                # solo se contesta lo escrito después de encenderla
+    note = db.Column(db.String(300), default="")                 # el último problema, en claro
+    created_by = db.Column(db.Integer, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    campaign = db.relationship("Campaign")
+
+
+class AutoEvent(db.Model):
+    """Una persona que comentó o escribió, lo que se le contestó y lo que hizo después (clic y reserva)."""
+    __table_args__ = (db.UniqueConstraint("platform", "ext_id", name="uq_auto_event"),)
+    id = db.Column(db.Integer, primary_key=True)
+    rule_id = db.Column(db.Integer, index=True)
+    campaign_id = db.Column(db.Integer, index=True)
+    platform = db.Column(db.String(20), nullable=False)
+    handle = db.Column(db.String(100), default="", index=True)
+    kind = db.Column(db.String(10), default="comentario")
+    ext_id = db.Column(db.String(190), nullable=False)           # número del comentario o del mensaje
+    media = db.Column(db.String(120), default="", index=True)
+    url = db.Column(db.String(500), default="")
+    person = db.Column(db.String(120), default="", index=True)   # número de la persona en esa red
+    who = db.Column(db.String(120), default="")
+    text = db.Column(db.String(300), default="")
+    # estados: "" · pensar (la escribe la IA) · revisar (la mira el equipo) · espera (su turno) · hecho · saltado · error
+    reply_state = db.Column(db.String(10), default="", index=True)
+    reply_text = db.Column(db.String(300), default="")
+    reply_at = db.Column(db.DateTime, nullable=True, index=True)
+    dm_state = db.Column(db.String(10), default="", index=True)
+    dm_text = db.Column(db.Text, default="")                     # lo que se le mandó (o lo que propone la IA)
+    dm_at = db.Column(db.DateTime, nullable=True, index=True)
+    ai = db.Column(db.Boolean, default=False)
+    note = db.Column(db.String(300), default="")
+    code = db.Column(db.String(12), unique=True, index=True)     # su enlace: /r/<código>
+    clicks = db.Column(db.Integer, default=0)
+    click_at = db.Column(db.DateTime, nullable=True)
+    booked_at = db.Column(db.DateTime, nullable=True, index=True)
+    lead_id = db.Column(db.Integer, nullable=True, index=True)   # la reserva del panel, si se hizo aquí
+    said_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
 
 
 class LandingTile(db.Model):
@@ -1196,12 +1267,14 @@ TEAM_PERMS = {
     "clientes": ("Clientes", "Ver y editar los clientes y sus planes", {"admin_dists", "admin_dist", "admin_find", "admin_ag_alerts"}),
     "cuentas": ("Cuentas", "Ver y añadir cuentas de los clientes", {"admin_ag_accounts", "admin_find"}),
     "informes": ("Informes", "Los enlaces de informe de cada cliente", {"admin_ag_reports"}),
+    "respuestas": ("Respuestas automáticas", "Contestar comentarios y mensajes de las cuentas de los clientes",
+                   {"admin_autos", "admin_auto", "admin_auto_act", "admin_auto_check", "admin_auto_try"}),
     "reservas": ("Reservas", "Las llamadas reservadas y el horario", {"admin_leads", "admin_lead_whatsapp", "admin_book_hours"}),
     "trafico": ("Tráfico de la landing", "Visitas y conversión de la web", {"admin_traffic"}),
     "anuncios": ("Anuncios", "Las campañas de Meta Ads", {"admin_ag_ads", "admin_ag_ad"}),   # conectar Meta Ads: solo el técnico
 }
 TEAM_HOME = {"resumen": "admin_home", "clientes": "admin_dists", "cuentas": "admin_ag_accounts", "informes": "admin_ag_reports",
-             "reservas": "admin_leads", "trafico": "admin_traffic", "anuncios": "admin_ag_ads"}
+             "reservas": "admin_leads", "trafico": "admin_traffic", "anuncios": "admin_ag_ads", "respuestas": "admin_autos"}
 
 
 def team_keys(user=None):
@@ -4328,7 +4401,7 @@ def csrf_token():
     return session["_csrf"]
 
 
-CSRF_EXEMPT = {"meta_data_deletion", "landing_lead", "book_call", "browser_error", "mail_unsubscribe", "traffic_event", "ghl_hook"}     # Meta (firmada) y el formulario de la landing de clipprofit.es (otra web)
+CSRF_EXEMPT = {"auto_booked", "meta_data_deletion", "landing_lead", "book_call", "browser_error", "mail_unsubscribe", "traffic_event", "ghl_hook"}     # Meta (firmada) y el formulario de la landing de clipprofit.es (otra web)
 
 
 @app.before_request
@@ -5657,7 +5730,7 @@ LEGAL_DEFAULT = {"owner": "Daxia Normativas, S.L.", "trade_name": "ClipProfit Hi
                  "registry": "Registro Mercantil de Zaragoza, tomo 3772, libro 0, folio 116, hoja Z-50025"}
 # Versión de los Términos que acepta cada cuenta nueva con la casilla (se guarda en User.terms_version).
 TERMS_VERSION = "2026-11-29"
-LEGAL_UPDATED = "12 de diciembre de 2026"
+LEGAL_UPDATED = "28 de diciembre de 2026"
 
 
 def legal_info():
@@ -7684,6 +7757,12 @@ def dist_visible(q):
     return q.filter(db.or_(Campaign.private_to.is_(None), Campaign.private_to == uid))
 
 
+def drop_social(camp_ids):
+    """Al borrar un cliente, fuera también sus respuestas automáticas y la gente a la que se contestó."""
+    AutoEvent.query.filter(AutoEvent.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
+    AutoRule.query.filter(AutoRule.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
+
+
 def dist_plans_q():
     return dist_visible(Campaign.query.filter_by(status=DIST_STATUS))
 
@@ -8215,6 +8294,7 @@ def admin_dist(did):
             AccountClick.query.filter_by(campaign_id=did).delete(synchronize_session=False)
             CampaignAccount.query.filter_by(campaign_id=did).delete(synchronize_session=False)
             Notice.query.filter_by(campaign_id=did).delete(synchronize_session=False)
+            drop_social([did])
             db.session.expire(camp)
             audit("distribucion_borrada", f"«{camp.song}» · {camp.artist}")
             db.session.delete(camp)
@@ -9385,6 +9465,7 @@ def clear_agency_demo():
             AudienceStat.query.filter_by(platform=a.platform, handle=a.handle, submission_id=None).delete()
         CampaignAccount.query.filter(CampaignAccount.campaign_id.in_(old)).delete(synchronize_session=False)
         Notice.query.filter(Notice.campaign_id.in_(old)).delete(synchronize_session=False)
+        drop_social(old)
         Campaign.query.filter(Campaign.id.in_(old)).delete(synchronize_session=False)
     for m in (LandingEvent, LandingVisit, AdDay, AdCampaign, LandingLink, CampaignLead, AccountClick):
         m.query.delete()
@@ -9412,6 +9493,7 @@ def load_agency_demo(seed=18):
         for a in CampaignAccount.query.filter(CampaignAccount.campaign_id.in_(old)).all():
             AudienceStat.query.filter_by(platform=a.platform, handle=a.handle, submission_id=None).delete()
         CampaignAccount.query.filter(CampaignAccount.campaign_id.in_(old)).delete(synchronize_session=False)
+        drop_social(old)
         Campaign.query.filter(Campaign.id.in_(old)).delete(synchronize_session=False)
     LandingEvent.query.delete()
     LandingVisit.query.delete()
@@ -9599,7 +9681,9 @@ def api_connect(platform):
     state = secrets.token_urlsafe(16)
     session["api_state"] = {"s": state, "p": platform, "next": safe_next(nxt) if nxt else "",   # sin «next»: vuelve a Ajustes
                             "cid": request.args.get("cid", type=int), "sb": slot}   # cid: desde «Añadir cuenta» de una campaña
-    return redirect(official.auth_url(platform, state, api_redirect(platform), slot=slot))
+    plan = db.session.get(Campaign, request.args.get("cid", type=int) or 0)
+    more = social.connect_extra(platform, plan if plan_can_connect(plan) else None)      # contestar: solo en cuentas de clientes
+    return redirect(official.auth_url(platform, state, api_redirect(platform), slot=slot, **({"extra": more} if more else {})))
 
 
 @app.route("/conectar/<platform>/vuelta")
@@ -9724,7 +9808,8 @@ def api_found(prof, tk):
     """Una cuenta encontrada al conectar: lo que se enseña y su permiso."""
     return {"id": str(prof.get("id") or tk.get("open_id") or ""), "handle": viewcounter.clean_handle(prof.get("handle") or ""),
             "name": (prof.get("name") or "")[:200], "avatar": (prof.get("avatar") or "")[:1000], "followers": prof.get("followers"),
-            "access": tk.get("access") or "", "refresh": tk.get("refresh") or "", "expires_in": tk.get("expires_in")}
+            "access": tk.get("access") or "", "refresh": tk.get("refresh") or "", "expires_in": tk.get("expires_in"),
+            "scope": tk.get("scope") or ""}
 
 
 def api_found_extra(platform, extra, seen):
@@ -9927,6 +10012,8 @@ def _store_api_token(platform, ext_id, handle, prof, tk):
         db.session.add(tok)
     tok.handle, tok.avatar_url = handle, (prof.get("avatar") or "")[:1000]
     tok.access_enc, tok.status, tok.error = enc(tk["access"]), "ok", ""
+    if tk.get("scope"):
+        tok.scopes = tk["scope"][:2000]
     if tk.get("refresh"):
         tok.refresh_enc = enc(tk["refresh"])
     tok.expires_at = datetime.utcnow() + timedelta(seconds=int(tk.get("expires_in") or 3600))
@@ -13061,6 +13148,8 @@ def ag_settings():
                            client_value=ads_client_value(), client_plan=ads_client_plan(),
                            go_default=get_setting("go_default", ""), go_domain=GO_DOMAIN, landing_host=urlparse(LANDING_URL).netloc,
                            team_n=User.query.filter(User.team_perms != "", User.team_perms.isnot(None), User.is_admin.is_(False)).count(),
+                           soc={"on": social.asks(), "need": {n: [x.rsplit("/", 1)[-1] for x in social.social_api.extra_scopes(n)] for n in social.ASK}},
+                           ia=social_ia.info(),
                            demo_on=STAGING and Campaign.query.filter_by(status=DIST_STATUS).count() > 0,
                            can_demo=STAGING, refresh_at=REFRESH_AT)
 
@@ -13087,6 +13176,20 @@ def admin_ag_data():
             db.session.commit()
             flash("Guardado: los enlaces de las cuentas sin web propia llevan a " + (url or "tu landing") + ".", "ok")
         return redirect(url_for("admin_settings"))
+    if act == "permisos":                                   # 28 dic: a qué redes se les pide también permiso para contestar
+        on = [n for n in social.ASK if n in request.form.getlist("red")]
+        set_setting("social_perms", ",".join(on))
+        audit("permisos_contestar", ", ".join(on) or "ninguna")
+        db.session.commit()
+        flash("Guardado. Las cuentas que ya estaban conectadas hay que volver a conectarlas para que den el permiso nuevo." if on
+              else "Guardado: al conectar solo se pide permiso para leer.", "ok")
+        return redirect(url_for("admin_settings", _anchor="contestar"))
+    if act == "ia":                                         # qué IA escribe las respuestas y cuánto puede gastar al día
+        social_ia.save(request.form)
+        audit("ia_respuestas", f"{social_ia.model()['name']} · {social_ia.cap():g} $ al día")
+        db.session.commit()
+        flash("Guardado.", "ok")
+        return redirect(url_for("admin_settings", _anchor="contestar"))
     if act == "ejemplo" and STAGING:
         if request.form.get("accion") == "quitar":
             n = clear_agency_demo()
@@ -14027,6 +14130,7 @@ def purge_old_records(now=None):
                                AuditLog.created_at < now - timedelta(days=365 * PAYMENTS_KEEP_YEARS + 2)).delete(synchronize_session=False)
     n += AuditLog.query.filter(AuditLog.action != "pagos_conservados",          # registro de actividad del equipo: 2 años
                                AuditLog.created_at < now - timedelta(days=365 * AUDIT_KEEP_YEARS + 1)).delete(synchronize_session=False)
+    n += social_auto.forget_people(now)                                        # quién comentó: a los 90 días queda solo el número
     api_pick_clean(now)                                                        # cuentas de Meta que se quedaron sin elegir
     old = now - timedelta(days=LANDING_KEEP_DAYS)                              # visitas de la landing: 13 meses
     ids = [i for (i,) in db.session.query(LandingVisit.id).filter(LandingVisit.started_at < old)]
@@ -15979,6 +16083,7 @@ def traffic_event():
             from urllib.parse import urlparse
             db.session.add(LandingVisit(
                 token=token, visitor=_visitor_hash(ip, ua), started_at=now, last_at=now, source=source, link_id=link_id,
+                auto_code=social_auto.code_in(str(data.get("u") or "")[:500]),
                 device=traffic_device(ua, width), country=(tz_place(tz) or "Desconocido")[:40], browser=traffic_browser(ua),
                 page=(urlparse(str(data.get("u") or "")).path or "/")[:120]))
             db.session.commit()
@@ -16479,6 +16584,7 @@ def book_call():
                 lead_ = CampaignLead.query.filter_by(meet_at=at).order_by(CampaignLead.id.desc()).first() if v_ else None
                 if lead_:
                     lead_.visit_id = v_.id                   # así se sabe qué anuncio trajo cada cliente
+                    social_auto.booked(v_.auto_code, lead_.id)      # y de qué reel vino, si fue por un mensaje automático
             db.session.commit()
             log.info("Llamada reservada: %s", form["name"][:60])
             try:
@@ -16817,6 +16923,7 @@ def ghl_hook(token):
         db.session.rollback()
         return {"ok": False, "error": what}, 400
     db.session.flush()
+    social_auto.booked(social_auto.code_in(json.dumps(d, ensure_ascii=False)), lead.id)      # la reserva trae el código de su enlace
     audit("solicitud_gohighlevel", f"#{lead.id} {lead.brand} {what} · {LEAD_SHORT.get(lead.status, lead.status)}")
     lid, status = lead.id, LEAD_SHORT.get(lead.status, lead.status)
     db.session.commit()
@@ -17015,6 +17122,12 @@ def cron_refresh():
         threading.Thread(target=run, daemon=True).start()
         return "ok"
     return "ok (ya se leyó hoy)"
+
+
+sys.modules.setdefault("app", sys.modules[__name__])       # con «python app.py» el módulo se llama __main__
+import social  # noqa: E402 — cuentas conectadas de los clientes: necesita que app.py esté entero
+import social_ia  # noqa: E402 — la IA que escribe las respuestas
+import social_auto  # noqa: E402 — respuestas automáticas y de qué reel viene cada persona
 
 
 if __name__ == "__main__":

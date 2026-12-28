@@ -15,6 +15,19 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 28 dic 2026, 18:30 · Claude Code
+- **Respuestas automáticas con IA: el «ManyChat propio»** (Mustapha: «empecemos con el ManyChat para responder comentarios y mensajes con IA, hacerlo ya»). Sección nueva «Respuestas» en el menú del panel. Contesta comentarios de Instagram, Facebook y YouTube, y privados de Instagram y Facebook, en las cuentas de los clientes. **Sale todo apagado: no contesta a nadie hasta que se encienda una respuesta.**
+- Dos maneras: **la IA** (lee cada comentario o conversación y escribe) o **textos fijos** (comentan una palabra y les llega el enlace). Con la IA, por defecto cada texto espera en «Esperan tu visto bueno»: se cambia, se manda o se descarta. También se puede dejar sola.
+- La IA solo cuenta lo que el equipo escribe en «Qué tiene que saber». Quejas, cobros, temas delicados, cifras que no están en los datos, enlaces o teléfonos: nunca salen solos, se quedan para el equipo. Si alguien del equipo ya habla con esa persona por privado, la IA se calla. El primer privado dice siempre que es automático (lo pide la ley europea de IA) y los comentarios llevan 🤖 (se puede quitar).
+- Cada persona recibe su propio enlace: se ve de qué vídeo viene, si lo abrió y si reservó (clipprofit.es y GoHighLevel solos; en la web de un cliente, pegando `static/reserva.js`). En Reservas sale de qué vídeo vino.
+- Para no poner en riesgo las cuentas: 10 minutos entre respuestas públicas, tope al día, horario, una por persona y vídeo, y si la red avisa la cuenta se para sola.
+- Ajustes (solo técnico): «Permiso para contestar» (qué redes lo piden al conectar) e «IA de las respuestas» (tres modelos, gasto de hoy y del mes, tope al día de 1 $). Equipo: permiso nuevo «Respuestas automáticas».
+- **Cuesta dinero cuando se encienda:** cada respuesta de la IA, alrededor de 1 céntimo con la más lista y menos de una décima con la más barata. Clave en Railway: `ANTHROPIC_API_KEY`. Sin ella no gasta nada ni deja encender una respuesta con IA.
+- App de Meta (cuenta Adrian Mollina): añadidos los permisos de comentarios y mensajes de Instagram y Facebook. Sin pedir revisión.
+- Política de privacidad: apartado 2.4 (comentarios y mensajes), Anthropic como proveedor y 90 días de conservación.
+- Por dentro: `social.py`, `social_api.py`, `social_auto.py`, `social_ia.py`, tablas `auto_rule` y `auto_event`, `api_token.scopes`, `landing_visit.auto_code`, librería `anthropic`.
+- Comprobado: batería entera en verde (12 pruebas nuevas, con las redes y la IA simuladas) y las pantallas a 1440, 768, 390 y 320. **Sin probar todavía con cuentas ni con la IA de verdad:** falta la clave, volver a conectar una cuenta y ver si Meta deja escribir por privado a gente que no está en la app.
+
 ### 28 dic 2026, 14:59 · Claude Code
 - **Campo «Web a la que llevan los enlaces» de la ficha del cliente** (Mustapha: «quita lo de tu landing y pon ejemplos de lo que se puede poner; no pongas ClipProfit, eso sería para el cliente»). Ahora sale «Ej.: suweb.com, wa.me/34600000000, calendly.com/cliente» y vale escribirlo sin https://. En el móvil, el campo va a todo el ancho y el botón debajo.
 - No cambia: si se deja vacío, los enlaces siguen yendo a la web por defecto de Ajustes (o a clipprofit.es si tampoco hay).

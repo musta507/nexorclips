@@ -37,7 +37,7 @@
   </ul>
 
   <h3 id="redes">2.3. Datos de TikTok, Instagram, YouTube y Facebook (cuentas conectadas)</h3>
-  <p>La conexión de una cuenta mediante la API oficial de cada red es voluntaria. En caso de conexión, la Plataforma dispone exclusivamente de permisos de <b>lectura</b>: no publica, edita ni elimina contenido alguno en la cuenta del usuario, ni recibe en ningún caso su contraseña.</p>
+  <p>La conexión de una cuenta mediante la API oficial de cada red es voluntaria. En caso de conexión, la Plataforma dispone exclusivamente de permisos de <b>lectura</b>: no publica, edita ni elimina contenido alguno en la cuenta del usuario, ni recibe en ningún caso su contraseña. La única excepción son las cuentas de los clientes de la agencia que autoricen además la respuesta a comentarios y mensajes (apartado 2.4).</p>
   <ul>
     <li><b>Datos leídos:</b> identificador, nombre de usuario, fotografía y número de seguidores de la cuenta; relación de vídeos propios con sus cifras (visualizaciones, «me gusta», comentarios y compartidos); y, cuando la red lo permita, datos agregados de la audiencia (países, franjas de edad y sexo), siempre en porcentajes y nunca referidos a personas concretas.</li>
     <li><b>Finalidad:</b> verificar la titularidad de la cuenta, detectar los clips publicados para una campaña, calcular la remuneración correspondiente a sus visualizaciones y mostrar al creador de la campaña el público alcanzado por los clips. El usuario puede consultar en todo momento los vídeos y la audiencia leídos de cada cuenta en «Ajustes → Redes conectadas → Ver tus vídeos».</li>
@@ -46,7 +46,16 @@
     <li><b>Revocación del permiso:</b> en «Ajustes → Redes conectadas → Desconectar», lo que elimina de inmediato el permiso y los datos de audiencia. El permiso también puede revocarse desde la propia red: en Google, en <a class="link" href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>; en TikTok, en «Ajustes → Seguridad y permisos → Gestionar permisos de apps»; en Instagram, en «Configuración → Apps y sitios web». Más información en <a class="link" href="{{ url_for('data_deletion_page') }}">Eliminación de datos</a>.</li>
   </ul>
   <p><b>YouTube.</b> La Plataforma utiliza los Servicios de la API de YouTube. Al conectar su canal, el usuario acepta asimismo las <a class="link" href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">Condiciones del Servicio de YouTube</a>, y sus datos se tratan además conforme a la <a class="link" href="https://policies.google.com/privacy" target="_blank" rel="noopener">Política de Privacidad de Google</a>. El uso de la información recibida de las API de Google se ajusta a la <a class="link" href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Política de Datos de Usuario de los Servicios de API de Google</a>, incluidos los requisitos de uso limitado.</p>
-  <p><b>TikTok, Instagram y Facebook.</b> Los datos leídos de TikTok, de Instagram y de la página de Facebook del usuario se utilizan exclusivamente para las finalidades aquí descritas y conforme a las condiciones para desarrolladores de TikTok y de Meta. De Facebook solo se lee la página seleccionada por el usuario al conectar (nombre, fotografía y sus vídeos y reels con sus reproducciones, «me gusta» y comentarios), nunca su perfil personal, y no se publica contenido alguno.</p>
+  <p><b>TikTok, Instagram y Facebook.</b> Los datos leídos de TikTok, de Instagram y de la página de Facebook del usuario se utilizan exclusivamente para las finalidades aquí descritas y conforme a las condiciones para desarrolladores de TikTok y de Meta. De Facebook solo se lee la página seleccionada por el usuario al conectar (nombre, fotografía y sus vídeos y reels con sus reproducciones, «me gusta» y comentarios), nunca su perfil personal, y no se publica contenido alguno, salvo lo indicado en el apartado 2.4.</p>
+
+  <h3 id="respuestas">2.4. Cuentas de clientes de la agencia: comentarios y mensajes</h3>
+  <p>El cliente que contrata la gestión de sus cuentas puede autorizar, al conectarlas, que la Plataforma conteste en su nombre a los comentarios de sus vídeos y a los mensajes privados que recibe. Este permiso se solicita de forma expresa en la pantalla de la propia red y nunca a los clippers. El responsable de esos datos es el cliente titular de la cuenta; ClipProfit los trata por su encargo.</p>
+  <ul>
+    <li><b>Datos de quien escribe:</b> nombre de usuario e identificador en esa red, texto del comentario o del mensaje, vídeo en el que se publicó, respuesta enviada, si abrió el enlace recibido y si realizó una reserva. No se guarda la dirección IP de quien abre el enlace.</li>
+    <li><b>Respuestas con inteligencia artificial:</b> si el cliente lo activa, el texto de las respuestas lo redacta un sistema de inteligencia artificial (Claude, de Anthropic) a partir de la información facilitada por el cliente. A dicho proveedor se le envía el texto del comentario o de la conversación, sin el nombre ni el usuario de la persona. El primer mensaje privado indica siempre que la respuesta es automática. El sistema no adopta decisiones con efectos jurídicos sobre nadie, y las consultas delicadas o que no puede resolver las atiende una persona. Estos datos no se utilizan para entrenar modelos de inteligencia artificial.</li>
+    <li><b>Conservación:</b> a los noventa días se eliminan el nombre, el identificador y los textos, y solo quedan cifras por vídeo.</li>
+    <li><b>Derechos y revocación:</b> quien haya escrito puede solicitar la supresión de sus datos conforme al apartado 6. El cliente puede retirar el permiso desconectando la cuenta en la Plataforma o desde la propia red.</li>
+  </ul>
 
   <h2>3. Finalidades y bases jurídicas del tratamiento</h2>
   <ul>
@@ -74,10 +83,11 @@
     <li><b>Railway</b> (Estados Unidos): alojamiento de la web y de la base de datos.</li>
     <li><b>Bunny.net</b> (Unión Europea): almacenamiento y reproducción de vídeos (copias de clips en revisión, grabaciones de estadísticas y vídeos de formación) y copias de seguridad.</li>
     <li><b>Resend</b> (Estados Unidos): envío de los correos electrónicos de la Plataforma.</li>
+    <li><b>Anthropic</b> (Estados Unidos): redacción de las respuestas automáticas del apartado 2.4. Conserva los textos treinta días como máximo, salvo obligación legal o uso indebido del servicio, y no los utiliza para entrenar sus modelos.</li>
     <li><b>Apify</b> (Unión Europea): lectura de los datos públicos de los clips y de las cuentas de redes sociales.</li>
     {% if SENTRY_ON %}<li><b>Sentry</b> (Estados Unidos): notificación de errores técnicos de la web.</li>{% endif %}
   </ul>
-  <p><b>4.2. Transferencias internacionales.</b> Railway, Resend y Whop son entidades establecidas en Estados Unidos, por lo que los datos pueden ser tratados en dicho país. Estas transferencias se realizan con las garantías previstas en el RGPD: el Marco de Privacidad de Datos UE-EE. UU. (decisión de adecuación de la Comisión Europea de 10 de julio de 2023) para las entidades adheridas o, en su defecto, las cláusulas contractuales tipo aprobadas por la Comisión Europea. Puede solicitarse información adicional en la dirección de correo electrónico del Responsable.</p>
+  <p><b>4.2. Transferencias internacionales.</b> Railway, Resend, Anthropic y Whop son entidades establecidas en Estados Unidos, por lo que los datos pueden ser tratados en dicho país. Estas transferencias se realizan con las garantías previstas en el RGPD: el Marco de Privacidad de Datos UE-EE. UU. (decisión de adecuación de la Comisión Europea de 10 de julio de 2023) para las entidades adheridas o, en su defecto, las cláusulas contractuales tipo aprobadas por la Comisión Europea. Puede solicitarse información adicional en la dirección de correo electrónico del Responsable.</p>
 
   <h2>5. Plazos de conservación</h2>
   <ul>
@@ -86,6 +96,7 @@
     <li><b>Copia del vídeo de un clip:</b> siete días desde su revisión.</li>
     <li><b>Grabación de estadísticas:</b> noventa días desde la finalización de la campaña.</li>
     <li><b>Redes conectadas mediante API:</b> hasta su desconexión o la revocación del permiso desde la propia red.</li>
+    <li><b>Comentarios y mensajes contestados en cuentas de clientes:</b> noventa días; después, solo cifras por vídeo.</li>
     <li><b>Registros de errores:</b> treinta días. <b>Registro de correos enviados:</b> sesenta días. <b>Registro de actividad del equipo</b> (aprobaciones, rechazos, pagos o eliminaciones, que puede incluir el correo electrónico del usuario): dos años.</li>
     <li><b>Estadísticas de visitas de clipprofit.es:</b> trece meses.</li>
     <li><b>Reservas de llamada de creadores:</b> doce meses desde la reserva. Si llega a lanzarse una campaña, los datos de la relación se conservan mientras esta se mantenga y, posteriormente, durante los plazos legalmente exigidos.</li>
