@@ -1065,7 +1065,7 @@ window.addEventListener("pageshow", function (ev) {
 document.addEventListener("turbo:before-prefetch", function (e) {
   var a = e.target, path = "";
   try { path = new URL(a.href, location.href).pathname; } catch (err) { return; }
-  if (/^\/(salir|auth\/|login|empezar|cron\/|soporte|admin\/mensajes|avisos|static\/|portada\/)/.test(path) || /\.csv$/.test(path)) e.preventDefault();
+  if (/^\/(salir|auth\/|login|empezar|cron\/|soporte|admin\/mensajes|admin\/respuestas\/ultimos|avisos|static\/|portada\/)/.test(path) || /\.csv$/.test(path)) e.preventDefault();
 });
 
 // Filtros que se aplican solos al cambiarlos (sin botón)

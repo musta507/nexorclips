@@ -15,6 +15,14 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 28 dic 2026, 21:50 · Claude Code
+- **Respuestas: pantalla «Contestar a mano».** Enseña lo último que han escrito en cada cuenta de un cliente (comentarios y privados) y deja contestar a una persona, en público o por privado, con el texto que escriba el equipo. Pide confirmación antes de mandar y no deja contestar dos veces a lo mismo.
+- Lo pidió Mustapha para la primera prueba de verdad: «dime qué mensaje es y qué mensaje le vas a enviar, yo te lo apruebo».
+- La clave `ANTHROPIC_API_KEY` ya está en Railway y la IA contesta: una prueba con datos inventados desde «Pruébala», 1 céntimo, sin mandar nada a nadie.
+- Por dentro: `/admin/respuestas/ultimos` y `/admin/respuestas/contestar` en `social_auto.py`. Lo contestado a mano se guarda en `auto_event` sin `rule_id` y se borra a los 90 días como lo demás.
+- Comprobado: batería entera en verde con una prueba nueva, y la pantalla de 320 a 1440 de ancho.
+- Pendiente: la primera respuesta en una cuenta real, cuando Mustapha apruebe el texto. Ninguna respuesta automática está encendida.
+
 ### 28 dic 2026, 20:05 · Claude Code
 - **Respuestas en Facebook: contesta a todos aunque Facebook no diga quién comenta.** Antes tomaba a todos los comentarios sin nombre por la misma persona y solo habría contestado al primero de cada vídeo. Las respuestas sin autor dentro de un hilo no se tocan (podrían ser de la propia página).
 - Visto con las cuentas de verdad de Fixcal, solo leyendo: Instagram da comentarios y nombres en las 4; Facebook da los comentarios, casi todos sin nombre. Mensajes privados: 3 conversaciones en Facebook de Fixcal World y ninguna en las demás; falta saber si es que no tienen o que Meta no los enseña.

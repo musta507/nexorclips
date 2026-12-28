@@ -7764,6 +7764,54 @@ def test_auto_check_button_reads_and_never_answers(monkeypatch, tmp_path):
     assert post(client_for("nadie-mira@test.com"), "/admin/respuestas/comprobar", acc=ids["instagram"]).status_code in (302, 403, 404)
 
 
+def test_auto_hand_reads_and_answers_one_person(monkeypatch, tmp_path):
+    """«Contestar a mano»: enseña lo último de la cuenta y manda solo lo que se escribe, a una persona y una vez."""
+    cid, ids = _social_plan(monkeypatch, tmp_path)
+    c = client_for("admin@test.com", panel="nuevo")
+    items = [_comment(1, "Me interesa, ¿cuánto cuesta?"), _comment(2, "antiguo", who="ana", ago=60 * 24 * 9), _comment(3, "<b>hola</b>", who="eva", done=True)]
+    AU, out = _auto_net(monkeypatch, items)
+    dms = [{"id": "m9", "text": "Hola, info", "at": A.datetime.utcnow(), "person": "77", "who": "luis", "media": "", "url": "", "done": False}]
+    monkeypatch.setattr(AU.social_api, "inbox", lambda p, a, acc, h: dms)
+    ig = ids["instagram"]
+    page = lambda: c.get(f"/admin/respuestas/ultimos?cliente={cid}&cuenta={ig}").get_data(as_text=True)
+    t = page()
+    assert "Me interesa, ¿cuánto cuesta?" in t and "Hola, info" in t and "&lt;b&gt;hola" in t and "<b>hola</b>" not in t
+    assert t.count('value="publico"') == 2 and t.count('value="privado"') == 3     # a la de hace 9 días ya no se le puede escribir por privado
+    assert out == {"reply": [], "dm": []}                                          # abrir la página no manda nada
+    send = lambda **k: post(c, "/admin/respuestas/contestar", acc=ig, **k)
+    send(id="c1", act="publico", texto="   ")
+    send(id="no-existe", act="publico", texto="Hola")
+    send(id="m9", act="publico", texto="Hola")                                     # a un privado no se le contesta en público
+    send(id="c3", act="publico", texto="Hola")                                     # ya estaba contestado
+    assert out == {"reply": [], "dm": []}
+    send(id="c1", act="publico", texto="¡Hola! Te cuento")
+    send(id="c1", act="publico", texto="¡Hola! Te cuento")
+    assert out["reply"] == [("c1", "¡Hola! Te cuento")]
+    send(id="c1", act="privado", texto="Hola, soy de la asesoría")
+    send(id="m9", act="privado", texto="Dime")
+    assert out["dm"] == [("c1", "Hola, soy de la asesoría"), ("77", "Dime")]
+    with A.app.app_context():
+        e = A.AutoEvent.query.filter_by(campaign_id=cid, ext_id="c1").one()
+        assert (e.reply_state, e.dm_state, e.rule_id, e.ai) == ("hecho", "hecho", None, False)
+        code = e.code
+    assert c.get(f"/r/{code}").status_code in (302, 404)
+    assert "Contestado" in page() and c.get(f"/admin/respuestas?cliente={cid}").status_code == 200
+
+    def no(*a, **k):
+        raise AU.social_api.SocialError("Instagram: no tienes permiso", 10)
+    monkeypatch.setattr(AU.social_api, "reply", no)
+    assert "No se ha mandado. Instagram: no tienes permiso" in send(id="c2", act="publico", texto="Hola").get_data(as_text=True)
+    with A.app.app_context():
+        assert A.AutoEvent.query.filter_by(campaign_id=cid, ext_id="c2").one().reply_state == "error"
+    monkeypatch.setattr(AU.social_api, "recent_comments", no)
+    assert "Comentarios: Instagram: no tienes permiso" in page()
+    post(c, "/admin/respuestas/contestar", acc=ids["tiktok"], id="c1", act="publico", texto="Hola")
+    assert len(out["reply"]) == 1
+    other = client_for("nadie-mano@test.com")
+    assert other.get(f"/admin/respuestas/ultimos?cliente={cid}").status_code in (302, 403, 404)
+    assert post(other, "/admin/respuestas/contestar", acc=ig, id="c1", act="publico", texto="Hola").status_code in (302, 403, 404) and len(out["reply"]) == 1
+
+
 def test_auto_answers_everyone_when_the_network_hides_names(monkeypatch, tmp_path):
     """Facebook no dice quién comenta: cada comentario es de una persona distinta, no todos de la misma."""
     cid, ids = _social_plan(monkeypatch, tmp_path, nets=("facebook",))

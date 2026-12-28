@@ -5,7 +5,7 @@
 {% block title %}Respuestas automáticas · Admin{% endblock %}
 {% block content %}
 {# El «ManyChat propio» (28 dic, Felipe). Arriba los números, luego las respuestas de cada cliente, de qué vídeo viene la gente y las personas. #}
-{% call ui.head("Respuestas automáticas") %}<a class="btn accent" href="{{ url_for('admin_auto', cliente=cli) }}">{{ icon("plus") }} Nueva</a>{% endcall %}
+{% call ui.head("Respuestas automáticas") %}<a class="btn soft" href="{{ url_for('admin_auto_last', cliente=cli) }}">Contestar a mano</a><a class="btn accent" href="{{ url_for('admin_auto', cliente=cli) }}">{{ icon("plus") }} Nueva</a>{% endcall %}
 {% if plans|length > 1 %}<form method="get" class="so-cli au-cli"><select name="cliente" aria-label="Cliente" data-go>
   <option value="">Todos los clientes</option>{% for p in plans %}<option value="{{ p.id }}"{% if cli == p.id %} selected{% endif %}>{{ p.artist }}</option>{% endfor %}</select></form>{% endif %}
 
@@ -66,7 +66,7 @@
   <div class="so-do"><i class="ps-k-{{ e.platform }}">{{ icon(e.platform) }}</i>
     <span class="so-tx"><b>{{ e.who or "Sin nombre" }}</b><small>«{{ e.text|truncate(80, true, "…") }}» · {{ ag.ago(e.said_at) }}{% if e.url %} · <a class="link" href="{{ e.url }}" target="_blank" rel="noopener">vídeo</a>{% endif %}</small>
       <small>{% if "revisar" in (e.reply_state, e.dm_state) %}Espera tu visto bueno{% elif "pensar" in (e.reply_state, e.dm_state) %}La IA lo está leyendo{% elif e.dm_state == "hecho" %}Privado enviado{% elif e.dm_state == "espera" %}Privado pendiente{% elif e.dm_state == "error" %}<span class="au-bad">Privado no enviado</span>{% elif e.reply_state == "hecho" %}Contestado{% elif e.reply_state == "espera" %}Esperando su turno{% elif e.reply_state == "error" %}<span class="au-bad">No contestado</span>{% else %}Sin contestar{% endif %}{% if e.clicks %} · abrió el enlace{% endif %}{% if e.booked_at %} · <b class="au-ok">reservó</b>{% endif %}{% if e.note %} · {{ e.note|truncate(90, true, "…") }}{% endif %}</small></span>
-    <span class="so-acts"><form method="post" action="{{ url_for('admin_auto_act', rid=e.rule_id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="eid" value="{{ e.id }}"><input type="hidden" name="volver" value="lista"><button class="btn soft sm" name="act" value="reservo">{{ "Quitar reserva" if e.booked_at else "Marcar reserva" }}</button></form></span></div>
+    {% if e.rule_id %}<span class="so-acts"><form method="post" action="{{ url_for('admin_auto_act', rid=e.rule_id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="eid" value="{{ e.id }}"><input type="hidden" name="volver" value="lista"><button class="btn soft sm" name="act" value="reservo">{{ "Quitar reserva" if e.booked_at else "Marcar reserva" }}</button></form></span>{% endif %}</div>
   {% if loop.last and people|length > 8 %}</details>{% endif %}{% endfor %}
 </section>
 {% endif %}

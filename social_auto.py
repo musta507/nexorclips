@@ -320,7 +320,7 @@ def left_to_team(ev, rows, now):
     if rows[-1]["id"][:190] != ev.ext_id:
         return "Escribió algo más después."
     ours = {_bare(t) for (t,) in db.session.query(AutoEvent.dm_text).filter(
-        AutoEvent.platform == ev.platform, AutoEvent.handle == ev.handle, AutoEvent.dm_state == "hecho",
+        AutoEvent.platform == ev.platform, AutoEvent.handle == ev.handle, AutoEvent.dm_state == "hecho", AutoEvent.rule_id.isnot(None),
         db.or_(AutoEvent.person == ev.person, db.and_(AutoEvent.who == ev.who, AutoEvent.who != "")))}
     if any(m["mine"] and m["at"] > now - timedelta(hours=24) and _bare(m["text"]) not in ours for m in rows):
         return "Ya está hablando con esta persona alguien del equipo."
@@ -562,7 +562,7 @@ def auto_link(code):
     if not A._BOT_UA.search(ua) and A._traffic_allowed("r:" + (request.remote_addr or "")[:64], 60):
         ev.clicks, ev.click_at = (ev.clicks or 0) + 1, ev.click_at or datetime.utcnow()
         db.session.commit()
-    resp = redirect(target(db.session.get(AutoRule, ev.rule_id), ev))
+    resp = redirect(target(db.session.get(AutoRule, ev.rule_id or 0), ev))
     resp.headers["Cache-Control"] = "no-store"
     resp.headers["X-Robots-Tag"] = "noindex"
     return resp
@@ -761,6 +761,125 @@ def admin_auto_try():
     head = {"contestar": "Contestaría esto:", "callar": "No contestaría.", "equipo": "Lo dejaría para el equipo."}[got["do"]]
     return jsonify(ok=True, head=head, text=got["text"], why=got["why"] if got["do"] != "contestar" else "",
                    dm="Y le mandaría el mensaje privado." if got["dm"] else "")
+
+
+# ---------------------------------------------------------------- contestar a mano (28 dic, Mustapha: «dime qué mensaje es y qué le vas a enviar, yo te lo apruebo»)
+def hand_accounts(cid):
+    """Las cuentas de un cliente en las que se puede contestar."""
+    accs = CampaignAccount.query.filter(CampaignAccount.campaign_id == cid, CampaignAccount.platform.in_(NETS)).all()
+    accs.sort(key=lambda a: (NETS.index(a.platform), a.handle))
+    return [a for a in accs if any(social.account_state(a, w)[0] for w in ("comment", "message"))]
+
+
+def latest(acc):
+    """Lo último que han escrito en una cuenta, leído de la red en el momento: ([{..., kind}], [fallos])."""
+    out, bad = [], []
+    tok = A.api_token_for(acc.platform, acc.handle)
+    for what, kind, read in (("comment", "comentario", social_api.recent_comments), ("message", "privado", social_api.inbox)):
+        if not tok or not social.account_state(acc, what)[0]:
+            continue
+        try:
+            out += [{**i, "kind": kind} for i in read(acc.platform, A.api_access(tok), tok.ext_id, acc.handle)]
+        except Exception as e:  # noqa: BLE001
+            db.session.rollback()
+            bad.append(("Comentarios: " if what == "comment" else "Mensajes: ") + social.nice_error(e))
+    out.sort(key=lambda i: i["at"], reverse=True)
+    return out, bad
+
+
+@app.route("/admin/respuestas/ultimos")
+@admin_required
+@test_panel_only
+def admin_auto_last():
+    """Lo último que han escrito en una cuenta, para contestar a quien se quiera."""
+    plans = A.dist_plans_q().order_by(Campaign.artist).all()
+    cli = request.args.get("cliente", type=int)
+    if all(p.id != cli for p in plans):                            # sin elegir cliente: el primero que tenga cuentas
+        cli = next((p.id for p in plans if hand_accounts(p.id)), plans[0].id if plans else 0)
+    accs = hand_accounts(cli)
+    acc = next((a for a in accs if a.id == request.args.get("cuenta", type=int)), accs[0] if accs else None)
+    items, bad = latest(acc) if acc else ([], [])
+    db.session.commit()
+    items = items[:60]
+    seen = {e.ext_id: e for e in AutoEvent.query.filter(AutoEvent.platform == (acc.platform if acc else ""),
+                                                        AutoEvent.ext_id.in_([i["id"][:190] for i in items] or [""]))}
+    now = datetime.utcnow()
+    for i in items:
+        e = seen.get(i["id"][:190])
+        i["public"] = i["kind"] == "comentario" and not i["done"] and not (e and e.reply_state == "hecho")
+        # Meta deja escribir por privado a quien comenta durante 7 días, y a quien escribe, durante 24 horas
+        i["dm"] = (acc.platform != "youtube" and not (e and e.dm_state == "hecho") and social.account_state(acc, "message")[0]
+                   and now - i["at"] < (timedelta(days=7) if i["kind"] == "comentario" else timedelta(hours=24)))
+        i["answered"] = i["done"] or bool(e and "hecho" in (e.reply_state, e.dm_state))
+    return render_template("admin/auto_last.html", plans=plans, cli=cli, accs=accs, acc=acc, items=items, bad=bad)
+
+
+@app.route("/admin/respuestas/contestar", methods=["POST"])
+@admin_required
+@test_panel_only
+def admin_auto_hand():
+    """Manda una respuesta escrita por el equipo a una sola persona: en público o por privado."""
+    acc = db.session.get(CampaignAccount, request.form.get("acc", type=int) or 0) or abort(404)
+    camp = social.plan_or_404(acc.campaign_id)
+    back = redirect(url_for("admin_auto_last", cliente=camp.id, cuenta=acc.id))
+    dm = request.form.get("act") == "privado"
+    text = (request.form.get("texto") or "").strip()
+    text = text[:880] if dm else " ".join(text.split())[:290]
+    can, why = social.account_state(acc, "message" if dm else "comment")
+    stop = paused(acc.platform, acc.handle) or paused(acc.platform, acc.handle, "privados" if dm else "comentarios")
+    if not text or not can or stop:
+        flash("Escribe el texto antes de mandarlo." if not text else why if not can else
+              f"La cuenta está parada hasta las {A.local_dt(stop).strftime('%H:%M del %d/%m')}: la red pidió ir más despacio.", "error")
+        return back
+    items, bad = latest(acc)                                       # se vuelve a leer: solo se contesta a algo que sigue ahí
+    it = next((i for i in items if i["id"] == request.form.get("id")), None)
+    ev = AutoEvent.query.filter_by(platform=acc.platform, ext_id=(it or {"id": ""})["id"][:190]).first() if it else None
+    if not it or not dm and it["kind"] != "comentario":
+        flash(bad[0] if bad else "Ese mensaje ya no está, o han escrito algo más después. Míralo otra vez.", "error")
+        return back
+    if (ev.dm_state if dm else ev.reply_state) in ("hecho", "mandando") if ev else it["done"] and not dm:
+        flash("Ya se le ha contestado.", "error")
+        return back
+    now = datetime.utcnow()
+    if not ev:
+        ev = AutoEvent(campaign_id=camp.id, platform=acc.platform, handle=acc.handle, kind=it["kind"], ext_id=it["id"][:190], media=it["media"][:120],
+                       url=it["url"][:500], person=(it["person"] or "?" + it["id"])[:120], who=it["who"][:120], text=it["text"][:300],
+                       said_at=it["at"], created_at=now, code=_code())
+        db.session.add(ev)
+    if dm:
+        ev.dm_state, ev.dm_text = "mandando", text
+    else:
+        ev.reply_state, ev.reply_text = "mandando", text
+    try:
+        db.session.commit()                                        # se apunta antes de mandar: dos clics seguidos no mandan dos veces
+    except A.IntegrityError:
+        db.session.rollback()
+        flash("Ya se le estaba contestando.", "error")
+        return back
+    tok = A.api_token_for(acc.platform, acc.handle)
+    try:
+        access = A.api_access(tok)
+        if dm:
+            social_api.message(acc.platform, access, text, *((it["id"],) if it["kind"] == "comentario" else ("", it["person"])))
+        else:
+            social_api.reply(acc.platform, access, it["id"], text)
+        state, msg = "hecho", ("Privado enviado." if dm else "Contestado en público.")
+    except Exception as e:  # noqa: BLE001
+        kind = "otro" if isinstance(e, requests.RequestException) else social_api.trouble(e)
+        if kind in ("spam", "ritmo"):
+            pause(acc.platform, acc.handle, PAUSE[kind], "" if kind == "spam" else "privados" if dm else "comentarios", now)
+        state = "error"
+        msg = ("La red ha tardado demasiado: mira si ha llegado antes de repetirlo." if isinstance(e, requests.Timeout) else "No se ha mandado. " + social.nice_error(e))
+        ev.note = msg[:300]
+        log.warning("Contestar a mano en %s @%s: %s", acc.platform, acc.handle, social.nice_error(e)[:200])
+    if dm:
+        ev.dm_state, ev.dm_at = state, now
+    else:
+        ev.reply_state, ev.reply_at = state, now
+    audit("respuesta_a_mano", f"{camp.artist} · {acc.platform} @{acc.handle} · {'privado' if dm else 'público'}: {state}")
+    db.session.commit()
+    flash(msg, "ok" if state == "hecho" else "error")
+    return back
 
 
 @app.route("/admin/respuestas/comprobar", methods=["POST"])

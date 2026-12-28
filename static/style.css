@@ -5822,6 +5822,13 @@ table.rt tbody tr.cd-row.mc-more > td{padding:14px!important;cursor:default}
 .so-b > [data-au-if] + .au-safe{margin-top:-6px}
 .au-ok-r{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin-top:10px}
 .au-ok-r .so-acts{margin-left:auto}
+.au-acs{flex-wrap:wrap}
+.au-acs a{gap:7px}
+.au-acs i{display:grid;place-items:center;width:18px;height:18px;border-radius:5px;color:#fff}
+.au-acs i svg{width:11px;height:11px}
+.au-hand>summary{display:inline-flex;align-items:center;min-height:32px;list-style:none;cursor:pointer;font-size:14px;font-weight:600;color:#2b56d6}
+.au-hand>summary::-webkit-details-marker{display:none}
+.au-hand[open]>summary{margin-bottom:8px}
 .au-try{grid-column:1}
 .au-tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
 .au-out{margin-top:14px;padding:14px 16px;border-radius:14px;background:var(--bg);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
