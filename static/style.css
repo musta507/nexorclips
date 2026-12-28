@@ -5859,13 +5859,7 @@ table.rt tbody tr.cd-row.mc-more > td{padding:14px!important;cursor:default}
 .agt-ac i svg{width:13px;height:13px}
 .agt-ac small{color:var(--muted);font-size:13px}
 .agt-e{margin-top:18px;flex-wrap:wrap}
-.agt-new{display:flex;flex-direction:column;align-items:flex-start;gap:10px;max-width:560px}
-.agt-new h2,.agt-new p{margin:0}
-.agt-new p{line-height:1.5;color:var(--ink-2)}
-.agt-new form{display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:100%;margin-top:6px}
-.agt-new form .label{margin:0}
-.agt-new input[type=text]{width:100%;margin-bottom:6px}
-.agt-new small{line-height:1.4}
+.agt>.so-warn .btn{margin-top:10px}
 @media (max-width:1000px){
   .agt-g,.agt-a{display:contents}
   .agt>.agt-top{order:-4}

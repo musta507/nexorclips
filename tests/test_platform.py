@@ -7948,7 +7948,7 @@ def test_agent_reads_the_web_and_never_the_inside(monkeypatch):
 
 
 def test_agent_sets_itself_up_takes_the_exam_and_is_switched_on(monkeypatch, tmp_path):
-    """Se crea con un botón: lee, aprende, se examina sin mandar nada y solo entonces se puede encender."""
+    """Nadie lo crea: cada cliente tiene el suyo. Busca su web, aprende, se examina sin mandar nada y solo entonces se puede encender."""
     cid, ids = _social_plan(monkeypatch, tmp_path)
     items = [_comment(1, "¿Cuánto cuesta la consulta?"), _comment(2, "Muy buen vídeo, gracias", who="ana"), _comment(3, "👏", who="luis")]
     AU, out = _auto_net(monkeypatch, items)
@@ -7956,20 +7956,29 @@ def test_agent_sets_itself_up_takes_the_exam_and_is_switched_on(monkeypatch, tmp
                     learn={"datos": ["Marta ayuda a autónomos.", "La primera consulta cuesta 49 €.", "Hay un curso por 999 €."], "tono": "De tú, cercana",
                            "enlaces": [{"numero": 2, "para": "reservar la consulta"}, {"numero": 99, "para": "nada"}], "faltan": ["¿Atiende los sábados?"]})
     SG, _asked = _web(monkeypatch, WEB)
-    c = client_for("admin@test.com", panel="nuevo")
-    url = f"/admin/respuestas?cliente={cid}"
-    assert "Crear agente" in c.get(url).get_data(as_text=True)
-    assert "Esa web no vale" in post(c, "/admin/respuestas/crear", did=cid, web="no es una web").get_data(as_text=True)
-    page = post(c, "/admin/respuestas/crear", did=cid, web="marta-demo.com/").get_data(as_text=True)
-    assert "¿Atiende los sábados?" in page and "Son 49 €" in page and "inventado" in page and "Encender" in page and "999" not in page
-    assert out == {"reply": [], "dm": []}                                    # el examen no manda nada
+    monkeypatch.setattr(AU.social_api, "profile", lambda p, a, acc: ("Asesora de autónomos", "marta-demo.com/") if p == "instagram" else ("", "https://www.instagram.com/marta"))
+    empty = make_campaign(status=A.DIST_STATUS, song="Plan", artist="Sin cuentas")
     with A.app.app_context():
+        SG.wake()
+        assert A.AutoAgent.query.filter_by(campaign_id=empty).one().tries == 0     # tiene el suyo, pero no se gasta IA en él
         ag = A.AutoAgent.query.filter_by(campaign_id=cid).one()
         aid = ag.id
         assert not ag.on and not ag.busy and ag.exam_at and len(ag.knows) == 2 and ag.links == [{"n": "reservar la consulta", "u": "https://calendly.com/marta/cita"}]
+        assert ag.web == "https://marta-demo.com/" and "Asesora de autónomos" in asked[0][1]
         assert [x["made"] for x in ag.exam] == [False, False, True, True, True] and A.AutoEvent.query.filter_by(campaign_id=cid).count() == 0
-        assert len(AU.accounts(ag)) == 3                                    # en todas a la vez, menos TikTok
-        ag.exam_at = None; A.db.session.commit()
+        assert sorted(a.platform for a in AU.accounts(ag)) == ["facebook", "instagram"]      # por ahora, solo en estas dos
+        n = len(asked)
+        SG.wake(); SG.wake(A.datetime.utcnow() + timedelta(days=2))
+        assert len(asked) == n and A.AutoAgent.query.filter_by(campaign_id=cid).count() == 1    # una sola vez: cuesta dinero
+    assert out == {"reply": [], "dm": []}                                    # el examen no manda nada
+    c = client_for("admin@test.com", panel="nuevo")
+    url = f"/admin/respuestas?cliente={cid}"
+    page = c.get(url).get_data(as_text=True)
+    assert "¿Atiende los sábados?" in page and "Son 49 €" in page and "inventado" in page and "Encender" in page and "999" not in page and "Crear agente" not in page
+    none = c.get(f"/admin/respuestas?cliente={empty}").get_data(as_text=True)
+    assert "Falta conectar su Instagram o su Facebook" in none and "Abrir su ficha" in none and 'value="encender"' not in none
+    with A.app.app_context():
+        A.db.session.get(A.AutoAgent, aid).exam_at = None; A.db.session.commit()
     act = lambda a, **k: post(c, f"/admin/respuestas/agente/{aid}/accion", act=a, **k).get_data(as_text=True)
     assert "Antes tiene que hacer el examen" in act("encender")
     with A.app.app_context():
@@ -7987,22 +7996,52 @@ def test_agent_sets_itself_up_takes_the_exam_and_is_switched_on(monkeypatch, tmp
     with A.app.app_context():
         ag = A.db.session.get(A.AutoAgent, aid)
         assert not ag.busy and "a medias" in ag.note and ag.on
-    act("parar"); act("borrar")
-    with A.app.app_context():
-        assert not A.db.session.get(A.AutoAgent, aid) and not A.AgentMsg.query.filter_by(agent_id=aid).count()
+    assert post(c, f"/admin/respuestas/agente/{aid}/accion", act="borrar").status_code == 400     # cada cliente tiene siempre el suyo
 
 
 def test_agent_without_web_or_videos_asks_the_team(monkeypatch, tmp_path):
     cid, ids = _social_plan(monkeypatch, tmp_path, nets=("instagram",))
-    _auto_net(monkeypatch, [])
+    AU, out = _auto_net(monkeypatch, [])
     IA, asked = _ai(monkeypatch)
-    _web(monkeypatch, {})
-    c = client_for("admin@test.com", panel="nuevo")
-    page = post(c, "/admin/respuestas/crear", did=cid, web="").get_data(as_text=True)
-    assert "Cuéntame por aquí qué ofrece" in page and not asked                # no se paga por leer nada
+    SG, _asked = _web(monkeypatch, {})
+    monkeypatch.setattr(AU.social_api, "profile", lambda *a: 1 / 0)                # sin perfil tampoco se para
+    now = A.datetime.utcnow()
     with A.app.app_context():
+        SG.wake(now); SG.wake(now + timedelta(days=1))
         ag = A.AutoAgent.query.filter_by(campaign_id=cid).one()
-        assert "Todavía no sabe nada" in __import__("social_agent").missing(ag)
+        assert not asked and ag.tries == 1 and A.AgentMsg.query.filter_by(agent_id=ag.id).count() == 1      # no se paga por leer nada ni se repite
+        assert "Todavía no sabe nada" in SG.missing(ag)
+    c = client_for("admin@test.com", panel="nuevo")
+    assert "Cuéntame por aquí qué ofrece" in c.get(f"/admin/respuestas?cliente={cid}").get_data(as_text=True)
+    with A.app.app_context():                                                    # se lo cuentan: espera a que terminen y se examina solo
+        ag = A.AutoAgent.query.filter_by(campaign_id=cid).one()
+        ag.knows = [{"t": "Marta es asesora.", "by": "equipo"}]
+        A.db.session.add(A.AgentMsg(agent_id=ag.id, mine=True, text="es asesora", created_at=now)); A.db.session.commit()
+        SG.wake(now + timedelta(minutes=2))
+        assert not asked
+        SG.wake(now + timedelta(minutes=6))
+        A.db.session.expire_all()
+        assert len(asked) == 3 and A.AutoAgent.query.filter_by(campaign_id=cid).one().exam_at and not out["reply"]
+
+
+def test_agent_tries_alone_only_three_times(monkeypatch, tmp_path):
+    """Un fallo no puede gastar IA sin fin: espera entre intentos y a la tercera lo deja."""
+    cid, ids = _social_plan(monkeypatch, tmp_path, nets=("facebook",))
+    _auto_net(monkeypatch, [])
+    _ai(monkeypatch)
+    SG, _asked = _web(monkeypatch, {})
+    calls, now = [], A.datetime.utcnow()
+    monkeypatch.setattr(SG, "learn", lambda ag: calls.append(ag.id) or 1 / 0)
+    with A.app.app_context():
+        SG.wake(now); SG.wake(now + timedelta(minutes=1))
+        assert len(calls) == 1
+        for h in range(1, 6):
+            SG.wake(now + timedelta(hours=h))
+        assert len(calls) == 3
+        ag = A.AutoAgent.query.filter_by(campaign_id=cid).one()
+        ag.busy, ag.busy_at = "aprender", now - timedelta(minutes=30); A.db.session.commit()       # la web se reinició a medias
+        SG.wake(now)
+        assert not A.AutoAgent.query.filter_by(campaign_id=cid).one().busy
 
 
 def test_agent_obeys_when_you_talk_to_it(monkeypatch, tmp_path):
@@ -8045,7 +8084,7 @@ def test_agent_obeys_when_you_talk_to_it(monkeypatch, tmp_path):
     assert r["links"] == [{"n": "reservar", "u": "https://marta-demo.com/nueva"}]
     # números con tope y cuentas
     r = tell("más deprisa", "Hecho.", {"que": "minutos", "numero": 1}, {"que": "max_dia", "numero": 9999}, {"que": "horario", "valor": "8-20"}, {"que": "cuenta", "numero": 1, "valor": "no"})
-    assert r["every"] == 5 and r["max"] == 200 and r["hours"] == (8, 20) and r["n"] == 2
+    assert r["every"] == 5 and r["max"] == 200 and r["hours"] == (8, 20) and r["n"] == 1
     # parar y seguir
     day = (A._local(A.datetime.utcnow()) + timedelta(days=2)).strftime("%Y-%m-%dT09:00")
     r = tell("para dos días", "Paro.", {"que": "parar", "valor": day})
@@ -8100,12 +8139,12 @@ def test_social_permissions_only_when_switched_on(monkeypatch):
         camp = A.db.session.get(A.Campaign, cid)
         assert social.connect_extra("facebook", camp) == ()
     post(c, "/admin/ajustes/datos", act="permisos", red=["facebook", "youtube"])
+    assert "force-ssl" not in c.get("/admin/ajustes").get_data(as_text=True)
     with A.app.app_context():
         camp = A.db.session.get(A.Campaign, cid)
         assert "pages_manage_engagement" in social.connect_extra("facebook", camp) and "pages_manage_posts" not in social.connect_extra("facebook", camp) and social.connect_extra("instagram", camp) == ()
         assert social.connect_extra("facebook", None) == ()                  # a los clippers no se les pide
-        url = A.official.auth_url("youtube", "s", "https://x/y", extra=social.connect_extra("youtube", camp))
-        assert "youtube.force-ssl" in url and "force-ssl" not in A.official.auth_url("youtube", "s", "https://x/y")
+        assert social.asks() == ["facebook"] and social.connect_extra("youtube", camp) == ()      # YouTube aún no se usa: no se pide su permiso
     post(c, "/admin/ajustes/datos", act="permisos")
     with A.app.app_context():
         assert social.asks() == []

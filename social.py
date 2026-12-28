@@ -16,7 +16,7 @@ import social_api
 from app import ApiToken, Campaign, CampaignAccount, DIST_STATUS, app, db, get_setting, log
 
 NETS = ("instagram", "facebook", "youtube", "tiktok")
-ASK = ("instagram", "facebook", "youtube")          # TikTok no deja contestar desde fuera
+ASK = ("instagram", "facebook")                     # donde se contesta (29 dic, Mustapha: «por ahora solo Instagram y Facebook»). TikTok no deja; YouTube está hecho pero sin usar
 
 
 def asks():

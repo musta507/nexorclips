@@ -1043,7 +1043,8 @@ def _json_list(name):
 
 
 class AutoAgent(db.Model):
-    """El agente de un cliente: contesta solo comentarios y privados en todas sus cuentas. Nace apagado. Se cambia hablando con él."""
+    """El agente de un cliente: contesta solo comentarios y privados en todas sus cuentas. Cada cliente tiene el suyo, se crea solo y nace
+    apagado. Se cambia hablando con él."""
     id = db.Column(db.Integer, primary_key=True)
     campaign_id = db.Column(db.Integer, db.ForeignKey("campaign.id"), nullable=False, unique=True)
     web = db.Column(db.String(500), default="")                  # la web que lee para aprender
@@ -1065,6 +1066,8 @@ class AutoAgent(db.Model):
     exam_old = db.Column(db.Boolean, default=False)              # se le ha cambiado algo después del examen
     busy = db.Column(db.String(10), default="")                  # aprender · examen: lo está haciendo ahora
     busy_at = db.Column(db.DateTime, nullable=True)
+    learned_at = db.Column(db.DateTime, nullable=True)           # cuándo leyó su material
+    tries = db.Column(db.Integer, default=0)                     # veces que se ha puesto solo a aprender o examinarse
     on = db.Column(db.Boolean, default=False, index=True)
     on_at = db.Column(db.DateTime, nullable=True)                # solo contesta lo escrito después de encenderlo
     stop_until = db.Column(db.DateTime, nullable=True)           # «para hasta el lunes»
@@ -1297,7 +1300,7 @@ TEAM_PERMS = {
     "cuentas": ("Cuentas", "Ver y añadir cuentas de los clientes", {"admin_ag_accounts", "admin_find"}),
     "informes": ("Informes", "Los enlaces de informe de cada cliente", {"admin_ag_reports"}),
     "respuestas": ("Respuestas automáticas", "Contestar comentarios y mensajes de las cuentas de los clientes",
-                   {"admin_autos", "admin_agent_new", "admin_agent_talk", "admin_agent_act", "admin_agent_case", "admin_auto_last", "admin_auto_hand"}),
+                   {"admin_autos", "admin_agent_talk", "admin_agent_act", "admin_agent_case", "admin_auto_last", "admin_auto_hand"}),
     "reservas": ("Reservas", "Las llamadas reservadas y el horario", {"admin_leads", "admin_lead_whatsapp", "admin_book_hours"}),
     "trafico": ("Tráfico de la landing", "Visitas y conversión de la web", {"admin_traffic"}),
     "anuncios": ("Anuncios", "Las campañas de Meta Ads", {"admin_ag_ads", "admin_ag_ad"}),   # conectar Meta Ads: solo el técnico

@@ -7,7 +7,7 @@
 {% macro boton(act, label, cls="soft sm", ask="") %}<form method="post" action="{{ url_for('admin_agent_act', aid=ag.id) }}">{{ csrf() }}<button class="btn {{ cls }}" name="act" value="{{ act }}"{% if ask %} data-confirm="{{ ask }}"{% endif %}>{{ label }}</button></form>{% endmacro %}
 {% block content %}
 {# El agente de cada cliente (28 dic, Mustapha: «un agente que trabaje solo, totalmente solo, que requiera hablarle si es necesario cambiar una cosa»).
-   Sin formularios: arriba cómo está, a la izquierda lo que necesita y lo que ha hecho, a la derecha se habla con él. #}
+   Cada cliente tiene el suyo sin crearlo (29 dic). Sin formularios: arriba cómo está, a la izquierda lo que necesita y lo que ha hecho, a la derecha se habla con él. #}
 {% call ui.head("Respuestas") %}{% if camp %}<a class="btn soft" href="{{ url_for('admin_auto_last', cliente=cli) }}">Contestar a mano</a>{% endif %}{% endcall %}
 {% if plans|length > 1 %}<form method="get" class="so-cli au-cli"><select name="cliente" aria-label="Cliente" data-go>
   {% for p in plans %}<option value="{{ p.id }}"{% if cli == p.id %} selected{% endif %}>{{ p.artist }}{% if waiting.get(p.id) %} ({{ waiting[p.id] }}){% endif %}</option>{% endfor %}</select></form>{% endif %}
@@ -15,30 +15,16 @@
 {% if not camp %}
 <section class="v2-card"><p class="muted">Todavía no hay ningún cliente.</p></section>
 
-{% elif not ag %}
-<section class="v2-card agt-new">
-  <span class="agt-av" aria-hidden="true">{{ icon("chat") }}</span>
-  <h2>Crea el agente de {{ camp.artist }}</h2>
-  <p>Lee su web y sus vídeos, aprende qué ofrece y contesta solo los comentarios y los privados. Nace apagado.</p>
-  {% if not can %}<p class="au-bad">{{ "Este cliente no tiene cuentas de Instagram, Facebook o YouTube." if not accs else "Sus cuentas no tienen permiso para contestar. Vuelve a conectarlas en su ficha." }}</p>
-  <a class="btn soft" href="{{ url_for('admin_dist', did=camp.id) }}">Abrir su ficha</a>
-  {% elif not ready %}<p class="au-bad">Falta la clave de la IA. La pone el técnico.</p>
-  {% else %}<form method="post" action="{{ url_for('admin_agent_new') }}">{{ csrf() }}<input type="hidden" name="did" value="{{ camp.id }}">
-    <label class="label" for="agt-web">Su web</label>
-    <input id="agt-web" name="web" type="text" inputmode="url" autocapitalize="none" spellcheck="false" autocomplete="off" value="{{ web }}" placeholder="suweb.com">
-    <button class="btn accent">Crear agente</button>
-    <small class="muted">Aprender y hacer el examen cuesta unos 25 céntimos de IA. No escribe a nadie.</small></form>{% endif %}
-</section>
-
 {% else %}
-<div class="agt" data-agt="{{ url_for('admin_autos', cliente=cli, dias=days if days != 1 else none) }}"{% if ag.busy %} data-agt-busy{% endif %}>
+<div class="agt" data-agt="{{ url_for('admin_autos', cliente=cli, dias=days if days != 1 else none) }}"{% if ag.busy or (soon and not ag.note) %} data-agt-busy{% endif %}>
 <section class="v2-card agt-top">
   <span class="agt-av" aria-hidden="true">{{ icon("chat") }}</span>
-  <span class="so-tx"><b>Agente de {{ camp.artist }}</b><small>{% if on_ids %}Contesta en {{ on_ids|length }} {{ "cuenta" if on_ids|length == 1 else "cuentas" }}{% else %}Sin cuentas donde contestar{% endif %}</small></span>
+  <span class="so-tx"><b>Agente de {{ camp.artist }}</b><small>{% if on_ids %}{{ "Contesta" if ag.on else "Contestará" }} en {{ on_ids|length }} {{ "cuenta" if on_ids|length == 1 else "cuentas" }}{% else %}Sin cuentas donde contestar{% endif %}</small></span>
   <span class="agt-st">{{ ag_.pill(st) }}
     {% if ag.busy %}{% elif ag.on %}{% if rest %}{{ boton("seguir", "Seguir ya", "accent") }}{% else %}{{ boton("parar", "Parar", "soft") }}{% endif %}{% elif not missing %}{{ boton("encender", "Encender", "accent", "¿Encender el agente de " ~ camp.artist ~ "? Contestará solo, sin preguntarte, en " ~ on_ids|length ~ (" cuenta" if on_ids|length == 1 else " cuentas") ~ " a lo que escriban desde ahora.") }}{% endif %}</span>
 </section>
-{% if troubles or (missing and not ag.on) %}<section class="card tight so-warn">{% for t in troubles %}<p>{{ t }}</p>{% endfor %}{% if missing and missing not in troubles %}<p>{{ missing }}</p>{% endif %}</section>{% endif %}
+{% set falta = missing if missing and not soon and missing not in troubles else "" %}
+{% if troubles or falta %}<section class="card tight so-warn">{% for t in troubles %}<p>{{ t }}</p>{% endfor %}{% if falta %}<p>{{ falta }}</p>{% endif %}{% if not on_ids and not ag.busy %}<a class="btn soft sm" href="{{ url_for('admin_dist', did=camp.id) }}">Abrir su ficha</a>{% endif %}</section>{% endif %}
 
 <div class="agt-g">
 <div class="agt-a">
@@ -61,7 +47,10 @@
 <section class="v2-card" id="examen"><div class="pn-card-h"><div><h2>Examen</h2></div>{% if ag.exam and not ag.busy %}<span class="so-acts">{% if ag.on_at %}{{ boton("quitar", "Quitar") }}{% endif %}{{ boton("examen", "Repetir") }}</span>{% endif %}</div>
   {% if ag.busy == "aprender" %}<p class="agt-wait"><i></i>Está leyendo su web y sus vídeos. Tarda uno o dos minutos.</p>
   {% elif ag.busy %}<p class="agt-wait"><i></i>Está contestando comentarios de prueba{% if ag.exam %}: lleva {{ ag.exam|length }}{% endif %}.</p>
-  {% elif not ag.exam %}<p class="muted">{{ "Aún no lo ha hecho." if ag.knows else "Cuéntale en el chat qué ofrece el cliente, cuánto cuesta y cómo se reserva." }}</p>{% if ag.knows %}{{ boton("examen", "Hacer el examen", "accent") }}{% endif %}
+  {% elif soon and ag.note %}<p class="muted">Lo vuelve a intentar solo en unos minutos.</p>
+  {% elif soon == "aprender" %}<p class="agt-wait"><i></i>Empieza solo en menos de un minuto: lee su web y sus vídeos y luego se examina.</p>
+  {% elif soon %}<p class="muted agt-in">Se examina solo cuando llevéis cinco minutos sin hablar.</p>{{ boton("examen", "Hacerlo ya", "soft") }}
+  {% elif not ag.exam %}<p class="muted{% if ag.knows and on_ids %} agt-in{% endif %}">{{ "Lo hace solo en cuanto tenga una cuenta donde contestar." if not on_ids else "Aún no lo ha hecho." if ag.knows else "Cuéntale en el chat qué ofrece el cliente, cuánto cuesta y cómo se reserva." if ag.learned_at else "Todavía no ha leído nada del cliente." }}</p>{% if on_ids %}{% if ag.knows %}{{ boton("examen", "Hacer el examen", "accent") }}{% elif not ag.learned_at %}{{ boton("aprender", "Empezar", "accent") }}{% endif %}{% endif %}
   {% else %}<p class="muted agt-in">Esto habría contestado. No se ha mandado nada. Si algo no te gusta, díselo en el chat.{% if ag.exam_old %} <b>Ha cambiado desde entonces: repítelo para ver cómo queda.</b>{% endif %}</p>{% endif %}
   {% for x in ag.exam %}{% if loop.index == 8 %}<details class="so-more" id="agt-mas-ex"><summary>Ver {{ ag.exam|length - 7 }} más</summary>{% endif %}
   <div class="agt-ex"><p class="agt-q"><span class="tnum">{{ loop.index }}</span>{{ x.said }}{% if x.made %} <small>inventado</small>{% endif %}</p>
@@ -109,13 +98,14 @@
 <section class="v2-card agt-k">
   <details class="au-how" id="agt-sabe"><summary>Lo que sabe</summary>
     {% if ag.orders %}<h3>Órdenes</h3><ol>{% for o in ag.orders %}<li>{{ o }}</li>{% endfor %}</ol>{% endif %}
+    {% if ag.web %}<h3>Su web</h3><p><a class="link" href="{{ ag.web }}" target="_blank" rel="noopener">{{ ag.web|replace("https://", "")|truncate(60, true, "…") }}</a></p>{% endif %}
     <h3>Del cliente</h3>{% if ag.knows %}<ol>{% for f in ag.knows %}<li>{{ f.t }}</li>{% endfor %}</ol>{% else %}<p class="muted">Nada todavía.</p>{% endif %}
     {% if ag.asks %}<h3>Le falta saber</h3><ul>{% for x in ag.asks %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
     {% if ag.links %}<h3>Enlaces que manda</h3><ol>{% for x in ag.links %}<li>{{ x.n }}: <a class="link" href="{{ x.u }}" target="_blank" rel="noopener">{{ x.u|replace("https://", "")|truncate(60, true, "…") }}</a></li>{% endfor %}</ol>{% endif %}
     {% if ag.tone %}<h3>Cómo habla</h3><p>{{ ag.tone }}</p>{% endif %}
     <h3>Ritmo</h3><p>En público contesta de {{ ag.hour_from }}:00 a {{ ag.hour_to }}:00, cada {{ ag.every_min }} minutos y como mucho {{ ag.max_day }} al día en cada cuenta. Los privados salen al momento.</p>
-    <h3>Cuentas</h3><ul class="agt-ac">{% for a in accs %}<li><i class="ps-k-{{ a.platform }}">{{ icon(a.platform) }}</i>{{ agent_shown(a) }}<small{% if a.id not in on_ids %} class="au-bad"{% endif %}>{{ "contesta" if a.id in on_ids else "no contesta" }}</small></li>{% endfor %}</ul>
-    <div class="so-acts agt-e">{% if not ag.busy %}{{ boton("aprender", "Volver a leer su web", "soft sm", "¿Volver a leer su web y sus vídeos? Cuesta unos 25 céntimos de IA. Lo que le has dicho tú no se borra.") }}{% endif %}{{ boton("borrar", "Borrar el agente", "red sm", "¿Borrar el agente de " ~ camp.artist ~ "? Se pierde lo que ha aprendido y lo que habéis hablado.") }}</div>
+    {% if accs %}<h3>Cuentas</h3>{% endif %}<ul class="agt-ac">{% for a in accs %}<li><i class="ps-k-{{ a.platform }}">{{ icon(a.platform) }}</i>{{ agent_shown(a) }}<small{% if a.id not in on_ids %} class="au-bad"{% endif %}>{{ "contesta" if a.id in on_ids else "no contesta" }}</small></li>{% endfor %}</ul>
+    <div class="so-acts agt-e">{% if not ag.busy and on_ids %}{{ boton("aprender", "Volver a leer su web", "soft sm", "¿Volver a leer su web y sus vídeos? Cuesta unos 25 céntimos de IA. Lo que le has dicho tú no se borra.") }}{% endif %}</div>
   </details>
   {% if videos %}<details class="au-how" id="agt-vid"><summary>De qué vídeo viene la gente</summary>
     <div class="au-v au-vh" aria-hidden="true"><span>Vídeo, últimos 30 días</span><span>Personas</span><span>Privados</span><span>Clics</span><span>Reservas</span></div>

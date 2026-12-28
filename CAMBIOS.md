@@ -15,6 +15,16 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 00:55 · Claude Code
+- **Respuestas: cada cliente tiene ya su agente, sin crearlo.** Mustapha: «que el agente esté creado automáticamente para cada cliente, por ahora solo Instagram y Facebook». Fuera el botón «Crear agente», el campo de la web y «Borrar el agente».
+- En cuanto un cliente tiene una cuenta de Instagram o Facebook con permiso para contestar, su agente aprende y se examina solo, una vez. Sin cuentas no gasta nada: queda esperando. **Sigue naciendo apagado: encenderlo es cosa de una persona, con el botón.**
+- La web la busca solo: la de sus enlaces o la que ponen en su perfil de Instagram o Facebook. Si no la encuentra, la pide en el chat.
+- YouTube queda fuera por ahora: ni contesta ni se pide su permiso en Ajustes.
+- Coste: unos 25 céntimos de IA por cliente, una sola vez. Como mucho lo intenta tres veces, y cuenta para el tope de 1 $ al día.
+- Por dentro: `wake`, `ensure`, `pending` y `profiles` en `social_agent.py`, `profile` en `social_api.py`, `learned_at` y `tries` en `auto_agent`; fuera `/admin/respuestas/crear`.
+- Comprobado: batería entera en verde (355) y la pantalla de 320 a 1440 de ancho, con datos de ejemplo.
+- Pendiente: encenderlos, cuando Mustapha haya visto su examen.
+
 ### 29 dic 2026, 00:20 · Claude Code
 - **Respuestas pasa a ser un agente por cliente.** Mustapha: «es muy poco intuitivo… la idea es que sea un agente que trabaje solo, totalmente solo, que requiera hablarle si es necesario cambiar una cosa». Desaparecen los formularios, los tipos de respuesta y las palabras clave.
 - Cómo va: se pone la web del cliente y se pulsa «Crear agente». Lee la web y los textos de sus vídeos, saca lo que tiene que saber y se examina con comentarios recientes de verdad, sin mandar nada. Se le corrige hablándole y se enciende con el botón. A partir de ahí contesta solo comentarios y privados en todas las cuentas del cliente.

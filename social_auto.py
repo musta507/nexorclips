@@ -30,7 +30,7 @@ import social_api
 import social_ia
 from app import AutoAgent, AutoEvent, CampaignAccount, DIST_STATUS, app, db, get_setting, log, set_setting
 
-NETS = ("instagram", "facebook", "youtube")
+NETS = social.ASK
 JOBS = (("comment", "comentario"), ("message", "privado"))    # permiso que hace falta y qué se lee con él
 LOOK = {"instagram": 60, "facebook": 60, "youtube": 600}      # cada cuántos segundos se miran los comentarios
 DM_HOUR = 60                                                  # privados por cuenta y hora (Meta deja más, pero corta antes a algunas)
@@ -515,6 +515,11 @@ def run(now=None):
         tell_team(now)
 
 
+def wake(now=None):
+    import social_agent                                       # aquí dentro: aquel módulo usa este
+    social_agent.wake(now)
+
+
 def forget_people(now=None):
     """A los KEEP_DAYS días se borra quién comentó y qué dijo; se quedan los números de cada vídeo. También los exámenes viejos."""
     now = now or datetime.utcnow()
@@ -621,4 +626,4 @@ app.jinja_env.globals.update(auto_alerts=alert_count, lead_origin=lead_origin)
 
 
 if A.PRODUCTION and not A.os.environ.get("PYTEST_CURRENT_TEST"):
-    A.threading.Thread(target=social._loop, args=("respuestas", 731951, 30, run), daemon=True, name="respuestas").start()
+    A.threading.Thread(target=social._loop, args=("respuestas", 731951, 30, run, wake), daemon=True, name="respuestas").start()

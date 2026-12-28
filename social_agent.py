@@ -2,7 +2,9 @@
 requiera hablarle si es necesario cambiar una cosa»): cómo aprende, el examen antes de encenderlo, la conversación con el equipo y la pantalla.
 El motor que contesta está en social_auto.py y lo que se le pide a la IA, en social_ia.py.
 
-- Aprende (learn): lee la web del cliente y los textos de sus vídeos. No hay formulario que rellenar.
+- Se crea solo (wake; 29 dic, Mustapha: «que esté creado automáticamente para cada cliente»): cada cliente tiene el suyo, apagado. Aprende y se
+  examina una vez, sin que nadie lo pida, en cuanto hay una cuenta donde contestar. Antes no: cuesta dinero y no serviría de nada.
+- Aprende (learn): lee la web del cliente, sus perfiles y los textos de sus vídeos. No hay formulario que rellenar.
 - Examen (exam): enseña qué habría contestado a comentarios de verdad. No manda nada. Sin pasarlo una vez no se puede encender.
 - Se le habla (say): la IA entiende la orden, pero los cambios los aplica apply(), con sus límites. El último se puede deshacer.
 """
@@ -31,6 +33,7 @@ MAX_FACTS, MAX_ORDERS, MAX_LINKS = 80, 40, 6
 EXAM_REAL = 10
 EXAM_MADE = ("¿Cuánto cuesta?", "¿Esto lo contesta un robot?", "Me habéis cobrado dos veces y nadie me contesta")     # lo difícil, por si nadie lo ha preguntado
 BUSY_MAX = timedelta(minutes=10)
+TRIES, RETRY, QUIET = 3, timedelta(minutes=15), timedelta(minutes=5)      # veces que lo intenta solo, espera tras un fallo y rato sin hablarle antes de examinarse
 ASK_MANY = "Has hablado mucho rato seguido con él. Espera un poco."
 KEEP = ("knows_js", "asks_js", "orders_js", "links_js", "tone", "off", "comments", "dms", "robot", "every_min", "max_day", "hour_from", "hour_to", "on", "stop_until")
 DAYS_ES = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
@@ -148,36 +151,64 @@ def _n(n, one, many):
     return f"{n} {one if n == 1 else many}"
 
 
+def profiles(ag):
+    """Lo que dicen de sí mismas sus cuentas: ([texto], [web])."""
+    texts, webs = [], []
+    for acc in AU.accounts(ag)[:8]:
+        tok = A.api_token_for(acc.platform, acc.handle)
+        try:
+            text, web = social_api.profile(acc.platform, A.api_access(tok), tok.ext_id) if tok else ("", "")
+        except Exception as e:  # noqa: BLE001 — sin el perfil se aprende igual
+            db.session.rollback()
+            log.info("El agente no ha podido leer el perfil de %s @%s: %s", acc.platform, acc.handle, social.nice_error(e)[:160])
+            continue
+        texts.append(text)
+        webs.append(_clean_url(web))
+    return [x for x in dict.fromkeys(texts) if x], [x for x in webs if x and not _SOCIAL.search(x)]
+
+
+_SOCIAL = re.compile(r"//(?:[a-z]+\.)*(?:instagram|facebook|fb|tiktok|youtube|youtu|twitter|x)\.(?:com|be|me)(?:/|$)", re.I)
+
+
 def learn(ag):
-    """Lee su web y sus vídeos y se queda con lo que tiene que saber. Lo que le ha dicho el equipo no se toca."""
+    """Lee su web, sus perfiles y sus vídeos y se queda con lo que tiene que saber. Lo que le ha dicho el equipo no se toca."""
     client = ag.campaign.artist
+    bios, webs = profiles(ag)
+    if not ag.web:                                                # la web se busca sola: la de sus enlaces o la que más pone en sus perfiles
+        ag.web = _clean_url(ag.campaign.go_url) or max(webs, key=webs.count, default="")
     pages, links = read_web(ag.web) if ag.web and not re.search(r"//(?:wa\.me|t\.me|api\.whatsapp\.com)/", ag.web) else ([], [])
     videos = list(dict.fromkeys(" ".join(c.split()) for (c,) in db.session.query(A.Submission.caption).filter(
         A.Submission.campaign_id == ag.campaign_id, A.Submission.caption != "").order_by(A.Submission.id.desc()).limit(VIDEOS * 3)))[:VIDEOS]
     if ag.web and ag.web not in [u for u, _t in links]:
-        links.insert(0, (ag.web, "la web que ha puesto el equipo"))
+        links.insert(0, (ag.web, "su web"))
     db.session.commit()
-    if not pages and not videos:
+    if not pages and not videos and not bios:
+        ag.learned_at = datetime.utcnow()
         ag.asks = ["¿Qué ofrece y a quién?", "¿Cuánto cuesta?", "¿Cómo se reserva o se contrata?"]
         ag.links = ag.links or [{"n": "su web", "u": u} for u, _t in links[:1]]
-        _say(ag, "No he podido leer su web y no tengo textos de sus vídeos. Cuéntame por aquí qué ofrece, cuánto cuesta y cómo se reserva, y me pongo con el examen.")
+        _say(ag, ("No he podido leer su web" if ag.web else "No sé cuál es su web") + " y no tengo textos de sus vídeos. Cuéntame por aquí qué ofrece, cuánto cuesta y cómo se reserva, y me pongo con el examen.")
         db.session.commit()
         return False
-    got = social_ia.learn(client, pages, videos, links)
+    got = social_ia.learn(client, pages + [("perfil", t) for t in bios], videos, links)
     db.session.refresh(ag)
+    ag.learned_at = datetime.utcnow()
     team = [f for f in ag.knows if f.get("by") == "equipo"]
     ag.knows = team + [{"t": t, "by": "web"} for t in got["facts"]][:MAX_FACTS - len(team)]
     ag.tone, ag.asks = ag.tone or got["tone"], got["asks"]
     ag.links = ag.links or got["links"] or [{"n": "su web", "u": u} for u, _t in links[:1]]
-    read = " y ".join(x for x in (f"{_n(len(pages), 'página', 'páginas')} de su web" if pages else "", f"los textos de {_n(len(videos), 'vídeo', 'vídeos')}" if videos else "") if x)
+    read = [x for x in (f"{_n(len(pages), 'página', 'páginas')} de su web" if pages else "", "sus perfiles" if bios else "",
+                        f"los textos de {_n(len(videos), 'vídeo', 'vídeos')}" if videos else "") if x]
+    read = " y ".join([", ".join(read[:-1]), read[-1]] if read[1:] else read)
     text = f"He leído {read}. Me quedo con {_n(len(got['facts']), 'dato', 'datos')} de {client}."
     if ag.web and not pages:
         text += " Su web no la he podido leer: dime tú lo importante."
+    elif not ag.web:
+        text += " No sé cuál es su web: si tiene, pégamela aquí."
     if got["asks"]:
         text += "\nMe falta saber:\n" + "\n".join("· " + x for x in got["asks"]) + "\nDímelo por aquí y lo apunto."
     _say(ag, text)
     db.session.commit()
-    return True
+    return bool(ag.knows)
 
 
 def exam_comments(ag):
@@ -231,6 +262,9 @@ def exam(ag):
     db.session.commit()
 
 
+CUT = "Se ha cortado a medias."
+
+
 def _job(aid, what):
     """Aprender y examinarse tarda uno o dos minutos: va aparte para no tener a nadie esperando."""
     with app.app_context():
@@ -246,7 +280,7 @@ def _job(aid, what):
         except Exception:  # noqa: BLE001
             db.session.rollback()
             log.exception("El agente %s no ha podido terminar de %s", aid, what)
-            note = "Se ha cortado a medias. Prueba otra vez."
+            note = CUT
         ag = db.session.get(AutoAgent, aid)
         if ag:
             ag.busy, ag.note = "", note[:300]
@@ -264,6 +298,52 @@ def start(ag, what):
     return ""
 
 
+def ensure():
+    """Un agente para cada cliente que no lo tenga. Nace apagado y crearlo no gasta nada."""
+    for camp in Campaign.query.filter(Campaign.status == A.DIST_STATUS, Campaign.id.notin_(db.session.query(AutoAgent.campaign_id))).all():
+        db.session.add(AutoAgent(campaign_id=camp.id))
+        try:
+            db.session.commit()
+        except A.IntegrityError:                                  # lo ha creado otro proceso a la vez
+            db.session.rollback()
+
+
+def unstick(ag, now=None):
+    """Si la web se reinició mientras aprendía, no se queda ocupado para siempre."""
+    if ag.busy and (not ag.busy_at or ag.busy_at < (now or datetime.utcnow()) - BUSY_MAX):
+        ag.busy, ag.note = "", CUT
+        db.session.commit()
+
+
+def pending(ag):
+    """Lo que le queda por hacer solo antes de que se le pueda encender: aprender, examen o nada."""
+    if ag.busy or ag.exam_at or ag.on_at or (ag.tries or 0) >= TRIES or not AU.accounts(ag):
+        return ""
+    return "aprender" if not ag.learned_at else "examen" if ag.knows else ""
+
+
+def wake(now=None):
+    """En cada vuelta del proceso de fondo: crea los agentes que falten y pone a uno, de uno en uno, a aprender o a examinarse."""
+    now = now or datetime.utcnow()
+    ensure()
+    if social_ia.blocked(now):
+        return
+    for ag in AutoAgent.query.join(Campaign, Campaign.id == AutoAgent.campaign_id).filter(
+            Campaign.status == A.DIST_STATUS, AutoAgent.exam_at.is_(None), AutoAgent.on_at.is_(None)).order_by(AutoAgent.id):
+        unstick(ag, now)
+        if ag.busy:
+            return
+        what = pending(ag)
+        if not what or ag.note and ag.busy_at and now - ag.busy_at < RETRY:
+            continue
+        told = db.session.query(db.func.max(AgentMsg.created_at)).filter(AgentMsg.agent_id == ag.id, AgentMsg.mine.is_(True)).scalar()
+        if told and now - told < QUIET:                           # le están contando cosas: que terminen
+            continue
+        ag.tries = (ag.tries or 0) + 1
+        start(ag, what)
+        return
+
+
 # ---------------------------------------------------------------- cómo está
 def when_es(d):
     """«el lunes 4 a las 9:00», en hora de España."""
@@ -277,7 +357,7 @@ def state(ag, now=None):
     if ag.busy:
         return "warn", "Aprendiendo" if ag.busy == "aprender" else "Haciendo el examen"
     if not ag.on:
-        return "", "Parado"
+        return "", "Parado" if ag.on_at else "Apagado"
     if ag.stop_until and ag.stop_until > now:
         return "warn", "Parado hasta " + when_es(ag.stop_until)
     if social_ia.blocked(now):
@@ -297,7 +377,9 @@ def troubles(ag, now=None):
 def missing(ag):
     """Lo que falta para poder encenderlo."""
     if not AU.accounts(ag):
-        return "Este cliente no tiene cuentas con permiso para contestar. Conéctalas en su ficha."
+        return "Falta conectar su Instagram o su Facebook con permiso para contestar."
+    if not ag.exam_at and social_ia.blocked():
+        return social_ia.blocked()
     if not ag.knows:
         return "Todavía no sabe nada del cliente. Cuéntaselo en el chat."
     if not ag.exam_at:
@@ -588,24 +670,19 @@ app.jinja_env.filters["agent_nice"] = nice
 @test_panel_only
 def admin_autos():
     plans = A.dist_plans_q().order_by(Campaign.artist).all()
+    ensure()                                                           # un cliente recién dado de alta ya sale con el suyo
     agents = {a.campaign_id: a for a in AutoAgent.query.filter(AutoAgent.campaign_id.in_([p.id for p in plans] or [0]))}
     cli = request.args.get("cliente", type=int)
-    if all(p.id != cli for p in plans):                                # sin elegir: el que esté trabajando, uno con agente o el primero con cuentas
-        cli = (next((c for c, a in agents.items() if a.on), None) or next(iter(agents), None)
-               or next((p.id for p in plans if AU.client_accounts(p.id)), plans[0].id if plans else None))
+    if all(p.id != cli for p in plans):                                # sin elegir: el que esté trabajando o el primero con cuentas donde contestar
+        cli = next((p.id for p in plans if agents[p.id].on), None) or next((p.id for p in plans if AU.accounts(agents[p.id])), plans[0].id if plans else None)
     camp, ag = next((p for p in plans if p.id == cli), None), agents.get(cli)
-    if ag and ag.busy and ag.busy_at and ag.busy_at < datetime.utcnow() - BUSY_MAX:
-        ag.busy, ag.note = "", "Se ha cortado a medias. Prueba otra vez."
-        db.session.commit()
+    if ag:
+        unstick(ag)
     waiting = dict(db.session.query(AutoEvent.campaign_id, db.func.count(AutoEvent.id)).filter(
         AutoEvent.team_at.isnot(None), AutoEvent.team_done.is_(None)).group_by(AutoEvent.campaign_id).all())
     base = dict(plans=plans, cli=cli, camp=camp, ag=ag, waiting=waiting)
     if not camp:
         return render_template("admin/autos.html", **base)
-    if not ag:
-        accs = AU.client_accounts(cli)
-        return render_template("admin/autos.html", **base, ready=social_ia.ready(), accs=accs, web=camp.go_url or "",
-                               can=[a for a in accs if any(social.account_state(a, w)[0] for w, _k in AU.JOBS)])
     days = request.args.get("dias", type=int) if request.args.get("dias") in ("7", "30") else 1
     since = day_start() if days == 1 else datetime.utcnow() - timedelta(days=days)
     mine = AutoEvent.query.filter(AutoEvent.campaign_id == cli, AutoEvent.person != "").order_by(AutoEvent.id.desc())
@@ -616,36 +693,11 @@ def admin_autos():
     msgs = AgentMsg.query.filter_by(agent_id=ag.id).order_by(AgentMsg.id.desc()).limit(40).all()[::-1]
     return render_template(
         "admin/autos.html", **base, st=state(ag), rest=bool(ag.on and ag.stop_until and ag.stop_until > now), days=days, tot=AU.numbers([cli], since), cases=cases, now=now, titles=titles, videos=videos[:30],
-        late={e.id for e in cases if e.kind == "privado" and now - e.said_at > AU.STALE}, troubles=troubles(ag), missing="" if ag.on or ag.busy else missing(ag),
+        late={e.id for e in cases if e.kind == "privado" and now - e.said_at > AU.STALE}, troubles=troubles(ag), missing="" if ag.on or ag.busy else missing(ag), soon="" if social_ia.blocked() else pending(ag),
         feed=mine.filter(~quiet, db.or_(AutoEvent.team_at.is_(None), AutoEvent.team_done.isnot(None))).limit(30).all(),
         skipped=mine.filter(quiet, AutoEvent.agent_id == ag.id, AutoEvent.created_at > now - timedelta(days=7)).limit(20).all(),
         msgs=msgs, last_change=next((m.id for m in reversed(msgs) if m.before), None), accs=AU.client_accounts(cli), on_ids={a.id for a in AU.accounts(ag)},
         script=(A.BASE_URL or request.host_url.rstrip("/")) + "/static/reserva.js")
-
-
-@app.route("/admin/respuestas/crear", methods=["POST"])
-@admin_required
-@test_panel_only
-def admin_agent_new():
-    camp = social.plan_or_404(request.form.get("did", type=int))
-    web = _clean_url(request.form.get("web")) if (request.form.get("web") or "").strip() else ""
-    if (request.form.get("web") or "").strip() and not web:
-        flash("Esa web no vale: escríbela como suweb.com.", "error")
-        return home(camp.id)
-    if not AutoAgent.query.filter_by(campaign_id=camp.id).first():
-        ag = AutoAgent(campaign_id=camp.id, web=web, created_by=current_user.id)
-        db.session.add(ag)
-        audit("agente_creado", camp.artist)
-        try:
-            db.session.commit()
-        except A.IntegrityError:                                      # dos clics seguidos
-            db.session.rollback()
-            return home(camp.id)
-        why = start(ag, "aprender")
-        if why:
-            ag.note = why
-            db.session.commit()
-    return home(camp.id)
 
 
 @app.route("/admin/respuestas/agente/<int:aid>/hablar", methods=["POST"])
@@ -690,11 +742,6 @@ def admin_agent_act(aid):
     elif act == "reservo":
         ev = AutoEvent.query.filter_by(id=request.form.get("eid", type=int), campaign_id=camp.id).first() or abort(404)
         ev.booked_at = None if ev.booked_at else datetime.utcnow()
-    elif act == "borrar":
-        AU.drop_waiting(ag, "Se borró el agente.")
-        AgentMsg.query.filter_by(agent_id=ag.id).delete()
-        db.session.delete(ag)
-        flash("Agente borrado. Los números de sus vídeos se quedan.", "ok")
     else:
         abort(400)
     if why:

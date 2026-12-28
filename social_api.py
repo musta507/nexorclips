@@ -99,6 +99,15 @@ def _when(s):
     return d.astimezone(timezone.utc).replace(tzinfo=None) if d.tzinfo else d
 
 
+def profile(platform, access, account):
+    """Lo que la cuenta dice de sí misma en su perfil: (texto, web)."""
+    base, node, token = _ig(access) if platform == "instagram" else (FB_GRAPH, account, access)
+    d = _talk(requests.get(f"{base}/{node}", timeout=TIMEOUT, params={
+        "fields": "biography,website" if platform == "instagram" else "about,description,website", "access_token": token}), official.LABELS[platform])
+    text = "\n".join(dict.fromkeys(d[k].strip() for k in ("biography", "about", "description") if d.get(k)))
+    return text, next(iter((d.get("website") or "").replace(",", " ").split()), "")
+
+
 def recent_comments(platform, access, account, handle):
     """Los últimos comentarios de los vídeos recientes de una cuenta, con una sola petición.
     [{id, text, at, person, who, media, url, done}]; done: la cuenta ya ha contestado a ese comentario."""
