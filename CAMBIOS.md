@@ -15,6 +15,13 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 28 dic 2026, 19:35 · Claude Code
+- **Respuestas: botón «Comprobar» en las cuentas.** Lee los comentarios y los mensajes de cada cuenta del cliente y dice cuántos ha encontrado o el fallo que da la red. No contesta a nadie ni guarda nada, y no hace falta encender ninguna respuesta.
+- **Fixcal Asesores: vueltas a conectar sus 4 cuentas de Instagram y 4 de Facebook con el permiso para contestar** (Mustapha dijo que sí). En Ajustes, «Permiso para contestar» queda marcado en Instagram y Facebook; YouTube, sin marcar.
+- Por dentro: `/admin/respuestas/comprobar` en `social_auto.py` y `chats()` en `social_api.py`.
+- Comprobado: batería entera en verde con una prueba nueva, y el botón de 320 a 1440 de ancho.
+- Pendiente: la clave `ANTHROPIC_API_KEY` y probar con una persona que no esté en la app de Meta.
+
 ### 28 dic 2026, 18:30 · Claude Code
 - **Respuestas automáticas con IA: el «ManyChat propio»** (Mustapha: «empecemos con el ManyChat para responder comentarios y mensajes con IA, hacerlo ya»). Sección nueva «Respuestas» en el menú del panel. Contesta comentarios de Instagram, Facebook y YouTube, y privados de Instagram y Facebook, en las cuentas de los clientes. **Sale todo apagado: no contesta a nadie hasta que se encienda una respuesta.**
 - Dos maneras: **la IA** (lee cada comentario o conversación y escribe) o **textos fijos** (comentan una palabra y les llega el enlace). Con la IA, por defecto cada texto espera en «Esperan tu visto bueno»: se cambia, se manda o se descarta. También se puede dejar sola.

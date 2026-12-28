@@ -7740,6 +7740,30 @@ def test_auto_replies_screen_and_switch(monkeypatch, tmp_path):
     assert client_for("ana@test.com").get("/admin/respuestas").status_code in (302, 403, 404)
 
 
+def test_auto_check_button_reads_and_never_answers(monkeypatch, tmp_path):
+    """«Comprobar» lee cada cuenta y enseña el fallo de la red tal cual; no guarda ni manda nada."""
+    cid, ids = _social_plan(monkeypatch, tmp_path)
+    c = client_for("admin@test.com", panel="nuevo")
+    AU, out = _auto_net(monkeypatch, [_comment(1), _comment(2, person="")])
+    monkeypatch.setattr(AU.social_api, "chats", lambda p, a, acc, h: [{"person": "9", "who": "ana", "at": A.datetime.utcnow()}])
+    assert "data-au-look" in c.get(f"/admin/respuestas/nueva?cliente={cid}").get_data(as_text=True)
+    look = lambda n: post(c, "/admin/respuestas/comprobar", acc=ids[n]).get_json()
+    assert look("instagram") == {"ok": True, "text": "Comentarios: 2 (1 sin decir de quién) · Mensajes: 1"}
+    assert look("youtube") == {"ok": True, "text": "Comentarios: 2 (1 sin decir de quién)"}
+    assert not look("tiktok")["ok"]
+
+    def no(*a):
+        raise AU.social_api.SocialError("Instagram: no tienes permiso", 10)
+    monkeypatch.setattr(AU.social_api, "chats", no)
+    j = look("instagram")
+    assert not j["ok"] and "Comentarios: 2" in j["text"] and "Mensajes: Instagram: no tienes permiso" in j["text"]
+    with A.app.app_context():
+        assert A.AutoEvent.query.filter_by(campaign_id=cid).count() == 0
+    assert out == {"reply": [], "dm": []}
+    assert post(c, "/admin/respuestas/comprobar", acc=0).status_code == 404
+    assert post(client_for("nadie-mira@test.com"), "/admin/respuestas/comprobar", acc=ids["instagram"]).status_code in (302, 403, 404)
+
+
 def test_auto_private_messages_and_network_reading(monkeypatch, tmp_path):
     """Leer comentarios y mensajes de cada red (respuestas simuladas) y contestar a quien escribe por privado."""
     import social_api as SA

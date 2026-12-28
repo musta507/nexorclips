@@ -37,7 +37,7 @@
   </section>
   <section class="v2-card so-b">
     <div class="field"><label for="so-cli">Cliente</label><select id="so-cli" name="did" data-so-cli>{% for g in groups %}<option value="{{ g.plan.id }}"{% if g.plan.id == cli %} selected{% endif %}>{{ g.plan.artist }}</option>{% endfor %}</select></div>
-    <div class="field"><span class="label">Cuentas</span>
+    <div class="field"><div class="au-lb"><span class="label">Cuentas</span><button type="button" class="btn sm soft" data-au-look="{{ url_for('admin_auto_look') }}" title="Lee sus comentarios y mensajes. No contesta a nadie.">Comprobar</button></div>
       {% for g in groups %}<div class="so-accs" data-so-accs="{{ g.plan.id }}"{% if g.plan.id != cli %} hidden{% endif %}>
         {% for x in g.accs %}{% set a = x.a %}<label class="so-ac{% if not x.ok %} no{% endif %}"><input type="checkbox" name="acc" value="{{ a.id }}" data-net="{{ a.platform }}"{% if a.id in on %} checked{% endif %}{% if g.plan.id != cli %} disabled{% endif %}><i class="ps-k-{{ a.platform }}">{{ icon(a.platform) }}</i><span><b>{{ a.display_name if a.handle.isdigit() and a.display_name else "@" ~ a.handle }}</b><small>{{ PLATFORMS[a.platform] if x.ok else x.why }}</small></span></label>
         {% else %}<p class="small muted">Este cliente no tiene cuentas.</p>{% endfor %}</div>{% endfor %}</div>

@@ -5734,6 +5734,9 @@ table.rt tbody tr.cd-row.mc-more > td{padding:14px!important;cursor:default}
 .so-ac b{font-size:14px;font-weight:600;color:var(--ink)}
 .so-ac small{font-size:12.5px;color:var(--muted)}
 .so-ac.no b,.so-ac.no > i{opacity:.6}
+.so-ac small.au-look{white-space:normal;overflow-wrap:anywhere}
+.au-lb{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.au-lb .label{margin:0}
 .so-when{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .so-b > .btn{width:100%;justify-content:center}
 @media (max-width:900px){.so-form{grid-template-columns:minmax(0,1fr)}}

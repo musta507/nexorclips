@@ -762,6 +762,38 @@ def admin_auto_try():
                    dm="Y le mandaría el mensaje privado." if got["dm"] else "")
 
 
+@app.route("/admin/respuestas/comprobar", methods=["POST"])
+@admin_required
+@test_panel_only
+def admin_auto_look():
+    """Botón «Comprobar»: lee los comentarios y los mensajes de una cuenta y dice si la red deja. No contesta ni guarda nada."""
+    acc = db.session.get(CampaignAccount, request.form.get("acc", type=int) or 0) or abort(404)
+    social.plan_or_404(acc.campaign_id)
+    if not A._traffic_allowed(f"leer:{current_user.id}", 120):
+        return jsonify(ok=False, text="Muchas comprobaciones seguidas. Espera un rato.")
+    good, out = True, []
+    for what, name, read in (("comment", "Comentarios", social_api.recent_comments), ("message", "Mensajes", social_api.chats)):
+        if what == "message" and social_api.MESSAGE.get(acc.platform) is None:
+            continue
+        can, why = social.account_state(acc, what)
+        if not can:
+            good = False
+            out.append(f"{name}: {why}")
+            continue
+        try:
+            tok = A.api_token_for(acc.platform, acc.handle)
+            rows = read(acc.platform, A.api_access(tok), tok.ext_id, acc.handle)
+            hidden = sum(1 for r in rows if not r["person"])
+            out.append(f"{name}: {len(rows)}" + (f" ({hidden} sin decir de quién)" if hidden else ""))
+        except Exception as e:  # noqa: BLE001 — aquí el fallo es justo lo que se quiere ver
+            db.session.rollback()
+            good = False
+            out.append(f"{name}: {social.nice_error(e)}")
+            log.warning("Comprobar %s @%s, %s: %s", acc.platform, acc.handle, name, social.nice_error(e)[:200])
+    db.session.commit()
+    return jsonify(ok=good, text=" · ".join(out))
+
+
 @app.route("/admin/respuestas/revisar/<int:eid>", methods=["POST"])
 @admin_required
 @test_panel_only

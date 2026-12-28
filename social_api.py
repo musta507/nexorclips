@@ -178,6 +178,11 @@ def inbox(platform, access, account, handle):
             for p, w, r in _chats(platform, access, account, handle, 1) if not r[-1]["mine"]]
 
 
+def chats(platform, access, account, handle):
+    """Las conversaciones recientes, las haya cerrado quien las haya cerrado: [{person, who, at}]."""
+    return [{"person": p, "who": w, "at": r[-1]["at"]} for p, w, r in _chats(platform, access, account, handle, 1)]
+
+
 def talk(platform, access, account, handle, person, messages=12):
     """La conversación con una persona, de lo más antiguo a lo más nuevo: [{id, text, at, mine}]."""
     for p, _w, rows in _chats(platform, access, account, handle, messages, user_id=person):
