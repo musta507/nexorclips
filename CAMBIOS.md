@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 15:40 · Claude Code
+- **App de Meta «ClipProfit Hispano» en vivo** (Mustapha dijo que sí). Añadidos los permisos `instagram_content_publish` y `pages_manage_posts`, y la app ha pasado de «En desarrollo» a «Publicada». No ha hecho falta revisión ni verificar el negocio. Se puede volver atrás en Meta → Publicar → «Anular publicación».
+- Sigue valiendo solo para cuentas que lleva alguien con rol en la app (Adrian Mollina).
+- Falta: encender «Publicar desde el panel» en Ajustes, volver a conectar las cuentas aceptando los permisos nuevos y hacer una publicación de prueba. En la web no ha cambiado nada: publicar sigue apagado.
+
 ### 29 dic 2026, 15:20 · Claude Code
 - **Publicaciones: programar en las redes desde el panel** (Mustapha: «lo de programar publicaciones con todas las funciones posibles»; Felipe: «un Metricool propio»). En el menú, «Publicaciones». **Publicado pero apagado: no sale nada** hasta encenderlo en Ajustes → «Publicar desde el panel» y volver a conectar las cuentas aceptando el permiso.
 - **Calendario** por mes, semana o lista, por cliente, red y estado; se arrastra una publicación a otro día. Arriba, lo que hay que hacer a mano (lo que no ha salido, terminar en TikTok, fijar el comentario, cambios que pide el cliente).
