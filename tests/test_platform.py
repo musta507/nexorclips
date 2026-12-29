@@ -10385,7 +10385,7 @@ def test_pocos_viajes_a_la_base_de_datos():
     """Cada pregunta cuesta unos 10 ms en la web real aunque sea pequeña: las páginas de todos los días no pueden llevar muchas."""
     c = client_for("admin@test.com", panel="nuevo")
     # aquí se calculan siempre los dos números del menú (Publicaciones y Mensajes); en la web se guardan un minuto
-    top = {"/admin/equipo": 11, "/admin/solicitudes": 10, "/admin/cuentas": 11, "/admin/informes": 11, "/admin/ajustes": 16, "/avisos?sin=campanita": 5, "/static/app.js": 0}
+    top = {"/admin/equipo": 11, "/admin/solicitudes": 10, "/admin/cuentas": 11, "/admin/informes": 11, "/admin/ajustes": 16, "/avisos?sin=campanita": 5, "/static/app.js": 0, "/favicon.ico": 0}
     [c.get(u) for u in top]
     got = {u: _sql(c, u) for u in top}
     assert all(got[u] <= n for u, n in top.items()), got

@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 22:35 · Claude Code
+- `/favicon.ico` ya existe (sirve el icono de siempre, sin tocar la base de datos). Los navegadores lo piden solos: en un día falló 243 veces, y cada fallo hacía varias preguntas a la base de datos y se apuntaba en el registro de errores.
+- La subida anterior (`7101f56`, la mitad de preguntas a la base de datos) se quedó más de 10 minutos en Railway sin llegar a arrancar el contenedor, sin ningún error en el registro. La web siguió en pie con la versión de antes. Esta subida la incluye.
+
 ### 29 dic 2026, 22:24 · Claude Code
 - **Segunda parte de la auditoría de rendimiento: la mitad de viajes a la base de datos.** Al medir la web real salió que cada pregunta a la base de datos cuesta unos 10 ms aunque sea pequeña (la web y la base están en la misma región, pero en máquinas distintas; es así todo el día, no depende de cada subida). En la copia local no se nota. Lo que manda es cuántas preguntas lleva cada página.
 - La campanita está quitada del panel nuevo, pero se seguía calculando en cada página y cada 20 segundos en cada pestaña abierta: 9 preguntas para nada. Ya no. En la parte de clippers y en el panel antiguo sigue igual.

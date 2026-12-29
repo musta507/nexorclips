@@ -4904,7 +4904,7 @@ def before():
         if not sent or not expected or not secrets.compare_digest(sent, expected):
             stat_add(csrf=1)
             abort(400, description="csrf")
-    if request.endpoint == "static":                             # los archivos de diseño son iguales para todos: ni se mira quién los pide
+    if request.endpoint in ("static", "favicon"):                             # los archivos de diseño son iguales para todos: ni se mira quién los pide
         return None
     if current_user.is_authenticated:
         if request.method == "GET" and "text/html" in request.headers.get("Accept", ""):
@@ -6267,6 +6267,14 @@ def report_photo(token, aid):
     if not data:
         abort(404)
     return image_response(data)
+
+
+@app.route("/favicon.ico")
+def favicon():
+    """Los navegadores piden este icono por su cuenta: sin él, cada visita daba un «no encontrado» que además se apuntaba."""
+    r = app.send_static_file("icon-180.png")
+    r.headers["Cache-Control"] = "public, max-age=604800"
+    return r
 
 
 @app.route("/salud")
