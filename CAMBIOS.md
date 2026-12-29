@@ -15,6 +15,12 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 11:38 · Claude Code
+- **Los números de arriba en «Mensajes» dicen para qué está la IA** (Mustapha: «redirigir a la página web» e «interactuar con la audiencia»): personas contestadas, con enlace a la web y han entrado en la web, de los últimos 30 días. Cada persona cuenta una vez. Antes: contestados hoy, interesados hoy y te necesitan.
+- A quién le hace falta una persona sigue saliendo en «Te necesitan» y con el número rojo de la barra. Con la IA apagada sigue saliendo cuántos hay sin contestar.
+- La IA tiene ese encargo por escrito: conversar con quien comenta sin venderle nada, y mandar el enlace de la web por privado a quien le interese. En los comentarios públicos sigue sin poner enlaces. No probado todavía con la IA de verdad.
+- **Sigue todo apagado.** No se ha enviado nada a nadie.
+
 ### 29 dic 2026, 02:51 · Claude Code
 - **«Hablar con el agente» es solo el chat**, a toda la altura de la pantalla (Mustapha: «yo pondría solo el chat y ya, quita examen y todo»).
 - **Fuera el examen**, también por dentro: ni se hace solo ni se puede pedir. Para encender la IA basta con que haya una cuenta conectada y sepa algo del cliente.

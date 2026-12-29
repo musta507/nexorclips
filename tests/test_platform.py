@@ -7698,6 +7698,7 @@ def test_agent_works_alone_with_pace_and_no_repeats(monkeypatch, tmp_path):
         ev = A.db.session.get(A.AutoEvent, eid)
         assert ev.clicks == 1 and ev.booked_at
         assert AU.numbers([cid]) == {"people": 3, "answered": 2, "hot": 2, "dms": 2, "clicks": 1, "booked": 1}
+        assert AU.reach([cid]) == {"talked": 2, "sent": 2, "web": 1}          # hablar con la gente y llevarla a la web
         assert AU.numbers([cid], media=True)[0]["media"] == "m1"
         # varios enlaces: cada uno a su sitio, y WhatsApp sin añadidos
         ag = A.db.session.get(A.AutoAgent, aid)
@@ -8377,7 +8378,7 @@ def test_inbox_switch_turns_the_ai_on_and_off(monkeypatch, tmp_path):
     assert 'value="encender"' in sw(t) and " disabled" not in sw(t) and "data-confirm" in sw(t) and "Nadie está contestando" in t      # siempre pregunta antes
     act = lambda a, **k: post(c, f"/admin/respuestas/agente/{aid}/accion", act=a, volver="mensajes", ver="privados", **k)
     t = act("encender").get_data(as_text=True)
-    assert 'data-ib-ver="privados"' in t and 'aria-checked="true"' in sw(t) and 'value="parar"' in sw(t) and "La IA está contestando" in t and "contestados hoy" in t
+    assert 'data-ib-ver="privados"' in t and 'aria-checked="true"' in sw(t) and 'value="parar"' in sw(t) and "La IA está contestando" in t and "personas<br>contestadas" in t and "hoy</small>" not in t
     with A.app.app_context():
         ag = A.db.session.get(A.AutoAgent, aid)
         assert ag.on

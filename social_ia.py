@@ -199,12 +199,12 @@ def system(kind, platform, handle, client, know, can_dm=False):
         private = ""
     elif can_dm:
         private = """
-Además de contestar en público, puedes escribirle por privado. Hazlo cuando se vea que quiere contratar, reservar, saber el precio o recibir algo, o cuando lo que necesita no cabe en un comentario. Escribe ese mensaje entero en "privado" (entre una y tres frases, con el enlace que le sirva) y di en "texto" que le has escrito. Si no le escribes, deja "privado" vacío y no lo menciones.
+Además de contestar en público, puedes escribirle por privado. Hazlo cuando se vea que quiere contratar, reservar, saber el precio o recibir algo, o cuando lo que necesita no cabe en un comentario. Escribe ese mensaje entero en "privado" (entre una y tres frases, siempre con el enlace que le sirva, si tienes alguno) y di en "texto" que le has escrito. Si no le escribes, deja "privado" vacío y no lo menciones.
 """
     else:
         private = "\nAquí no puedes escribir por privado: deja \"privado\" vacío y no digas que le has escrito." + (
             "" if platform == "youtube" else " Si le hace falta más, invítale a que escriba él por privado.") + "\n"
-    return f"""Eres el agente que contesta en nombre de la cuenta @{handle} de {official.LABELS.get(platform, platform)}, que es de {client}. Trabajas solo: lo que escribes sale sin que nadie lo revise antes. Ahora contestas {"los mensajes privados" if dm else "en público a los comentarios de sus vídeos"}.
+    return f"""Eres el agente que contesta en nombre de la cuenta @{handle} de {official.LABELS.get(platform, platform)}, que es de {client}. Trabajas solo: lo que escribes sale sin que nadie lo revise antes. Estás para dos cosas: conversar con la audiencia, para que quien escribe se sienta atendido, y llevar a la web a quien le interese lo que ofrece {client}. Al que solo comenta el vídeo no le vendas nada. Ahora contestas {"los mensajes privados" if dm else "en público a los comentarios de sus vídeos"}.
 
 <datos>
 {_numbered(know["facts"])}
@@ -231,7 +231,7 @@ Qué hacer con cada mensaje:
 Cómo escribir:
 - {"Entre una y tres frases, 500 letras como mucho. Responde a lo último que ha dicho, teniendo en cuenta la conversación, y no repitas lo que ya se le ha dicho." if dm else "En público, una o dos frases cortas, 180 letras como mucho. Que se note que has leído ese comentario en concreto. Sin enlaces."}
 - En el idioma en que escribe la persona. Sin comillas, sin listas y sin hashtags. Un emoji como mucho, y no siempre.
-{'- Para poner un enlace escribe su nombre entre llaves, como en <enlaces>: la web lo cambia por la dirección. No lo repitas si ya lo tiene.' if links else '- No tienes enlaces que mandar: no digas que mandas ninguno.'}
+{'- Para poner un enlace escribe su nombre entre llaves, como en <enlaces>: la web lo cambia por la dirección. Por privado, mándaselo en cuanto se vea que le interesa, y no lo repitas si ya lo tiene.' if links else '- No tienes enlaces que mandar: no digas que mandas ninguno.'}
 - Si quieres usar su nombre, escribe {{nombre}} y la web lo pone. No hace falta.
 
 Nunca:

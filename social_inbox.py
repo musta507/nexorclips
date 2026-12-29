@@ -283,7 +283,7 @@ def _row(t, acc, evs, case=None, on=False, now=None):
 
 
 def _status(ag, waiting, cid):
-    """La tarjeta de arriba: si la IA contesta, por qué no, y sus números de hoy."""
+    """La tarjeta de arriba: si la IA contesta, por qué no, y a cuánta gente ha contestado y ha llevado a la web."""
     now, st = datetime.utcnow(), SG.state(ag)
     rest, lack = bool(ag.on and ag.stop_until and ag.stop_until > now), "" if ag.on or ag.busy else SG.missing(ag)
     accs = AU.accounts(ag)
@@ -292,7 +292,7 @@ def _status(ag, waiting, cid):
     return {"on": ag.on and not rest, "act": "seguir" if rest else "parar" if ag.on else "encender", "can": (ag.on or not ag.busy) and not lack, "n": len(accs),
             "title": "La IA está contestando" if works else "La IA está aprendiendo" if ag.busy and not ag.on else "La IA está en pausa" if ag.on else "La IA está apagada",
             "sub": where if works else "Cuando termine, la podrás encender." if ag.busy and not ag.on else st[1] + "." if rest else social_ia.blocked() or lack or "Nadie está contestando estos mensajes.",
-            "today": AU.numbers([cid], SG.day_start()) if ag.on else None, "waiting": waiting, "soon": bool(ag.busy) or SG.pending(ag)}
+            "reach": AU.reach([cid]) if ag.on else None, "waiting": waiting, "soon": bool(ag.busy) or SG.pending(ag)}
 
 
 @app.route("/admin/respuestas")
@@ -340,7 +340,7 @@ def admin_autos():
         return url_for("admin_autos", **{a: b for a, b in {**now_, **k}.items() if b})
     return render_template(
         "admin/bandeja.html", plans=plans, camp=camp, cli=cli, go=go, ready=ready, nets=nets, net=net, view=view, page=page, panes=panes, kept=kept, here=t.id if t else 0,
-        s=_status(ag, None if first_time else SocialTalk.query.filter(_of(accs.values()), SocialTalk.waiting.is_(True)).count(), cli), ag=ag, n_red=len(held),
+        s=_status(ag, None if first_time else SocialTalk.query.filter(_of(accs.values()), SocialTalk.waiting.is_(True)).count(), cli), ag=ag,
         by_client={i: sum(e.campaign_id == i for e in cases.values()) for i in ids},      # en rojo, solo a quien la IA no ha sabido contestar
         first_time=first_time,
         bad=list(dict.fromkeys(x for x in [ag.note, *AU.pauses(ag, now)] if x)) + [f"{AU.shown(a)}: no se han podido leer {a.msgs_err}" for a in here if a.msgs_err] + [

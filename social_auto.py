@@ -616,6 +616,17 @@ def numbers(ids, since=None, media=False):
     return out
 
 
+def reach(ids, since=None):
+    """Para qué está el agente (29 dic, Mustapha: «redirigir a la página web e interactuar con la audiencia»): personas a las que se ha contestado,
+    a cuántas se les ha mandado el enlace y cuántas lo han abierto. Cada persona cuenta una vez. De los últimos 30 días."""
+    who = db.func.coalesce(db.func.nullif(AutoEvent.person, ""), AutoEvent.code)
+    count = lambda cond: db.func.count(db.distinct(db.case((cond, AutoEvent.platform + ":" + who))))
+    sent = db.and_(AutoEvent.dm_state == "hecho", AutoEvent.dm_text.like("%/r/" + AutoEvent.code + "%"))
+    row = db.session.query(count(db.or_(AutoEvent.reply_state == "hecho", AutoEvent.dm_state == "hecho")), count(db.or_(sent, AutoEvent.clicks > 0)), count(AutoEvent.clicks > 0)).filter(
+        AutoEvent.campaign_id.in_(ids or [0]), AutoEvent.created_at > (since or datetime.utcnow() - timedelta(days=30))).one()
+    return dict(zip(("talked", "sent", "web"), (int(x or 0) for x in row)))
+
+
 def alert_count():
     """Para el número del menú: personas que atender y agentes con un problema."""
     try:
