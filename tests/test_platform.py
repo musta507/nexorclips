@@ -7621,6 +7621,7 @@ def _auto_net(monkeypatch, items):
     monkeypatch.setattr(AU.social_api, "inbox", lambda *a: [])
     monkeypatch.setattr(AU.social_api, "threads", lambda *a, **k: [])
     monkeypatch.setattr(AU.social_api, "face", lambda *a: "")
+    monkeypatch.setattr(A.viewcounter, "ytdlp_commenters", lambda url: {})
     monkeypatch.setattr(AU.social_api, "reply", lambda p, a, cid, t: out["reply"].append((cid, t)) or "r1")
     monkeypatch.setattr(AU.social_api, "message", lambda p, a, t, comment_id="", person="": out["dm"].append((comment_id or person, t)) or "m1")
     AU._looked.clear()
@@ -8340,7 +8341,10 @@ def test_inbox_shows_who_writes_with_their_photo(monkeypatch, tmp_path):
         gives["p-eva"] = gives["p-pepe"]
         assert look(minutes=6) == (1, ["p-eva"]) and face("p-eva").ok                        # ha escrito por privado: ahora sí la da
         gives.pop("p-pepe")
-        assert look(days=40)[0] >= 1 and not face("p-pepe").ok and face("p-pepe").data is None      # la ha quitado
+        assert "p-pepe" in look(days=40)[1] and face("p-pepe").ok                            # la vía oficial no la da: no es que la haya quitado
+        monkeypatch.setattr(A.viewcounter, "ytdlp_commenters", lambda url: {"pepe": ""})
+        assert look(days=80)[0] >= 1 and not face("p-pepe").ok and face("p-pepe").data is None      # la ha quitado
+        monkeypatch.setattr(A.viewcounter, "ytdlp_commenters", lambda url: {})
         # la red se queja: se dejan de pedir fotos un rato, y nada más
         A.SocialFace.query.delete(); A.db.session.commit()
 
@@ -8356,6 +8360,74 @@ def test_inbox_shows_who_writes_with_their_photo(monkeypatch, tmp_path):
         assert A.SocialFace.query.count() == 4
         AU.forget_people(now + timedelta(days=91)); A.db.session.commit()
         assert A.SocialFace.query.count() == 0                                               # se van con sus mensajes
+
+
+def test_instagram_commenters_photos_come_from_the_video(monkeypatch, tmp_path):
+    """Quien comenta en Instagram: con yt-dlp, un vídeo una vez para todos; si Instagram no deja, se para y se prueba la vía oficial."""
+    import social_faces as SF
+    import social_inbox as IN
+    from PIL import Image
+    cid, ids = _social_plan(monkeypatch, tmp_path, nets=("instagram", "facebook"))
+    AU, _out = _auto_net(monkeypatch, [])
+    raw, opened, asked, says = io.BytesIO(), [], [], {}
+    Image.new("RGB", (150, 150), "#3c3").save(raw, "JPEG")
+
+    def video(url):
+        opened.append(url.split("/")[-2])
+        if isinstance(says.get(opened[-1]), Exception):
+            raise says[opened[-1]]
+        return says.get(opened[-1], {})
+    monkeypatch.setattr(A.viewcounter, "ytdlp_commenters", video)
+    monkeypatch.setattr(A, "fetch_image", lambda url: (raw.getvalue(), "image/jpeg"))
+    monkeypatch.setattr(AU.social_api, "face", lambda p, a, person, who, dm: asked.append(person) or "")
+    with A.app.app_context():
+        acc, fb, now = A.db.session.get(A.CampaignAccount, ids["instagram"]), A.db.session.get(A.CampaignAccount, ids["facebook"]), A.datetime.utcnow()
+        IN.store(acc, [_comment(1, who="Pepe"), _comment(2, who="eva"), _comment(3, who="lia"), _comment(4, who="leo", media="m2", ago=9)], [_chat("77", "luis", ("p1", "hola", 1, False))])
+        IN.store(fb, [_comment(5, who="Ana Ruiz")], [])
+        look = lambda **k: (opened.clear(), asked.clear(), SF.fill([(acc, "x"), (fb, "x")], now + timedelta(**k)), sorted(opened), sorted(asked))[2:]
+        face = lambda k: A.SocialFace.query.filter_by(person=k).one()
+        says.update(m1={"pepe": "https://red.test/1.jpg", "eva": ""}, m2={"leo": "https://red.test/2.jpg"})
+        assert look() == (2, ["m1", "m2"], ["77", "p-Ana Ruiz", "p-lia"])                    # cada vídeo, una vez; lo demás, por la vía oficial
+        assert face("p-Pepe").ok and face("p-leo").ok and not face("p-eva").ok and not face("p-lia").ok
+        assert look(minutes=5) == (0, [], []) and look(days=3, minutes=5)[1] == ["m1"]       # solo se vuelve al vídeo de quien falta
+        # las que ya se miraron cuando no se podía (a 14 días) se miran ahora
+        face("p-lia").next_at = now + timedelta(days=17); A.db.session.commit()
+        says["m1"]["lia"] = "https://red.test/3.jpg"
+        assert look(days=3, minutes=6) == (1, ["m1"], []) and face("p-lia").ok
+        # Instagram no deja: lo que había se queda, no se insiste en 6 horas y la IA sigue
+        says.update(m1=ValueError("login"), m2=ValueError("login"))
+        assert look(days=40)[0] == 0 and sorted(opened) == ["m1", "m2"] and "p-leo" in asked and face("p-leo").ok
+        assert look(days=42)[1] == ["m1", "m2"] and look(days=42, hours=5)[1] == [] and not AU.paused("instagram", acc.handle, now=now + timedelta(days=42))
+        # sin tiempo para abrirlo no se da por mirado
+        A.SocialFace.query.delete(); A.set_setting(AU._pause_key("instagram", "", "ytdlp"), ""); A.db.session.commit()
+        monkeypatch.setattr(SF, "ROOM", -1)
+        assert look(days=50)[1:] == ([], ["77", "p-Ana Ruiz"]) and A.SocialFace.query.count() == 2
+
+
+def test_ytdlp_keeps_commenters_photos(monkeypatch):
+    """yt-dlp descarta la foto de quien comenta: se recoge de lo que contesta Instagram, y la silueta gris no cuenta como foto."""
+    from yt_dlp.extractor.instagram import InstagramBaseIE, InstagramIE
+    from yt_dlp.utils import DownloadError, ExtractorError
+    user = lambda n, pic: {"node": {"text": "hola", "user": {"username": n, "profile_pic_url": pic}}}
+    ans = {"data": {"xig_polaris_media": {"comments_connection": {"edges": [user("Pepe.1", "https://x/a.jpg"), user("eva", f"https://x/{A.viewcounter.IG_NO_PHOTO[0]}.png?a=1"),
+                                                                            user("raro", "http://x/b.jpg"), user("nada", None)]}}}}
+    asked = []
+    monkeypatch.setattr(InstagramBaseIE, "_download_json", lambda self, url, *a, **k: asked.append(url) or ans)
+
+    def extract(self, url):
+        self._download_json("https://www.instagram.com/api/graphql", "x")
+        raise ExtractorError("There is no video in this post", expected=True)
+    monkeypatch.setattr(InstagramIE, "_real_extract", extract)
+    monkeypatch.setattr(InstagramIE, "_real_initialize", lambda self: None)
+    assert A.viewcounter.ytdlp_commenters("https://www.instagram.com/reel/DhVt7jQB1vo/") == {"pepe.1": "https://x/a.jpg", "eva": ""}
+    ans.clear()
+    with pytest.raises(DownloadError):
+        A.viewcounter.ytdlp_commenters("https://www.instagram.com/reel/DhVt7jQB1vo/")
+    n = len(asked)
+    for bad in ("https://malo.test/reel/x/", "", "http://127.0.0.1/reel/x/", "https://www.tiktok.com/@a/video/1"):
+        with pytest.raises(ValueError):
+            A.viewcounter.ytdlp_commenters(bad)
+    assert len(asked) == n
 
 
 def test_face_asks_each_network_its_way(monkeypatch):

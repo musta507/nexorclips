@@ -727,6 +727,44 @@ def ytdlp_video_cover(url):
             "views": int(views) if isinstance(views, (int, float)) else None}
 
 
+# La silueta gris de quien no se ha puesto foto en Instagram: siempre el mismo archivo
+IG_NO_PHOTO = ("573323465_1219825463302212_7278921664109726296_n", "44884218_345707102882519_2446069589734326272_n")
+
+
+def ytdlp_commenters(url):
+    """Las fotos de perfil de quien comenta un vídeo público de Instagram, con yt-dlp: gratis y sin entrar con ninguna cuenta.
+    {nombre de usuario: enlace, o "" si no se ha puesto foto}. Instagram manda la foto con cada comentario y yt-dlp la descarta: se recoge
+    de la misma respuesta. Solo salen los comentarios que Instagram enseña sin entrar. Lanza si no deja ver el vídeo."""
+    if detect_platform(url) != "instagram":
+        raise ValueError("no es un vídeo de Instagram")
+    import yt_dlp
+    from yt_dlp.extractor.instagram import InstagramIE
+    got = {}
+
+    def look(o):
+        if isinstance(o, dict):
+            who, pic = o.get("username"), o.get("profile_pic_url")
+            if isinstance(who, str) and _https(pic):
+                got[who.lower()] = "" if any(n in pic for n in IG_NO_PHOTO) else pic
+        for v in o.values() if isinstance(o, dict) else o if isinstance(o, list) else ():
+            look(v)
+
+    class CommentersIE(InstagramIE):
+        def _download_json(self, *a, **k):
+            d = super()._download_json(*a, **k)
+            look(d)
+            return d
+    try:
+        with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True, "skip_download": True, "socket_timeout": 8, "retries": 1,
+                               "extractor_retries": 1}, auto_init=False) as y:
+            y.add_info_extractor(CommentersIE())
+            y.extract_info(url, download=False, process=False)
+    except yt_dlp.utils.YoutubeDLError:
+        if not got:                                          # el vídeo da igual: aquí solo hacen falta las fotos
+            raise
+    return got
+
+
 def ytdlp_video_stats(url):
     """Cifras de UN vídeo con yt-dlp (gratis): {"views", "likes", "comments", "shares", "author", "posted_at"}.
     Para la lectura diaria de TikTok y YouTube (9 dic, Mustapha: «si yt-dlp saca las visitas, Apify no sirve de nada»).

@@ -15,6 +15,12 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 12:48 · Claude Code
+- **Fotos de quien comenta en Instagram, con yt-dlp** (Mustapha: «con yt-dlp mejor»). Gratis y sin entrar con ninguna cuenta: se abre el vídeo público una vez y salen las fotos de todos los que se ven comentando. Quien no se ha puesto foto sigue con su letra.
+- Lo que no salga ahí se pide por la vía oficial, como antes. Facebook y los privados no cambian.
+- No es la vía oficial de Instagram: si algún día corta el paso al servidor, se para 6 horas y se quedan las letras. Leer y contestar mensajes va aparte y no se entera.
+- Hace falta yt-dlp del 12 de diciembre o más nuevo (`requirements.txt`). Privacidad: puesto de dónde sale la foto.
+
 ### 29 dic 2026, 12:40 · Claude Code
 - **«Hablar con el agente», los márgenes** (Mustapha, sobre una captura): la flecha de volver va pegada al título, sin la línea «← Mensajes» encima, y así sobra menos hueco arriba.
 - El chat ocupa todo el ancho de la tarjeta: el agente pegado a la izquierda, lo tuyo pegado a la derecha y la casilla de escribir de lado a lado.

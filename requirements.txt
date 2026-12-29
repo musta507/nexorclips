@@ -8,6 +8,6 @@ psycopg2-binary==2.9.10
 pillow==13.0.0
 Flask-Compress==1.17
 cryptography==50.0.1
-yt-dlp[default,curl-cffi]>=2025.1.1
+yt-dlp[default,curl-cffi]>=2026.12.12
 sentry-sdk[flask]==2.75.0
 anthropic==2.25.0
