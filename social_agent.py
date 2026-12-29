@@ -33,11 +33,12 @@ PAGES, WEB_SECONDS = 7, 45                                    # páginas de su w
 VIDEOS = 60                                                   # textos de vídeos que lee
 MAX_FACTS, MAX_ORDERS, MAX_LINKS, MAX_SAID = 80, 60, 6, 8000              # MAX_SAID: caben unas instrucciones largas pegadas de una vez
 NO_ORDERS = "Todavía no tiene instrucciones, y sin ellas no contesta a nadie. Se le dan en «Hablar con el agente»."
-HELLO = """¡Hola! Soy el agente de {}. Antes de contestar a nadie, cuéntame tres cosas:
+# Lo primero que se lee en el chat, mientras no tiene instrucciones. Largo pero general: sin listas ni ejemplos de qué pedirle (29 dic, Mustapha)
+HELLO = """¡Hola! Soy el agente de {} y me encargo de los comentarios y los mensajes privados de sus redes.
 
-1. Qué quieres conseguir: que entren en la web, que reserven…
-2. Cómo hablo: de tú o de usted, serio o cercano.
-3. Qué no puedo decir: precios, plazos…"""                  # lo primero que se lee en el chat, mientras no tiene instrucciones
+Todavía no tengo instrucciones, así que de momento no contesto a nadie. Cuéntame con tus palabras cómo quieres que trabaje y qué debo tener en cuenta.
+
+No hace falta que me lo digas todo de una vez: puedes volver aquí cuando quieras y lo vamos ajustando."""
 BUSY_MAX = timedelta(minutes=10)
 TRIES, RETRY, QUIET = 3, timedelta(minutes=15), timedelta(minutes=5)      # veces que lo intenta solo, espera tras un fallo y rato sin hablarle antes de ponerse
 ASK_MANY = "Has hablado mucho rato seguido con él. Espera un poco."

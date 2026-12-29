@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 13:50 · Claude Code
+- **Primer mensaje del agente, largo pero general** (Mustapha: «no tan explícito», «largo pero no diciendo cosas muy precisas»): saluda con el nombre del cliente, dice de qué se encarga y que aún no tiene instrucciones, y pide que le cuenten cómo quieren que trabaje. Sin lista ni ejemplos.
+
 ### 29 dic 2026, 13:35 · Claude Code
 - **Hablar con el agente: primer mensaje mejor** (Mustapha). Saluda con el nombre del cliente y pide tres cosas con ejemplos: qué quieres conseguir, cómo habla y qué no puede decir. Es el texto `HELLO` de `social_agent.py`; sale solo mientras no tiene instrucciones.
 - En el chat, un mensaje del agente que no cabe entero (móviles pequeños) se ve desde el principio, no desde el final.

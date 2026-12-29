@@ -7997,7 +7997,7 @@ def test_agent_learns_alone_and_is_switched_on(monkeypatch, tmp_path):
         A.db.session.add(A.AgentMsg(agent_id=aid, mine=False, text="He leído 1 página de su web. Me quedo con 15 datos de Marta.\nMe falta saber:\n· ¿Precio?"))
         A.db.session.add(A.AgentMsg(agent_id=aid, mine=False, text="¡Hola! Cuando quieras que empiece, dale al botón «Encender».")); A.db.session.commit()      # ese botón ya no está aquí
     t = page()
-    assert "data-agt-talk" in t and "Antes de contestar a nadie, cuéntame tres cosas" in t and "Escribe las instrucciones" in t and "data-agt-busy" not in t
+    assert "data-agt-talk" in t and "cómo quieres que trabaje" in t and "Escribe las instrucciones" in t and "data-agt-busy" not in t
     for x in ("xamen", "49 €", "sábados", "calendly", "Lo que sabe", "He leído", "Encender", "conseguido", "reserva.js", "Trabajando"):
         assert x not in t, x                                                     # solo el chat; lo de antes tampoco se enseña
     none = page(empty)
@@ -8206,7 +8206,7 @@ def test_agent_is_silent_without_instructions(monkeypatch, tmp_path):
     post(c, "/admin/respuestas/leer", cliente=cid)
     t = inbox()
     assert "La IA está en pausa" in t and "Todavía no tiene instrucciones" in t and " disabled" not in sw(t)      # pararla siempre se puede
-    assert "cuéntame tres cosas" in page() and "Escribe las instrucciones" in page()
+    assert "cómo quieres que trabaje" in page() and "Escribe las instrucciones" in page()
     act = lambda a: post(c, f"/admin/respuestas/agente/{aid}/accion", act=a, volver="mensajes").get_data(as_text=True)
     act("parar")
     t = act("encender")
@@ -8226,7 +8226,7 @@ def test_agent_is_silent_without_instructions(monkeypatch, tmp_path):
             return m.text, m.done, ag.on, ag.orders
     r = tell("¿qué dirías a esto?", {"que": "probar", "valor": "¿Cómo se reserva?"})
     assert "necesito antes las instrucciones" in r[0] and len(asked) == 1 and "ordenes" in asked[0][1]
-    assert "cuéntame tres cosas" not in page() and "Escribe las instrucciones" in page()      # en mitad de la conversación no lo repite
+    assert "cómo quieres que trabaje" not in page() and "Escribe las instrucciones" in page()      # en mitad de la conversación no lo repite
     r = tell("sigue", {"que": "seguir"})
     assert not r[2] and "Antes necesito las instrucciones" in r[0]
     long = "Instrucciones." + " Contesta con educación." * 200                   # caben unas instrucciones largas pegadas de una vez
