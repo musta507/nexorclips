@@ -9921,6 +9921,120 @@ def test_claude_prepares_and_schedules(monkeypatch, tmp_path):
     assert A.app.test_client().put(up + "clip.mp4", data=raw).status_code == 403
 
 
+def test_client_web_tells_which_video_brings_clients(monkeypatch, tmp_path):
+    """Idea 9: cada vídeo, seguido hasta el contacto en la web del cliente. Nace apagado, solo habla con su web, y lo que no se sabe se dice."""
+    import web_cliente as W
+    cid, ids = _posts_plan(monkeypatch, tmp_path)
+    c, web = client_for("admin@test.com", panel="nuevo"), A.app.test_client()
+    page = lambda: c.get(f"/admin/distribucion/{cid}").get_data(as_text=True)
+    assert "Crear código" in page() and "cw.js" not in page()                                            # apagado hasta que alguien lo crea
+    with A.app.app_context():
+        A.db.session.get(A.Campaign, cid).go_url = "https://wa.me/34600000000"
+        A.db.session.commit()
+    post(c, f"/admin/distribucion/{cid}/web", act="crear")
+    with A.app.app_context():
+        camp = A.db.session.get(A.Campaign, cid)
+        assert not camp.web_key                                                                          # en WhatsApp no se puede pegar nada
+        camp.go_url = "https://www.suweb.com/oferta"
+        A.db.session.commit()
+    post(c, f"/admin/distribucion/{cid}/web", act="crear")
+    post(c, f"/admin/distribucion/{cid}/web", act="gracias", gracias="https://suweb.com/Gracias/")
+    with A.app.app_context():
+        camp = A.db.session.get(A.Campaign, cid)
+        key = camp.web_key
+        assert re.fullmatch(r"[a-f0-9]{16}", key) and camp.web_thanks == "/gracias"
+        A.db.session.add(A.AutoEvent(campaign_id=cid, platform="instagram", handle="cuenta", kind="comentario", ext_id="cw-1", media="999", url="https://www.instagram.com/reel/CWabc123/", code="cwcode01", person="7", who="ana"))
+        A.db.session.add(A.Submission(campaign_id=cid, user_id=A.User.query.first().id, platform="instagram", url="https://www.instagram.com/reel/CWabc123/", video_key=f"instagram:CWabc123#{cid}",
+                                      author="cuenta", caption="La carta de Hacienda", status="aprobado", views=5000))
+        A.db.session.commit()
+    pid = _make_post(cid, ids, "Mira https://suweb.com/?utm_source=facebook&utm_content=cp-abcd1234", 1)[0]
+    js = web.get("/cw.js?c=" + key).get_data(as_text=True)
+    assert key in js and "/gracias" in js and "cookie" not in js.replace("Sin cookies", "").lower() and "Storage" not in js
+    assert key not in web.get("/cw.js?c=0123456789abcdef").get_data(as_text=True)
+    n = iter(range(10**6))
+
+    def di(ip, t, tok=None, origin="https://www.suweb.com", ua="Mozilla/5.0 (iPhone) Safari", **k):
+        tok = tok or f"{next(n):020d}"
+        r = web.post("/api/web", data=json.dumps({"c": key, "v": tok, "t": t, **k}), headers={"Origin": origin, "Content-Type": "text/plain", "User-Agent": ua}, environ_overrides={"REMOTE_ADDR": ip})
+        return r.status_code, tok
+    assert di("9.0.0.1", "entra", origin="https://otra.com", u={"cp": "cwcode01"})[0] == 403
+    assert di("9.0.0.1", "entra", origin="https://suweb.com.malo.com", u={"cp": "cwcode01"})[0] == 403
+    s, tok = di("9.0.0.1", "entra", u={"cp": "cwcode01", "utm_source": "instagram", "utm_medium": "mensaje"})
+    assert s == 204
+    di("9.0.0.1", "logro", tok, g="whatsapp")
+    di("9.0.0.1", "entra", r="https://l.instagram.com")                                                  # recarga: no es otra visita ni pierde su vídeo
+    di("9.0.0.1", "logro", g="reserva")                                                                  # otra página, misma persona: cuenta lo mejor
+    di("9.0.0.1", "logro", g="correo")
+    di("9.0.0.2", "entra", u={"utm_source": "facebook", "utm_content": "cp-abcd1234"})
+    di("9.0.0.3", "entra", u={"utm_source": "tiktok", "utm_medium": "bio", "utm_content": "cuenta.tk"})
+    di("9.0.0.3", "logro", g="formulario")
+    di("9.0.0.4", "entra", r="https://www.youtube.com")
+    di("9.0.0.5", "entra", r="https://www.google.com")                                                   # no viene de sus redes: no se guarda
+    di("9.0.0.5", "logro", g="reserva")
+    di("9.0.0.6", "logro", g="inventado")
+    di("9.0.0.7", "entra", u={"cp": "cwcode01"}, ua="Googlebot")
+    with A.app.app_context():
+        today, camp = A._local().date(), A.db.session.get(A.Campaign, cid)
+        st = W.stats(camp, today, today)
+        rows = {r["what"]: r for r in st["rows"]}
+        v = rows["La carta de Hacienda"]
+        assert (v["visits"], v["goals"], v["by"], v["views"]) == (1, 1, {"reserva": 1}, 5000) and st["visits"] == 4 and st["goals"] == 2
+        assert rows["Enlace de la bio de @cuenta.tk"]["by"] == {"formulario": 1} and "YouTube, sin saber qué vídeo" in rows
+        assert any(r["kind"] == "post" and "Mira" in r["what"] for r in st["rows"]) and st["rows"][0] is not None and st["rows"][0]["what"] == "La carta de Hacienda"
+        assert not any("9.0.0" in str(x) for r in A.WebVisit.query.all() for x in r.__dict__.values())   # la IP no se guarda en ningún sitio
+        assert camp.web_seen
+    err, out = _tool(_cl_key(), "que_trae_clientes", cliente=str(cid))
+    assert not err and out["contactan"] == 2 and out["de_donde"][0]["se_sabe_el_video"] and not next(x for x in out["de_donde"] if "bio" in x["que"])["se_sabe_el_video"]
+    html = page()
+    assert "La carta de Hacienda" in html and "1 reserva · 1 formulario" in html and html.index("web-cliente") < html.index("Informe del cliente</h2>")
+    post(c, f"/admin/distribucion/{cid}/web", act="quitar")
+    assert di("9.0.0.8", "entra", u={"cp": "cwcode01"})[0] == 403 and "Crear código" in page()
+    with A.app.app_context():
+        A.WebVisit.query.update({"at": A.datetime.utcnow() - A.timedelta(days=500)})
+        assert W.forget() == 4
+        A.db.session.commit()
+        A.AutoEvent.query.filter_by(code="cwcode01").delete()
+        A.db.session.delete(A.db.session.get(A.SocialPost, pid))
+        A.db.session.commit()
+
+
+def test_claude_says_what_each_booking_costs_and_which_ad_to_look_at():
+    """Mustapha: «¿cuánto me cuesta cada reserva y qué anuncio paro?». Con pocos datos o sin su enlace, no se le echa la culpa al anuncio."""
+    today, ids = A._local().date(), {}
+    with A.app.app_context():
+        for name, spend, clicks, visits, booked in (("CL Bueno", 60, 200, 40, 6), ("CL Caro", 200, 300, 30, 3), ("CL Sin nada", 150, 400, 25, 0), ("CL Sin enlace", 90, 250, 0, 0), ("CL Nuevo", 5, 10, 2, 0)):
+            k = A.LandingLink(name=name, slug=A._plain(name).replace(" ", "-"), network="Facebook")
+            A.db.session.add(k)
+            A.db.session.flush()
+            ad = A.AdCampaign(name=name, network="Meta", link_id=k.id)
+            A.db.session.add(ad)
+            A.db.session.flush()
+            A.ad_set_day(ad, today, spend=spend, impressions=9000, clicks=clicks)
+            A.db.session.add_all([A.LandingVisit(link_id=k.id, booked=i < booked) for i in range(visits)])
+            ids[name] = (ad.id, k.id)
+        A.db.session.commit()
+    client_for("ana@test.com")
+    try:
+        err, out = _tool(_cl_key(can="mirar"), "anuncios", dias=7)
+        ads = {x["anuncio"]: x for x in out["anuncios"]}
+        assert not err and ads["CL Bueno"]["euros_por_reserva"] == 10 and ads["CL Caro"]["euros_por_reserva"] == 66.67 and out["total"]["reservas"] >= 9
+        assert {n: ads[n]["senal"] for n in ids} == {"CL Bueno": "buena", "CL Caro": "cara", "CL Sin nada": "sin_reservas", "CL Sin enlace": "sin_medir", "CL Nuevo": "pocos_datos"}
+        assert "token" not in json.dumps(out).lower()
+        with A.app.app_context():
+            A.User.query.filter_by(email="ana@test.com").update({"team_perms": "claude,publicaciones"})
+            A.db.session.commit()
+        assert _tool(_cl_key("ana@test.com"), "anuncios")[0]                          # sin la sección «Anuncios», tampoco por Claude
+    finally:
+        with A.app.app_context():
+            A.User.query.filter_by(email="ana@test.com").update({"team_perms": ""})
+            for ad, k in ids.values():
+                A.LandingVisit.query.filter_by(link_id=k).delete()
+                A.AdDay.query.filter_by(ad_id=ad).delete()
+                A.db.session.delete(A.db.session.get(A.AdCampaign, ad))
+                A.db.session.delete(A.db.session.get(A.LandingLink, k))
+            A.db.session.commit()
+
+
 def test_claude_can_do_what_its_owner_can(monkeypatch, tmp_path):
     cid, ids = _posts_plan(monkeypatch, tmp_path, nets=("instagram",))
     client_for("ana@test.com")
@@ -9947,6 +10061,121 @@ def test_claude_can_do_what_its_owner_can(monkeypatch, tmp_path):
     finally:
         with A.app.app_context():
             perms("")
+
+
+def test_claude_of_a_client_sees_only_its_own(monkeypatch, tmp_path):
+    """Idea 17: cada cliente conecta su Claude con un código de un solo uso. Solo ve lo suyo, solo lo que ya se le enseña, y solo aprueba o pide cambios."""
+    import html
+    from urllib.parse import parse_qsl
+    cid, ids = _posts_plan(monkeypatch, tmp_path)
+    boss, team = client_for("admin@test.com", panel="nuevo"), _cl_key()
+    with A.app.app_context():
+        camp = A.db.session.get(A.Campaign, cid)
+        name, uid = camp.artist, A.User.query.filter_by(email="admin@test.com").one().id
+        other = A.Campaign(song="Otro plan", artist="Cliente Ajeno", status=A.DIST_STATUS, budget=0, rate=0, platforms="facebook")
+        A.db.session.add(other)
+        A.db.session.flush()
+        oid = other.id
+        for c, t, v in ((cid, "La mia", 4000), (oid, "La ajena", 9999)):
+            A.db.session.add(A.Submission(campaign_id=c, user_id=uid, platform="facebook", url=f"https://www.facebook.com/reel/88{c}", video_key=f"facebook:88{c}", author="cc", caption=t, status="aprobado", views=v,
+                                          posted_at=A.datetime.utcnow() - A.timedelta(days=2)))
+        A.db.session.commit()
+    pid = _make_post(cid, ids, "Mira esto", 3, ask="pedido")[0]
+    draft = _make_post(cid, ids, "Borrador secreto", 4, status="borrador")[0]
+    base = _cl_meta()["resource"]
+    door = base + "/cliente"
+    assert A.app.test_client().get("/.well-known/oauth-protected-resource/mcp/cliente").get_json()["resource"] == door
+
+    def code():
+        page = html.unescape(post(boss, f"/admin/distribucion/{cid}/claude", act="crear").get_data(as_text=True))
+        k = re.search(r"escribe este código: (\w{5}-\w{5})", page)[1]
+        assert k not in boss.get(f"/admin/distribucion/{cid}").get_data(as_text=True) and door in page                            # se enseña una vez
+        return k
+
+    def allow(k, can="aprobar", act="si"):
+        c = A.app.test_client()                                                                                                   # sin cuenta en el panel
+        with c.session_transaction() as s:
+            s["_csrf"] = "t"
+        page = c.get(_cl_ask(resource=door)).get_data(as_text=True)
+        assert "El código que te ha mandado tu agencia" in page and name not in page
+        r = post(c, "/claude/permiso", id=re.search(r'name="id" value="(\w+)"', page)[1], codigo=k, puede=can, act=act)
+        m = re.search(r'content="0;url=([^"]+)"', r.get_data(as_text=True))
+        return r.status_code, dict(parse_qsl(A.urlparse(html.unescape(m[1])).query)) if m else {}
+
+    def talk(tok, method, params=None):
+        return A.app.test_client().post("/mcp/cliente", json={"jsonrpc": "2.0", "id": 1, "method": method, **({"params": params} if params else {})}, headers={"Authorization": "Bearer " + tok})
+
+    def use(tok, tool, **a):
+        r = talk(tok, "tools/call", {"name": tool, "arguments": a}).get_json()
+        return (True, r["error"]["message"]) if "error" in r else (r["result"]["isError"], r["result"]["content"][0]["text"])
+    monkeypatch.setattr(A, "_traffic_hits", {})
+    assert allow("AAAAA-BBBBB")[0] == 400 and allow("")[0] == 400                                                                 # nace apagado: sin código no hay nada
+    first, k = code(), code()
+    assert allow(first)[0] == 400 and allow(k, act="no")[1]["error"] == "access_denied"                                           # el de antes ya no vale
+    s, back = allow(k.lower().replace("-", " "), "mirar")
+    assert s == 200 and allow(k)[0] == 400                                                                                       # una sola vez
+    assert _cl_swap(back["code"]).status_code == 400                                                                              # pedido para la puerta del equipo: no
+    s, back = allow(code(), "mirar")
+    see = _cl_swap(back["code"], resource=door).get_json()
+    assert see["scope"] == "cliente" and _cl_token(grant_type="refresh_token", refresh_token=see["refresh_token"]).status_code == 400
+    see = see["access_token"]
+    # un permiso no abre la otra puerta
+    assert _mcp(see, "tools/list").status_code == 401 and talk(team, "tools/list").status_code == 401 and _mcp(team, "ping").status_code == 200
+    r = talk("", "ping")
+    assert r.status_code == 401 and "oauth-protected-resource/mcp/cliente" in r.headers["WWW-Authenticate"]
+    names = lambda tok: {t["name"] for t in talk(tok, "tools/list").get_json()["result"]["tools"]}
+    assert names(see) == {"como_voy", "mis_videos", "por_aprobar"}                                                                # sin compartir el calendario, ni se ve
+    for t in ("clientes", "resumen_cliente", "reservas", "ideas", "programar", "mi_calendario", "aprobar", "pedir_cambios"):
+        assert use(see, t, **({"id": pid} if t in ("aprobar", "programar") else {}))[0]
+    assert use(see, "como_voy", cliente="Cliente Ajeno")[0] and use(see, "mis_videos", cliente=oid)[0]                            # no se le puede pedir otro
+    err, out = use(see, "mis_videos", dias=7)
+    assert not err and "La mia" in out and "ajena" not in out
+    err, out = use(see, "como_voy")
+    me = json.loads(out)
+    assert not err and me["cliente"] == name and {"total", "por_red", "por_cuenta"} <= set(me) and "Ajeno" not in out and "@test.com" not in out
+    out = use(see, "por_aprobar")[1]
+    assert "Mira esto" in out and "/visto-bueno/" in out and "secreto" not in out
+    # lo que no se le enseña en el informe, tampoco aquí
+    with A.app.app_context():
+        A.db.session.get(A.Campaign, cid).report_hide = "videos,cuentas,mejores"
+        A.db.session.add(A.SocialShare(campaign_id=cid, token="c" * 32))
+        A.db.session.commit()
+    assert names(see) == {"como_voy", "mi_calendario", "por_aprobar"} and "por_cuenta" not in use(see, "como_voy")[1] and "La mia" not in use(see, "como_voy")[1]
+    cal = use(see, "mi_calendario")[1]
+    assert "Mira esto" in cal and "secreto" not in cal
+    # con el otro permiso: pedir cambios y aprobar, solo lo que espera su visto bueno
+    yes = _cl_swap(allow(code(), "aprobar")[1]["code"], resource=door).get_json()["access_token"]
+    foreign = _make_post(oid, {}, "Ajena", 3, ask="pedido", nets=())[0]
+    assert use(yes, "aprobar", id=draft)[0] and use(yes, "aprobar", id=foreign)[0] and use(yes, "pedir_cambios", id=pid, que_cambiar="  ")[0]
+    assert not use(yes, "pedir_cambios", id=pid, que_cambiar="Otra portada")[0]
+    with A.app.app_context():
+        p = A.db.session.get(A.SocialPost, pid)
+        assert (p.ask, p.ask_note, A.db.session.get(A.SocialPost, foreign).ask) == ("cambios", "Otra portada", "pedido")
+        p.ask = "pedido"
+        A.db.session.commit()
+    assert not use(yes, "aprobar", id=pid)[0] and use(yes, "aprobar", id=pid)[0]
+    with A.app.app_context():
+        assert A.db.session.get(A.SocialPost, pid).ask == "ok" and {"claude_cliente_ok", "claude_cliente_cambios", "claude_cliente_conectado"} <= {x.action for x in A.AuditLog.query}
+        rows = [str(getattr(x, c.name)) for m in (A.ClaudeLink, A.ClaudeCode) for x in m.query for c in m.__table__.columns]
+        assert k not in rows and k.replace("-", "") not in rows and yes not in rows                                               # solo se guarda la huella
+        lid = A.ClaudeLink.query.filter_by(campaign_id=cid).order_by(A.ClaudeLink.id.desc()).first().id
+    # el equipo lo ve y lo corta; quien no es del equipo, no; y al dejar de ser cliente se corta solo
+    assert "Mirar y aprobar" in boss.get(f"/admin/distribucion/{cid}").get_data(as_text=True) and f"{name} (cliente)" in boss.get("/admin/claude").get_data(as_text=True)
+    assert post(client_for("ana@test.com"), f"/admin/distribucion/{cid}/claude", act="crear").status_code in (403, 404)
+    assert post(boss, f"/admin/distribucion/{oid}/claude", act="quitar", id=lid).status_code == 404 and talk(yes, "ping").status_code == 200
+    post(boss, f"/admin/distribucion/{cid}/claude", act="quitar", id=lid)
+    assert talk(yes, "ping").status_code == 401 and talk(see, "ping").status_code == 200
+    with A.app.app_context():
+        A.db.session.get(A.Campaign, cid).status = "finalizada"
+        A.db.session.commit()
+    assert talk(see, "ping").status_code == 401
+    with A.app.app_context():
+        A.db.session.get(A.Campaign, cid).status = A.DIST_STATUS
+        A.drop_social([cid, oid])
+        assert not A.ClaudeLink.query.filter(A.ClaudeLink.campaign_id.isnot(None)).count()
+        A.Submission.query.filter_by(campaign_id=oid).delete()
+        A.db.session.delete(A.db.session.get(A.Campaign, oid))
+        A.db.session.commit()
 
 
 def test_acabado_del_panel_se_puede_quitar_y_poner():

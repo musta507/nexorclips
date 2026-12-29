@@ -8,6 +8,7 @@ Reglas (no quitarlas):
   orden: si esa persona pierde el acceso al panel, su Claude también.
 - Nunca publica al momento, ni borra, ni enciende agentes o listas, ni cambia ajustes, ni lee los privados, ni ve correos, teléfonos o apellidos.
 - Lo que hace queda apuntado (acciones «claude_…») y se ve en la pantalla «Claude».
+- El Claude de un cliente va por otra dirección (/mcp/cliente), con otro permiso y otras herramientas: claude_cliente.py. Un permiso no abre la otra puerta (_enter).
 - Solo se devuelve el permiso a las direcciones de Claude (_where). No añadir otras.
 """
 import base64
@@ -30,12 +31,13 @@ import social
 import social_plan as L
 import social_posts as P
 import social_publish as SP
+import web_cliente as W
 from app import (AuditLog, Campaign, CampaignAccount, CampaignLead, ClaudeLink, SocialFile, SocialNote, SocialPost, Submission, User, admin_required, app, audit, db,
                  log, test_panel_only)
 
 NEW = "2026-07-28"                                 # la versión del protocolo que ya no tiene «initialize»
 VERSIONS = (NEW, "2025-11-25", "2025-06-18", "2025-03-26")
-HOW = ("Panel de ClipProfit: clientes, sus cuentas en redes, vídeos, calendario de publicaciones, reservas y visitas de la web. Las horas son siempre de España. "
+HOW = ("Panel de ClipProfit: clientes, sus cuentas en redes, vídeos, calendario de publicaciones, reservas, visitas de la web y anuncios. Las horas son siempre de España. "
        "Las publicaciones que crees son borradores. Antes de programar una, enseña a la persona el cliente, las cuentas, el texto, el día y la hora, y espera a que diga que sí. "
        "Para poner un vídeo o una foto hace falta un enlace https que lo descargue (vale Google Drive o Dropbox compartido con cualquiera que tenga el enlace) o subirlo con "
        "«enlace_para_subir»; si no se puede, crea el borrador sin archivo y da su enlace del panel para que lo ponga la persona. "
@@ -43,7 +45,7 @@ HOW = ("Panel de ClipProfit: clientes, sus cuentas en redes, vídeos, calendario
 CALLBACKS = ("https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback")
 KNOWN = {"https://claude.ai/oauth/mcp-oauth-client-metadata": "claude", "https://claude.ai/oauth/claude-code-client-metadata": "code"}      # quién es, según Claude
 CLIENTS = {"claude": "Claude", "code": "Claude Code"}
-CAN = {"mirar": ("Solo mirar", "Clientes, cuentas, vídeos, calendario, reservas y visitas."),
+CAN = {"mirar": ("Solo mirar", "Clientes, cuentas, vídeos, calendario, reservas, visitas y anuncios."),
        "preparar": ("Mirar y preparar", "Además, ideas, notas y borradores. Los programas tú."),
        "programar": ("Mirar, preparar y programar", "Además, deja publicaciones en hora en las cuentas reales.")}
 LEVEL = list(CAN)
@@ -251,8 +253,61 @@ def t_traffic(a):
             "por_dia": dict(zip(s["series"]["labels"], s["series"]["daily"]["visits"])) if days <= 62 else None}
 
 
+SIGNS = {"sin_gasto": "No ha gastado en estos días", "sin_medir": "Tiene clics pero ninguna visita apuntada: el anuncio no lleva su enlace del panel, así que no se sabe qué trae. No pararlo por esto",
+         "pocos_datos": "Todavía ha gastado poco o trae pocas reservas para juzgarlo", "sin_reservas": "Ha gastado más de dos veces lo que cuesta una reserva en los demás (o más de 100 €, si no hay otro) y no ha traído ninguna",
+         "cara": "Cada reserva cuesta más de una vez y media lo que en los demás", "buena": "De lo que mejor sale: cada reserva cuesta lo mismo o menos que en los demás", "normal": "Dentro de lo normal"}
+
+
+def _lost(r):
+    return r["clicks"] >= 20 and not r["visits"]
+
+
+def _sign(r, rows):
+    """Qué se puede decir de un anuncio comparado con los demás. Con pocos datos no se dice nada: pararía anuncios que aún no han tenido tiempo."""
+    if not r["spend"]:
+        return "sin_gasto"
+    if _lost(r):
+        return "sin_medir"
+    rest = [x for x in rows if x is not r and not _lost(x)]
+    avg = A._div(sum(x["spend"] for x in rest), sum(x["booked"] for x in rest))      # lo que cuesta una reserva en los demás
+    if not r["booked"]:
+        return "sin_reservas" if r["spend"] >= (max(20, 2 * avg) if avg else 100) else "pocos_datos"
+    if r["booked"] < 3 and r["spend"] < 3 * (avg or 0):
+        return "pocos_datos"
+    return "cara" if avg and r["cpl"] > avg * 1.5 else "buena" if avg and r["cpl"] <= avg and r["booked"] >= 3 else "normal"
+
+
+def t_ads(a):
+    """Lo de «Anuncios», para saber cuánto cuesta cada reserva y qué anuncio mirar. Solo lee lo que el panel ya tiene: no llama a Meta."""
+    days, today = _int(a.get("dias"), 1, 365, 30), A._local().date()
+    start, eur = today - timedelta(days=days - 1), lambda v: None if v is None else round(v, 2)
+    s, old = A.ads_stats(start, today), A.ads_stats(start - timedelta(days=days), start - timedelta(days=1))
+    was = {r["ad"].id: r for r in old["rows"]}
+    nums = lambda r: {"gastado": eur(r["spend"]), "impresiones": r["impressions"], "clics": r["clicks"], "visitas_en_la_web": r["visits"], "reservas": r["booked"], "clientes": r["won"],
+                      "euros_por_reserva": eur(r["cpl"]), "euros_por_cliente": eur(r["cpa"]), "euros_por_clic": eur(r["cpc"]), **({"recupera_por_euro": eur(r["roas"])} if r["roas"] is not None else {})}
+    meta = A.meta_ads_state()
+    rows = sorted((r for r in s["rows"] if r["ad"].active or r["spend"]), key=lambda r: -r["spend"])[:60]
+    return {"desde": str(start), "hasta": str(today), "moneda": "EUR", "meta_leido": _at(meta.get("synced")), "total": nums(s["tot"]), "los_dias_de_antes": nums(old["tot"]),
+            "anuncios": [{"id": r["ad"].id, "anuncio": r["ad"].name, "red": r["ad"].network, "en_marcha": bool(r["ad"].active), **nums(r), "senal": (k := _sign(r, s["rows"])), "que_significa": SIGNS[k],
+                          "antes_euros_por_reserva": eur(was[r["ad"].id]["cpl"]) if r["ad"].id in was else None,
+                          **({"presupuesto_del_mes": eur(r["budget"]), "gastado_este_mes": eur(r["month_spend"])} if r["budget"] else {})} for r in rows],
+            "avisos": [f"{t}. {x}" for _k, t, x, _i in A.ads_alerts(s["rows"])],
+            "como_leerlo": "Las reservas y visitas se cuentan por el enlace del panel de cada anuncio. Parar un anuncio se hace en Meta: desde aquí no se puede."}
+
+
 TODO = {"error": "No ha salido", "cambios": "El cliente pide cambios", "en_app": "Terminar el vídeo en la app de TikTok", "comentario": "No se pudo poner el primer comentario",
         "fijar": "Fijar el comentario a mano"}
+
+
+def t_brings(a):
+    p, days, today = _plan(a.get("cliente")), _int(a.get("dias"), 1, 365, 30), A._local().date()
+    if not p.web_key:
+        return "Este cliente no tiene puesto el código en su web, así que no se sabe. Se crea en su ficha, en «Qué vídeo trae clientes»."
+    s = W.stats(p, today - timedelta(days=days - 1), today)
+    return {"cliente": p.artist, "dias": days, "ultima_senal_de_su_web": _at(p.web_seen), "llegan_a_su_web": s["visits"], "contactan": s["goals"], "como_contactan": s["by"],
+            "de_donde": [{"que": r["what"], "red": r["platform"], "se_sabe_el_video": r["kind"] in ("video", "post"), "enlace": r["url"] or None, "visitas_del_video": r["views"], "llegan_a_su_web": r["visits"],
+                          "contactan": r["goals"], "como": r["by"]} for r in s["rows"][:60]],
+            "como_leerlo": "Solo cuenta a quien llega desde sus redes. De la bio se sabe la cuenta, no el vídeo: no lo repartas entre vídeos."}
 
 
 def t_todo(a):
@@ -585,6 +640,10 @@ TOOLS = {
     "pendientes": (t_todo, "admin_posts", 0, "Ver lo pendiente", "Lo que tiene que hacer una persona: lo que no ha salido, lo que pide cambiar el cliente, comentarios sin fijar y vídeos por terminar en TikTok.", {"cliente": CLIENT}, []),
     "reservas": (t_leads, "admin_leads", 0, "Ver las reservas", "Las llamadas reservadas, con su día y su estado. Sin correos ni teléfonos.", {"dias": _n("30 si no se pone")}, []),
     "visitas_de_la_web": (t_traffic, "admin_traffic", 0, "Ver las visitas de la web", "Visitas de la página de ventas, de dónde vienen y cuántas acaban en reserva.", {"dias": _n("30 si no se pone")}, []),
+    "anuncios": (t_ads, "admin_ag_ads", 0, "Ver los anuncios", "Lo gastado en cada anuncio, lo que ha traído (visitas, reservas y clientes), cuánto cuesta cada reserva y una señal de cuál va mal, cuál va bien y cuál aún no se puede juzgar. Compara con los días de antes.",
+                 {"dias": _n("30 si no se pone")}, []),
+    "que_trae_clientes": (t_brings, "admin_dist", 0, "Ver qué vídeo trae clientes", "De un cliente: cuánta gente llega a su web desde cada vídeo o cuenta y cuánta contacta (reserva, formulario, WhatsApp, llamada o correo).",
+                          {"cliente": CLIENT, "dias": _n("30 si no se pone")}, ["cliente"]),
     "crear_idea": (t_new_idea, "admin_posts_ideas", 1, "Apuntar una idea", "Apunta una idea de publicación en la pantalla «Ideas».", {
         "cliente": CLIENT, "idea": _s("En una frase, hasta 100 letras"), "texto": _s("Más detalle o el texto de la publicación"), "columna": _s("Por defecto, ideas", enum=["ideas", "en_marcha", "lista"])}, ["cliente", "idea"]),
     "crear_publicacion": (t_new_post, "admin_post", 1, "Crear un borrador", "Crea una publicación en borrador: no sale hasta que se programe. Devuelve lo que le falta.", {"cliente": CLIENT, **WRITE}, ["cliente"]),
@@ -600,16 +659,33 @@ TOOLS = {
 DANGER = ("programar", "quitar_programacion")          # Claude avisa antes de hacerlas
 
 
+def kit(link):
+    """Las herramientas de una conexión: las del equipo o las de un cliente."""
+    return G.TOOLS if link.campaign_id else TOOLS
+
+
 def can(link, user, name):
+    if link.campaign_id:
+        return G.can(link, G.camp_of(link), name)
     t = TOOLS[name]
     return LEVEL.index(link.can if link.can in CAN else "mirar") >= t[2] and A.admin_can(t[1], user)
 
 
 # ---------------------------------------------------------------- conectarse (OAuth 2.1)
 def person(link):
-    """La persona de una conexión, si hoy sigue pudiendo usar Claude. Se mira cada vez."""
-    u = A.load_user(link.user_id)
+    """La persona de una conexión del equipo, si hoy sigue pudiendo usar Claude. Se mira cada vez."""
+    u = None if link.campaign_id else A.load_user(link.user_id)
     return u if u and not u.is_banned and A.admin_can("admin_claude", u) else None
+
+
+def alive(link):
+    """¿Sigue valiendo una conexión? La del equipo, por su persona; la de un cliente, por su cliente."""
+    return bool(G.camp_of(link) if link.campaign_id else person(link))
+
+
+def door(link):
+    """La dirección que abre una conexión."""
+    return base() + ("/mcp/cliente" if link.campaign_id else "/mcp")
 
 
 def _json(body, code=200, **headers):
@@ -633,11 +709,16 @@ def claude_meta():
     return _json({"resource": base() + "/mcp", "authorization_servers": [base()], "bearer_methods_supported": ["header"], "scopes_supported": ["panel"], "resource_name": A.APP_NAME})
 
 
+@app.route("/.well-known/oauth-protected-resource/mcp/cliente")
+def claude_meta_client():
+    return _json({"resource": base() + "/mcp/cliente", "authorization_servers": [base()], "bearer_methods_supported": ["header"], "scopes_supported": ["cliente"], "resource_name": A.APP_NAME})
+
+
 @app.route("/.well-known/oauth-authorization-server")
 def claude_meta_auth():
     return _json({"issuer": base(), "authorization_endpoint": _url("claude_ask"), "token_endpoint": _url("claude_token"), "registration_endpoint": _url("claude_join"),
                   "response_types_supported": ["code"], "grant_types_supported": ["authorization_code", "refresh_token"], "code_challenge_methods_supported": ["S256"],
-                  "token_endpoint_auth_methods_supported": ["none"], "client_id_metadata_document_supported": True, "scopes_supported": ["panel"],
+                  "token_endpoint_auth_methods_supported": ["none"], "client_id_metadata_document_supported": True, "scopes_supported": ["panel", "cliente"],
                   "authorization_response_iss_parameter_supported": True})
 
 
@@ -671,19 +752,23 @@ def claude_ask():
         where = _where(to)
         if not where or KNOWN.get(cid, where) != where or cid not in KNOWN and not re.fullmatch(r"cp-[0-9a-f]{32}", cid) or len(a.get("state", "")) > 1200:
             return _page("mal", 400)                         # no se sabe de quién es: no se manda a nadie a ningún sitio
-        ask = {"id": secrets.token_hex(8), "to": to, "cid": cid, "who": where, "state": a.get("state", ""), "ch": a.get("code_challenge", ""), "t": int(datetime.utcnow().timestamp())}
+        what = a.get("resource", "").rstrip("/")
+        guest = what == base() + "/mcp/cliente" or not what and "cliente" in a.get("scope", "").split()
+        ask = {"id": secrets.token_hex(8), "guest": guest, "to": to, "cid": cid, "who": where, "state": a.get("state", ""), "ch": a.get("code_challenge", ""), "t": int(datetime.utcnow().timestamp())}
         bad = ("unsupported_response_type" if a.get("response_type") != "code" else
                "invalid_request" if a.get("code_challenge_method") != "S256" or not re.fullmatch(r"[\w-]{43}", ask["ch"]) else
-               "invalid_target" if a.get("resource") and a["resource"].rstrip("/") != base() + "/mcp" else "")
+               "invalid_target" if what and not guest and what != base() + "/mcp" else "")
         if bad:
             return redirect(_back(ask, error=bad))
         session["claude_ask"] = ask                          # Google corta las direcciones largas al volver: lo que pide Claude espera aquí
-        if not current_user.is_authenticated:
+        if not guest and not current_user.is_authenticated:
             return redirect(url_for("login", next=url_for("claude_ask")))
     ask = session.get("claude_ask")
     if not ask or datetime.utcnow().timestamp() - ask["t"] > 1800:
         session.pop("claude_ask", None)
         return _page("tarde", 400 if request.method == "POST" else 200)
+    if ask.get("guest"):
+        return _ask_client(ask)
     if not current_user.is_authenticated:
         return redirect(url_for("login", next=url_for("claude_ask")))
     if not A.admin_can("admin_claude"):
@@ -695,16 +780,54 @@ def claude_ask():
     session.pop("claude_ask", None)
     if request.form.get("act") != "si":
         return _page("vuelta", to=_back(ask, error="access_denied"), ok=False, client=CLIENTS[ask["who"]])
-    code, now = secrets.token_urlsafe(32), datetime.utcnow()
-    ClaudeLink.query.filter(db.or_(db.and_(ClaudeLink.refresh.is_(None), ClaudeLink.code_until < now), ClaudeLink.refresh_until < now)).delete(synchronize_session=False)
-    mine = ClaudeLink.query.filter_by(user_id=current_user.id).order_by(db.func.coalesce(ClaudeLink.last_at, ClaudeLink.created_at).desc()).all()
+    _sweep()
+    mine = ClaudeLink.query.filter_by(user_id=current_user.id, campaign_id=None).order_by(db.func.coalesce(ClaudeLink.last_at, ClaudeLink.created_at).desc()).all()
     for old in mine[MAX_LINKS - 1:]:
         db.session.delete(old)
     level = request.form.get("puede") if request.form.get("puede") in CAN else "mirar"
-    db.session.add(ClaudeLink(user_id=current_user.id, client=ask["who"], client_id=ask["cid"], redirect=ask["to"], can=level, code=digest(code), code_until=now + CODE_LIFE, challenge=ask["ch"]))
+    code = _link(ask, user_id=current_user.id, can=level)
     audit("claude_conectado", f"{CLIENTS[ask['who']]} · {CAN[level][0]}")
     db.session.commit()
     return _page("vuelta", to=_back(ask, code=code), ok=True, client=CLIENTS[ask["who"]])
+
+
+def _sweep():
+    """Fuera las conexiones que se quedaron a medias o han caducado."""
+    now = datetime.utcnow()
+    ClaudeLink.query.filter(db.or_(db.and_(ClaudeLink.refresh.is_(None), ClaudeLink.code_until < now), ClaudeLink.refresh_until < now)).delete(synchronize_session=False)
+
+
+def _link(ask, **kw):
+    """Apunta la conexión y devuelve el código de un solo uso que se le manda a Claude."""
+    code = secrets.token_urlsafe(32)
+    db.session.add(ClaudeLink(client=ask["who"], client_id=ask["cid"], redirect=ask["to"], code=digest(code), code_until=datetime.utcnow() + CODE_LIFE, challenge=ask["ch"], **kw))
+    return code
+
+
+def _ask_client(ask):
+    """La página de un cliente: sin cuenta en el panel, con el código que le ha mandado el equipo."""
+    who = CLIENTS[ask["who"]]
+    show = lambda bad="", code=200: _page("codigo", code, ask=ask, client=who, options=G.CAN, bad=bad)
+    if request.method == "GET":
+        return show()
+    if request.form.get("id") != ask["id"]:
+        return _page("tarde", 400)
+    if request.form.get("act") != "si":
+        session.pop("claude_ask", None)
+        return _page("vuelta", to=_back(ask, error="access_denied"), ok=False, client=who)
+    if not A._traffic_allowed("claude-codigo:" + (request.remote_addr or ""), 20) or not A._traffic_allowed("claude-codigo", 400):
+        return show("Demasiados intentos. Espera una hora y vuelve a probar.", 429)
+    camp = G.redeem(request.form.get("codigo"))
+    if not camp:
+        return show("Ese código no vale: puede estar usado o caducado. Pide otro a tu agencia.", 400)
+    session.pop("claude_ask", None)
+    _sweep()
+    G.keep_few(camp)
+    level = request.form.get("puede") if request.form.get("puede") in G.CAN else "mirar"
+    code = _link(ask, user_id=G.holder().id, campaign_id=camp.id, can=level)
+    audit("claude_cliente_conectado", f"{camp.artist} · {who} · {G.CAN[level][0]}")
+    db.session.commit()
+    return _page("vuelta", to=_back(ask, code=code), ok=True, client=who)
 
 
 def _give(link, seed):
@@ -717,7 +840,7 @@ def _given(link, access, refresh):
     now = datetime.utcnow()
     link.access_until, link.refresh_until = now + timedelta(seconds=ACCESS_S), now + KEEP
     db.session.commit()
-    return _json({"access_token": access, "token_type": "Bearer", "expires_in": ACCESS_S, "refresh_token": refresh, "scope": "panel"})
+    return _json({"access_token": access, "token_type": "Bearer", "expires_in": ACCESS_S, "refresh_token": refresh, "scope": "cliente" if link.campaign_id else "panel"})
 
 
 @app.route("/claude/token", methods=["POST"])
@@ -725,14 +848,15 @@ def claude_token():
     f, now = request.form, datetime.utcnow()
     if not A._traffic_allowed("claude-token:" + (request.remote_addr or ""), 600):
         return _oops("temporarily_unavailable", code=429)
-    if f.get("resource") and f["resource"].rstrip("/") != base() + "/mcp":
+    what = f.get("resource", "").rstrip("/")
+    if what and what not in (base() + "/mcp", base() + "/mcp/cliente"):
         return _oops("invalid_target")
     if f.get("grant_type") == "authorization_code":
         code, proof = f.get("code", ""), base64.urlsafe_b64encode(hashlib.sha256(f.get("code_verifier", "").encode()).digest()).decode().rstrip("=")
         link = ClaudeLink.query.filter_by(code=digest(code)).with_for_update().first() if code else None
         if not link:
             return _oops("invalid_grant", "Ese código no vale o ya se ha usado.")
-        if link.code_until < now or link.client_id != f.get("client_id") or link.redirect != f.get("redirect_uri") or not hmac.compare_digest(proof, link.challenge or "") or not person(link):
+        if link.code_until < now or link.client_id != f.get("client_id") or link.redirect != f.get("redirect_uri") or not hmac.compare_digest(proof, link.challenge or "") or not alive(link) or what and what != door(link):
             db.session.delete(link)                          # un código que no cuadra ya no vale para nadie
             db.session.commit()
             return _oops("invalid_grant", "Ese código no vale o ha caducado.")
@@ -743,7 +867,7 @@ def claude_token():
         seed = f.get("refresh_token", "")
         d = digest(seed)
         link = ClaudeLink.query.filter(db.or_(ClaudeLink.refresh == d, ClaudeLink.old_refresh == d)).with_for_update().first() if seed else None
-        if not link or link.refresh_until < now or link.client_id != f.get("client_id", link.client_id) or not person(link):
+        if not link or link.refresh_until < now or link.client_id != f.get("client_id", link.client_id) or not alive(link) or what and what != door(link):
             return _oops("invalid_grant", "Hay que volver a conectar Claude.")
         access, refresh = _give(link, seed)
         if link.refresh == d:                                # cada vez que se renueva, el anterior deja de valer
@@ -758,23 +882,26 @@ def claude_token():
 
 
 # ---------------------------------------------------------------- el protocolo
-def _enter():
-    """(conexión, respuesta de error). Deja puesta a la persona de la conexión, como si hubiera entrado en el panel."""
+def _enter(guest=False):
+    """(conexión, respuesta de error). Deja puesta a la persona de la conexión, como si hubiera entrado en el panel. En la puerta de los clientes
+    no se pone a nadie: solo el cliente, en g.claude_camp. Un permiso del equipo no abre la de los clientes, ni al revés."""
     tok, now = (request.headers.get("Authorization") or "").removeprefix("Bearer ").strip(), datetime.utcnow()
-    link = user = None
+    link = ok = user = None
     if re.fullmatch(r"cpa_[\w-]{43}", tok):
         d = digest(tok)
         link = ClaudeLink.query.filter(db.or_(ClaudeLink.access == d, ClaudeLink.old_access == d)).first()
         if link and now > (link.access_until if link.access == d else link.turned_at + GRACE):
             link = None
-        user = person(link) if link else None
-    if not user:
+        if link and bool(link.campaign_id) == guest:
+            ok = user = G.camp_of(link) if guest else person(link)
+    if not ok:
         if not A._traffic_allowed("claude-mal:" + (request.remote_addr or ""), 600):
             return None, Response(status=429, headers={"Retry-After": "600"})
-        return None, _json({"error": "invalid_token"}, 401, **{"WWW-Authenticate": f'Bearer resource_metadata="{base()}/.well-known/oauth-protected-resource/mcp"' + (', error="invalid_token"' if tok else "")})
+        return None, _json({"error": "invalid_token"}, 401, **{"WWW-Authenticate": f'Bearer resource_metadata="{base()}/.well-known/oauth-protected-resource/mcp{"/cliente" if guest else ""}"' + (', error="invalid_token"' if tok else "")})
     if not A._traffic_allowed(f"claude:{link.id}", PER_HOUR):
         return None, Response(status=429, headers={"Retry-After": "600"})
-    g._login_user, g.claude_link = user, link
+    g.claude_link, g.claude_camp = link, user if guest else None
+    g._login_user = A.login_manager.anonymous_user() if guest else user
     link.uses, link.last_at = (link.uses or 0) + 1, now
     db.session.commit()
     return link, None
@@ -784,15 +911,16 @@ def _reply(rid, result=None, error=None, code=200):
     return _json({"jsonrpc": "2.0", "id": rid, **({"error": error} if error else {"result": result})}, code)
 
 
-def _tool(name):
-    _f, _e, level, title, desc, props, need = TOOLS[name]
+def _tool(name, tools):
+    _f, _e, level, title, desc, props, need = tools[name]
+    sure = name in DANGER or name == "aprobar"
     return {"name": name, "title": title, "description": desc, "inputSchema": {"type": "object", "properties": props, "required": need, "additionalProperties": False},
-            "annotations": {"title": title, "readOnlyHint": not level, "destructiveHint": name in DANGER, "idempotentHint": not level or name in DANGER, "openWorldHint": name == "programar"}}
+            "annotations": {"title": title, "readOnlyHint": not level, "destructiveHint": sure, "idempotentHint": not level or sure, "openWorldHint": name in ("programar", "aprobar")}}
 
 
-def _run(name, args):
+def _run(name, args, tools):
     """(texto, ¿ha fallado?)"""
-    f, need, props = TOOLS[name][0], TOOLS[name][6], TOOLS[name][5]
+    f, need, props = tools[name][0], tools[name][6], tools[name][5]
     try:
         miss, odd = [x for x in need if args.get(x) in (None, "", [])], [x for x in args if x not in props]
         if miss or odd:
@@ -814,14 +942,24 @@ def _run(name, args):
 
 @app.route("/mcp", methods=["GET", "POST", "DELETE"])
 def mcp():
+    return _talk()
+
+
+@app.route("/mcp/cliente", methods=["GET", "POST", "DELETE"])
+def mcp_client():
+    return _talk(guest=True)
+
+
+def _talk(guest=False):
     if request.method != "POST":
         return Response(status=405, headers={"Allow": "POST"})
     origin = request.headers.get("Origin")
     if origin and (urlparse(origin).hostname or "") not in ("claude.ai", "claude.com", "localhost", "127.0.0.1", request.host.split(":")[0]):
         return Response(status=403)
-    link, bad = _enter()
+    link, bad = _enter(guest)
     if bad:
         return bad
+    tools, how = kit(link), G.HOW if guest else HOW
     m = request.get_json(force=True, silent=True)
     if not isinstance(m, dict) or m.get("jsonrpc") != "2.0" or not isinstance(m.get("method"), str):
         return _reply(None, error={"code": -32600, "message": "Petición no válida"}, code=400)
@@ -839,25 +977,27 @@ def mcp():
         return Response(status=202)
     if method == "initialize":
         asked = p.get("protocolVersion")
-        return _reply(rid, {"protocolVersion": asked if asked in VERSIONS else VERSIONS[1], "capabilities": {"tools": {}}, "serverInfo": info(), "instructions": HOW})
+        return _reply(rid, {"protocolVersion": asked if asked in VERSIONS else VERSIONS[1], "capabilities": {"tools": {}}, "serverInfo": info(), "instructions": how})
     if method == "server/discover":
-        return _reply(rid, {**more, "supportedVersions": list(VERSIONS), "capabilities": {"tools": {}}, "instructions": HOW, "ttlMs": 300_000, "cacheScope": "private"})
+        return _reply(rid, {**more, "supportedVersions": list(VERSIONS), "capabilities": {"tools": {}}, "instructions": how, "ttlMs": 300_000, "cacheScope": "private"})
     if method == "ping":
         return _reply(rid, more)
     if method == "tools/list":
-        return _reply(rid, {**more, **({"ttlMs": 60_000, "cacheScope": "private"} if new else {}), "tools": [_tool(n) for n in TOOLS if can(link, current_user, n)]})
+        return _reply(rid, {**more, **({"ttlMs": 60_000, "cacheScope": "private"} if new else {}), "tools": [_tool(n, tools) for n in tools if can(link, current_user, n)]})
     if method == "tools/call":
         name, args = p.get("name"), p.get("arguments") if isinstance(p.get("arguments"), dict) else {}
-        if not isinstance(name, str) or name not in TOOLS:
+        if not isinstance(name, str) or name not in tools:
             return _reply(rid, error={"code": -32602, "message": f"No existe la herramienta {str(name)[:60]}"})
-        out, err = _run(name, args) if can(link, current_user, name) else ("Este Claude no tiene permiso para eso. Se cambia en el panel, en «Claude».", True)
+        no = "Tu agencia no ha compartido eso contigo, o conectaste Claude solo para mirar." if guest else "Este Claude no tiene permiso para eso. Se cambia en el panel, en «Claude»."
+        out, err = _run(name, args, tools) if can(link, current_user, name) else (no, True)
         return _reply(rid, {**more, "content": [{"type": "text", "text": out}], "isError": err})
     return _reply(rid, error={"code": -32601, "message": "Método desconocido"}, code=404 if new else 200)
 
 
 # ---------------------------------------------------------------- la pantalla «Claude»
 DID = {"claude_idea": ("Idea apuntada", "doc"), "claude_borrador": ("Borrador creado", "plus"), "claude_cambio": ("Borrador cambiado", "edit"), "claude_nota": ("Nota puesta", "doc"),
-       "claude_programada": ("Programada", "cal"), "claude_quitada": ("Quitada de la programación", "pause")}
+       "claude_programada": ("Programada", "cal"), "claude_quitada": ("Quitada de la programación", "pause"), "claude_cliente_ok": ("Aprobada por el cliente", "ok"),
+       "claude_cliente_cambios": ("El cliente pide cambios", "edit")}
 
 
 @app.route("/admin/claude", methods=["GET", "POST"])
@@ -866,14 +1006,15 @@ DID = {"claude_idea": ("Idea apuntada", "doc"), "claude_borrador": ("Borrador cr
 def admin_claude():
     boss = current_user.is_admin                             # el jefe ve y corta las conexiones de todo el equipo; los demás, las suyas
     links = ClaudeLink.query.filter(ClaudeLink.refresh.isnot(None), ClaudeLink.refresh_until > datetime.utcnow())
-    links = links if boss else links.filter_by(user_id=current_user.id)
+    links = links if boss else links.filter_by(user_id=current_user.id, campaign_id=None)
+    names = dict(db.session.query(Campaign.id, Campaign.artist).filter(Campaign.id.in_([x.campaign_id for x in links if x.campaign_id] or [0])))      # los de los clientes
     if request.method == "POST":
         link, act = links.filter(ClaudeLink.id == request.form.get("id", type=int)).first() or abort(404), request.form.get("act")
         if act == "quitar":
-            audit("claude_desconectado", f"{CLIENTS.get(link.client)} · {link.user.name}")
+            audit("claude_desconectado", f"{CLIENTS.get(link.client)} · {names.get(link.campaign_id) or link.user.name}")
             db.session.delete(link)
             flash("Desconectado: ese Claude ya no entra.", "ok")
-        elif act == "puede" and request.form.get("puede") in CAN and link.user_id == current_user.id:
+        elif act == "puede" and request.form.get("puede") in CAN and link.user_id == current_user.id and not link.campaign_id:
             link.can = request.form["puede"]
             audit("claude_permiso", f"{CLIENTS.get(link.client)} · {CAN[link.can][0]}")
             flash("Guardado.", "ok")
@@ -883,5 +1024,8 @@ def admin_claude():
         return redirect(url_for("admin_claude"))
     done = AuditLog.query.filter(AuditLog.action.in_(list(DID)))
     done = (done if boss else done.filter_by(admin_id=current_user.id)).order_by(AuditLog.id.desc()).limit(8).all()
-    return render_template("admin/claude.html", url=base() + "/mcp", links=links.order_by(db.func.coalesce(ClaudeLink.last_at, ClaudeLink.created_at).desc()).all(), options=CAN, clients=CLIENTS,
+    return render_template("admin/claude.html", url=base() + "/mcp", links=links.order_by(db.func.coalesce(ClaudeLink.last_at, ClaudeLink.created_at).desc()).all(), options={**G.CAN, **CAN}, mine_can=CAN, names=names, clients=CLIENTS,
                            done=done, did=DID, who=dict(db.session.query(User.id, User.name).filter(User.id.in_([x.admin_id or 0 for x in done] or [0]))) if boss else {})
+
+
+import claude_cliente as G  # noqa: E402 — el Claude de cada cliente (al final: usa lo de arriba)

@@ -19,6 +19,20 @@
     <div class="cl-go"><button class="btn soft" name="act" value="no">Cancelar</button><button class="btn accent" name="act" value="si">Permitir</button></div>
   </form>
   <p class="cl-ojo">Permítelo solo si acabas de añadir tú el conector en Claude.</p>
+  {% elif mode == "codigo" %}
+  <h1>Conecta {{ client }} con tus vídeos</h1>
+  <form method="post" action="{{ url_for('claude_ask') }}" data-turbo="false" class="card">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ ask.id }}">
+    <div class="field cl-key"><label for="cl-k">El código que te ha mandado tu agencia</label>
+      <input id="cl-k" name="codigo" required maxlength="20" placeholder="ABCDE-FGHJK" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus{% if bad %} aria-invalid="true" aria-describedby="cl-bad"{% endif %}>
+      {% if bad %}<p class="cl-bad" id="cl-bad" role="alert">{{ bad }}</p>{% endif %}</div>
+    <fieldset class="cl-can"><legend>Qué podrá hacer</legend>
+      {% for k, (name, text) in options.items() %}<label><input type="radio" name="puede" value="{{ k }}"{% if loop.first %} checked{% endif %}><span><b>{{ name }}</b><small>{{ text }}</small></span></label>{% endfor %}
+    </fieldset>
+    <p class="cl-no">{{ icon("ok") }} Solo verá lo tuyo. No verá mensajes privados y no podrá borrar nada.</p>
+    <div class="cl-go"><button class="btn soft" name="act" value="no" formnovalidate>Cancelar</button><button class="btn accent" name="act" value="si">Permitir</button></div>
+  </form>
+  <p class="cl-ojo">Permítelo solo si acabas de añadir tú el conector en Claude.</p>
   {% elif mode == "vuelta" %}
   <h1>{{ "Conectado" if ok else "No se ha conectado" }}</h1>
   <p class="muted">Volviendo a {{ client }}…</p>

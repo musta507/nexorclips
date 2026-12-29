@@ -15,6 +15,14 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 21:13 · Claude Code
+- **Anuncios en Claude** (idea 15, Mustapha: «ejecuta eso»): se le puede preguntar «¿cuánto me cuesta cada reserva y qué anuncio paro?». Compara cada anuncio con los demás y con los días de antes, y avisa cuando aún hay pocos datos. Solo mira: parar un anuncio se hace en Meta.
+- **Qué vídeo trae clientes** (idea 9): tarjeta nueva en la ficha de cada cliente. Se crea un código, se pega en su web y dice cuánta gente llega desde cada vídeo y cuánta reserva, rellena un formulario, escribe por WhatsApp, llama o manda un correo. De la bio se sabe la cuenta, no el vídeo, y así se dice. También se le puede preguntar a Claude. **Nace apagado:** ningún cliente lo tiene puesto. El «enlace que se puede medir» de una publicación lleva ahora una marca suya para saber de cuál viene.
+- **Claude para tus clientes** (idea 17): botón «Claude del cliente» en la ficha. Crea un código de un solo uso y el mensaje listo para mandar; con eso el cliente conecta su Claude, pregunta «¿cómo voy este mes?» y, si quiere, aprueba sus publicaciones o pide cambios. Solo ve lo suyo y solo lo que ya se le enseña. **Nace apagado:** no hay ningún código creado.
+- Privacidad: apartado 2.6 nuevo (webs de clientes) y el 2.5 cuenta la conexión del cliente. El cliente que ponga el código tiene que nombrarlo en su propia política de privacidad.
+- **Pendiente:** ninguna de las dos conexiones se ha probado todavía desde un Claude de verdad, solo con uno simulado; el código de la web, solo en una web de mentira.
+- Archivos: `web_cliente.py`, `claude_cliente.py`, `static/cp-web.js`, `templates/admin/_web_cliente.html`, `templates/admin/_claude_cliente.html` (nuevos), `claude_mcp.py`, `social_posts.py` (`client_says`), `app.py` (`WebVisit`, `ClaudeCode`, columnas `web_*` y `claude_link.campaign_id`), `static/planificar.js`, `templates/legal_privacy.html`.
+
 ### 29 dic 2026, 22:05 · Claude Code
 - **Calendario de Publicaciones:** las portadas del mes son mucho más pequeñas, centradas y sin tapar el número (Mustapha: «se ven demasiado grandes, que se ve feo»). La casilla es un poco más baja. Las que no tienen imagen llevan el dibujo de lo que son.
 - **Quitadas «Automáticas» y «Perfil»** (Mustapha: «elimina eso», «quita Perfil»), con su motor y sus pantallas. No había ninguna lista creada. En la base de datos quedan la tabla `social_list` y las columnas `list_id` y `pos`, vacías y sin usar.

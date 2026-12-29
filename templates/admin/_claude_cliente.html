@@ -1,0 +1,25 @@
+{# El Claude del cliente (29 dic): crear su código, quién está conectado y quitarlo. claude_cliente.py #}
+{% set csrf %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% endset %}
+{% set go = url_for("admin_client_claude", did=camp.id) %}
+<details class="card tight" id="claude-cliente" data-pn-btn-in=".pn-foot-acts"><summary>Claude del cliente</summary>
+  <div class="cw-code">
+    <p class="hint">{{ camp.artist }} conecta su propio Claude y pregunta por sus cifras, sus vídeos y su calendario, o aprueba sus publicaciones. Solo ve lo suyo.</p>
+    {% for l in cc.links %}
+    <div class="cl-row"><i class="cl-cl">{{ icon("claude") }}</i>
+      <span class="so-tx"><b>{{ cc.clients[l.client] }} · {{ cc.can[l.can][0] if l.can in cc.can else "Solo mirar" }}</b><small>{% if l.last_at %}Última vez {{ l.last_at|ago }}{% else %}Sin usar todavía{% endif %}</small></span>
+      <form method="post" action="{{ go }}" data-confirm="¿Quitar este Claude? Dejará de ver los datos de {{ camp.artist }}.">{{ csrf }}<input type="hidden" name="act" value="quitar"><input type="hidden" name="id" value="{{ l.id }}"><button class="btn soft">Quitar</button></form></div>
+    {% endfor %}
+    {% if cc.waiting %}<div class="cw-st"><span><i></i>Hay un código sin usar, caduca el {{ cc.waiting.until|date }}</span>
+      <form method="post" action="{{ go }}">{{ csrf }}<input type="hidden" name="act" value="anular"><button class="btn soft">Anular</button></form></div>{% endif %}
+    <form method="post" action="{{ go }}">{{ csrf }}<input type="hidden" name="act" value="crear"><button class="btn accent">{{ "Crear otro código" if cc.waiting else "Crear código" }}</button></form>
+  </div>
+</details>
+{% if cc.code %}
+<dialog class="wd-dialog pn-dlg" id="claude-codigo" data-auto-open aria-label="Código para el cliente"><div class="pn-dlg-h"><h2>Mándale esto</h2><button type="button" class="pn-dlg-x" data-close aria-label="Cerrar">×</button></div>
+  <div class="cw-code">
+    <div class="cw-msg">{{ cc.message }}</div>
+    <p class="hint">Sale una sola vez: cópialo antes de cerrar. Quien tenga el código puede ver los datos de {{ camp.artist }}, así que mándaselo solo a tu cliente.</p>
+    <button type="button" class="btn accent" data-copy-text="{{ cc.message }}" data-copy-ok="Copiado">Copiar mensaje</button>
+  </div>
+</dialog>
+{% endif %}

@@ -172,7 +172,9 @@
       else if (t.matches("[data-pl-utm]")) {
         var u = q("#pl-u-l", f), err = q("[data-pl-uerr]", f), x; err.textContent = "";
         try { x = new URL(/^https?:/.test(u.value.trim()) ? u.value.trim() : "https://" + u.value.trim()); if (x.hostname.indexOf(".") < 0) throw 0; } catch (z) { err.textContent = "Pon un enlace que funcione."; u.focus(); return; }
-        x.searchParams.set("utm_source", q("#pl-u-r", f).value); x.searchParams.set("utm_medium", "social"); var n = q("#pl-u-c", f).value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); if (n) x.searchParams.set("utm_campaign", n); mete(f, x.href);
+        x.searchParams.set("utm_source", q("#pl-u-r", f).value); x.searchParams.set("utm_medium", "social"); var n = q("#pl-u-c", f).value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); if (n) x.searchParams.set("utm_campaign", n);
+        x.searchParams.set("utm_content", "cp-" + Array.from(crypto.getRandomValues(new Uint8Array(8)), function (b) { return "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]; }).join(""));   // para saber de qué publicación viene (web_cliente.py)
+        mete(f, x.href);
       } else if (t.matches("[data-pl-nosong]")) pon(f, "", "");
     }
     if (t.matches("[data-open=pl-musica]") && (d = q("#pl-musica")) && !q(".pl-songs", d).children.length) canciones(d);

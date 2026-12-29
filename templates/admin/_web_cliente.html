@@ -1,0 +1,42 @@
+{# Qué vídeo trae clientes (29 dic): lo que ha pasado en la web del cliente con la gente que llega de cada vídeo. web_cliente.py #}
+{% set csrf %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% endset %}
+{% set go = url_for("admin_client_web", did=camp.id) %}
+<section class="v2-card gl-card cw" id="web-cliente">
+  <div class="pn-card-h gl-h">
+    <div><h2>Qué vídeo trae clientes</h2>{% if camp.web_key and web.text %}<p class="pn-sub">{{ web.text }}</p>{% endif %}</div>
+    <div class="cw-acts">{% if camp.web_key %}<span class="gl-tot"><b class="tnum">{{ web.goals|num }}</b> {{ "contacto" if web.goals == 1 else "contactos" }}</span>
+      {% else %}<form method="post" action="{{ go }}">{{ csrf }}<input type="hidden" name="act" value="crear"><button class="btn accent">Crear código</button></form>{% endif %}</div>
+  </div>
+  {% if camp.web_key %}
+  {% if not camp.web_seen %}
+  <div class="cw-new"><b>Falta pegar el código en {{ web_host or "la web del cliente" }}</b></div>
+  {% elif not web.rows %}<p class="small muted cw-no">Todavía no ha llegado nadie desde sus redes ({{ per.label|lower if not per.custom else per.label }}).</p>{% endif %}
+  {% if web.rows %}{% set mx = (web.rows|map(attribute="visits")|max) or 1 %}
+  <div class="cw-l">
+    {% for r in web.rows[:30] %}
+    <div class="cw-r{% if loop.index > 6 %} cw-mas{% endif %}">
+      <span class="cw-im">{% if r.cover %}<img src="{{ r.cover }}" alt="" loading="lazy" width="38" height="50">{% endif %}<i class="acc-pl p-{{ r.platform }}">{{ icon(r.platform) }}</i></span>
+      <span class="cw-tx">{% if r.url %}<a href="{{ r.url }}" target="_blank" rel="noopener noreferrer">{{ r.what }}</a>{% else %}<b>{{ r.what }}</b>{% endif %}
+        <small>{% if r.views is not none %}{{ r.views|num }} {{ "visita" if r.views == 1 else "visitas" }}{% endif %}{% if r.how %}{% if r.views is not none %} · {% endif %}{{ r.how }}{% endif %}</small></span>
+      <span class="cw-n"><b class="tnum">{{ r.visits|num }}</b><small>en la web</small></span>
+      <span class="cw-n cw-g{% if r.goals %} si{% endif %}"><b class="tnum">{{ r.goals|num }}</b><small>{{ "contacto" if r.goals == 1 else "contactos" }}</small></span>
+    </div>
+    {% endfor %}
+  </div>
+  {% if web.rows|length > 6 %}<button type="button" class="btn soft cw-ver" data-cw-mas>Ver más</button>{% endif %}
+  {% endif %}
+  {% endif %}
+</section>
+{% if camp.web_key %}
+<details class="card tight" id="web-codigo" data-pn-btn-in="#web-cliente .cw-acts"><summary>Código</summary>
+  <div class="cw-code">
+    <div class="cl-url"><code>{{ web_code }}</code><button type="button" class="btn accent" data-copy-text="{{ web_code }}" data-copy-ok="Copiado">Copiar</button></div>
+    <p class="hint">Va en todas las páginas de {{ web_host or "su web" }}, antes de <code>&lt;/head&gt;</code>. Pídele que lo nombre en su política de privacidad.</p>
+    <div class="cw-st{% if camp.web_seen %} si{% endif %}"><span><i></i>{% if camp.web_seen %}Funciona. Última señal {{ camp.web_seen|ago }}{% else %}Aún no ha llegado ninguna señal{% endif %}</span>
+      <a class="btn soft" href="{{ web_test }}" target="_blank" rel="noopener">Comprobar</a></div>
+    <form method="post" action="{{ go }}" class="field">{{ csrf }}<input type="hidden" name="act" value="gracias"><label for="cw-g">Página que sale después de reservar (si la hay)</label>
+      <div class="gl-row"><input id="cw-g" name="gracias" value="{{ camp.web_thanks }}" placeholder="Ej.: /gracias" autocapitalize="none" spellcheck="false" autocomplete="off"><button class="btn soft">Guardar</button></div></form>
+    <form method="post" action="{{ go }}" data-confirm="¿Quitar el código? La web de {{ camp.artist }} dejará de medirse. Lo que ya hay se queda.">{{ csrf }}<input type="hidden" name="act" value="quitar"><button class="btn red">Quitar</button></form>
+  </div>
+</details>
+{% endif %}

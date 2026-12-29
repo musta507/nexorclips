@@ -27,11 +27,11 @@
 {% if links %}
 <section class="v2-card cl-list">
   <h2>Conectados</h2>
-  {% for l in links %}{% set mine = l.user_id == current_user.id %}
+  {% for l in links %}{% set mine = l.user_id == current_user.id and not l.campaign_id %}
   <div class="cl-row"><i class="cl-cl">{{ icon("claude") }}</i>
-    <span class="so-tx"><b>{{ clients[l.client] }}{% if not mine %} · {{ l.user.name }}{% endif %}</b><small>{% if l.last_at %}Última vez {{ l.last_at|ago }}{% else %}Sin usar todavía{% endif %}{% if l.uses %} · {{ l.uses|num }} {{ "consulta" if l.uses == 1 else "consultas" }}{% endif %}</small></span>
-    <span class="cl-acts">{% if mine %}<form method="post" data-autosubmit><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="puede"><input type="hidden" name="id" value="{{ l.id }}"><select name="puede" aria-label="Qué puede hacer">{% for k, (name, _) in options.items() %}<option value="{{ k }}"{% if k == l.can %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></form>{% else %}<span class="muted">{{ options[l.can][0] }}</span>{% endif %}
-    <form method="post" data-confirm="¿Quitar este Claude? Dejará de entrar en el panel."><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="quitar"><input type="hidden" name="id" value="{{ l.id }}"><button class="btn soft">Quitar</button></form></span></div>
+    <span class="so-tx"><b>{{ clients[l.client] }}{% if l.campaign_id %} · {{ names.get(l.campaign_id, "") }} (cliente){% elif not mine %} · {{ l.user.name }}{% endif %}</b><small>{% if l.last_at %}Última vez {{ l.last_at|ago }}{% else %}Sin usar todavía{% endif %}{% if l.uses %} · {{ l.uses|num }} {{ "consulta" if l.uses == 1 else "consultas" }}{% endif %}</small></span>
+    <span class="cl-acts">{% if mine %}<form method="post" data-autosubmit><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="puede"><input type="hidden" name="id" value="{{ l.id }}"><select name="puede" aria-label="Qué puede hacer">{% for k, (name, _) in mine_can.items() %}<option value="{{ k }}"{% if k == l.can %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></form>{% else %}<span class="muted">{{ options[l.can][0] }}</span>{% endif %}
+    <form method="post" data-confirm="¿Quitar este Claude? {{ "Dejará de ver sus datos." if l.campaign_id else "Dejará de entrar en el panel." }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="quitar"><input type="hidden" name="id" value="{{ l.id }}"><button class="btn soft">Quitar</button></form></span></div>
   {% endfor %}
 </section>
 {% endif %}

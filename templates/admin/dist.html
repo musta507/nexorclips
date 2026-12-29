@@ -134,6 +134,7 @@
 </section>
 {% endif %}
 
+{% if panel_nuevo() %}{% include "admin/_web_cliente.html" %}{% endif %}
 {% if panel_nuevo() %}
 {# 21 dic, Mustapha: el informe va al final del todo, después de los clics de cada cuenta #}
 <section class="v2-card pn-foot">
@@ -157,6 +158,7 @@
     <button class="btn accent" style="align-self:flex-start">Guardar plan</button></form>
 </details>
 {% endif %}
+{% if panel_nuevo() %}{% include "admin/_claude_cliente.html" %}{% endif %}
 <details class="card tight ds-set" data-pn-btn-in=".pn-foot-acts"><summary class="small link">Ajustes del plan</summary>
   <form method="post" class="form-grid" style="margin-top:10px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="nombre">
     <div class="field"><label for="d-client">Cliente</label><input id="d-client" name="client" value="{{ camp.artist }}"></div>

@@ -421,6 +421,9 @@ class Campaign(db.Model):
     plan_accounts = db.Column(db.Integer, nullable=True)     # lo contratado: cuentas y vídeos al mes (ver plan_quota)
     plan_videos = db.Column(db.Integer, nullable=True)
     go_url = db.Column(db.String(500), default="")     # web a la que llevan los enlaces de sus cuentas (vacío = la landing)
+    web_key = db.Column(db.String(16), default="", index=True)    # el código que va en su web para saber qué vídeo trae clientes (web_cliente.py); vacío = no se mide
+    web_thanks = db.Column(db.String(200), default="") # la página que sale después de reservar en su web («/gracias»)
+    web_seen = db.Column(db.DateTime, nullable=True)   # la última señal que llegó de ese código
     ended_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     submissions = db.relationship("Submission", backref="campaign", lazy=True)
@@ -896,6 +899,24 @@ class AccountClick(db.Model):
     at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
 
 
+class WebVisit(db.Model):
+    """Alguien que llegó desde las redes a la web de un cliente con nuestro código (web_cliente.py): de qué vídeo y si contactó.
+    Sin cookies ni IP: `visitor` cambia cada día y es distinto en cada web."""
+    id = db.Column(db.Integer, primary_key=True)
+    campaign_id = db.Column(db.Integer, nullable=False, index=True)
+    token = db.Column(db.String(20), index=True)                  # lo inventa la página al cargar
+    visitor = db.Column(db.String(16), index=True)
+    at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    how = db.Column(db.String(10), default="red")                 # mensaje · enlace (los dos dicen el vídeo) · bio (la cuenta) · red (nada más)
+    platform = db.Column(db.String(20), default="")
+    handle = db.Column(db.String(100), default="")
+    media = db.Column(db.String(120), default="")
+    url = db.Column(db.String(500), default="")
+    post_id = db.Column(db.Integer, nullable=True)
+    goal = db.Column(db.String(12), default="")                   # reserva · formulario · whatsapp · llamada · correo
+    goal_at = db.Column(db.DateTime, nullable=True)
+
+
 class LandingLink(db.Model):
     """Enlace con contador (app.clipprofit.es/l/<slug> → clipprofit.es): uno por sitio donde se comparte."""
     id = db.Column(db.Integer, primary_key=True)
@@ -1214,8 +1235,18 @@ class ClaudeLink(db.Model):
     turned_at = db.Column(db.DateTime, nullable=True)
     uses = db.Column(db.Integer, default=0)
     last_at = db.Column(db.DateTime, nullable=True)
+    campaign_id = db.Column(db.Integer, nullable=True, index=True)       # el Claude de un cliente (claude_cliente.py): solo ve ese cliente
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     user = db.relationship("User")
+
+
+class ClaudeCode(db.Model):
+    """El código con el que un cliente conecta su Claude (claude_cliente.py). Vale una vez; solo se guarda la huella."""
+    id = db.Column(db.Integer, primary_key=True)
+    campaign_id = db.Column(db.Integer, nullable=False, index=True)
+    digest = db.Column(db.String(64), unique=True, nullable=False)
+    until = db.Column(db.DateTime, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
 class AgentMsg(db.Model):
@@ -1470,7 +1501,7 @@ STAFF_PERMS = {
 # Cada persona del equipo entra con su Google y solo ve las secciones marcadas. Ajustes y Equipo son solo del técnico.
 TEAM_PERMS = {
     "resumen": ("Resumen", "Las cifras de todos los clientes", {"admin_home"}),
-    "clientes": ("Clientes", "Ver y editar los clientes y sus planes", {"admin_dists", "admin_dist", "admin_find", "admin_ag_alerts"}),
+    "clientes": ("Clientes", "Ver y editar los clientes y sus planes", {"admin_dists", "admin_dist", "admin_client_web", "admin_client_claude", "admin_find", "admin_ag_alerts"}),
     "cuentas": ("Cuentas", "Ver y añadir cuentas de los clientes", {"admin_ag_accounts", "admin_find"}),
     "informes": ("Informes", "Los enlaces de informe de cada cliente", {"admin_ag_reports"}),
     "respuestas": ("Mensajes", "Leer y contestar los comentarios y privados de las cuentas de los clientes",
@@ -4651,8 +4682,8 @@ def csrf_token():
     return session["_csrf"]
 
 
-CSRF_EXEMPT = {"auto_booked", "meta_data_deletion", "landing_lead", "book_call", "browser_error", "mail_unsubscribe", "traffic_event", "ghl_hook",
-               "mcp", "claude_join", "claude_token"}     # Meta (firmada) y el formulario de la landing de clipprofit.es (otra web)
+CSRF_EXEMPT = {"auto_booked", "meta_data_deletion", "landing_lead", "book_call", "browser_error", "mail_unsubscribe", "traffic_event", "web_event", "ghl_hook",
+               "mcp", "mcp_client", "claude_join", "claude_token"}     # Meta (firmada) y el formulario de la landing de clipprofit.es (otra web)
 
 
 @app.before_request
@@ -4761,7 +4792,7 @@ ONBOARDING_FREE = {"onboarding", "logout", "static", "terms", "privacy", "legal_
 _BOOT = time.time()                                       # cuándo arrancó este proceso (Panel técnico → Salud)
 STAT_SKIP = {"static", "health", "notices", "support_poll", "browser_error", "clip_cover", "account_photo", "cover",
              "avatar", "landing_cover", "report_photo", "report_videos_list", "ghl_hook", "admin_inbox_photo",
-             "admin_post_mini", "admin_post_video", "post_cover", "post_photo", "post_ok_video", "admin_post_upload", "mcp", "claude_upload"}   # archivos y consultas automáticas: no cuentan como páginas
+             "admin_post_mini", "admin_post_video", "post_cover", "post_photo", "post_ok_video", "admin_post_upload", "mcp", "mcp_client", "claude_upload", "web_script", "web_event"}   # archivos y consultas automáticas: no cuentan como páginas
 _stat, _stat_lock = {"hour": None, "flushed": 0.0, "n": {}}, threading.Lock()
 
 
@@ -8014,7 +8045,7 @@ def drop_social(camp_ids):
     posts = [p.id for p in SocialPost.query.filter(SocialPost.campaign_id.in_(camp_ids or [0]))]
     SocialTarget.query.filter(SocialTarget.post_id.in_(posts or [0])).delete(synchronize_session=False)
     SocialPost.query.filter(SocialPost.id.in_(posts or [0])).delete(synchronize_session=False)      # sus archivos los borra clean_files
-    for m in (SocialText, SocialNote, SocialShare):
+    for m in (SocialText, SocialNote, SocialShare, WebVisit, ClaudeCode, ClaudeLink):
         m.query.filter(m.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
     AutoEvent.query.filter(AutoEvent.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
     SocialTalk.query.filter(SocialTalk.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
@@ -8599,12 +8630,14 @@ def admin_dist(did):
                            go_domain=GO_DOMAIN,
                            aud=plan_audience(camp, aud_real if panel_nuevo() else audience_for(subs)), aud_by=aud_by,
                            net_x=net_x, per=per,
+                           web=web_cliente.stats(camp, per["start"], per["end"]) if per and camp.web_key else None, web_code=web_cliente.snippet(camp),
+                           cc=claude_cliente.panel(camp) if panel_nuevo() else None, web_host=web_cliente.host(camp), web_test=f"{camp.go_url or ''}{'&' if '?' in (camp.go_url or '') else '?'}cp-prueba=1",
                            report_url=report_url, dist=True, backfills=DIST_BACKFILL,
                            pending_api=[x for x in (request.args.get("conectar") or "").split(",") if x in official.SCOPES]
                            if panel_nuevo() else [])
 
 
-def dist_period(an, subs):
+def dist_period(an, subs, raw=None):
     """Periodo de la ficha del plan en el panel de prueba (20 dic, Mustapha: «elegir qué ver: últimos 30 días, 7 días,
     desde siempre y personalizado»). `?p=7|30|todo` o `?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`. Saca de la serie diaria
     las vistas, me gusta y comentarios del periodo, y cuenta los vídeos y las cuentas que publicaron en él."""
@@ -8612,8 +8645,8 @@ def dist_period(an, subs):
     ser = an.get("series") or {"labels": [], "daily": {m: [] for m in METRICS}}
     days = [datetime.fromisoformat(x).date() for x in ser["labels"]]
     first = days[0] if days else today
-    raw = request.args.get("dias") or request.args.get("p", "30")
-    if request.args.get("desde") and request.args.get("hasta"):          # enlaces de antes
+    asked, raw = raw, raw or request.args.get("dias") or request.args.get("p", "30")
+    if not asked and request.args.get("desde") and request.args.get("hasta"):          # enlaces de antes
         raw = f"{request.args['desde']}_{request.args['hasta']}"
     rng = pick_range(raw, first, today)
     start, end, label, p = rng["start"], rng["end"], rng["label"], rng["dias"]
@@ -12795,7 +12828,7 @@ def home_feature_image():
     return resp
 
 
-COPY_SKIP = {"id", "spent", "report_token", "created_at", "ended_at", "status", "featured", "full", "low_alert_sent"}
+COPY_SKIP = {"id", "spent", "report_token", "web_key", "web_seen", "created_at", "ended_at", "status", "featured", "full", "low_alert_sent"}
 
 
 @app.route("/admin/campana/<int:cid>/duplicar", methods=["POST"])
@@ -14433,6 +14466,7 @@ def purge_old_records(now=None):
         LandingEvent.query.filter(LandingEvent.visit_id.in_(ids[a:a + 1000])).delete(synchronize_session=False)
     n += LandingEvent.query.filter(LandingEvent.at < old).delete(synchronize_session=False)
     n += LandingVisit.query.filter(LandingVisit.started_at < old).delete(synchronize_session=False)
+    n += web_cliente.forget(now)                                               # y las que llegan a la web de un cliente
     db.session.commit()
     return n
 
@@ -17428,6 +17462,8 @@ import social_faces  # noqa: E402 — las fotos de perfil de quien escribe
 import social_inbox  # noqa: E402,F401 — «Mensajes»: todos los comentarios y privados, y contestar a mano o con IA
 import social_posts  # noqa: E402,F401 — «Publicaciones»: crear publicaciones y lo que las publica a su hora
 import social_plan  # noqa: E402,F401 — «Publicaciones»: el calendario, las ideas, las listas automáticas, el perfil y el calendario del cliente
+import web_cliente  # noqa: E402 — qué vídeo trae clientes: el código que va en la web de cada cliente
+import claude_cliente  # noqa: E402 — el Claude de cada cliente: su código y lo que puede preguntar
 import claude_mcp  # noqa: E402,F401 — el conector con Claude: conectarse, lo que puede hacer y su pantalla
 
 

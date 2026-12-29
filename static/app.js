@@ -3120,6 +3120,12 @@ document.addEventListener("click", function (e) {
   d.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
+// «Ver más» de «Qué vídeo trae clientes», en la ficha del cliente
+document.addEventListener("click", function (e) {
+  var b = e.target.closest("[data-cw-mas]"); if (!b) return;
+  b.previousElementSibling.classList.add("todo"); b.remove();
+});
+
 // Panel de prueba (20 dic, Mustapha: «este botón desplegable no me gusta nada, cámbialo en toda la web»):
 // las tarjetas plegables (<details class="card">) pasan a ser un botón que abre una ventana. El botón va donde
 // estaba la tarjeta, o en data-pn-btn-in, y no se pone si la página ya tiene un botón que la abre (data-open-details).

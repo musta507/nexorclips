@@ -847,6 +847,17 @@ def admin_post_texts():
 
 
 # ---------------------------------------------------------------- el visto bueno del cliente
+def client_says(p, ok, note=""):
+    """El cliente aprueba o pide cambios, desde su página o desde su Claude. Devuelve lo que falta, o nada si está bien."""
+    note = (note or "").strip()[:1000]
+    if not p.ask or p.status != "programada" or not p.publish_at or p.publish_at <= datetime.utcnow():
+        return "Esa publicación ya no espera el visto bueno."
+    if not ok and not note:
+        return "Escribe qué quieres cambiar."
+    p.ask, p.ask_note = ("ok", "") if ok else ("cambios", note)
+    return ""
+
+
 @app.route("/visto-bueno/<token>", methods=["GET", "POST"])
 def post_ok(token):
     """La página que ve el cliente, sin entrar en la web: la publicación y dos botones. La dirección no se puede adivinar."""
@@ -854,14 +865,9 @@ def post_ok(token):
     if not p or not p.ask:
         abort(404)
     if request.method == "POST" and p.status == "programada" and p.publish_at > datetime.utcnow():
-        if request.form.get("act") == "ok":
-            p.ask, p.ask_note = "ok", ""
-        else:
-            note = request.form.get("nota", "").strip()[:1000]
-            if not note:
-                flash("Escribe qué quieres cambiar.", "error")
-                return redirect(url_for("post_ok", token=token))
-            p.ask, p.ask_note = "cambios", note
+        bad = client_says(p, request.form.get("act") == "ok", request.form.get("nota", ""))
+        if bad:
+            flash(bad, "error")
         db.session.commit()
         return redirect(url_for("post_ok", token=token))
     files = [f for f in files_of(p) if not f.gone_at]
