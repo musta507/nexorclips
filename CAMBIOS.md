@@ -25,6 +25,7 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 - Límites que ponen las redes: TikTok deja el vídeo en los borradores de la app; YouTube lo deja en privado hasta que Google revise la app; fijar un comentario es a mano; en Facebook, con la app de Meta en desarrollo, lo publicado solo lo ve quien tiene un rol en ella.
 - Datos: tablas nuevas `social_post`, `social_target`, `social_file` y `social_text` (se crean solas). Privacidad: apartado 2.5 nuevo. Permisos que hay que añadir a la app de Meta: `instagram_content_publish` y `pages_manage_posts`.
 - Sin comprobar: publicar de verdad en ninguna red (solo con redes simuladas).
+- 15:35 · Retoque en pantallas medianas (de 900 a 1180 de ancho): el tipo de publicación y «Guardar borrador» ya no se cortan.
 
 ### 29 dic 2026, 15:05 · Claude Code
 - **Hablar con el agente: se ve con qué modelo funciona y se puede cambiar** (Mustapha: «en el agente pon el modelo que tiene y que se pueda cambiar»). Debajo de donde se escribe hay un desplegable: Opus 5.6, Sonnet 5.6 o Haiku 5.5, con lo que cuesta cada respuesta. Se guarda al elegirlo, solo para ese cliente, y con ese contesta, aprende y habla.
