@@ -6284,7 +6284,7 @@ table.rt tbody tr.cd-row.mc-more > td{padding:14px!important;cursor:default}
 .cl-no svg{flex:none;width:17px;height:17px;margin-top:1px;color:#0f8a4b}
 .cl-go{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
 .cl-ask .cl-ojo{font-size:13.5px;color:var(--muted)}
-@media (max-width:900px){.cl .cl-hero{grid-template-columns:minmax(0,1fr)}.cl .cl-steps{margin-top:0}}
+@media (max-width:1140px){.cl .cl-hero{grid-template-columns:minmax(0,1fr)}.cl .cl-steps{margin-top:0}}
 @media (max-width:640px){
   .cl-hero h2{font-size:22px!important}
   .cl-url{flex-direction:column;align-items:stretch;padding:12px}
