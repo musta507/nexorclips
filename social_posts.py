@@ -679,7 +679,7 @@ def save_post(post):
         flash("Programada. Falta el visto bueno del cliente: copia el enlace y mándaselo.", "ok")
         return redirect(url_for("admin_post", pid=post.id))
     flash(f"Programada {n} veces." if n > 1 else "Publicación programada.", "ok")
-    return redirect(url_for("admin_posts", mes=f"{A._local(at):%Y-%m}", cliente=camp.id))
+    return redirect(url_for("admin_posts", dia=f"{A._local(at):%Y-%m-%d}", cliente=camp.id))
 
 
 @app.route("/admin/publicaciones/varias", methods=["GET", "POST"])
@@ -729,7 +729,7 @@ def admin_posts_many():
         flash(f"{done} programadas y {len(files) - done} en borrador. " + " ".join(dict.fromkeys(bad)), "error")
     else:
         flash(f"{done} publicaciones programadas." if go else f"{len(files)} borradores guardados, cada uno con su día y su hora.", "ok")
-    return redirect(url_for("admin_posts", cliente=camp.id, mes=f"{A._local(min(slots)):%Y-%m}"))
+    return redirect(url_for("admin_posts", cliente=camp.id, dia=f"{A._local(min(slots)):%Y-%m-%d}"))
 
 
 @app.route("/admin/publicaciones/<int:pid>/accion", methods=["POST"])

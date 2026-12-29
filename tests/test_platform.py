@@ -9506,13 +9506,39 @@ def test_posts_calendar_has_two_parts_and_small_covers(monkeypatch, tmp_path):
     cid, ids = _posts_plan(monkeypatch, tmp_path)
     c = client_for("admin@test.com", panel="nuevo")
     _make_post(cid, ids, "Una sin imagen", 1)
-    html = c.get(f"/admin/publicaciones?cliente={cid}").get_data(as_text=True)
+    html = c.get(f"/admin/publicaciones?ver=mes&cliente={cid}").get_data(as_text=True)
     tabs = re.search(r'<nav class="pl-tabs".*?</nav>', html, re.S)[0]
     assert re.findall(r">([^<>]+)</a>", tabs) == ["Calendario", "Ideas"] and "A una lista" not in html
     card = re.search(r'<a class="pl-c .*?</a>', html, re.S)[0]
     assert "<svg" in card and "<em>" not in card
     for u in ("perfil", "automaticas", "automaticas/1"):
         assert c.get("/admin/publicaciones/" + u).status_code == 404
+
+
+def test_posts_calendar_opens_in_the_week(monkeypatch, tmp_path):
+    """Publicaciones se abre en la semana de hoy; al programar, en la semana donde ha quedado; y de una semana de otro mes se pasa a ese mes."""
+    import social_plan as L
+    cid, ids = _posts_plan(monkeypatch, tmp_path)
+    c = client_for("admin@test.com", panel="nuevo")
+    bar = lambda page: re.search(r'aria-label="Cómo verlo">(.*?)</div>', page, re.S)[1]
+    page, today = _plan_page(c), A._local().date()
+    assert "data-pl-sem" in page and re.search(r'class="on"[^>]*>(\w+)<', bar(page))[1] == "Semana" and re.findall(r">(\w+)</a>", bar(page)) == ["Mes", "Semana", "Lista"]
+    assert 'class="pl-sd hoy"' in page and "ver=mes" in bar(page) and "ver=lista" in bar(page) and "mes=20" not in bar(page)
+    assert "pl-grid" in _plan_page(c, "?ver=mes") and "pl-grid" in _plan_page(c, f"?mes={today:%Y-%m}") and "pl-lista" in _plan_page(c, "?ver=lista")
+    far = today + L.timedelta(days=70)
+    monday = far - L.timedelta(days=far.weekday())
+    assert f"mes={monday:%Y-%m}" in bar(_plan_page(c, f"?dia={far}")) and "ver=mes" in _plan_page(c, f"?mes={far:%Y-%m}").split("pl-hoy")[0].split("so-month")[1]
+    r = c.post("/admin/publicaciones/nueva", data={"_csrf": "t", "did": cid, "acc": str(ids["facebook"]), "kind": "texto", "caption": "Hola", "act": "programar", **_when(9)})
+    assert r.status_code == 302 and f"dia={_when(9)['dia']}" in r.headers["Location"] and "Hola" in c.get(r.headers["Location"]).get_data(as_text=True).split("data-pl-sem")[1]
+
+
+def test_posts_calendar_enters_like_the_rest_and_its_bars_are_seen():
+    """Sin animación propia al entrar (solo al cambiar de mes o de semana), las pestañas sin caja blanca y las barras con el gris que se distingue del fondo."""
+    css = lambda n: open(os.path.join(os.path.dirname(A.__file__), "static", n), encoding="utf-8").read()
+    plan, panel = css("planificar.css"), css("panel-pro.css")
+    assert [x.split("{")[0].strip() for x in plan.splitlines() if "animation:pl-in" in x] == ["html[data-pl-dir] :is(.pl-d,.pl-ev)"] and not re.search(r"\.pl-(ev|hero|kd|d)\{animation", plan)
+    assert "& .pl-tabs > .pn-tg-th{border-radius:0;background:none;box-shadow:none}" in panel and "& :is(.ib-ver,.so-ver,.pl-seg3){padding:4px;border-radius:14px;background:#e1e6ee}" in panel
+    assert ".so-ver a:last-child" not in css("style.css")
 
 
 def test_posts_move_to_another_hour(monkeypatch, tmp_path):

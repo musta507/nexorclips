@@ -15,6 +15,13 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 21:34 · Claude Code
+- **Publicaciones se abre en la semana de hoy** (Mustapha: «pon predefinido semana»). Mes y Lista siguen al lado. Al programar, se abre la semana donde ha quedado. Un enlace con «?mes=» abre ese mes; de una semana de otro mes se pasa a ese mes.
+- **Sin animación propia al entrar** (Mustapha: «solo la tiene esa sección»): entra como las demás. Solo se desliza al pasar de un mes o de una semana a otra. También en el calendario que ve el cliente.
+- **Calendario | Ideas sin la caja blanca** que se colaba detrás del texto: solo la raya azul.
+- **Mes | Semana | Lista se distingue del fondo**: mismo gris, esquinas y letra que Comentarios | Privados. En el móvil, también las columnas de Ideas. «Lista» vuelve a salir en el móvil (la escondía un estilo del calendario de antes).
+- Archivos: `social_plan.py`, `social_posts.py`, `templates/admin/posts.html`, `static/planificar.css`, `static/panel-pro.css`, `static/style.css`.
+
 ### 29 dic 2026, 21:13 · Claude Code
 - **Anuncios en Claude** (idea 15, Mustapha: «ejecuta eso»): se le puede preguntar «¿cuánto me cuesta cada reserva y qué anuncio paro?». Compara cada anuncio con los demás y con los días de antes, y avisa cuando aún hay pocos datos. Solo mira: parar un anuncio se hace en Meta.
 - **Qué vídeo trae clientes** (idea 9): tarjeta nueva en la ficha de cada cliente. Se crea un código, se pega en su web y dice cuánta gente llega desde cada vídeo y cuánta reserva, rellena un formulario, escribe por WhatsApp, llama o manda un correo. De la bio se sabe la cuenta, no el vídeo, y así se dice. También se le puede preguntar a Claude. **Nace apagado:** ningún cliente lo tiene puesto. El «enlace que se puede medir» de una publicación lleva ahora una marca suya para saber de cuál viene.

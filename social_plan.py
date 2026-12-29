@@ -315,12 +315,12 @@ def labels_all():
 def admin_posts():
     arg, today, now = request.args, A._local().date(), datetime.utcnow()
     plans, cli, ids = _plans()
-    view = arg.get("ver") if arg.get("ver") in dict(VIEWS) else "mes"
     net, kind = arg.get("red") if arg.get("red") in NETS else "", arg.get("tipo") if arg.get("tipo") in SP.KINDS else ""
     state, tags = arg.get("estado") if arg.get("estado") in STATES else "", labels_all()
     label = next((t.id for t in tags if t.id == arg.get("etiqueta", type=int)), 0)
     out_ = arg.get("fuera") != "no"
     m = re.fullmatch(r"(20\d\d)-(0[1-9]|1[0-2])", arg.get("mes", ""))
+    view = arg.get("ver") if arg.get("ver") in dict(VIEWS) else "mes" if m else "semana"      # se abre en la semana de hoy; un enlace a un mes abre ese mes
     if view == "semana":
         first = _day(arg.get("dia")) or today
         first -= timedelta(days=first.weekday())
@@ -360,7 +360,7 @@ def admin_posts():
     ready = any(a.platform in on and account_state(a, "publish")[0] for a in accs)
 
     def go(**k):
-        now_ = {"cliente": cli, "ver": view if view != "mes" else None, "red": net, "tipo": kind, "estado": state, "etiqueta": label or None, "fuera": None if out_ else "no",
+        now_ = {"cliente": cli, "ver": view if view != "semana" else None, "red": net, "tipo": kind, "estado": state, "etiqueta": label or None, "fuera": None if out_ else "no",
                 **({"dia": first.isoformat()} if view == "semana" else {"mes": f"{first:%Y-%m}"} if first != today.replace(day=1) else {})}
         return url_for("admin_posts", **{a: b for a, b in {**now_, **k}.items() if b})
     move = (lambda d: go(dia=d.isoformat())) if view == "semana" else (lambda d: go(mes=f"{d:%Y-%m}"))

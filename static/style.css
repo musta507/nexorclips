@@ -6195,7 +6195,6 @@ table.rt tbody tr.cd-row.mc-more > td{padding:14px!important;cursor:default}
   .so-cal .so-it{padding:8px}
   .so-cal .so-it .so-tx b{font-size:14px}
   .so-cal .so-it .so-tx small{font-size:13px}
-  .so-ver a:last-child:not(.on){display:none!important}
 }
 @media (max-width:640px){
   .so-page .pn-head-r{flex:1 1 100%!important;flex-wrap:wrap!important}

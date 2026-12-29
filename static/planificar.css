@@ -17,7 +17,6 @@
 .pl-tabs.pn-th a::after{display:none}
 .pl-tabs.pn-th a.pn-go{color:var(--pn-blue,var(--ink))}
 .pl-tabs.pn-th:has(> a.pn-go) > a.on:not(.pn-go){color:var(--muted)}
-.pl-tabs > .pn-tg-th{border-radius:0;background:none;box-shadow:none}
 .pl-tabs > .pn-tg-th::after{content:"";position:absolute;inset:auto 0 -1px;height:2px;border-radius:2px;background:var(--pn-blue,var(--ink))}
 @media (hover:hover){.pl-tabs a:hover{color:var(--ink)}}
 
@@ -176,15 +175,14 @@
 }
 .pl-open:focus-visible{outline:2.5px solid var(--pn-blue,var(--ink));outline-offset:2px}
 
-/* cómo entra: escalonado, y desde el lado al que se va */
-.pl-d,.pl-kd{animation:pl-in .5s var(--suave) backwards;animation-delay:calc(var(--i)*11ms)}
-@keyframes pl-in{from{opacity:0;transform:translate(var(--dx,0px),var(--dy,16px)) scale(.965)}}
-html[data-pl-dir="1"]{--dx:44px;--dy:0px}
-html[data-pl-dir="-1"]{--dx:-44px;--dy:0px}
-.pl-hero{animation:pl-in .5s var(--suave) backwards}
-html[data-pl-dir] .pl-hero,html.pl-q .pl *{animation:none}
-.pl-ev{animation:pl-ev .4s var(--muelle) backwards}
-@keyframes pl-ev{from{opacity:0;transform:scale(.86)}}
+/* al entrar no se mueve nada, como en las demás secciones (29 dic, Mustapha: «quita la animación de entrada»). Solo al pasar de un mes o de una
+   semana a otra, que vienen desde el lado al que se va */
+html[data-pl-dir] :is(.pl-d,.pl-ev){animation:pl-in .5s var(--suave) backwards;animation-delay:calc(var(--i,0)*11ms)}
+@keyframes pl-in{from{opacity:0;transform:translateX(var(--dx,0px)) scale(.965)}}
+html[data-pl-dir="1"]{--dx:44px}
+html[data-pl-dir="-1"]{--dx:-44px}
+html.pl-q .pl *{animation:none}
+@keyframes pl-ev{from{opacity:0;transform:scale(.86)}}      /* una nota nueva en el día abierto */
 
 /* la semana, por horas */
 .pl-sem{padding:0 14px 14px 0!important}
