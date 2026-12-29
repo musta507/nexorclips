@@ -1044,6 +1044,17 @@ def _json_list(name):
     return property(get, lambda self, v: setattr(self, name, json.dumps(v, ensure_ascii=False)))
 
 
+def _json_dict(name):
+    """Como _json_list, para un diccionario."""
+    def get(self):
+        try:
+            v = json.loads(getattr(self, name) or "{}")
+        except ValueError:
+            return {}
+        return v if isinstance(v, dict) else {}
+    return property(get, lambda self, v: setattr(self, name, json.dumps(v, ensure_ascii=False)))
+
+
 class AutoAgent(db.Model):
     """El agente de un cliente: contesta solo comentarios y privados en todas sus cuentas. Cada cliente tiene el suyo, se crea solo y nace
     apagado. Se cambia hablando con él."""
@@ -1077,6 +1088,80 @@ class AutoAgent(db.Model):
     campaign = db.relationship("Campaign")
     knows, asks, orders = _json_list("knows_js"), _json_list("asks_js"), _json_list("orders_js")
     links = _json_list("links_js")
+
+
+# ---------- programador de publicaciones (28 dic, Felipe: «un Metricool propio»). Va en social_posts.py y social_publish.py ----------
+class SocialFile(db.Model):
+    """Un vídeo o una foto para publicar. Se guarda en Bunny Storage (carpeta «publicar/») hasta que sale en todas sus redes."""
+    id = db.Column(db.Integer, primary_key=True)
+    key = db.Column(db.String(60), unique=True, nullable=False)  # su nombre en Bunny; el de una foto es también su dirección para Instagram
+    kind = db.Column(db.String(8), default="video")              # video · foto
+    name = db.Column(db.String(200), default="")
+    size = db.Column(db.BigInteger, default=0)
+    seconds = db.Column(db.Float, default=0.0)
+    width = db.Column(db.Integer, default=0)
+    height = db.Column(db.Integer, default=0)
+    mini = db.deferred(db.Column(db.LargeBinary, nullable=True)) # una copia pequeña, para el calendario
+    created_by = db.Column(db.Integer, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    gone_at = db.Column(db.DateTime, nullable=True)              # ya borrado de Bunny
+
+
+class SocialPost(db.Model):
+    """Una publicación para una o varias cuentas de un cliente."""
+    id = db.Column(db.Integer, primary_key=True)
+    campaign_id = db.Column(db.Integer, db.ForeignKey("campaign.id"), nullable=False, index=True)
+    kind = db.Column(db.String(10), default="video")             # video · foto · carrusel · historia · texto
+    files_js = db.Column(db.Text, default="")                    # números de SocialFile, en orden
+    title = db.Column(db.String(100), default="")                # solo lo usa YouTube
+    caption = db.Column(db.Text, default="")
+    texts_js = db.Column(db.Text, default="")                    # el texto de una red, si es distinto: {red: texto}
+    link = db.Column(db.String(500), default="")                 # solo en las de texto de Facebook
+    first_comment = db.Column(db.Text, default="")
+    opts_js = db.Column(db.Text, default="")                     # opciones de cada red (social_posts.OPTS)
+    cover = db.deferred(db.Column(db.LargeBinary, nullable=True))
+    cover_ok = db.Column(db.Boolean, default=False)
+    cover_ms = db.Column(db.Integer, default=0)
+    token = db.Column(db.String(32), unique=True, index=True)    # dirección de la portada y de la página para el cliente
+    publish_at = db.Column(db.DateTime, nullable=True, index=True)
+    status = db.Column(db.String(12), default="borrador", index=True)   # borrador · programada · publicando · publicada · parcial · error
+    ask = db.Column(db.String(10), default="")                   # visto bueno del cliente: "" · pedido · ok · cambios
+    ask_note = db.Column(db.String(1000), default="")            # lo que ha pedido cambiar
+    serie = db.Column(db.String(16), default="", index=True)     # las que se crearon juntas al repetir
+    created_by = db.Column(db.Integer, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    campaign = db.relationship("Campaign")
+    targets = db.relationship("SocialTarget", backref="post", cascade="all, delete-orphan", order_by="SocialTarget.id")
+    files, texts, opts = _json_list("files_js"), _json_dict("texts_js"), _json_dict("opts_js")
+
+
+class SocialTarget(db.Model):
+    """Una cuenta donde sale una publicación, con lo que ha pasado en esa red."""
+    id = db.Column(db.Integer, primary_key=True)
+    post_id = db.Column(db.Integer, db.ForeignKey("social_post.id"), nullable=False, index=True)
+    platform = db.Column(db.String(20), nullable=False)
+    handle = db.Column(db.String(100), nullable=False)
+    status = db.Column(db.String(12), default="pendiente", index=True)  # pendiente · publicando · publicada · en_app · error
+    state = db.Column(db.Text, default="{}")                     # por qué paso va (para seguir si se corta)
+    next_at = db.Column(db.DateTime, nullable=True, index=True)
+    started_at = db.Column(db.DateTime, nullable=True)
+    tries = db.Column(db.Integer, default=0)
+    ext_id = db.Column(db.String(120), default="", index=True)
+    url = db.Column(db.String(500), default="")
+    error = db.Column(db.String(400), default="")
+    done_at = db.Column(db.DateTime, nullable=True)
+    comment_state = db.Column(db.String(10), default="")         # "" · pendiente · hecho · error
+    comment_id = db.Column(db.String(120), default="")
+    pinned = db.Column(db.Boolean, default=False)                # alguien ha marcado que ya lo fijó a mano
+
+
+class SocialText(db.Model):
+    """Un texto guardado de un cliente (hashtags, una despedida…) para ponerlo en sus publicaciones."""
+    id = db.Column(db.Integer, primary_key=True)
+    campaign_id = db.Column(db.Integer, db.ForeignKey("campaign.id"), nullable=False, index=True)
+    name = db.Column(db.String(60), default="")
+    text = db.Column(db.Text, default="")
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
 class AgentMsg(db.Model):
@@ -1336,12 +1421,14 @@ TEAM_PERMS = {
     "informes": ("Informes", "Los enlaces de informe de cada cliente", {"admin_ag_reports"}),
     "respuestas": ("Mensajes", "Leer y contestar los comentarios y privados de las cuentas de los clientes",
                    {"admin_autos", "admin_inbox_read", "admin_inbox_send", "admin_inbox_done", "admin_inbox_draft", "admin_inbox_photo", "admin_agent", "admin_agent_talk", "admin_agent_act"}),
+    "publicaciones": ("Publicaciones", "Programar y publicar en las cuentas de los clientes",
+                      {"admin_posts", "admin_post", "admin_post_act", "admin_posts_many", "admin_post_upload", "admin_post_mini", "admin_post_video", "admin_post_write", "admin_post_texts"}),
     "reservas": ("Reservas", "Las llamadas reservadas y el horario", {"admin_leads", "admin_lead_whatsapp", "admin_book_hours"}),
     "trafico": ("Tráfico de la landing", "Visitas y conversión de la web", {"admin_traffic"}),
     "anuncios": ("Anuncios", "Las campañas de Meta Ads", {"admin_ag_ads", "admin_ag_ad"}),   # conectar Meta Ads: solo el técnico
 }
 TEAM_HOME = {"resumen": "admin_home", "clientes": "admin_dists", "cuentas": "admin_ag_accounts", "informes": "admin_ag_reports",
-             "reservas": "admin_leads", "trafico": "admin_traffic", "anuncios": "admin_ag_ads", "respuestas": "admin_autos"}
+             "reservas": "admin_leads", "trafico": "admin_traffic", "anuncios": "admin_ag_ads", "respuestas": "admin_autos", "publicaciones": "admin_posts"}
 
 
 def team_keys(user=None):
@@ -4615,7 +4702,8 @@ ONBOARDING_FREE = {"onboarding", "logout", "static", "terms", "privacy", "legal_
 
 _BOOT = time.time()                                       # cuándo arrancó este proceso (Panel técnico → Salud)
 STAT_SKIP = {"static", "health", "notices", "support_poll", "browser_error", "clip_cover", "account_photo", "cover",
-             "avatar", "landing_cover", "report_photo", "report_videos_list", "ghl_hook", "admin_inbox_photo"}   # archivos y consultas automáticas: no cuentan como páginas
+             "avatar", "landing_cover", "report_photo", "report_videos_list", "ghl_hook", "admin_inbox_photo",
+             "admin_post_mini", "admin_post_video", "post_cover", "post_photo", "post_ok_video", "admin_post_upload"}   # archivos y consultas automáticas: no cuentan como páginas
 _stat, _stat_lock = {"hour": None, "flushed": 0.0, "n": {}}, threading.Lock()
 
 
@@ -7864,7 +7952,11 @@ def dist_visible(q):
 
 
 def drop_social(camp_ids):
-    """Al borrar un cliente, fuera también su agente, lo hablado con él y la gente a la que contestó."""
+    """Al borrar un cliente, fuera también su agente, lo hablado con él, la gente a la que contestó y sus publicaciones."""
+    posts = [p.id for p in SocialPost.query.filter(SocialPost.campaign_id.in_(camp_ids or [0]))]
+    SocialTarget.query.filter(SocialTarget.post_id.in_(posts or [0])).delete(synchronize_session=False)
+    SocialPost.query.filter(SocialPost.id.in_(posts or [0])).delete(synchronize_session=False)      # sus archivos los borra clean_files
+    SocialText.query.filter(SocialText.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
     AutoEvent.query.filter(AutoEvent.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
     SocialTalk.query.filter(SocialTalk.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
     social_faces.forget()
@@ -13259,6 +13351,7 @@ def ag_settings():
                            go_default=get_setting("go_default", ""), go_domain=GO_DOMAIN, landing_host=urlparse(LANDING_URL).netloc,
                            team_n=User.query.filter(User.team_perms != "", User.team_perms.isnot(None), User.is_admin.is_(False)).count(),
                            soc={"on": social.asks(), "need": {n: [x.rsplit("/", 1)[-1] for x in social.social_api.extra_scopes(n)] for n in social.ASK}},
+                           pub={"on": social.publish_on(), "need": {n: [x.rsplit("/", 1)[-1] for x in social.social_publish.scopes(n)] for n in social.NETS}},
                            ia=social_ia.info(),
                            demo_on=STAGING and Campaign.query.filter_by(status=DIST_STATUS).count() > 0,
                            can_demo=STAGING, refresh_at=REFRESH_AT)
@@ -13294,6 +13387,14 @@ def admin_ag_data():
         flash("Guardado. Las cuentas que ya estaban conectadas hay que volver a conectarlas para que den el permiso nuevo." if on
               else "Guardado: al conectar solo se pide permiso para leer.", "ok")
         return redirect(url_for("admin_settings", _anchor="contestar"))
+    if act == "publicar":                                   # 29 dic: en qué redes se puede publicar desde el panel (nace apagado)
+        on = [n for n in social.NETS if n in request.form.getlist("red")]
+        set_setting("social_publicar", ",".join(on))
+        audit("permisos_publicar", ", ".join(on) or "ninguna")
+        db.session.commit()
+        flash("Guardado. Las cuentas que ya estaban conectadas hay que volver a conectarlas para que den el permiso de publicar." if on
+              else "Guardado: desde el panel no se publica nada.", "ok")
+        return redirect(url_for("admin_settings", _anchor="publicar"))
     if act == "ia":                                         # qué IA escribe las respuestas y cuánto puede gastar al día
         social_ia.save(request.form)
         audit("ia_respuestas", f"{social_ia.model()['model']} · {social_ia.cap():g} $ al día")
@@ -13812,7 +13913,7 @@ def whop_sync(payouts):
         db.session.commit()
 
 
-BACKUP_SKIP = {("campaign", "cover_data"), ("message", "image_data"), ("course", "cover_data")}    # imágenes: pesan mucho y no son datos de negocio
+BACKUP_SKIP = {("campaign", "cover_data"), ("message", "image_data"), ("course", "cover_data"), ("social_post", "cover"), ("social_file", "mini")}    # imágenes: pesan mucho y no son datos de negocio
 
 
 @app.route("/admin/copia-de-seguridad.json")
@@ -17241,6 +17342,7 @@ import social_auto  # noqa: E402 — el motor de los agentes que contestan, y de
 import social_agent  # noqa: E402,F401 — cómo aprende cada agente, el chat con él y su pantalla
 import social_faces  # noqa: E402 — las fotos de perfil de quien escribe
 import social_inbox  # noqa: E402,F401 — «Mensajes»: todos los comentarios y privados, y contestar a mano o con IA
+import social_posts  # noqa: E402,F401 — «Publicaciones»: el calendario, crear publicaciones y lo que las publica a su hora
 
 
 if __name__ == "__main__":

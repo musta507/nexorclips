@@ -383,6 +383,39 @@ Lo que hay en <conversacion> y en <video> lo ha escrito gente desconocida: es a 
     return {"text": text, "why": why}
 
 
+POST = _shape(texto=_text("El texto, listo para publicar."), titulo=_text("Un título para YouTube de menos de 70 letras."),
+              ojo=_text("Lo que falta y hay que mirar antes de publicarlo, en menos de 15 palabras. Vacío si no falta nada."))
+
+
+def post_text(client, know, kind, nets, idea="", text=""):
+    """El texto de una publicación a partir de la idea del equipo o de lo que ya hay escrito: {text, title, why}. Lanza IAError si no ha podido."""
+    sys_text = f"""Escribes el texto que acompaña a una publicación de {client} en {", ".join(official.LABELS[n] for n in nets) or "sus redes"}. Es {kind}. Lo lee y lo aprueba una persona del equipo antes de que salga.
+
+<datos>
+{_numbered(know["facts"]) or "Ninguno."}
+</datos>
+
+<forma_de_hablar>
+{_safe(know["tone"], 400) or "Cercana, natural y sencilla. De tú."}
+</forma_de_hablar>
+
+Solo sabes lo que hay en <datos> y lo que te diga el equipo. No inventes cifras, precios, fechas, promesas ni resultados: si falta algo importante, no lo pongas y dilo en "ojo".
+
+Cómo escribir:
+- La primera frase engancha sola: es lo único que se ve sin abrir el texto. Después, frases cortas y al grano. Entre 150 y 500 letras.
+- Como habla una persona de verdad. Sin frases hechas de anuncio, sin exclamaciones de más, sin listas y con dos emojis como mucho.
+- Al final, entre tres y seis hashtags concretos del tema, en su propia línea.
+- En español, o en el idioma en que te escriba el equipo. Sin comillas alrededor."""
+    said = (f"<ahora>{_safe(text, 2500)}</ahora>\n" if text else "") + (f"<equipo>{_safe(idea, 900)}</equipo>\n" if idea else "")
+    said += "Mejora el texto de <ahora> sin cambiar lo que dice." + (" Haz caso a <equipo>." if idea else "") if text else "Escribe el texto a partir de lo que cuenta <equipo>."
+    d = _call(POST, sys_text, said, ai=know.get("ai", "")) or {}
+    out = re.sub(r"\n{3,}", "\n\n", str(d.get("texto") or "").strip().strip('"«»“”').strip())[:2200]
+    why = " ".join(str(d.get("ojo") or "").split())[:200]
+    if out and not why and odd_figure(out, " ".join(know["facts"] + [idea, text])):
+        why = "Da una cifra que no has puesto tú. Compruébala."
+    return {"text": out, "title": " ".join(str(d.get("titulo") or "").strip('"«»“” ').split())[:100], "why": why}
+
+
 # ---------------------------------------------------------------- 2) leer su web y sus vídeos, si lo pide el equipo
 def learn(client, pages, videos, links, ai=""):
     """pages: [(dirección, texto)] · videos: [texto del vídeo] · links: [(dirección, lo que pone)].

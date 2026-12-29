@@ -15,6 +15,17 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 15:20 · Claude Code
+- **Publicaciones: programar en las redes desde el panel** (Mustapha: «lo de programar publicaciones con todas las funciones posibles»; Felipe: «un Metricool propio»). En el menú, «Publicaciones». **Publicado pero apagado: no sale nada** hasta encenderlo en Ajustes → «Publicar desde el panel» y volver a conectar las cuentas aceptando el permiso.
+- **Calendario** por mes, semana o lista, por cliente, red y estado; se arrastra una publicación a otro día. Arriba, lo que hay que hacer a mano (lo que no ha salido, terminar en TikTok, fijar el comentario, cambios que pide el cliente).
+- **Nueva publicación:** vídeo, foto, carrusel, historia o texto, en Instagram, Facebook, YouTube y TikTok a la vez. Portada (un momento del vídeo o una imagen), un texto distinto en cada red, primer comentario automático, etiquetas, colaboradores, reel de prueba, encuesta, textos guardados, escribir con IA, mejores horas de ese cliente, repetir y vista previa.
+- **Varias a la vez:** se suben hasta 60 archivos y se reparten solos por los días y horas que se elijan.
+- **Visto bueno del cliente:** un enlace privado con «Me gusta» o «Pedir cambios». Sin su sí no se publica.
+- Si algo falla se reintenta tres veces y avisa por correo; nunca publica dos veces lo mismo. Los archivos se borran de Bunny a los 7 días.
+- Límites que ponen las redes: TikTok deja el vídeo en los borradores de la app; YouTube lo deja en privado hasta que Google revise la app; fijar un comentario es a mano; en Facebook, con la app de Meta en desarrollo, lo publicado solo lo ve quien tiene un rol en ella.
+- Datos: tablas nuevas `social_post`, `social_target`, `social_file` y `social_text` (se crean solas). Privacidad: apartado 2.5 nuevo. Permisos que hay que añadir a la app de Meta: `instagram_content_publish` y `pages_manage_posts`.
+- Sin comprobar: publicar de verdad en ninguna red (solo con redes simuladas).
+
 ### 29 dic 2026, 15:05 · Claude Code
 - **Hablar con el agente: se ve con qué modelo funciona y se puede cambiar** (Mustapha: «en el agente pon el modelo que tiene y que se pueda cambiar»). Debajo de donde se escribe hay un desplegable: Opus 5.6, Sonnet 5.6 o Haiku 5.5, con lo que cuesta cada respuesta. Se guarda al elegirlo, solo para ese cliente, y con ese contesta, aprende y habla.
 - Quien no elige nada usa el de Ajustes (Opus 5.6). En Ajustes ahora también salen los nombres de los modelos.

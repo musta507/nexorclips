@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% import "admin/_ui.html" as ui %}
+{% import "admin/_ag.html" as ag with context %}
+{% import "admin/_post.html" as po with context %}
+{% from "_icons.html" import icon %}
+{% block title %}Publicaciones · Admin{% endblock %}
+{% set WD = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"] %}
+{# Una publicación: su imagen, la hora, el cliente, el texto y sus redes. En el ordenador se arrastra a otro día #}
+{% macro item(p, fecha=False) %}{% set d = local_dt(p.publish_at) if p.publish_at else none %}
+<a class="so-it so-{{ p.status }}" href="{{ url_for('admin_post', pid=p.id) }}" id="p{{ p.id }}"{% if p.status == "programada" %} draggable="true" data-so-drag="{{ url_for('admin_post_act', pid=p.id) }}"{% endif %}>
+  <span class="so-cv">{% if minis.get(p.id) %}<img src="{{ minis[p.id] }}" alt="" loading="lazy" draggable="false">{% else %}{{ icon({"video": "film", "foto": "image", "carrusel": "stack", "historia": "clock", "texto": "doc"}[p.kind]) }}{% endif %}</span>
+  <span class="so-tx"><b>{% if d %}{% if fecha %}{{ d.day }} {{ ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][d.month - 1] }}, {% endif %}{{ d.strftime("%H:%M") }}{% if not cli %} · {% endif %}{% endif %}{% if not cli or not d %}{{ p.campaign.artist }}{% endif %}</b><small>{{ (p.caption or p.title or {"historia": "Historia", "foto": "Foto sin texto", "carrusel": "Carrusel sin texto", "video": "Vídeo sin texto", "texto": "Sin texto"}[p.kind])|truncate(80, true, "…") }}</small></span>
+  <span class="so-nets">{% for t in p.targets|unique(attribute="platform") %}<i class="ps-k-{{ t.platform }}" title="{{ NETS[t.platform] }}">{{ icon(t.platform) }}</i>{% endfor %}</span>
+  {% if p.ask in ("pedido", "cambios") and p.status == "programada" %}<span class="so-st">{{ ag.pill(("bad", "Pide cambios") if p.ask == "cambios" else ("warn", "Falta su visto bueno")) }}</span>
+  {% elif p.status not in ("programada", "borrador") %}<span class="so-st">{{ ag.pill((status[p.status][1], status[p.status][0])) }}</span>{% endif %}
+</a>
+{% endmacro %}
+{% block content %}
+{# Programador de publicaciones propio (28 dic, Felipe: «un Metricool»). En el ordenador, un calendario; en el móvil, la lista por días. #}
+<div class="ibx so-page" data-token="{{ csrf_token() }}">
+{% call ui.head("Publicaciones") %}
+  {% if plans|length > 1 %}<form method="get" class="so-cli ib-cli"><input type="hidden" name="ver" value="{{ view }}">{% if net %}<input type="hidden" name="red" value="{{ net }}">{% endif %}{% if state %}<input type="hidden" name="estado" value="{{ state }}">{% endif %}<input type="hidden" name="{{ 'dia' if view == 'semana' else 'mes' }}" value="{{ first.isoformat() if view == 'semana' else first.strftime('%Y-%m') }}">
+    <select name="cliente" aria-label="Cliente" data-ico="users" data-go data-no-chips><option value="">Todos los clientes</option>{% for p in plans %}<option value="{{ p.id }}"{% if cli == p.id %} selected{% endif %}>{{ p.artist }}</option>{% endfor %}</select></form>{% endif %}
+  <a class="btn soft" href="{{ url_for('admin_posts_many', cliente=cli) }}">{{ icon("stack") }} Varias a la vez</a>
+  <a class="btn accent" href="{{ url_for('admin_post', cliente=cli) }}">{{ icon("plus") }} Nueva</a>{% endcall %}
+{{ po.aviso(no) }}
+
+{% if todo %}
+<section class="v2-card so-todo">
+  <div class="pn-card-h"><div><h2>Por hacer a mano</h2></div><b class="ib-red">{{ todo|length }}</b></div>
+  {% for kind, p, t in todo[:40] %}
+  {% if loop.index == 4 and todo|length > 4 %}<details class="so-more"><summary>Ver {{ todo|length - 3 }} más</summary>{% endif %}
+  <div class="so-do">
+    {% if t %}<i class="ps-k-{{ t.platform }}">{{ icon(t.platform) }}</i>{% else %}<i class="so-ask">{{ icon("chat") }}</i>{% endif %}
+    <span class="so-tx"><b>{{ {"fijar": "Fijar el comentario", "en_app": "Terminar en la app de TikTok", "error": "No ha salido", "comentario": "Falta el primer comentario", "cambios": "El cliente pide cambios"}[kind] }}</b><small>{{ p.campaign.artist }}{% if t %} · {{ target_name(t) }}{% endif %}{% if kind in ("error", "comentario") and t.error %} · {{ t.error|truncate(140, true, "…") }}{% elif kind == "cambios" %} · «{{ p.ask_note|truncate(140, true, "…") }}»{% endif %}</small></span>
+    <span class="so-acts">
+      {% if t and t.url and kind != "error" %}<a class="btn soft sm" href="{{ t.url }}" target="_blank" rel="noopener">Abrir</a>{% endif %}
+      {% if kind == "en_app" and (p.texts.tiktok or p.caption) %}<button type="button" class="btn soft sm" data-copy-ok="Texto copiado" data-copy-text="{{ p.texts.tiktok or p.caption }}">Copiar texto</button>{% endif %}
+      {% if kind in ("error", "cambios") %}<a class="btn soft sm" href="{{ url_for('admin_post', pid=p.id) }}">Ver</a>
+      {% else %}<form method="post" action="{{ url_for('admin_post_act', pid=p.id) }}">{{ po.csrf() }}<input type="hidden" name="tid" value="{{ t.id }}"><input type="hidden" name="volver" value="lista"><button class="btn soft sm" name="act" value="{{ {'fijar': 'fijado', 'en_app': 'terminado', 'comentario': 'comentario'}[kind] }}">{{ "Reintentar" if kind == "comentario" else "Ya está" }}</button></form>{% endif %}
+    </span>
+  </div>
+  {% if loop.last and todo|length > 4 %}</details>{% endif %}
+  {% endfor %}
+</section>
+{% endif %}
+
+<div class="so-bar">
+  <div class="so-month"><a class="btn soft sm" href="{{ back }}" data-turbo-action="replace" aria-label="Antes">{{ icon("back") }}</a><h2>{{ name }}</h2><a class="btn soft sm" href="{{ fwd }}" data-turbo-action="replace" aria-label="Después">{{ icon("arrow") }}</a>
+    {% if not (first <= today <= last) %}<a class="link small" href="{{ go(mes=none, dia=none) }}" data-turbo-action="replace">Hoy</a>{% endif %}</div>
+  <div class="pn-tg so-ver" role="group" aria-label="Cómo verlo">{% for k, n in views %}<a href="{{ go(ver=k if k != 'mes' else none, mes=none, dia=(today.isoformat() if first <= today <= last else first.isoformat()) if k == 'semana' else none) }}" data-turbo-action="replace"{% if k == view %} class="on" aria-current="true"{% endif %}>{{ n }}</a>{% endfor %}</div>
+  <form method="get" class="so-cli so-est"><input type="hidden" name="ver" value="{{ view }}">{% if cli %}<input type="hidden" name="cliente" value="{{ cli }}">{% endif %}{% if net %}<input type="hidden" name="red" value="{{ net }}">{% endif %}<input type="hidden" name="{{ 'dia' if view == 'semana' else 'mes' }}" value="{{ first.isoformat() if view == 'semana' else first.strftime('%Y-%m') }}">
+    <select name="estado" aria-label="Estado" data-ico="flag" data-go data-no-chips><option value="">Todas</option>{% for k, s in status.items() if count.get(k) or k == state %}<option value="{{ k }}"{% if k == state %} selected{% endif %}>{{ {"borrador": "Borradores", "programada": "Programadas", "publicando": "Publicándose", "publicada": "Publicadas", "parcial": "Falta alguna red", "error": "No han salido"}[k] }} ({{ count.get(k, 0) }})</option>{% endfor %}</select></form>
+  {% if nets|length > 1 %}<nav class="ib-nets so-red" aria-label="Red"><a href="{{ go(red=none) }}" data-turbo-action="replace"{% if not net %} class="on" aria-current="true"{% endif %}>Todo</a>{% for n in nets %}<a href="{{ go(red=n) }}" data-turbo-action="replace"{% if n == net %} class="on" aria-current="true"{% endif %} aria-label="{{ NETS[n] }}" title="{{ NETS[n] }}"><i class="ps-k-{{ n }}">{{ icon(n) }}</i></a>{% endfor %}</nav>{% endif %}
+</div>
+
+{% if state != "borrador" %}
+<section class="v2-card so-cal so-v-{{ view }}" aria-label="{{ name }}">
+  <div class="so-wd" aria-hidden="true">{% for d in WD %}<span>{{ d[:3] }}</span>{% endfor %}</div>
+  {% for w in weeks %}<div class="so-w">{% for d in w %}{% set its = days.get(d, []) %}{% set out = view != "semana" and d.month != first.month %}
+    <div class="so-d{% if out %} out{% endif %}{% if d == today %} hoy{% endif %}{% if not its %} vac{% endif %}"{% if d >= today %} data-so-dia="{{ d.isoformat() }}"{% endif %}>
+      <span class="so-n">{% if d >= today and not out %}<a href="{{ url_for('admin_post', dia=d.isoformat(), cliente=cli) }}" aria-label="Programar el {{ d.day }}" title="Programar este día">{{ d.day }}<em>{{ icon("plus") }}</em></a>{% else %}<b>{{ d.day }}</b>{% endif %}</span>
+      <h3>{{ WD[d.weekday()] }} {{ d.day }}</h3>
+      {% if not out %}{% set top = 3 if view == "mes" else 99 %}{% for p in its[:top] %}{{ item(p) }}{% endfor %}
+      {% if its|length > top %}<details class="so-rest"><summary>{{ its|length - top }} más</summary>{% for p in its[top:] %}{{ item(p) }}{% endfor %}</details>{% endif %}{% endif %}
+    </div>{% endfor %}</div>{% endfor %}
+  {% if not days %}<div class="so-none"><p class="muted">{% if state or net %}No hay ninguna así en estas fechas.{% else %}No hay nada programado en estas fechas.{% endif %}</p></div>{% endif %}
+</section>
+{% endif %}
+
+{% if drafts %}
+<section class="v2-card so-drafts"><div class="pn-card-h"><div><h2>Borradores</h2></div><b class="pn-tot tnum">{{ count.get("borrador", 0) }}</b></div>
+  <div class="so-dl">{% for p in drafts %}{{ item(p, True) }}{% endfor %}</div></section>
+{% elif state == "borrador" %}<section class="v2-card"><p class="muted">No hay borradores.</p></section>
+{% endif %}
+</div>
+{% endblock %}

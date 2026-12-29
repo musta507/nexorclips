@@ -13,6 +13,7 @@ from flask_login import current_user
 
 import app as A
 import social_api
+import social_publish
 from app import ApiToken, Campaign, CampaignAccount, DIST_STATUS, app, db, get_setting, log
 
 NETS = ("instagram", "facebook", "youtube", "tiktok")
@@ -24,13 +25,21 @@ def asks():
     return [n for n in (get_setting("social_perms") or "").split(",") if n in ASK]
 
 
+def publish_on():
+    """Redes en las que se puede publicar desde el panel (Ajustes, solo el técnico). Nace sin ninguna: ni se pide el permiso ni sale nada."""
+    return [n for n in (get_setting("social_publicar") or "").split(",") if n in NETS]
+
+
 def connect_extra(platform, camp):
     """Permisos de más al conectar una cuenta de un cliente. A los clippers nunca se les piden."""
-    return social_api.extra_scopes(platform) if camp is not None and platform in asks() else ()
+    if camp is None:
+        return ()
+    both = (social_api.extra_scopes(platform) if platform in asks() else []) + (list(social_publish.scopes(platform)) if platform in publish_on() else [])
+    return tuple(dict.fromkeys(both))
 
 
 def account_state(acc, what):
-    """(¿se puede?, por qué no) de una cuenta para contestar comentarios («comment») o escribir por privado («message»)."""
+    """(¿se puede?, por qué no) de una cuenta para contestar comentarios («comment»), escribir por privado («message») o publicar («publish»)."""
     seen, key = g.setdefault("_social_tok", {}) if has_request_context() else {}, (acc.platform, (acc.handle or "").lower())      # una pantalla pregunta muchas veces por la misma cuenta
     if key not in seen:
         seen[key] = ApiToken.query.filter(ApiToken.platform == key[0], db.func.lower(ApiToken.handle) == key[1]).first()
@@ -39,7 +48,7 @@ def account_state(acc, what):
         return False, "Sin conectar"
     if tok.status != "ok":
         return False, "Hay que volver a conectarla"
-    if not social_api.can(what, acc.platform, tok.scope_set):
+    if not (social_publish.can(acc.platform, tok.scope_set) if what == "publish" else social_api.can(what, acc.platform, tok.scope_set)):
         return False, "Falta el permiso: vuelve a conectarla"
     return True, ""
 

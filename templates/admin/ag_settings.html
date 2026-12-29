@@ -43,6 +43,12 @@
     {% for n in nets if n.key in soc.need %}<label><input type="checkbox" name="red" value="{{ n.key }}"{% if n.key in soc.on %} checked{% endif %}><span><b>{{ n.label }}</b><small>{{ soc.need[n.key]|join(", ") }}</small></span></label>{% endfor %}
     <button class="btn soft">Guardar</button></form>
   {% endcall %}
+  <span id="publicar"></span>
+  {% call row("cal", "Publicar desde el panel", ("Encendido en " ~ pub.on|length ~ (" red" if pub.on|length == 1 else " redes") ~ ". Sale lo que se programe en Publicaciones.") if pub.on else "Apagado: se pueden preparar borradores, pero no sale nada. Marca las redes cuya app ya tenga el permiso y después vuelve a conectar las cuentas.", True) %}
+  <form method="post" action="{{ url_for('admin_ag_data') }}" class="st-perm">{{ csrf() }}<input type="hidden" name="act" value="publicar">
+    {% for n in nets|sort(attribute="label") %}<label><input type="checkbox" name="red" value="{{ n.key }}"{% if n.key in pub.on %} checked{% endif %}><span><b>{{ n.label }}</b><small>{{ pub.need[n.key]|join(", ") }}</small></span></label>{% endfor %}
+    <button class="btn soft">Guardar</button></form>
+  {% endcall %}
   {% call row("bulb", "IA de las respuestas", ("Hoy lleva " ~ "%.2f"|format(ia.today) ~ " $ y este mes " ~ "%.2f"|format(ia.month) ~ " $. Al llegar al tope del día, se para sola. Cada agente puede usar otro modelo: se elige debajo de su chat.") if ia.ready else "Falta la clave de Claude (ANTHROPIC_API_KEY). Cuesta dinero por cada respuesta.", True) %}
   <form method="post" action="{{ url_for('admin_ag_data') }}" class="st-perm">{{ csrf() }}<input type="hidden" name="act" value="ia">
     {% if ia.why %}<p class="au-bad st-w">{{ ia.why }}</p>{% endif %}

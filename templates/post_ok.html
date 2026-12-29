@@ -1,0 +1,25 @@
+{% extends "_plain.html" %}
+{% block title %}Visto bueno · {{ APP_NAME }}{% endblock %}
+{% block extra_head %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+{# Lo que ve el cliente con el enlace que se le manda: la publicación y dos botones (29 dic). Sin entrar en la web #}
+<div class="so-vb">
+  {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="flash {{ cat }}" role="status">{{ m }}</div>{% endfor %}{% endwith %}
+  <h1>{{ p.campaign.artist }}</h1>
+  <p class="muted">{% if late %}Esta publicación ya no está pendiente.{% else %}{{ kinds[p.kind] }} para el {{ p.publish_at|cuando }} en {% for n in nets %}{{ NETS[n] }}{% if not loop.last %}{{ " y " if loop.revindex == 2 else ", " }}{% endif %}{% endfor %}.{% endif %}</p>
+  <div class="card">
+    {% if video %}<video controls playsinline preload="metadata" src="{{ url_for('post_ok_video', token=p.token) }}"{% if p.cover_ok %} poster="{{ url_for('post_cover', token=p.token) }}"{% endif %}></video>{% endif %}
+    {% for u in pics if not (video and p.kind != "carrusel") %}<img src="{{ u }}" alt="Imagen {{ loop.index }}" loading="lazy">{% endfor %}
+    {% if p.caption and p.kind != "historia" %}<p class="so-cap">{{ p.caption }}</p>{% endif %}
+    {% for n, t in p.texts.items() if n in nets %}<p class="so-cap"><b>{{ NETS[n] }}</b><br>{{ t }}</p>{% endfor %}
+    {% if p.first_comment %}<p class="so-cap"><b>Primer comentario</b><br>{{ p.first_comment }}</p>{% endif %}
+  </div>
+  {% if not late %}
+  {% if p.ask == "ok" %}<div class="card so-vbs"><b>Le has dado el visto bueno.</b> Saldrá a su hora.</div>
+  {% elif p.ask == "cambios" %}<div class="card so-vbs"><b>Has pedido cambios.</b> «{{ p.ask_note }}»</div>{% endif %}
+  {% if p.ask != "ok" %}<form method="post" class="so-vbf"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn accent block" name="act" value="ok">Me gusta, publicadla</button></form>{% endif %}
+  <details class="so-vbc"><summary>{{ "Pedir cambios" if p.ask != "cambios" else "Cambiar lo que pedí" }}</summary>
+    <form method="post" class="form-stack"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><div class="field"><label for="nota">Qué quieres cambiar</label><textarea id="nota" name="nota" rows="4" maxlength="1000" required>{{ p.ask_note }}</textarea></div><button class="btn soft block" name="act" value="cambios">Enviar</button></form></details>
+  {% endif %}
+</div>
+{% endblock %}

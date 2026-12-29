@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% import "admin/_ui.html" as ui %}
+{% import "admin/_post.html" as po with context %}
+{% from "_icons.html" import icon %}
+{% block title %}Varias publicaciones · Admin{% endblock %}
+{% block content %}
+{# Subir muchos vídeos o fotos y que se repartan solos por días y horas (29 dic) #}
+<div class="ibx so-page">
+<a class="back" href="{{ url_for('admin_posts', cliente=cli) }}">← Publicaciones</a>
+{% call ui.head("Varias a la vez") %}{% endcall %}
+{{ po.aviso(no) }}
+<form method="post" class="so-form" data-so-form data-so-many data-up="{{ url_for('admin_post_upload') }}" data-chunk="{{ chunk }}" data-max="{{ max_mb }}">
+  <script type="application/json" data-so-data>{{ {"files": [], "hours": hours}|tojson }}</script>
+  {{ po.csrf() }}<input type="hidden" name="files">
+  <div class="so-a"><section class="v2-card so-sec">
+    <label class="so-drop" data-so-drop><span class="so-ph">{{ icon("plus") }}<b>Elegir vídeos y fotos</b><small>Una publicación por archivo, hasta 60</small></span><input type="file" accept="video/mp4,video/quicktime,image/jpeg,image/png,image/webp" multiple data-so-file{% if no == "almacen" %} disabled{% endif %}></label>
+    <p class="so-err" data-so-err role="alert" hidden></p>
+    <div class="so-rows" data-so-items></div>
+  </section></div>
+  <div class="so-b"><section class="v2-card so-sec">
+    <div class="field"><span class="label">Cliente</span>{{ po.cliente(groups, cli) }}</div>
+    <div class="field"><span class="label">Cuentas</span>{{ po.cuentas(groups, cli, on, where) }}</div>
+    <div class="field"><label for="so-day">Desde el día</label><input id="so-day" type="date" name="dia" value="{{ day }}" min="{{ today }}" data-so-plan></div>
+    <div class="field"><span class="label">Qué días</span><div class="so-days">{% for d in ["L", "M", "X", "J", "V", "S", "D"] %}<label><input type="checkbox" name="dias" value="{{ loop.index0 }}" checked data-so-plan aria-label="{{ ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'][loop.index0] }}"><span>{{ d }}</span></label>{% endfor %}</div></div>
+    <div class="field"><span class="label">A qué horas (de España)</span><div class="so-hours" data-so-hours><span><input type="time" name="horas" value="19:00" aria-label="Hora" data-so-plan></span><button type="button" class="btn soft sm" data-so-mash>{{ icon("plus") }} Otra hora</button></div></div>
+    <div class="so-best" data-so-best hidden></div>
+    <div class="field"><label for="so-cap">Texto para las que no tengan el suyo</label><textarea id="so-cap" name="caption" rows="4" maxlength="5000"></textarea></div>
+    <p class="so-sum" data-so-sum role="status"></p>
+    <button class="btn accent" name="act" value="programar" data-so-go disabled>Programar todas</button>
+    <button class="btn soft" name="act" value="borrador" data-so-go disabled>Guardar como borradores</button>
+  </section></div>
+</form>
+</div>
+{% endblock %}

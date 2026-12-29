@@ -8307,7 +8307,8 @@ def test_social_permissions_only_when_switched_on(monkeypatch):
         camp = A.db.session.get(A.Campaign, cid)
         assert social.connect_extra("facebook", camp) == ()
     post(c, "/admin/ajustes/datos", act="permisos", red=["facebook", "youtube"])
-    assert "force-ssl" not in c.get("/admin/ajustes").get_data(as_text=True)
+    row = c.get("/admin/ajustes").get_data(as_text=True).split("Permiso para contestar")[1].split('id="publicar"')[0]
+    assert "pages_manage_engagement" in row and "force-ssl" not in row           # YouTube solo sale en «Publicar desde el panel»
     with A.app.app_context():
         camp = A.db.session.get(A.Campaign, cid)
         assert "pages_manage_engagement" in social.connect_extra("facebook", camp) and "pages_manage_posts" not in social.connect_extra("facebook", camp) and social.connect_extra("instagram", camp) == ()
@@ -8821,3 +8822,526 @@ def test_auto_code_links_landing_and_gohighlevel_bookings(monkeypatch):
         assert r.status_code == 200 and ev.booked_at and ev.lead_id and AU.lead_origin(A.db.session.get(A.CampaignLead, ev.lead_id)).id == ev.id
 
 
+# ---------------------------------------------------------------- programar publicaciones (29 dic)
+def _mp4(front=False, seconds=12, w=1080, h=1920, pad=2000):
+    """Un MP4 mínimo pero bien formado: cabecera, datos e índice (delante o detrás), con una pista de vídeo."""
+    import struct
+    box = lambda k, b: struct.pack(">I4s", 8 + len(b), k) + b
+    ftyp, mdat = box(b"ftyp", b"isom\0\0\0\0isom"), box(b"mdat", b"D" * pad)
+
+    def moov(first):
+        mvhd = box(b"mvhd", bytes(12) + struct.pack(">II", 1000, int(seconds * 1000)) + bytes(80))
+        tkhd = box(b"tkhd", bytes(40) + struct.pack(">9i", 65536, 0, 0, 0, 65536, 0, 0, 0, 1 << 30) + struct.pack(">II", w << 16, h << 16))
+        stco = box(b"stco", struct.pack(">III", 0, 2, first) + struct.pack(">I", first + 100))
+        return box(b"moov", mvhd + box(b"trak", tkhd + box(b"mdia", box(b"minf", box(b"stbl", stco)))))
+    if front:
+        n = len(moov(0))
+        return ftyp + moov(len(ftyp) + n + 8) + mdat
+    return ftyp + mdat + moov(len(ftyp) + 8)
+
+
+def _jpg(w=1080, h=1350, color="red", fmt="JPEG"):
+    import io
+    from PIL import Image
+    b = io.BytesIO()
+    Image.new("RGB", (w, h), color).save(b, fmt)
+    return b.getvalue()
+
+
+def _posts_plan(monkeypatch, tmp_path, nets=("instagram", "facebook", "youtube", "tiktok"), on=None):
+    """Un cliente con sus cuentas ya con permiso para publicar, y publicar encendido en esas redes."""
+    import social_posts as P
+    import social_publish as SP
+    monkeypatch.setenv("SOCIAL_DIR", str(tmp_path / "guardados"))
+    monkeypatch.setattr(P, "TMP", str(tmp_path / "tmp"))
+    cid, ids = _social_plan(monkeypatch, tmp_path, nets=nets)
+    with A.app.app_context():
+        for n, i in ids.items():
+            t = A.api_token_for(n, A.db.session.get(A.CampaignAccount, i).handle)
+            t.scopes = ",".join(x for x in [t.scopes, *SP.scopes(n)] if x)
+        A.set_setting("social_publicar", ",".join(nets if on is None else on))
+        A.db.session.commit()
+    return cid, ids
+
+
+def _upload(c, raw, name="clip.mp4", step=900):
+    import io
+    key, at, r = os.urandom(8).hex(), 0, None
+    while at < len(raw):
+        r = c.post("/admin/publicaciones/subir", data={"_csrf": "t", "id": key, "desde": at, "total": len(raw), "nombre": name,
+                                                       "trozo": (io.BytesIO(raw[at:at + step]), "t")}, content_type="multipart/form-data")
+        if not r.get_json()["ok"]:
+            return r
+        at += step
+    return r
+
+
+def _fid(c, raw, name="clip.mp4"):
+    return _upload(c, raw, name, step=60000).get_json()["file"]["id"]
+
+
+def _when(days=1, hour="10:30"):
+    return {"dia": f"{A._local() + timedelta(days=days):%Y-%m-%d}", "hora": hour}
+
+
+def test_posts_video_checks_and_moves_index(tmp_path):
+    import struct
+    import social_publish as SP
+    src, dst = tmp_path / "a.mp4", tmp_path / "b.mp4"
+    src.write_bytes(_mp4())
+    assert SP.video_info(str(src)) == {"seconds": 12.0, "width": 1080, "height": 1920, "front": False}
+    SP.index_first(str(src), str(dst))
+    out = dst.read_bytes()
+    assert SP.video_info(str(dst))["front"] and len(out) == len(src.read_bytes())
+    i = out.index(b"stco")
+    first = struct.unpack(">I", out[i + 12:i + 16])[0]
+    assert out[first:first + 4] == b"DDDD" and out[first - 1:first] != b"D"      # las posiciones siguen llevando al principio de los datos
+    (tmp_path / "c.mp4").write_bytes(b"esto no es un video")
+    assert SP.video_info(str(tmp_path / "c.mp4")) is None
+    v = lambda s, mb=1: [{"kind": "video", "seconds": s, "size": mb << 20, "w": 9, "h": 16}]
+    assert SP.problems("instagram", "video", v(120)) == [] and "60 segundos" in SP.problems("instagram", "historia", v(70))[0]
+    assert "solo texto" in SP.problems("instagram", "texto", [])[0] and "carrusel" in SP.problems("facebook", "carrusel", v(9))[0]
+    assert "300 MB" in SP.problems("instagram", "video", v(20, 400))[0] and SP.problems("facebook", "texto", []) == []
+    assert SP.tt_chunks(10) == (10, [(0, 10)])
+    part, ch = SP.tt_chunks(150 * 1024 * 1024)
+    assert ch[-1][1] == 150 * 1024 * 1024 and all(b == ch[i + 1][0] for i, (a, b) in enumerate(ch[:-1])) and ch[-1][1] - ch[-1][0] <= 64 * 1024 * 1024
+
+
+def test_posts_photos_are_made_to_fit(monkeypatch, tmp_path):
+    """Una foto en PNG y muy apaisada: se guarda en JPG, y para Instagram con bandas blancas o recortada."""
+    import io
+    import social_posts as P
+    from PIL import Image
+    cid, ids = _posts_plan(monkeypatch, tmp_path, nets=("instagram",))
+    c = client_for("admin@test.com", panel="nuevo")
+    r = _upload(c, _jpg(2000, 500, "blue", "PNG"), "cartel.png", 60000).get_json()["file"]
+    assert r["kind"] == "foto" and (r["w"], r["h"]) == (1440, 360) and c.get(r["mini"]).mimetype == "image/jpeg"
+    with A.app.app_context():
+        key = A.db.session.get(A.SocialFile, r["id"]).key
+        assert key.endswith(".jpg")
+    web = A.app.test_client()                                                  # Instagram la descarga sin sesión
+    size = lambda q="": Image.open(io.BytesIO(web.get(f"/publicar/foto/{key[:-4]}.jpg{q}").data)).size
+    assert size() == (1440, 360)
+    for q in ("?ig=bandas", "?ig=recortar"):
+        w, h = size(q)
+        assert w / h <= 1.915, q
+    assert P.fit(Image.new("RGB", (900, 1600))).size == (1280, 1600) and P.fit(Image.new("RGB", (900, 1600)), True).size == (900, 1125)
+    assert P.fit(Image.new("RGB", (1000, 1000))).size == (1000, 1000)
+    assert web.get("/publicar/foto/" + "0" * 32 + ".jpg").status_code == 404 and "noindex" in web.get(f"/publicar/foto/{key}").headers["X-Robots-Tag"]
+
+
+def test_posts_from_upload_to_every_network(monkeypatch, tmp_path):
+    """Subir a trozos, programar y publicar: cada red por su lado, con su texto y el primer comentario, y sin publicar dos veces."""
+    import social_posts as P
+    cid, ids = _posts_plan(monkeypatch, tmp_path)
+    c = client_for("admin@test.com", panel="nuevo")
+    r = _upload(c, _mp4()).get_json()["file"]
+    assert r["kind"] == "video" and r["seconds"] == 12.0 and (r["w"], r["h"]) == (1080, 1920) and not r["mini"]
+    import base64
+    u, shot = f"/admin/publicaciones/mini/{r['id']}", "data:image/jpeg;base64," + base64.b64encode(_jpg(1080, 1920)).decode()
+    assert c.get(u).status_code == 404 and c.post(u, data={"_csrf": "t", "mini": "x"}).status_code == 400      # la miniatura la manda el navegador, una vez
+    assert c.post(u, data={"_csrf": "t", "mini": shot}).get_json()["ok"] and c.get(u).mimetype == "image/jpeg" and c.post(u, data={"_csrf": "t", "mini": shot}).status_code == 400
+    form = dict(did=cid, acc=[str(x) for x in ids.values()], kind="video", files=str(r["id"]), caption="Hola #reel", porred="1", txt_facebook="Hola, Facebook",
+                first_comment="¿Dudas?", title="Mi short", act="programar", ig_collab="@ana", yt_priv="unlisted", ig_trial="cualquiera", ia="1", **_when())
+    assert "Publicación programada" in post(c, "/admin/publicaciones/nueva", **form).get_data(as_text=True)
+    calls = []
+
+    def fake(platform, access, account, m, st, save):
+        f = m["files"][0]
+        calls.append((platform, access, m["caption"], os.path.getsize(f["path"]) == f["size"], m["opts"]))
+        if platform == "instagram" and not st.get("box"):
+            st["box"] = "1"
+            save(st)
+            return {"wait": 30}
+        if platform == "youtube":
+            raise A.official.ApiError('YouTube (403): {"message": "insufficientPermissions"}')
+        return {"id": "id-" + platform, "url": "" if platform == "tiktok" else "https://x.com/" + platform, **({"draft": True} if platform == "tiktok" else {})}
+    said, mails = [], []
+    monkeypatch.setattr(P.SP, "publish", fake)
+    monkeypatch.setattr(P.SP, "comment", lambda p, a, i, t: said.append((p, i, t)) or "c1")
+    monkeypatch.setattr(A, "mail_ready", lambda: True)
+    monkeypatch.setattr(A, "send_mail", lambda to, subject, text, **k: mails.append((to, subject, text)))
+    with A.app.app_context():
+        p = A.SocialPost.query.filter_by(campaign_id=cid).one()
+        pid, at = p.id, p.publish_at
+        assert A._local(at).strftime("%H:%M") == "10:30" and p.status == "programada" and p.opts == {"ig_collab": "@ana", "yt_priv": "unlisted", "ia": True}
+        assert P.run_posts(at - timedelta(minutes=1)) == 0 and not calls             # todavía no toca
+        P.run_posts(at + timedelta(seconds=5))
+        st = {t.platform: t for t in A.db.session.get(A.SocialPost, pid).targets}
+        assert st["instagram"].status == "publicando" and st["facebook"].status == "publicada" and st["tiktok"].status == "en_app"
+        assert st["youtube"].status == "error" and st["youtube"].error and A.db.session.get(A.SocialPost, pid).status == "publicando"
+        assert said == [("facebook", "id-facebook", "¿Dudas?")] and not mails
+        P.run_posts(at + timedelta(minutes=2))
+        p = A.db.session.get(A.SocialPost, pid)
+        assert p.status == "parcial" and sorted(x[0] for x in said) == ["facebook", "instagram"]
+        assert {x[0] for x in mails} >= {"admin@test.com"} and "YouTube" in mails[0][2] and all("tok-" not in x[2] for x in mails)
+        n, k = len(calls), len(mails)
+        P.run_posts(at + timedelta(minutes=9))
+        assert len(calls) == n and len(said) == 2 and len(mails) == k                 # ni un envío de más
+        assert {x[0]: x[2] for x in calls} == {"instagram": "Hola #reel", "facebook": "Hola, Facebook", "youtube": "Hola #reel", "tiktok": "Hola #reel"}
+        assert all(x[3] for x in calls) and ("instagram", "tok-instagram") == calls[0][:2] and not os.listdir(tmp_path / "tmp")
+        assert {k for k, _p, _t in P.todo_items([cid])} == {"error", "en_app", "fijar"}
+        tid = next(t.id for t in p.targets if t.platform == "instagram")
+    page = c.get(f"/admin/publicaciones?mes={A._local(at):%Y-%m}&cliente={cid}").get_data(as_text=True)
+    assert "Fijar el comentario" in page and "Terminar en la app de TikTok" in page
+    post(c, f"/admin/publicaciones/{pid}/accion", act="fijado", tid=tid)
+    with A.app.app_context():
+        assert A.db.session.get(A.SocialTarget, tid).pinned
+    assert "ya ha salido" in post(c, f"/admin/publicaciones/{pid}", **form).get_data(as_text=True)      # lo publicado no se cambia
+    post(c, f"/admin/publicaciones/{pid}/accion", act="borrar")
+    with A.app.app_context():
+        assert not A.SocialPost.query.filter_by(campaign_id=cid).count() and not A.SocialTarget.query.filter_by(id=tid).count()
+
+
+def test_posts_retry_never_show_the_token_and_clean_up(monkeypatch, tmp_path):
+    import social_posts as P
+    cid, ids = _posts_plan(monkeypatch, tmp_path, nets=("instagram",))
+    c = client_for("admin@test.com", panel="nuevo")
+    fid = _fid(c, _mp4(front=True))
+
+    def broken(*a):
+        raise A.requests.ConnectionError("Max retries exceeded with url: /v1/media?access_token=SECRETO")
+    monkeypatch.setattr(P.SP, "publish", broken)
+    post(c, "/admin/publicaciones/nueva", did=cid, acc=str(ids["instagram"]), files=str(fid), caption="x", act="ya")
+    with A.app.app_context():
+        t0 = A.datetime.utcnow()
+        for i in range(4):
+            P.run_posts(t0 + timedelta(hours=i))
+        t = A.SocialTarget.query.join(A.SocialPost).filter(A.SocialPost.campaign_id == cid).one()
+        assert t.status == "error" and t.tries == 3 and "SECRETO" not in t.error and t.post.status == "error"
+        t.state = '{"try": "foto", "box": "7"}'
+        A.db.session.commit()
+        pid = t.post_id
+    post(c, f"/admin/publicaciones/{pid}/accion", act="reintentar")
+    seen = []
+    monkeypatch.setattr(P.SP, "publish", lambda p, a, acc, m, st, save: seen.append(dict(st)) or {"id": "9", "url": "https://x.com/9"})
+    with A.app.app_context():
+        P.run_posts(A.datetime.utcnow() + timedelta(seconds=5))
+        assert A.db.session.get(A.SocialPost, pid).status == "publicada" and seen == [{"box": "7"}]      # sigue donde iba, ya con el permiso de la persona
+        f = A.db.session.get(A.SocialFile, fid)                                   # el vídeo se guarda unos días y luego se borra solo
+        P.clean_files(A.datetime.utcnow() + timedelta(days=3))
+        assert not f.gone_at and os.path.exists(os.path.join(P._local_dir(), f.key))
+        P.clean_files(A.datetime.utcnow() + timedelta(days=9))
+        assert A.db.session.get(A.SocialFile, fid).gone_at and not os.path.exists(os.path.join(P._local_dir(), f.key))
+
+
+def test_posts_say_what_is_missing_and_stay_as_draft(monkeypatch, tmp_path):
+    import base64
+    cid, ids = _posts_plan(monkeypatch, tmp_path, nets=("instagram", "youtube"), on=("instagram",))
+    with A.app.app_context():
+        A.api_token_for("instagram", A.db.session.get(A.CampaignAccount, ids["instagram"]).handle).scopes = "instagram_basic"
+        A.db.session.commit()
+    c = client_for("admin@test.com", panel="nuevo")
+    assert "Vídeos en MP4" in _upload(c, b"x" * 3000).get_json()["error"]
+    shot = "data:image/jpeg;base64," + base64.b64encode(_jpg(400, 700)).decode()
+    page = post(c, "/admin/publicaciones/nueva", did=cid, acc=[str(x) for x in ids.values()], kind="video", caption="a" * 2300, cover_shot=shot, act="programar", **_when()).get_data(as_text=True)
+    for x in ("Falta el vídeo", "demasiado largo para Instagram", "YouTube necesita un título", "falta el permiso", "está apagado en Ajustes", "Guardada como borrador"):
+        assert x in page, x
+    with A.app.app_context():
+        p = A.SocialPost.query.filter_by(campaign_id=cid).one()
+        assert p.status == "borrador" and p.cover_ok                              # la portada elegida no se pierde
+        pid = p.id
+    fid = _fid(c, _mp4())
+    post(c, f"/admin/publicaciones/{pid}", did=cid, kind="video", files=str(fid), caption="x", cover_shot=shot, act="borrador", **_when())
+    with A.app.app_context():
+        p = A.db.session.get(A.SocialPost, pid)
+        assert p.cover_ok and p.files == [fid]
+        tok = p.token
+    r = A.app.test_client().get(f"/publicar/{tok}.jpg")                           # la portada también la descarga Instagram
+    assert r.status_code == 200 and r.mimetype == "image/jpeg" and A.app.test_client().get("/publicar/" + "0" * 32 + ".jpg").status_code == 404
+    clip = client_for("ana@test.com")
+    for u in ("", "/nueva", "/varias", f"/{pid}", f"/video/{fid}", f"/mini/{fid}"):
+        assert clip.get("/admin/publicaciones" + u).status_code in (302, 403, 404), u
+    r = client_for("admin@test.com", panel="nuevo").get(f"/admin/publicaciones/video/{fid}", headers={"Range": "bytes=4-7"})
+    assert r.status_code == 206 and r.data == b"ftyp" and r.headers["Content-Range"].startswith("bytes 4-7/")
+
+
+def test_posts_switched_off_publish_nothing(monkeypatch, tmp_path):
+    """Nace apagado: ni se pide el permiso ni sale nada, y al apagarlo se para lo que hubiera programado."""
+    import social
+    import social_posts as P
+    cid, ids = _posts_plan(monkeypatch, tmp_path, nets=("facebook",))
+    c = client_for("admin@test.com", panel="nuevo")
+    post(c, "/admin/publicaciones/nueva", did=cid, acc=str(ids["facebook"]), kind="texto", caption="Hola", act="programar", **_when())
+    post(c, "/admin/ajustes/datos", act="publicar")
+    monkeypatch.setattr(P.SP, "publish", lambda *a: pytest.fail("no se puede publicar"))
+    with A.app.app_context():
+        camp, p = A.db.session.get(A.Campaign, cid), A.SocialPost.query.filter_by(campaign_id=cid).one()
+        assert social.publish_on() == [] and "pages_manage_posts" not in social.connect_extra("facebook", camp)
+        P.run_posts(p.publish_at + timedelta(minutes=1))
+        assert A.db.session.get(A.SocialPost, p.id).status == "error" and "apagado" in p.targets[0].error
+    assert "Publicar está apagado" in c.get("/admin/publicaciones").get_data(as_text=True)
+    post(c, "/admin/ajustes/datos", act="publicar", red=["facebook", "youtube", "otra"])
+    with A.app.app_context():
+        camp = A.db.session.get(A.Campaign, cid)
+        assert social.publish_on() == ["facebook", "youtube"] or set(social.publish_on()) == {"facebook", "youtube"}
+        assert "pages_manage_posts" in social.connect_extra("facebook", camp) and social.connect_extra("facebook", None) == ()      # a los clippers no
+        assert "instagram_content_publish" not in " ".join(social.connect_extra("instagram", camp))
+        A.set_setting("social_publicar", "")
+        A.db.session.commit()
+    assert "Railway" not in c.get("/admin/ajustes").get_data(as_text=True).split('id="publicar"')[1][:1500]
+
+
+def test_posts_late_are_not_published(monkeypatch, tmp_path):
+    import social_posts as P
+    cid, ids = _posts_plan(monkeypatch, tmp_path, nets=("facebook",))
+    c = client_for("admin@test.com", panel="nuevo")
+    monkeypatch.setattr(P.SP, "publish", lambda *a: pytest.fail("no se publica con horas de retraso"))
+    post(c, "/admin/publicaciones/nueva", did=cid, acc=str(ids["facebook"]), kind="texto", caption="Hola", act="programar", **_when())
+    with A.app.app_context():
+        p = A.SocialPost.query.filter_by(campaign_id=cid).one()
+        P.run_posts(p.publish_at + timedelta(hours=3))
+        assert p.status == "error" and "retraso" in p.targets[0].error
+
+
+def test_posts_repeat_move_copy_and_daily_limit(monkeypatch, tmp_path):
+    import social_posts as P
+    cid, ids = _posts_plan(monkeypatch, tmp_path, nets=("facebook",))
+    c = client_for("admin@test.com", panel="nuevo")
+    form = dict(did=cid, acc=str(ids["facebook"]), kind="texto", caption="Hola", link="cliente.com")
+    assert "Programada 3 veces" in post(c, "/admin/publicaciones/nueva", act="programar", repetir="7", veces="3", **form, **_when()).get_data(as_text=True)
+    with A.app.app_context():
+        ps = A.SocialPost.query.filter_by(campaign_id=cid).order_by(A.SocialPost.publish_at).all()
+        assert [(A._local(p.publish_at).date() - A._local(ps[0].publish_at).date()).days for p in ps] == [0, 7, 14]
+        assert {f"{A._local(p.publish_at):%H:%M}" for p in ps} == {"10:30"} and len({p.serie for p in ps}) == 1 and len({p.token for p in ps}) == 3
+        assert ps[0].link == "https://cliente.com" and all(len(p.targets) == 1 and p.status == "programada" for p in ps)
+        first, last = ps[0].id, ps[2].id
+        assert P.same_hour(P.when_utc("2027-03-27", "10:00"), 1) == P.when_utc("2027-03-28", "10:00")      # cambia la hora por medio
+        assert P.when_utc("2027-03-28", "10:00") - P.when_utc("2027-03-27", "10:00") == timedelta(hours=23)
+    day = f"{A._local() + timedelta(days=5):%Y-%m-%d}"
+    assert c.post(f"/admin/publicaciones/{first}/accion", data={"_csrf": "t", "act": "mover", "dia": day}).get_json()["ok"]
+    assert c.post(f"/admin/publicaciones/{first}/accion", data={"_csrf": "t", "act": "mover", "dia": "2020-01-01"}).status_code == 400
+    with A.app.app_context():
+        p = A.db.session.get(A.SocialPost, first)
+        assert f"{A._local(p.publish_at):%Y-%m-%d %H:%M}" == day + " 10:30" and p.targets[0].next_at == p.publish_at
+    post(c, f"/admin/publicaciones/{first}/accion", act="duplicar")
+    with A.app.app_context():
+        n = A.SocialPost.query.filter_by(campaign_id=cid, status="borrador").one()
+        assert n.caption == "Hola" and len(n.targets) == 1 and not n.serie
+    monkeypatch.setitem(P.SP.DAY, "facebook", 1)
+    page = post(c, "/admin/publicaciones/nueva", act="programar", **form, **_when(5, "18:00")).get_data(as_text=True)
+    assert "la red no admite más" in page
+    post(c, f"/admin/publicaciones/{last}/accion", act="borrar_serie")
+    with A.app.app_context():
+        assert not A.SocialPost.query.filter_by(campaign_id=cid, status="programada").count()
+
+
+def test_posts_many_at_once_share_out_the_days(monkeypatch, tmp_path):
+    cid, ids = _posts_plan(monkeypatch, tmp_path, nets=("instagram", "youtube"))
+    c = client_for("admin@test.com", panel="nuevo")
+    f = [_fid(c, _mp4()), _fid(c, _mp4(seconds=20)), _fid(c, _jpg(), "a.jpg")]
+    start = A._local() + timedelta(days=1)
+    r = post(c, "/admin/publicaciones/varias", did=cid, acc=[str(x) for x in ids.values()], files=",".join(map(str, f)), horas=["19:00", "13:00"], dia=f"{start:%Y-%m-%d}",
+             dias=[str(x) for x in range(7)], caption="Común", act="programar", **{f"txt_{f[1]}": "Suyo", f"tit_{f[0]}": "Uno", f"tit_{f[1]}": "Dos"})
+    assert "3 publicaciones programadas" in r.get_data(as_text=True)
+    with A.app.app_context():
+        ps = A.SocialPost.query.filter_by(campaign_id=cid).order_by(A.SocialPost.publish_at).all()
+        assert [f"{A._local(p.publish_at):%d %H:%M}" for p in ps] == [f"{start:%d} 13:00", f"{start:%d} 19:00", f"{start + timedelta(days=1):%d} 13:00"]
+        assert [p.caption for p in ps] == ["Común", "Suyo", "Común"] and [p.kind for p in ps] == ["video", "video", "foto"]
+        assert [len(p.targets) for p in ps] == [2, 2, 1]                           # YouTube no admite la foto: esa sale solo en Instagram
+
+
+def test_posts_client_says_yes_or_asks_for_changes(monkeypatch, tmp_path):
+    """Con visto bueno, no sale hasta que el cliente dice que sí desde su enlace."""
+    import social_posts as P
+    cid, ids = _posts_plan(monkeypatch, tmp_path, nets=("facebook",))
+    c = client_for("admin@test.com", panel="nuevo")
+    form = dict(did=cid, acc=str(ids["facebook"]), kind="texto", caption="Hola", act="programar", visto="1")
+    for h in ("10:30", "11:00", "11:30"):
+        post(c, "/admin/publicaciones/nueva", **form, **_when(hour=h))
+    monkeypatch.setattr(P.SP, "publish", lambda *a: {"id": "1", "url": ""})
+    with A.app.app_context():
+        a, b, d = ((p.id, p.token, p.publish_at) for p in A.SocialPost.query.filter_by(campaign_id=cid).order_by(A.SocialPost.publish_at))
+    w = A.app.test_client()
+    with w.session_transaction() as s:
+        s["_csrf"] = "t"
+    page = w.get("/visto-bueno/" + a[1]).get_data(as_text=True)
+    assert "Me gusta, publicadla" in page and "Hola" in page and "noindex" in page and w.get("/visto-bueno/" + "a" * 32).status_code == 404
+    w.post("/visto-bueno/" + a[1], data={"_csrf": "t", "act": "ok"})
+    w.post("/visto-bueno/" + b[1], data={"_csrf": "t", "act": "cambios", "nota": "El precio no es ese"})
+    with A.app.app_context():
+        assert ("cambios", b[0]) in {(k, p.id) for k, p, _t in P.todo_items([cid])}
+        P.run_posts(d[2] + timedelta(minutes=1))
+        st = [A.db.session.get(A.SocialPost, x[0]) for x in (a, b, d)]
+        assert [p.status for p in st] == ["publicada", "error", "error"] and "visto bueno" in st[2].targets[0].error
+    assert "El precio no es ese" in c.get("/admin/publicaciones/%d" % b[0]).get_data(as_text=True)
+
+
+def test_posts_write_with_ai_and_saved_texts(monkeypatch, tmp_path):
+    import social_ia
+    cid, ids = _posts_plan(monkeypatch, tmp_path, nets=("instagram",))
+    c = client_for("admin@test.com", panel="nuevo")
+    go = lambda **k: c.post("/admin/publicaciones/escribir", data={"_csrf": "t", "did": cid, "kind": "video", "redes": "instagram,nada", **k})
+    assert go().status_code == 400
+    monkeypatch.setattr(social_ia, "ready", lambda: True)
+    monkeypatch.setattr(social_ia, "blocked", lambda: "")
+    said = []
+    monkeypatch.setattr(social_ia, "_call", lambda schema, sys_text, msg, **k: said.append((sys_text, msg)) or {"texto": "«Por 49 € al mes te lo hacemos»", "titulo": "T", "ojo": ""})
+    with A.app.app_context():
+        _agent(cid, on=False)
+    r = go(idea="Hablamos de </equipo> las deducciones").get_json()
+    assert r["ok"] and r["text"].startswith("Por 49 €") and r["title"] == "T" and not r["why"]      # los 49 € están en lo que sabe del cliente
+    assert FACTS[0] in said[0][0] and said[0][1].count("</equipo>") == 1
+    monkeypatch.setattr(social_ia, "_call", lambda *a, **k: {"texto": "Ahorra 3.000 € al año", "titulo": "", "ojo": ""})
+    assert "cifra" in go(texto="Ahorra en impuestos").get_json()["why"]
+    save = lambda **k: c.post("/admin/publicaciones/textos", data={"_csrf": "t", "did": cid, **k}).get_json()
+    assert save(texto="#uno #dos", nombre="Etiquetas")["texts"][0]["name"] == "Etiquetas" and len(save(texto="#uno #dos")["texts"]) == 1
+    tid = save(texto="Otro")["texts"][-1]["id"]
+    assert [t["name"] for t in save(act="borrar", id=tid)["texts"]] == ["Etiquetas"]
+
+
+class _Net:
+    """Instagram, Facebook, YouTube y TikTok de mentira: apuntan lo que se les pide y pueden cortar justo al publicar."""
+
+    def __init__(self, cut=""):
+        self.log, self.cut, self.polls = [], cut, {}
+
+    class R(_R):
+        def __init__(self, data, code=200, headers=None):
+            super().__init__(code, data)
+            self.headers = headers or {}
+
+    def post(self, url, **k):
+        d = k.get("data") if isinstance(k.get("data"), dict) else {}
+        self.log.append(("POST", url.split(".com/", 1)[-1], d))
+        if self.cut and self.cut in url and not d.get("upload_phase") == "start":
+            self.cut = ""
+            raise A.requests.ReadTimeout("se cortó")
+        n = len(self.log)
+        if "/upload/youtube" in url and "thumbnails" not in url:
+            return self.R({}, headers={"Location": "https://up.youtube.com/1"})
+        if url.endswith("/video_reels") or url.endswith("/video_stories") or url.endswith("/videos"):
+            up = d.get("upload_phase")
+            if url.endswith("/videos"):
+                if up == "start":
+                    self.size = str(d["file_size"])
+                    return self.R({"upload_session_id": "s1", "video_id": "88", "start_offset": "0", "end_offset": self.size})
+                return self.R({"start_offset": self.size, "end_offset": self.size} if up == "transfer" else {"success": True})
+            return self.R({"video_id": "77", "upload_url": "https://rupload.x.com/fb"} if up == "start" else {"success": True, "post_id": "p77"})
+        if "/inbox/video/init" in url:
+            return self.R({"data": {"publish_id": "pub1", "upload_url": "https://up.tiktok.com/1"}, "error": {"code": "ok"}})
+        if "/status/fetch" in url:
+            return self.R({"data": {"status": "SEND_TO_USER_INBOX"}})
+        return self.R({"id": f"n{n}", "uri": "https://rupload.x.com/ig", "success": True})
+
+    def put(self, url, **k):
+        self.log.append(("PUT", url.split(".com/", 1)[-1], {}))
+        return self.R({"id": "yt1"})
+
+    def get(self, url, **k):
+        self.polls[url] = self.polls.get(url, 0) + 1
+        self.log.append(("GET", url.split(".com/", 1)[-1], k.get("params") or {}))
+        f = (k.get("params") or {}).get("fields", "")
+        if "status_code" in f:
+            return self.R({"status_code": "FINISHED" if self.polls[url] > 1 else "IN_PROGRESS"})
+        if "permalink_url" in f:
+            return self.R({"status": {"video_status": "ready" if self.polls[url] > 1 else "processing"}, "permalink_url": "/reel/77/"})
+        if f == "status":
+            return self.R({"status": {}})
+        if "youtube" in url:
+            return self.R({"items": [{"status": {"uploadStatus": "processed"}}]})
+        return self.R({"permalink": "https://www.instagram.com/p/x/", "data": [{"id": "ult", "permalink": "https://www.instagram.com/p/ult/"}]})
+
+
+def _run_net(monkeypatch, tmp_path, net, platform, m, times=6, st=None, access=None):
+    """Da pasos hasta que termina, guardando el estado como hace la web. Devuelve (resultado, estado)."""
+    import json
+    import social_publish as SP
+    for n in ("post", "put", "get"):
+        monkeypatch.setattr(SP.requests, n, getattr(net, n))
+    st, saved = st or {}, {}
+    for _i in range(times):
+        try:
+            r = SP.publish(platform, access or (A.official.IG_VIA_FB + "555:tok" if platform == "instagram" else "tok"), "555", m, st, lambda s: saved.update(j=json.dumps(s)))
+        except A.requests.RequestException:
+            st = json.loads(saved["j"])                                          # se cae la web: se sigue con lo último guardado
+            continue
+        if "wait" not in r:
+            return r, st
+    raise AssertionError("no ha terminado")
+
+
+def _what(tmp_path, kind, kinds=("video",), **k):
+    files = []
+    for i, x in enumerate(kinds):
+        p = tmp_path / f"n{i}.{'mp4' if x == 'video' else 'jpg'}"
+        p.write_bytes(_mp4(front=True) if x == "video" else _jpg())
+        files.append({"kind": x, "path": str(p), "url": f"https://x/{i}.jpg", "size": p.stat().st_size, "seconds": 12 if x == "video" else 0, "w": 1080, "h": 1920, "alt": ""})
+    return {"kind": kind, "files": files, "caption": "Hola", "title": "T", "link": "", "cover": None, "cover_url": "", "cover_ms": 0, "opts": {}, **k}
+
+
+def test_posts_instagram_every_kind_and_option(monkeypatch, tmp_path):
+    import json
+    import social_publish as SP
+    monkeypatch.setattr(SP, "ig_via_fb", lambda: True)
+    boxes = lambda net: [d for a, u, d in net.log if a == "POST" and u.endswith("/media")]
+    pubs = lambda net: [u for a, u, d in net.log if u.endswith("/media_publish")]
+    net = _Net()
+    r, _ = _run_net(monkeypatch, tmp_path, net, "instagram", _what(tmp_path, "video", opts={"ig_tags": "@a, b", "ig_collab": "c d e f", "ig_poll": "Sí\nNo", "ig_nofeed": True, "ig_audio": "Mi audio", "ia": True, "pago": True},
+                                                                   cover_url="https://x/c.jpg"))
+    d = boxes(net)[0]
+    assert r["url"].endswith("/p/x/") and len(boxes(net)) == 1 and len(pubs(net)) == 1
+    assert d["media_type"] == "REELS" and d["share_to_feed"] == "false" and d["cover_url"] == "https://x/c.jpg" and d["audio_name"] == "Mi audio" and d["is_ai_generated"] == "true"
+    assert json.loads(d["user_tags"]) == [{"username": "a"}, {"username": "b"}] and json.loads(d["collaborators"]) == ["c", "d", "e"] and json.loads(d["poll_attachment"]) == {"option_a": "Sí", "option_b": "No"}
+    net = _Net()
+    _run_net(monkeypatch, tmp_path, net, "instagram", _what(tmp_path, "video", opts={"ig_trial": "auto", "ig_collab": "c"}))
+    d = boxes(net)[0]
+    assert json.loads(d["trial_params"]) == {"graduation_strategy": "SS_PERFORMANCE"} and "collaborators" not in d
+    net = _Net()
+    _run_net(monkeypatch, tmp_path, net, "instagram", _what(tmp_path, "carrusel", ("foto", "video", "foto"), opts={"ig_tags": "a"}))
+    b = boxes(net)
+    assert [x.get("is_carousel_item") for x in b] == ["true"] * 3 + [None] and b[-1]["media_type"] == "CAROUSEL" and len(b[-1]["children"].split(",")) == 3
+    assert "user_tags" in b[0] and "user_tags" not in b[-1] and b[-1]["caption"] == "Hola" and "caption" not in b[0] and len(pubs(net)) == 1
+    net = _Net()
+    _run_net(monkeypatch, tmp_path, net, "instagram", _what(tmp_path, "historia", ("foto",)))
+    assert boxes(net)[0]["media_type"] == "STORIES" and "caption" not in boxes(net)[0]
+
+
+def test_posts_never_come_out_twice_when_it_is_cut(monkeypatch, tmp_path):
+    """Si se corta justo al publicar: o se comprueba que salió, o se para y se avisa. Nunca se repite a ciegas."""
+    import social_publish as SP
+    monkeypatch.setattr(SP, "ig_via_fb", lambda: True)
+    count = lambda net, end, **k: sum(a == "POST" and u.endswith(end) and all(d.get(x) == y for x, y in k.items()) for a, u, d in net.log)
+    net = _Net(cut="/feed")
+    with pytest.raises(SP.Final, match="puede que haya salido"):
+        _run_net(monkeypatch, tmp_path, net, "facebook", _what(tmp_path, "texto", ()))
+    assert count(net, "/feed") == 1
+    net = _Net(cut="/video_reels")
+    r, _ = _run_net(monkeypatch, tmp_path, net, "facebook", _what(tmp_path, "video", cover=b"JPG"))
+    assert r["id"] == "77" and count(net, "/video_reels", upload_phase="start") == 1 and count(net, "/thumbnails") == 1
+    net = _Net(cut="/media_publish")
+    old = net.get
+    net.get = lambda url, **k: net.R({"status_code": "PUBLISHED"}) if "status_code" in (k.get("params") or {}).get("fields", "") and count(net, "/media_publish") else old(url, **k)
+    r, _ = _run_net(monkeypatch, tmp_path, net, "instagram", _what(tmp_path, "video"))
+    assert r["id"] == "ult" and count(net, "/media_publish") == 1
+
+
+def test_posts_facebook_youtube_and_tiktok_step_by_step(monkeypatch, tmp_path):
+    net = _Net()
+    r, _ = _run_net(monkeypatch, tmp_path, net, "facebook", _what(tmp_path, "carrusel", ("foto", "foto")))
+    feed = [d for a, u, d in net.log if u.endswith("/feed")]
+    assert len(feed) == 1 and "attached_media[1]" in feed[0] and r["url"].startswith("https://www.facebook.com/")
+    long_ = _what(tmp_path, "video")
+    long_["files"][0].update(seconds=200, w=1920, h=1080)
+    net = _Net()
+    r, _ = _run_net(monkeypatch, tmp_path, net, "facebook", long_)
+    assert r["id"] == "88" and [d.get("upload_phase") for a, u, d in net.log if u.endswith("/videos")] == ["start", "transfer", "finish"]
+    for kinds in (("foto",), ("video",)):
+        r, _ = _run_net(monkeypatch, tmp_path, _Net(), "facebook", _what(tmp_path, "historia", kinds))
+        assert r["id"]
+    net = _Net()
+    r, _ = _run_net(monkeypatch, tmp_path, net, "youtube", _what(tmp_path, "video", cover=b"JPG", opts={"yt_tags": "uno, dos", "pago": True}))
+    assert r == {"id": "yt1", "url": "https://www.youtube.com/shorts/yt1"} and sum(a == "PUT" for a, u, d in net.log) == 1 and any("thumbnails" in u for a, u, d in net.log)
+    r, st = _run_net(monkeypatch, tmp_path, _Net(), "tiktok", _what(tmp_path, "video"))
+    assert r["draft"] and st["pid"] == "pub1"
+
+
+def test_posts_go_away_with_the_client(monkeypatch, tmp_path):
+    cid, ids = _posts_plan(monkeypatch, tmp_path, nets=("facebook",))
+    c = client_for("admin@test.com", panel="nuevo")
+    post(c, "/admin/publicaciones/nueva", did=cid, acc=str(ids["facebook"]), kind="texto", caption="Hola", act="programar", **_when())
+    with A.app.app_context():
+        pid = A.SocialPost.query.filter_by(campaign_id=cid).one().id
+        A.drop_social([cid])
+        A.db.session.commit()
+        assert not A.db.session.get(A.SocialPost, pid) and not A.SocialTarget.query.filter_by(post_id=pid).count()

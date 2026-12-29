@@ -1,0 +1,14 @@
+{# Piezas de «Publicaciones» (29 dic). Las usan el calendario, la pantalla de crear y la de varias a la vez #}
+{% from "_icons.html" import icon %}
+{% macro csrf() %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% endmacro %}
+{% macro aviso(no) %}{% if no %}<section class="card tight so-warn">
+  {% if no == "almacen" %}<b>Falta el almacén de archivos.</b> Sin él no se pueden guardar vídeos ni fotos hasta que se publican.
+  {% elif no == "apagado" %}<b>Publicar está apagado.</b> Puedes preparar borradores. Para que salgan, se enciende{% if admin_can("admin_settings") %} en <a class="link" href="{{ url_for('admin_settings', _anchor='publicar') }}">Ajustes</a>{% else %} en Ajustes{% endif %}.
+  {% else %}<b>Ninguna cuenta ha dado permiso para publicar.</b> Vuelve a conectarlas desde <a class="link" href="{{ url_for('admin_dists') }}">la ficha del cliente</a> y acepta el permiso. Mientras, puedes preparar borradores.{% endif %}</section>{% endif %}{% endmacro %}
+
+{# Las cuentas de cada cliente: solo se ven las del que está elegido #}
+{% macro cuentas(groups, cli, on, where) %}{% for g in groups %}<div class="so-accs" data-so-accs="{{ g.plan.id }}"{% if g.plan.id != cli %} hidden{% endif %}>
+  {% for r in g.accs %}{% set a = r.a %}{% set sel = (a.platform, a.handle|lower) in on.get(g.plan.id, ()) %}
+  <label class="so-ac{% if not r.ok %} no{% endif %}" title="{{ r.why }}"><input type="checkbox" name="acc" value="{{ a.id }}" data-net="{{ a.platform }}" data-kinds="{{ where[a.platform]|join(' ') }}" data-name="{{ a.display_name if a.handle.isdigit() and a.display_name else a.handle }}"{% if sel %} checked{% endif %}{% if g.plan.id != cli %} disabled{% endif %}><i class="ps-k-{{ a.platform }}">{{ icon(a.platform) }}</i><span><b>{{ a.display_name if a.handle.isdigit() and a.display_name else "@" ~ a.handle }}</b><small data-t="{{ ("A los borradores de la app" if a.platform == "tiktok" else NETS[a.platform]) if r.ok else r.why }}">{{ ("A los borradores de la app" if a.platform == "tiktok" else NETS[a.platform]) if r.ok else r.why }}</small></span></label>
+  {% else %}<p class="small muted">Este cliente todavía no tiene cuentas.</p>{% endfor %}</div>{% endfor %}{% endmacro %}
+{% macro cliente(groups, cli) %}<select name="did" aria-label="Cliente" data-so-cli data-ico="users" data-no-chips>{% for g in groups %}<option value="{{ g.plan.id }}"{% if g.plan.id == cli %} selected{% endif %}>{{ g.plan.artist }}</option>{% endfor %}</select>{% endmacro %}

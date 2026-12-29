@@ -65,7 +65,7 @@ document.addEventListener("click", function (e) {
   var lit = e.target.closest("[data-copy-text]");
   if (lit) {
     var dd = lit.closest("details"); if (dd) dd.removeAttribute("open");
-    var ok = function () { toast("Enlace copiado", "ok"); };
+    var ok = function () { toast(lit.getAttribute("data-copy-ok") || "Enlace copiado", "ok"); };
     var mal = function () { toast("No se pudo copiar. Cópialo a mano.", "error"); };
     if (navigator.clipboard) navigator.clipboard.writeText(lit.getAttribute("data-copy-text")).then(ok, mal); else mal();
     return;
