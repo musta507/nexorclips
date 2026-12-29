@@ -637,6 +637,10 @@ def agent_or_404(aid):
 
 
 def home(cid):
+    """De vuelta a donde se ha pulsado: el interruptor también está en «Mensajes»."""
+    if request.form.get("volver") == "mensajes":
+        keep = {k: request.form.get(k) for k in ("red", "ver") if (request.form.get(k) or "").isalpha()}
+        return redirect(url_for("admin_autos", cliente=cid, **keep))
     return redirect(url_for("admin_agent", cliente=cid))
 
 

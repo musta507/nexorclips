@@ -7792,7 +7792,7 @@ def test_agent_passes_hard_ones_to_the_team(monkeypatch, tmp_path):
         assert AU.tell_team(now + timedelta(hours=1)) == 0
     c = client_for("admin@test.com", panel="nuevo")
     page = c.get(f"/admin/respuestas?cliente={cid}").get_data(as_text=True)
-    assert page.count("Te necesita</em>") == 2 and "me habéis cobrado dos veces" in page and "La IA te lo pasa a ti" in page    # aunque la bandeja aún no se haya leído
+    assert page.count('class="card ib-caso"') == 2 and "me habéis cobrado dos veces" in page and page.count("La IA te lo pasa a ti") == 2    # aunque la bandeja aún no se haya leído
     assert "2 personas esperan" in c.get(f"/admin/respuestas/ia?cliente={cid}").get_data(as_text=True)
     with A.app.app_context():
         talks = {t.kind: t.id for t in A.SocialTalk.query.filter_by(campaign_id=cid)}
@@ -8194,13 +8194,18 @@ def test_inbox_shows_everything_by_network(monkeypatch, tmp_path):
     assert read()["n"] == 0 and len(calls) == 4                                  # recién leídas: no se vuelve a llamar
     t = page()
     assert "¿cuánto cuesta?" in t and "¿Atendéis hoy?" in t and "&lt;b&gt;hola" in t and "<b>hola</b>" not in t and "TikTok" not in t
-    assert "muy viejo" not in t and "respuesta suelta" not in t and "desde Facebook" not in t
-    assert "Los gastos del autónomo" in t and "Contestar con IA" in t and "Escribir a mano" in t and t.count('class="ib-i ') + t.count('class="ib-i"') == 4
-    fb = page("&red=facebook")
-    assert "desde Facebook" in fb and "¿cuánto cuesta?" not in fb and "Ana Ruiz" in fb
-    assert page("&ver=pendientes").count("Sin contestar</em>") == 2 and "A ti" not in page("&ver=pendientes")
-    assert "La IA está apagada" in t and "Ver qué le falta" in t                  # manda la IA: si no contesta nadie, se dice arriba
-    assert "¿cuánto cuesta?" not in page("&ver=privados") and "Hola, info" not in page("&ver=comentarios")
+    assert "muy viejo" not in t and "respuesta suelta" not in t and t.count("data-ib-c>") == 5      # de entrada, las dos redes juntas
+    assert "En «Los gastos del autónomo»" in t and t.count("Contestar con IA") == t.count("Escribir a mano") == 3
+    ig, fb = page("&red=instagram"), page("&red=facebook")
+    assert "desde Facebook" in fb and "¿cuánto cuesta?" not in fb and "Ana Ruiz" in fb and "desde Facebook" not in ig and "¿cuánto cuesta?" in ig
+    assert "La IA está apagada" in t and "Ver qué le falta" in t and '<b class="tnum">3</b><small>sin contestar' in t      # manda la IA: si no contesta nadie, se dice arriba
+    # la barra: comentarios y privados son dos partes de la misma página, y solo se ve una
+    part = lambda h, k: h.split(f'data-ib-pane="{k}"')[1].split("</section>")[0]
+    assert "¿cuánto cuesta?" in part(t, "comentarios") and "¿Atendéis hoy?" not in part(t, "comentarios") and "¿Atendéis hoy?" in part(t, "privados")
+    shown = lambda h: ["hidden" not in part(h, k).split(">")[0] for k in ("comentarios", "privados")]
+    assert shown(t) == [True, False] and shown(page("&ver=privados")) == [False, True] and shown(page("&ver=otra")) == [True, False]
+    assert "Hola, info" in part(t, "privados") and "Ver conversación" in part(t, "privados") and "Ver conversación" not in part(t, "comentarios")
+    assert '<span class="ib-ia tu">Tú</span><p>¡Gracias!</p>' in t and '<span class="ib-ia">IA' not in t      # contestado por una persona: no se le apunta a la IA
     assert out == {"reply": [], "dm": []}
     with A.app.app_context():
         get = lambda k: A.SocialTalk.query.filter_by(campaign_id=cid, key=k).one()
@@ -8246,16 +8251,17 @@ def test_inbox_answers_one_person_by_hand(monkeypatch, tmp_path):
         e = A.AutoEvent(agent_id=aid, campaign_id=cid, platform="instagram", handle=A.db.session.get(A.SocialTalk, at["c1"]).handle, kind="comentario", ext_id="c1", person="p-pepe",
                         code="cola1", said_at=A.datetime.utcnow(), reply_state="espera", reply_text="Lo que iba a decir la IA")
         A.db.session.add(e); A.db.session.commit()
-    page = lambda k: c.get(f"/admin/respuestas?cliente={cid}&hilo={at[k]}").get_data(as_text=True)
-    send = lambda k, text, act="publico": post(c, f"/admin/respuestas/{at[k]}/contestar", texto=text, act=act).get_data(as_text=True)
+    mine = lambda h, k: h.split(f'id="c{at[k]}"')[1].split("</article>")[0]
+    page = lambda k: mine(c.get(f"/admin/respuestas?cliente={cid}&hilo={at[k]}").get_data(as_text=True), k)
+    send = lambda k, text, act="publico": mine(post(c, f"/admin/respuestas/{at[k]}/contestar", texto=text, act=act).get_data(as_text=True), k)
     assert 'value="publico"' in page("c1") and 'value="privado"' in page("c1") and "Por privado" not in page("c2")     # hace 9 días: ya solo en público
     assert "ya no deja contestarle desde aquí" in page("88") and "data-ib-form" not in page("88")
     send("c1", "   "); send("c2", "Hola", "privado"); send("88", "Hola", "privado")
     assert out == {"reply": [], "dm": []}
     t = send("c1", "¡Hola! Te cuento"); send("c1", "¡Hola! Te cuento")
-    assert out["reply"] == [("c1", "¡Hola! Te cuento")] and "¡Hola! Te cuento" in t and "Contestado" in t
+    assert out["reply"] == [("c1", "¡Hola! Te cuento")] and "¡Hola! Te cuento" in t and "Contestar con IA" not in t and "ib-ia tu" in t
     send("c1", "Hola, soy de la asesoría", "privado"); send("c1", "Otra vez", "privado")
-    assert out["dm"] == [("c1", "Hola, soy de la asesoría")] and "Por privado · " in page("c1")      # por privado, una sola vez por comentario
+    assert out["dm"] == [("c1", "Hola, soy de la asesoría")] and "<small>Por privado</small>Hola, soy de la asesoría" in page("c1")      # por privado, una sola vez por comentario
     send("77", "Dime", "publico")                                                # en una conversación privada siempre es por privado
     assert out["dm"][-1] == ("77", "Dime") and len(out["reply"]) == 1
     with A.app.app_context():
@@ -8284,6 +8290,102 @@ def test_inbox_answers_one_person_by_hand(monkeypatch, tmp_path):
     for path in ("contestar", "listo", "borrador"):
         assert post(other, f"/admin/respuestas/{at['c2']}/{path}", act="publico", texto="Hola").status_code in (302, 403, 404)
     assert len(out["reply"]) == 1 and len(out["dm"]) == 2
+
+
+def test_inbox_shows_what_the_ai_answered(monkeypatch, tmp_path):
+    """Al lado de lo que escribe cada persona, lo que ha contestado la IA, por público y por privado, o por qué no ha contestado."""
+    cid, ids = _social_plan(monkeypatch, tmp_path, nets=("instagram",))
+    import social_inbox as IB
+    now = A.datetime.utcnow()
+    ago = lambda m: now - timedelta(minutes=m)
+    with A.app.app_context():
+        aid, acc = _agent(cid), A.db.session.get(A.CampaignAccount, ids["instagram"])
+        acc.msgs_at = now
+
+        def one(key, who, text, reply="", kind="comentario", more=(), **ev):
+            t = A.SocialTalk(campaign_id=cid, platform="instagram", handle=acc.handle, kind=kind, key=key, person=key, who=who, created_at=now)
+            t.msgs = [*more, IB._msg("m" + key, text, ago(30), False, who)] + ([IB._msg("r" + key, reply, ago(20), True)] if reply else [])
+            IB.settle(t)
+            e = A.AutoEvent(agent_id=aid, campaign_id=cid, platform="instagram", handle=acc.handle, kind=kind, ext_id=key if kind == "comentario" else "x" + key, person=key, who=who,
+                            text=text, said_at=ago(30), created_at=ago(30), **ev)
+            A.db.session.add_all([t, e])
+            A.db.session.commit()
+            return t.id
+        at = {"ana": one("1", "ana", "¿Cuánto cuesta?", "Te escribo por privado", reply_state="hecho", reply_text="Te escribo por privado", reply_at=ago(20), hot=True,
+                         dm_state="hecho", dm_text="Son 49 €", dm_at=ago(19)),
+              "leo": one("2", "leo", "¿Abrís hoy?", reply_state="espera", reply_text="Sí, hasta las 20:00"),
+              "eva": one("3", "eva", "jaja", reply_state="saltado", note="Solo es una risa."),
+              "sol": one("4", "sol", "¿Y esto?", reply_state="error", note="Instagram no ha contestado."),
+              "teo": one("5", "teo", "¿Tenéis hueco?", "Sí, el lunes", kind="privado", dm_state="hecho", dm_text="Sí, el lunes", dm_at=ago(20)),
+              "caso": one("6", "ivo", "Me habéis cobrado dos veces", "Se lo paso al equipo", kind="privado", dm_state="hecho", dm_text="Se lo paso al equipo", dm_at=ago(20),
+                          team_at=ago(20), note="Dice que le han cobrado dos veces.")}
+    c = client_for("admin@test.com", panel="nuevo")
+    t = c.get(f"/admin/respuestas?cliente={cid}").get_data(as_text=True)
+    row = lambda k: t.split(f'id="c{at[k]}"')[1].split("</article>")[0]
+    ana = row("ana")
+    assert ana.count('<span class="ib-ia">IA</span>') == 2 and "Te escribo por privado" in ana and "<small>Por privado</small>Son 49 €" in ana and ana.count("Interesado") == 1
+    assert "Contestar con IA" not in ana and "Ver conversación" not in ana       # ya está todo a la vista
+    assert "Le contesta en un rato." in row("leo") and "Contestar con IA" not in row("leo")
+    assert "La IA no contesta a esto. Solo es una risa." in row("eva") and "No salió. Instagram no ha contestado." in row("sol")
+    assert '<span class="ib-ia">IA</span><p>Sí, el lunes' in row("teo")
+    assert "La IA te lo pasa a ti. Dice que le han cobrado dos veces." in row("caso") and "Ver conversación" in row("caso") and "Se lo paso al equipo" in row("caso")
+    bar = lambda k: t.split(f'data-part="n-{k}"')[1].split("</span>")[0]
+    assert ">1</b>" in bar("privados") and "ib-red" not in bar("comentarios")
+
+
+def test_inbox_opened_twice_at_once(monkeypatch, tmp_path):
+    """Dos pestañas a la vez con un caso que la bandeja aún no conocía: la segunda encuentra lo que ha apuntado la primera (antes, error 500)."""
+    cid, ids = _social_plan(monkeypatch, tmp_path, nets=("instagram",))
+    import social_inbox as IB
+    now = A.datetime.utcnow()
+    with A.app.app_context():
+        aid, acc = _agent(cid), A.db.session.get(A.CampaignAccount, ids["instagram"])
+        A.db.session.add(A.AutoEvent(agent_id=aid, campaign_id=cid, platform="instagram", handle=acc.handle, kind="comentario", ext_id="c9", person="u9", who="ana",
+                                     text="me habéis cobrado dos veces", said_at=now, created_at=now, reply_state="saltado", team_at=now, note="Dice que le han cobrado dos veces."))
+        A.db.session.commit()
+        real, hit = IB.settle, []
+
+        def settle(t):                                          # justo antes de guardar, la otra pestaña ya lo ha hecho
+            real(t)
+            if not hit:
+                hit.append(1)
+                with A.db.engine.begin() as con:
+                    con.execute(A.SocialTalk.__table__.insert().values(campaign_id=cid, platform="instagram", handle=t.handle, kind=t.kind, key=t.key, person="u9", who="ana",
+                                                                       created_at=now, said_at=now, msgs_js=t.msgs_js, waiting=True))
+        monkeypatch.setattr(IB, "settle", settle)
+        assert len(IB.case_talks([cid])) == 1 and hit and A.SocialTalk.query.count() == 1
+
+
+def test_inbox_switch_turns_the_ai_on_and_off(monkeypatch, tmp_path):
+    """El interruptor de «Mensajes»: dice si la IA contesta, no deja encenderla si le falta algo y vuelve a la misma página."""
+    cid, ids = _social_plan(monkeypatch, tmp_path, nets=("instagram",))
+    AU, out = _auto_net(monkeypatch, [])
+    _ai(monkeypatch, {})
+    c = client_for("admin@test.com", panel="nuevo")
+    page = lambda: c.get(f"/admin/respuestas?cliente={cid}").get_data(as_text=True)
+    sw = lambda h: h.split('class="ib-sw"')[1].split(">")[0]
+    t = page()
+    assert 'aria-checked="false"' in sw(t) and " disabled" in sw(t) and "Ver qué le falta" in t
+    with A.app.app_context():
+        A.AutoAgent.query.filter_by(campaign_id=cid).delete(); A.db.session.commit()
+        aid = _agent(cid, on=False)
+        A.db.session.get(A.AutoAgent, aid).exam_at = A.datetime.utcnow(); A.db.session.commit()
+    t = page()
+    assert 'value="encender"' in sw(t) and " disabled" not in sw(t) and "data-confirm" in sw(t) and "Nadie está contestando" in t      # siempre pregunta antes
+    act = lambda a, **k: post(c, f"/admin/respuestas/agente/{aid}/accion", act=a, volver="mensajes", ver="privados", **k)
+    t = act("encender").get_data(as_text=True)
+    assert 'data-ib-ver="privados"' in t and 'aria-checked="true"' in sw(t) and 'value="parar"' in sw(t) and "La IA está contestando" in t and "contestados hoy" in t
+    with A.app.app_context():
+        ag = A.db.session.get(A.AutoAgent, aid)
+        assert ag.on
+        ag.stop_until = A.datetime.utcnow() + timedelta(hours=3); A.db.session.commit()
+    t = page()
+    assert "La IA está en pausa" in t and "Parado hasta" in t and 'value="seguir"' in sw(t)
+    act("seguir")
+    assert 'aria-checked="false"' in sw(act("parar").get_data(as_text=True))
+    with A.app.app_context():
+        assert not A.db.session.get(A.AutoAgent, aid).on
+    assert out == {"reply": [], "dm": []}
 
 
 def test_inbox_writes_a_draft_with_ai(monkeypatch, tmp_path):

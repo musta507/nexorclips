@@ -1,5 +1,8 @@
 """La bandeja «Mensajes» (29 dic, Mustapha: «que se ponga todos los mensajes de las cuentas, separado por redes y todo muy intuitivo, que hay
-función para responder a mano pero también con IA»): todos los comentarios y privados de las cuentas de los clientes, como en una app de mensajes.
+función para responder a mano pero también con IA»): todos los comentarios y privados de las cuentas de los clientes.
+
+- La pantalla (diseño 1, elegido por él): arriba, si la IA contesta y su interruptor; una barra cambia entre comentarios y privados; primero a quien
+  la IA no ha sabido contestar y debajo, lo que escriben a la izquierda y lo que contesta la IA a la derecha. Se contesta en la misma fila.
 
 - Se guarda una fila por conversación (SocialTalk en app.py): un comentario con sus respuestas, o lo hablado por privado con una persona.
 - Se lee de las redes de fondo cada diez minutos y, con la página abierta, cada minuto (sync). Leer no manda nada ni marca nada como leído.
@@ -27,11 +30,11 @@ from app import AutoAgent, AutoEvent, Campaign, CampaignAccount, SocialTalk, adm
 OPEN, BACK = timedelta(seconds=55), timedelta(minutes=10)     # cada cuánto se lee una cuenta: con la página abierta y de fondo
 KEEP = timedelta(days=AU.KEEP_DAYS)                           # lo más antiguo que se guarda
 ROOM = 30                                                     # mensajes que se guardan de cada conversación
-FIRST, MORE = 40, 300                                         # conversaciones que se enseñan de entrada y con «Ver más»
+FIRST, MORE = 30, 300                                         # conversaciones que se enseñan de entrada (y cada «Ver más»), y como mucho
 BUSY = timedelta(seconds=60)
 # Meta deja escribir por privado a quien comenta durante 7 días (una sola vez) y a quien escribe, durante 24 horas
 DM_LEFT = {"comentario": timedelta(days=7), "privado": timedelta(hours=24)}
-VIEWS = (("", "Todos"), ("pendientes", "Sin contestar"), ("comentarios", "Comentarios"), ("privados", "Privados"))
+KINDS = (("comentarios", "Comentarios"), ("privados", "Privados"))      # la barra: dos partes de la misma página
 
 
 # ---------------------------------------------------------------- leer de las redes
@@ -182,7 +185,7 @@ def _of(accs):
     return db.or_(False, *(db.and_(SocialTalk.platform == a.platform, SocialTalk.handle == a.handle) for a in accs))
 
 
-def case_talks(ids):
+def case_talks(ids, again=True):
     """Lo que la IA ha pasado al equipo: {número de conversación: aviso}. Si aún no se ha leído de la red, se apunta con lo que sabe la IA."""
     evs = {(e.platform, e.handle, e.kind, (e.ext_id if e.kind == "comentario" else e.person)[:190]): e for e in AU.cases(ids).limit(200)}
     if not evs:
@@ -197,7 +200,13 @@ def case_talks(ids):
         t.msgs = [_msg(e.ext_id, e.text, e.said_at or e.created_at, False, e.who)] + ([_msg(f"l{e.id}", said, at, True, l=1)] if said and at else [])
         settle(t)
         db.session.add(t)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except A.IntegrityError:                                    # otra pestaña la ha apuntado a la vez: ya está, se vuelve a mirar
+        db.session.rollback()
+        if not again:
+            raise
+        return case_talks(ids, again=False)
     return {have[k].id: e for k, e in evs.items()}
 
 
@@ -211,11 +220,24 @@ def talk_or_404(tid):
     return t, acc, plans[acc.campaign_id]
 
 
+def _slot(t):
+    return (t.platform, t.kind, t.key) if t.kind == "comentario" else (t.platform, t.kind, t.handle, t.key)
+
+
+def events_for(talks):
+    """Lo que la IA o el equipo han apuntado de cada conversación, de lo más nuevo a lo más antiguo: {número de conversación: apuntes}."""
+    keys = {k: [t.key for t in talks if t.kind == k] for k in ("comentario", "privado")}
+    if not talks:
+        return {}
+    E, out = AutoEvent, {}
+    q = E.query.filter(db.or_(db.and_(E.kind == "comentario", E.ext_id.in_(keys["comentario"] or [""])), db.and_(E.kind == "privado", E.person.in_(keys["privado"] or [""]))))
+    for e in q.order_by(E.id.desc()).limit(2000):
+        out.setdefault((e.platform, e.kind, e.ext_id) if e.kind == "comentario" else (e.platform, e.kind, e.handle, e.person), []).append(e)
+    return {t.id: out.get(_slot(t), [])[:40] for t in talks}
+
+
 def events_of(t):
-    """Lo que la IA o el equipo han apuntado de esta conversación, de lo más nuevo a lo más antiguo."""
-    q = AutoEvent.query.filter(AutoEvent.platform == t.platform, AutoEvent.kind == t.kind)
-    q = q.filter(AutoEvent.ext_id == t.key) if t.kind == "comentario" else q.filter(AutoEvent.handle == t.handle, AutoEvent.person == t.key)
-    return q.order_by(AutoEvent.id.desc()).limit(40).all()
+    return events_for([t])[t.id]
 
 
 def can_send(t, acc, evs, now=None):
@@ -232,83 +254,94 @@ def can_send(t, acc, evs, now=None):
 
 
 def bubbles(t, evs):
-    """La conversación para pintarla: [{text, at, mine, who, tag}]."""
+    """La conversación para pintarla: [{text, at, mine, who, ai, dm}]."""
     ai = {AU._bare(x) for e in evs if e.agent_id for x in ((e.reply_text,) if t.kind == "comentario" else (e.dm_text,)) if x and x != e.team_text}
-    out = [{"text": m["t"], "at": _when(m), "mine": m["m"], "who": m["w"] if not m["m"] and m["w"] != t.who else "",
-            "tag": "IA" if m["m"] and AU._bare(m["t"]) in ai else ""} for m in t.msgs]
+    out = [{"text": m["t"], "at": _when(m), "mine": bool(m["m"]), "who": m["w"] if not m["m"] and m["w"] != t.who else "", "dm": False,
+            "ai": bool(m["m"]) and AU._bare(m["t"]) in ai} for m in t.msgs]
     if t.kind == "comentario":                                  # lo que además se le escribió por privado
-        out += [{"text": SG.nice(e.dm_text), "at": e.dm_at, "mine": 1, "who": "", "tag": "Por privado" + (" · IA" if e.agent_id and e.dm_text != e.team_text else "")}
+        out += [{"text": SG.nice(e.dm_text), "at": e.dm_at, "mine": True, "who": "", "dm": True, "ai": bool(e.agent_id) and e.dm_text != e.team_text}
                 for e in evs if e.dm_state == "hecho" and e.dm_at and e.dm_text]
         out.sort(key=lambda m: m["at"])
     return out
 
 
-def ai_done(talks):
-    """En cuáles de estas conversaciones ha contestado la IA: {número}."""
-    keys = [t.key for t in talks]
-    evs = AutoEvent.query.filter(AutoEvent.agent_id.isnot(None), db.or_(AutoEvent.reply_state == "hecho", AutoEvent.dm_state == "hecho"),
-                                 db.or_(AutoEvent.ext_id.in_(keys), AutoEvent.person.in_(keys))).all() if keys else []
-    done = {(e.platform, e.handle, e.kind, e.ext_id if e.kind == "comentario" else e.person) for e in evs}
-    return {t.id for t in talks if (t.platform, t.handle, t.kind, t.key) in done}
+def _row(t, acc, evs, case=None, on=False, now=None):
+    """Una conversación en la pantalla: lo último que ha escrito la persona y lo que se le ha contestado, o cómo contestarle."""
+    said_all = bubbles(t, evs)
+    said = next((m for m in reversed(said_all) if not m["mine"] and not m["who"]), said_all[0])
+    answers = [m for m in said_all if m["mine"] and m["at"] >= said["at"]]
+    turn = on and any({"pensar", "espera"} & {e.reply_state, e.dm_state} for e in evs)
+    ev, note = evs[0] if evs else None, ""
+    if ev and ev.note and not case and not answers:
+        if "error" in (ev.reply_state, ev.dm_state):
+            note = "No salió. " + ev.note
+        elif ev.agent_id and not ev.team_at and "saltado" in (ev.reply_state, ev.dm_state):
+            note = "La IA no contesta a esto. " + ev.note
+    public, dm, why = can_send(t, acc, evs, now)
+    return {"t": t, "acc": AU.shown(acc), "said": said, "answers": answers, "log": said_all, "more": len(said_all) - (0 if case else len(answers)) > 1, "case": case, "turn": turn,
+            "hot": any(e.hot for e in evs), "note": note, "open": bool(case) or t.waiting and not turn, "public": public, "dm": dm, "why": why}
 
 
-def _row(t, case, ai=False):
-    """Una conversación en la lista: qué texto se enseña y cómo está."""
-    msgs = t.msgs
-    last = msgs[-1] if t.kind == "privado" else next((m for m in reversed(msgs) if not m["m"] and (m["i"] == t.key or t.who and m["w"] == t.who)), msgs[0])
-    return {"t": t, "text": ("Tú: " if last["m"] else "") + (last["t"] or "(foto, audio u otra cosa)"), "case": bool(case), "wait": t.waiting, "ai": ai}
+def _status(ag, waiting, cid):
+    """La tarjeta de arriba: si la IA contesta, por qué no, y sus números de hoy."""
+    now, st = datetime.utcnow(), SG.state(ag)
+    rest, lack = bool(ag.on and ag.stop_until and ag.stop_until > now), "" if ag.on or ag.busy else SG.missing(ag)
+    accs = AU.accounts(ag)
+    where = " y ".join(official.LABELS[n] for n in AU.NETS if any(a.platform == n for a in accs)) + f" · {len(accs)} " + ("cuenta" if len(accs) == 1 else "cuentas")
+    works = ag.on and not rest and st[0] == "ok"
+    return {"on": ag.on and not rest, "act": "seguir" if rest else "parar" if ag.on else "encender", "can": not ag.busy and not lack, "lack": lack, "n": len(accs),
+            "title": "La IA está contestando" if works else "La IA está aprendiendo" if ag.busy else "La IA está en pausa" if ag.on else "La IA está apagada",
+            "sub": where if works else "Cuando termine, la podrás encender." if ag.busy else st[1] + "." if rest else social_ia.blocked() or lack or "Nadie está contestando estos mensajes.",
+            "today": AU.numbers([cid], SG.day_start()) if ag.on else None, "waiting": waiting}
 
 
 @app.route("/admin/respuestas")
 @admin_required
 @test_panel_only
 def admin_autos():
-    """Mensajes: a la izquierda quién ha escrito, a la derecha la conversación y dónde se contesta."""
+    """Mensajes: si la IA contesta, quién necesita a una persona y, de cada uno, lo que escribe y lo que se le ha contestado."""
     plans, now, arg = A.dist_plans_q().order_by(Campaign.artist).all(), datetime.utcnow(), request.args
     SG.ensure()
     ids = [p.id for p in plans]
+    kept = session.pop("msg_borrador", None) if session.get("msg_borrador") else None        # lo que no llegó a salir
     t = db.session.get(SocialTalk, arg.get("hilo", type=int) or 0)
     cli = arg.get("cliente", type=int) or (t.campaign_id if t else None)
     if cli not in ids:                                          # sin elegir: el primero con cuentas de las que leer
         cli = next((i for i in ids if client_ready(i)), ids[0] if ids else None)
     camp = next((p for p in plans if p.id == cli), None)
     if not camp:
-        return render_template("admin/bandeja.html", plans=plans, camp=None, cli=None, opened=False)
-    accs, ready, cases = AU.client_accounts(cli), client_ready(cli), case_talks(ids)
-    nets = [n for n in AU.NETS if any(a.platform == n for a in accs)]
-    pend = db.or_(SocialTalk.waiting.is_(True), SocialTalk.id.in_(list(cases) or [0]))
-    mine = {(a.platform, a.handle) for a in accs}
-    if t and (t.platform, t.handle) not in mine:
-        t = None
-    net = arg.get("red") if arg.get("red") in nets else t.platform if t else nets[0] if nets else ""
-    if t and t.platform != net:
-        t = None
-    here = [a for a in accs if a.platform == net]
-    acc = next((a for a in here if a.id == arg.get("cuenta", type=int)), None)
-    view = arg.get("ver") if arg.get("ver") in dict(VIEWS) else ""
-    q = SocialTalk.query.filter(_of([acc] if acc else here))
-    q = q.filter(pend) if view == "pendientes" else q.filter(SocialTalk.kind == view[:-1]) if view else q
-    room = MORE if arg.get("mas") else FIRST
-    first = db.case((SocialTalk.id.in_(list(cases) or [0]), 0), else_=1)         # arriba, a quien la IA no ha sabido contestar
-    talks = q.order_by(first, SocialTalk.said_at.desc(), SocialTalk.id.desc()).limit(room + 1).all()
-    opened, ai = bool(t), ai_done(talks[:room])
-    t = t or (talks[0] if talks else None)                      # en el ordenador se abre la primera; en el móvil se ve solo la lista
-    evs = events_of(t) if t else []
-    t_acc = next((a for a in here if t and a.handle == t.handle), None)
-    public, dm, why = can_send(t, t_acc, evs, now) if t else (False, False, "")
-    ag = AutoAgent.query.filter_by(campaign_id=cli).first()
-    kept = session.pop("msg_borrador", None) if session.get("msg_borrador") else None        # lo que no llegó a salir
+        return render_template("admin/bandeja.html", plans=plans, camp=None, cli=None)
+    accs, ready, cases = {(a.platform, a.handle): a for a in AU.client_accounts(cli)}, client_ready(cli), case_talks(ids)
+    nets = [n for n in AU.NETS if any(p == n for p, _h in accs)]
+    net = arg.get("red") if arg.get("red") in nets else ""
+    here = [a for a in accs.values() if not net or a.platform == net]
+    t = t if t and (t.platform, t.handle) in accs and net in ("", t.platform) else None
+    view = arg.get("ver") if arg.get("ver") in dict(KINDS) else t.kind + "s" if t else KINDS[0][0]
+    first_time = bool(ready) and not any(a.msgs_at for a in ready)
+    page = min(max(arg.get("mas", type=int) or 0, 0), MORE // FIRST - 1)
+    ag = AutoAgent.query.filter_by(campaign_id=cli).one()
+    held = {x.id: x for x in SocialTalk.query.filter(_of(accs.values()), SocialTalk.id.in_(list(cases) or [0]))}         # a quién no ha sabido contestar la IA
+    panes = []
+    for key, name in KINDS:
+        mine = sorted((x for x in held.values() if x.kind == key[:-1]), key=lambda x: cases[x.id].said_at or now)       # quien más lleva esperando, primero
+        q = SocialTalk.query.filter(_of(here), SocialTalk.kind == key[:-1], SocialTalk.id.notin_(list(held) or [0]))
+        rows = q.order_by(SocialTalk.said_at.desc(), SocialTalk.id.desc()).limit(FIRST * (page + 1) + 1).all()
+        more, rows = len(rows) > FIRST * (page + 1) and page < MORE // FIRST - 1, rows[:FIRST * (page + 1)]
+        if t and t.kind == key[:-1] and t.id not in held and t not in rows:
+            rows.insert(0, t)                                   # la que se pide siempre está
+        asks = [x for x in mine if not net or x.platform == net]
+        evs = events_for(asks + rows)
+        paint = lambda x: _row(x, accs[x.platform, x.handle], evs[x.id], cases.get(x.id), ag.on, now)
+        panes.append({"key": key, "name": name, "red": len(mine), "asks": [paint(x) for x in asks], "rows": [paint(x) for x in rows], "more": more})
 
     def go(**k):
-        now_ = {"cliente": cli, "red": net if len(nets) > 1 else None, "ver": view or None, "cuenta": acc.id if acc else None, "mas": arg.get("mas") and 1}
+        now_ = {"cliente": cli, "red": net, "ver": view if view != KINDS[0][0] else None, "mas": page}
         return url_for("admin_autos", **{a: b for a, b in {**now_, **k}.items() if b})
     return render_template(
-        "admin/bandeja.html", plans=plans, camp=camp, cli=cli, opened=opened, go=go, accs=accs, ready=ready, nets=nets, net=net, here=here, acc=acc, view=view, views=VIEWS,
+        "admin/bandeja.html", plans=plans, camp=camp, cli=cli, go=go, ready=ready, nets=nets, net=net, view=view, page=page, panes=panes, kept=kept, here=t.id if t else 0,
+        s=_status(ag, None if first_time else SocialTalk.query.filter(_of(accs.values()), SocialTalk.waiting.is_(True)).count(), cli), ag=ag, n_red=len(held),
         by_client={i: sum(e.campaign_id == i for e in cases.values()) for i in ids},      # en rojo, solo a quien la IA no ha sabido contestar
-        by_net={n: sum(e.platform == n and (n, e.handle) in mine for e in cases.values()) for n in nets},
-        rows=[_row(x, cases.get(x.id), x.id in ai) for x in talks[:room]], more=len(talks) > room and room == FIRST, t=t, t_acc=t_acc, log=bubbles(t, evs) if t else [], case=cases.get(t.id) if t else None,
-        turn=bool(ag and ag.on and any({"pensar", "espera"} & {e.reply_state, e.dm_state} for e in evs)), public=public, dm=dm, why=why,
-        names={a.handle: AU.shown(a) for a in here}, kept=kept if kept and t and kept[0] == t.id else None, ag=ag, st=SG.state(ag) if ag else ("", ""), lack=SG.missing(ag) if ag and not ag.on else "", first_time=bool(ready) and not any(a.msgs_at for a in ready),
+        first_time=first_time,
         bad=[f"{AU.shown(a)}: no se han podido leer {a.msgs_err}" for a in here if a.msgs_err] + [
             f"{AU.shown(a)}: {social.account_state(a, 'comment')[1].lower()}." for a in here if a not in ready])
 
@@ -325,8 +358,8 @@ def admin_inbox_read():
 # ---------------------------------------------------------------- contestar
 def back_to(t, camp):
     """A la misma conversación, con los mismos filtros."""
-    keep = {k: request.form.get(k) for k in ("ver", "cuenta", "mas") if (request.form.get(k) or "").isalnum()}
-    return redirect(url_for("admin_autos", cliente=camp.id, red=t.platform, hilo=t.id, **keep))
+    keep = {k: request.form.get(k) for k in ("red", "mas") if (request.form.get(k) or "").isalnum()}
+    return redirect(url_for("admin_autos", cliente=camp.id, hilo=t.id, ver=t.kind + "s", **keep))
 
 
 def again(tid, text, dm, why, back):

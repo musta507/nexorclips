@@ -26,7 +26,7 @@
     {% if ag.busy %}{% elif ag.on %}{% if rest %}{{ boton("seguir", "Seguir ya", "accent") }}{% else %}{{ boton("parar", "Parar", "soft") }}{% endif %}{% elif not missing %}{{ boton("encender", "Encender", "accent", "¿Encender el agente de " ~ camp.artist ~ "? Contestará solo, sin preguntarte, en " ~ on_ids|length ~ (" cuenta" if on_ids|length == 1 else " cuentas") ~ " a lo que escriban desde ahora.") }}{% endif %}</span>
 </section>
 {% set falta = missing if missing and not soon and missing not in troubles else "" %}
-{% if asked %}<section class="card tight so-warn"><p>{{ "Una persona espera" if asked == 1 else asked ~ " personas esperan" }} a que {{ "la" if asked == 1 else "las" }} contestes tú.</p><a class="btn soft sm" href="{{ url_for('admin_autos', cliente=cli, ver='pendientes') }}">Verlo en Mensajes</a></section>{% endif %}
+{% if asked %}<section class="card tight so-warn"><p>{{ "Una persona espera" if asked == 1 else asked ~ " personas esperan" }} a que {{ "la" if asked == 1 else "las" }} contestes tú.</p><a class="btn soft sm" href="{{ url_for('admin_autos', cliente=cli) }}">Verlo en Mensajes</a></section>{% endif %}
 {% if troubles or falta %}<section class="card tight so-warn">{% for t in troubles %}<p>{{ t }}</p>{% endfor %}{% if falta %}<p>{{ falta }}</p>{% endif %}{% if not on_ids and not ag.busy %}<a class="btn soft sm" href="{{ url_for('admin_dist', did=camp.id) }}">Abrir su ficha</a>{% endif %}</section>{% endif %}
 
 <div class="agt-g">

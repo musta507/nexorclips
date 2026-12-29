@@ -25,25 +25,30 @@
       down();
     } catch (e) { /* sin conexión: se prueba en la próxima */ } finally { loading = false; }
   }
-  // ---------- mensajes: lee lo nuevo de las redes y cambia solo lo que ha cambiado, sin tocar lo que se está escribiendo ----------
-  var lista = 0, alto = 0, leyendo = false;
-  function alFinal() { var l = q("[data-ib-log]"); if (l) l.scrollTop = l.scrollHeight; }
+  // ---------- mensajes: se cambia solo lo que ha cambiado; lo que está abierto para contestar no se toca ----------
+  var leyendo = false;
+  function leida(texto) { var d = new DOMParser().parseFromString(texto, "text/html"); return q(".ibx", d) ? d : null; }
+  function poner(now, hecha) {
+    var act = document.activeElement, en = act && act.matches && act.matches("[data-ib-form] textarea") ? act : null, i = en && en.selectionStart, j = en && en.selectionEnd;
+    qa("[data-part]").forEach(function (old) {
+      var n = q('[data-part="' + old.dataset.part + '"]', now); if (!n || n.innerHTML === old.innerHTML) return;
+      var vivas = qa("[data-ib-form][data-open]", old).map(function (f) { return f.closest("[data-ib-c]"); }).filter(function (c) { return c.id !== hecha; });
+      if (!vivas.every(function (c) { return q("#" + c.id, n); })) return;      // se está contestando a alguien que ya no sale ahí: en la próxima
+      qa("details[id][open]", old).forEach(function (d) { var m = q("#" + d.id, n); if (m) m.open = true; });
+      vivas.forEach(function (c) { q("#" + c.id, n).replaceWith(c); });
+      old.replaceChildren.apply(old, Array.prototype.slice.call(n.childNodes));
+    });
+    if (en && en.isConnected && document.activeElement !== en) { en.focus({ preventScroll: true }); en.setSelectionRange(i, j); }
+  }
   async function repasar() {
-    var r = await fetch(location.href, { credentials: "same-origin", headers: { "Accept": "text/html" } }), aqui = location.href;
-    var now = r.ok && new DOMParser().parseFromString(await r.text(), "text/html");
+    var aqui = location.href, r = await fetch(aqui, { credentials: "same-origin", headers: { "Accept": "text/html" } }), now = r.ok && leida(await r.text());
     if (!now || location.href !== aqui || !q("[data-ib]")) return;
-    var s = q('.ib-top select[name="cliente"]'), ns = q('.ib-top select[name="cliente"]', now);   // cuántos esperan en cada cliente
+    var s = q('.ib-cli select'), ns = q('.ib-cli select', now);   // cuántos esperan en cada cliente
     if (s && ns) {
       qa("option", s).forEach(function (o, i) { if (ns.options[i]) o.textContent = ns.options[i].textContent; });
       var b = q(".dd-btn > span", s.closest(".dd") || s); if (b) b.textContent = s.options[s.selectedIndex].text;
     }
-    var sinHilo = !q("[data-ib-form]") && !q(".ib-no");
-    if (sinHilo && q(".ib-c", now) && !q(".ib-vacio", now)) { q(".ib-c").replaceWith(q(".ib-c", now)); alFinal(); }
-    qa("[data-part]").forEach(function (old) {
-      var n = q('[data-part="' + old.dataset.part + '"]', now); if (!n || n.innerHTML === old.innerHTML) return;
-      var top = old.scrollTop, abajo = old.scrollHeight - top - old.clientHeight < 60;
-      old.innerHTML = n.innerHTML; old.scrollTop = old.matches("[data-ib-log]") && abajo ? old.scrollHeight : top;
-    });
+    poner(now);
   }
   async function leer() {
     var box = q("[data-ib]"); if (!box || leyendo || document.hidden) return;
@@ -51,49 +56,75 @@
     try {
       var f = new FormData(); f.set("cliente", box.dataset.cliente); f.set("_csrf", box.dataset.token);
       var j = await (await fetch(box.dataset.ib, { method: "POST", body: f, credentials: "same-origin", headers: { "Accept": "application/json" } })).json();
-      if (j.ok && (j.n || q(".ib-0.agt-wait"))) await repasar();
+      if (j.ok && (j.n || q("[data-ib-0]"))) await repasar();
     } catch (e) { /* sin conexión: se prueba en la próxima */ } finally { leyendo = false; }
   }
   function abrir() {
-    var l = q("[data-ib-ls]"), box = q("[data-ib]"); if (!box) return;
-    if (l) l.scrollTop = lista;
-    var on = l && q(".ib-i.on", l);
-    if (on && l.scrollHeight > l.clientHeight) {                 // la abierta siempre se ve en la lista
-      var a = on.getBoundingClientRect(), b = l.getBoundingClientRect();
-      if (a.top < b.top - 2 || a.bottom > b.bottom + 2) l.scrollTop += a.top - b.top - b.height / 3;
-    }
-    if (window.matchMedia("(max-width:900px)").matches) {
-      var m = q(".ib-open .ib");
-      window.scrollTo(0, m ? 0 : alto);
-      if (m) box.style.setProperty("--ib-top", Math.round(m.getBoundingClientRect().top + window.scrollY + pie()) + "px");
-    }
-    alFinal(); qa("textarea", box).forEach(function (t) { if (t.value) { grow(t); boton(t); } });
+    var c = q("[data-ib-aqui]"); if (c) { c.removeAttribute("data-ib-aqui"); c.scrollIntoView({ block: "center" }); }
+    qa("[data-ib-form] textarea").forEach(function (t) { if (t.value) { grow(t); boton(t); } });
     setTimeout(leer, 300); timer = setInterval(leer, 60000);
   }
-  function pie() { var n = q(".adm-bar"), r = n && n.getBoundingClientRect(); return r && r.height && r.top > innerHeight / 2 ? innerHeight - r.top + 10 : 14; }
-  document.addEventListener("turbo:before-visit", function () {
-    var l = q("[data-ib-ls]"); if (l) lista = l.scrollTop;
-    if (l && !q(".ib-open")) alto = window.scrollY;
-  });
+  // la barra: comentarios o privados. Las dos partes ya están en la página, así que cambia al momento
+  function ver(cual) {
+    qa("[data-ib-pane]").forEach(function (p) { p.hidden = p.dataset.ibPane !== cual; });
+    qa("[data-ib-ver]").forEach(function (b) { var on = b.dataset.ibVer === cual; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    qa('.ibx input[name="ver"]').forEach(function (x) { x.value = cual; });
+    var con = function (h) { var u = new URL(h, location.href); u.searchParams.set("ver", cual); u.searchParams.delete("hilo"); return u.toString(); };
+    qa(".ib-nets a").forEach(function (a) { a.href = con(a.href); });
+    history.replaceState(history.state, "", con(location.href));
+  }
+  async function mas(a) {
+    a.setAttribute("aria-busy", "true"); a.classList.add("busy");
+    try {
+      var r = await fetch(a.href, { credentials: "same-origin", headers: { "Accept": "text/html" } }), now = r.ok && leida(await r.text());
+      if (!now) throw 0;
+      history.replaceState(history.state, "", a.href); poner(now);
+    } catch (e) { a.removeAttribute("aria-busy"); a.classList.remove("busy"); toast("No ha llegado. Prueba otra vez.", "error"); }
+  }
 
   // ---------- «Contestar con IA»: deja el texto en el recuadro para leerlo; no manda nada ----------
   function boton(t) { var b = q("[data-ib-ia] span", t.form); if (b && !t.form.dataset.busy) b.textContent = t.value.trim() ? "Mejorar con IA" : "Escribir con IA"; }
-  function editar(f) { f.dataset.open = ""; alFinal(); return q("textarea", f); }
+  function editar(f) { f.dataset.open = ""; boton(q("textarea", f)); return q("textarea", f); }
+  function decir(f, texto, mal) { var o = q("[data-ib-ojo]", f); o.textContent = texto; o.classList.toggle("bad", !!mal); o.hidden = !texto; }
   async function borrador(b) {
-    var f = b.form, ojo = q("[data-ib-ojo]", f), j, body = new FormData(f), t, hueco;
+    var f = b.form, j, body = new FormData(f), t, hueco;
     if (f.dataset.busy) return;
     t = editar(f); b = q(".ib-b [data-ib-ia]", f); hueco = t.placeholder; t.placeholder = "La IA está escribiendo…";
-    f.dataset.busy = 1; b.disabled = true; t.readOnly = true; ojo.hidden = true; q("span", b).textContent = "Escribiendo…";
+    f.dataset.busy = 1; b.disabled = true; t.readOnly = true; decir(f, ""); q("span", b).textContent = "Escribiendo…";
     try {
       j = await (await fetch(f.dataset.draft, { method: "POST", body: body, credentials: "same-origin", headers: { "Accept": "application/json" } })).json();
     } catch (e) { j = { ok: false, error: "No ha llegado. Prueba otra vez." }; }
     delete f.dataset.busy; b.disabled = false; t.readOnly = false; t.placeholder = hueco;
-    if (j.ok) { t.value = j.text; grow(t); alFinal(); t.focus({ preventScroll: true }); }
-    ojo.textContent = j.ok ? (j.note ? "Ojo: " + j.note : "Léelo antes de enviarlo.") : j.error;
-    ojo.classList.toggle("bad", !j.ok); ojo.hidden = false; boton(t);
+    if (j.ok) { t.value = j.text; grow(t); if (!document.activeElement || document.activeElement === document.body || f.contains(document.activeElement)) t.focus({ preventScroll: true }); }
+    decir(f, j.ok ? (j.note ? "Ojo: " + j.note : "Léelo antes de enviarlo.") : j.error, !j.ok); boton(t);
   }
-  document.addEventListener("click", function (e) { var b = e.target.closest("[data-ib-ia]"); if (b) borrador(b); else if ((b = e.target.closest("[data-ib-mano]"))) editar(b.form).focus(); });
-  document.addEventListener("input", function (e) { if (e.target.id === "ib-tx") { grow(e.target); boton(e.target); } });
+  // manda y pinta la respuesta en su sitio, sin recargar. Si no sale, vuelve lo escrito con el motivo
+  async function mandar(f, ya) {
+    var c = f.closest("[data-ib-c]"), b = q(ya ? "button" : ".ib-b .accent", f), body = new FormData(f), now = null;
+    if (f.dataset.busy) return;
+    f.dataset.busy = 1; b.disabled = true;
+    try {
+      var r = await fetch(f.action, { method: "POST", body: body, credentials: "same-origin", headers: { "Accept": "text/html" } });
+      now = r.ok && leida(await r.text());
+    } catch (e) { /* se dice abajo */ }
+    delete f.dataset.busy; b.disabled = false; f.dataset.sending = ""; b.classList.remove("busy"); b.removeAttribute("aria-busy");
+    if (!now) { var x = "No se sabe si ha llegado. Míralo antes de repetirlo."; if (ya) toast(x, "error"); else decir(f, x, true); return; }
+    poner(now, c.id);
+    var mal = q("#" + c.id + " [data-ib-form][data-open] textarea");
+    if (mal) { grow(mal); boton(mal); } else toast(ya ? "Quitado de los pendientes." : "Enviado.", "ok");
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-ib-ia],[data-ib-mano],[data-ib-ver],[data-ib-mas]"); if (!b) return;
+    if (b.matches("[data-ib-ia]")) borrador(b);
+    else if (b.matches("[data-ib-mano]")) editar(b.form).focus();
+    else if (b.matches("[data-ib-ver]")) ver(b.dataset.ibVer);
+    else if (!e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); if (!b.classList.contains("busy")) mas(b); }
+  });
+  document.addEventListener("submit", function (e) {
+    if (e.defaultPrevented || !e.target.matches("[data-ib-form],[data-ib-ya]")) return;
+    e.preventDefault(); mandar(e.target, e.target.matches("[data-ib-ya]"));
+  });
+  document.addEventListener("input", function (e) { if (e.target.matches("[data-ib-form] textarea")) { grow(e.target); boton(e.target); } });
   document.addEventListener("change", function (e) {             // en público caben menos letras
     if (e.target.name === "act" && e.target.closest("[data-ib-form]")) q("textarea", e.target.form).maxLength = e.target.value === "privado" ? 880 : 290;
   });

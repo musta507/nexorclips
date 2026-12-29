@@ -15,6 +15,14 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 02:29 · Claude Code
+- **«Mensajes», con el diseño que eligió Mustapha (el 1, «Pregunta y respuesta»).** A la izquierda lo que escribe cada persona y al lado lo que contesta la IA. Se contesta en la misma fila, sin abrir nada.
+- Una **barra Comentarios | Privados** cambia la página entera al momento. Mustapha: «cambiando con una barra, no agregando más». Los filtros «Todos / Sin contestar» y el de cuentas desaparecen. A la derecha queda la red: Todo, Instagram o Facebook.
+- Arriba, si la IA está contestando, con su interruptor y los números de hoy. Encender pregunta siempre antes; si le falta algo, el interruptor no se deja pulsar y se dice qué. **Sigue todo apagado.**
+- «Te necesitan»: a quien la IA no ha sabido contestar sale lo primero, con el motivo. El número rojo sale también en su lado de la barra.
+- Enviar y «Ya está» no recargan la página, y lo que se estaba escribiendo a otra persona no se pierde.
+- Arreglado: con dos pestañas abiertas a la vez y un caso nuevo de la IA, «Mensajes» podía dar error 500.
+
 ### 29 dic 2026, 01:40 · Claude Code
 - «Respuestas» ahora es **«Mensajes»**: una bandeja con todos los comentarios y privados de las cuentas de cada cliente, separada por Instagram y Facebook. A la izquierda quién ha escrito (Todos, Sin contestar, Comentarios, Privados y por cuenta); a la derecha la conversación entera. En el móvil, primero la lista y al tocar se abre la conversación.
 - Contesta la IA. Si está apagada, se dice arriba con el botón para encenderla. En un mensaje suelto, «Contestar con IA» deja el texto y avisa de lo que no sabe; sale al pulsar «Enviar». Cada borrador cuesta alrededor de 1 céntimo y cuenta en el tope diario. «Escribir a mano» está al lado, en pequeño, para cuando haga falta (Mustapha: «posiblemente nunca se use»).
