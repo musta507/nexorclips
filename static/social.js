@@ -5,25 +5,111 @@
   var timer = null, loading = false;
   function q(s, r) { return (r || document).querySelector(s); }
   function qa(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
-  function down() { var l = q("[data-agt-log]"); if (l) l.scrollTop = l.scrollHeight; }
   function grow(t) { if (window.CSS && CSS.supports("field-sizing", "content")) return; t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
 
-  // ---------- vuelve a pintar al agente sin perder lo que se está escribiendo ni lo que está abierto ----------
-  async function pintar() {
-    var box = q("[data-agt]"); if (!box || loading) return;
+  // ---------- el chat del agente: se añade lo nuevo sin volver a pintar lo demás ----------
+  var SALE = "cubic-bezier(.23,1,.32,1)", hablando = false, corta = null, sube = null;      // corta(): termina de golpe lo que está diciendo
+  function quieto() { return document.hidden || window.matchMedia("(prefers-reduced-motion:reduce)").matches; }
+  function espera(ms) { return new Promise(function (r) { setTimeout(r, quieto() ? 0 : ms); }); }
+  function hilo() { return q("[data-agt-hilo]"); }
+  function fondo(h) { var l = h.parentNode; return Math.max(0, h.offsetTop + h.offsetHeight + 8 - l.clientHeight); }
+  function down() { var h = hilo(); if (h) h.parentNode.scrollTop = fondo(h); }
+  // cambia algo y lo que ya había se desliza hasta su sitio nuevo. Si se está leyendo más arriba, no se mueve nada
+  function mover(cambia, baja) {
+    var h = hilo(); if (!h) return;
+    var l = h.parentNode, pega = baja || fondo(h) - l.scrollTop < 90;
+    var antes = Array.prototype.slice.call(h.children, -4).map(function (x) { return [x, x.getBoundingClientRect().top]; });
+    cambia();
+    if (!pega) return;
+    l.scrollTop = fondo(h);
+    var r = antes.filter(function (x) { return x[0].isConnected; })[0], salto = r ? r[1] - r[0].getBoundingClientRect().top : 0;
+    if (Math.abs(salto) < 1 || quieto() || !h.animate) return;
+    var va = new DOMMatrixReadOnly(getComputedStyle(h).transform).m42;                        // si aún se estaba moviendo, sigue desde ahí
+    if (sube) sube.cancel();
+    sube = h.animate([{ transform: "translateY(" + (va + salto) + "px)" }, { transform: "none" }], { duration: 380, easing: SALE });
+  }
+  function globo(cls, text) { var d = document.createElement("div"); d.className = "agt-b " + cls; d.appendChild(document.createElement("p")).textContent = text; return d; }
+  function puntos() {
+    var d = document.createElement("div"); d.className = "agt-b el agt-esc agt-sube";
+    d.innerHTML = '<i></i><i></i><i></i><b class="sr-only">Escribiendo…</b>'; return d;
+  }
+  // los tres puntos se abren hasta el ancho del mensaje y el texto sale palabra a palabra
+  function contestar(n, esc) {
+    var h = hilo(), p = q("p", n), texto = p.textContent, partes = texto.split(/(\s+)/), de = esc ? esc.offsetWidth : 0;
+    var entra = function () { if (esc && esc.isConnected) esc.replaceWith(n); else h.appendChild(n); };
+    n.removeAttribute("data-agt-new");
+    qa("li", n).forEach(function (x, i) { x.style.setProperty("--n", Math.min(i, 8)); });
+    if (quieto()) { mover(entra); return Promise.resolve(); }
+    return new Promise(function (fin) {
+      var a, van = 0, t0 = null, dura = Math.min(2600, Math.max(320, partes.length * 24));
+      mover(function () {
+        entra(); a = Math.ceil(n.getBoundingClientRect().width); p.textContent = ""; n.style.width = a + "px"; n.classList.add("agt-hab");
+      });
+      if (de) n.animate([{ width: de + "px" }, { width: a + "px" }], { duration: 300, easing: SALE });
+      h.parentNode.setAttribute("aria-busy", "true");                                         // el lector de pantalla lo lee entero al final
+      function termina() {
+        if (corta !== termina) return;
+        corta = null;
+        mover(function () { p.textContent = texto; n.style.width = ""; n.classList.remove("agt-hab"); n.classList.add("agt-ya"); });
+        h.parentNode.removeAttribute("aria-busy"); fin();
+      }
+      function paso(t) {
+        if (corta !== termina) return;
+        if (!n.isConnected || quieto()) { termina(); return; }
+        if (t0 === null) t0 = t + 130;
+        var hasta = Math.min(partes.length, Math.ceil(Math.max(0, t - t0) / dura * partes.length));
+        if (hasta > van) mover(function () {
+          for (; van < hasta; van++) { var s = document.createElement("span"); s.className = "agt-pal"; s.textContent = partes[van]; p.appendChild(s); }
+        });
+        if (van < partes.length) requestAnimationFrame(paso); else setTimeout(termina, 380);
+      }
+      corta = termina; requestAnimationFrame(paso);
+    });
+  }
+  // pone el chat como lo tiene el servidor. yo: lo que se acaba de mandar; esc: los tres puntos, que se convierten en la respuesta
+  function igualar(box, now, yo, esc) {
+    var h = hilo(), nuevos = [], t = q("#agt-tx", box), tips = q(".agt-tips", box), dice = function (n) { return q("p", n).textContent; };
+    var S = qa("[data-agt-s]", h).pop(), N = q("[data-agt-s]", now);
+    box.toggleAttribute("data-agt-busy", now.hasAttribute("data-agt-busy"));
+    t.placeholder = q("#agt-tx", now).placeholder;
+    mover(function () {
+      if (tips && !q(".agt-tips", now)) tips.remove();
+      qa(".agt-b[id]", h).forEach(function (o) { if (!q("#" + o.id, now)) o.remove(); });
+      qa(".agt-b[id]", now).forEach(function (n) {
+        var o = q("#" + n.id, h);
+        if (!o) nuevos.push(n); else if (q("form", o) || q("form", n)) { o.classList.remove("agt-ya"); o.innerHTML = n.innerHTML; }
+      });
+      var mio = yo && nuevos.filter(function (n) { return n.classList.contains("yo"); }).pop();
+      if (mio) { yo.id = mio.id; nuevos.splice(nuevos.indexOf(mio), 1); }
+      if (S && S.classList.contains("agt-lee") && !(N && dice(N) === dice(S))) S.remove();     // ya ha terminado de leer
+    });
+    if (N && !qa("[data-agt-s]", h).some(function (n) { return dice(n) === dice(N); })) nuevos.push(N);
+    nuevos.reduce(function (sigue, n) {
+      return sigue.then(function () {
+        var e = esc; esc = null;
+        if (n.matches(".el:not(.agt-lee)")) return contestar(n, e);
+        mover(function () { n.classList.add("agt-sube"); if (e) e.replaceWith(n); else h.appendChild(n); });
+      });
+    }, Promise.resolve()).catch(function () { location.reload(); }).then(function () { if (esc) mover(function () { esc.remove(); }); });      // antes que quedarse «escribiendo» para siempre
+  }
+  function chat(texto) { return q("[data-agt]", new DOMParser().parseFromString(texto, "text/html")); }
+  async function pintar(yo, esc) {
+    while (loading) await new Promise(function (r) { setTimeout(r, 60); });
+    var box = q("[data-agt]"); if (!box) return false;
     loading = true;
     try {
-      var r = await fetch(box.dataset.agt, { credentials: "same-origin", headers: { "Accept": "text/html" } });
-      var now = r.ok && q("[data-agt]", new DOMParser().parseFromString(await r.text(), "text/html"));
-      if (!now || !box.isConnected) return;
-      var act = document.activeElement, id = box.contains(act) ? act.id : "", at = id && "selectionStart" in act ? act.selectionStart : null;
-      qa("textarea[id]", box).forEach(function (t) { var n = now.querySelector("#" + t.id); if (n && t.value) n.value = t.value; });
-      qa("details[id][open]", box).forEach(function (d) { var n = now.querySelector("#" + d.id); if (n) n.open = true; });
-      box.replaceWith(now);
-      if (id && q("#" + id)) { q("#" + id).focus({ preventScroll: true }); if (at !== null) q("#" + id).setSelectionRange(at, at); }
-      qa("textarea", now).forEach(function (t) { if (t.value) grow(t); });
-      down();
-    } catch (e) { /* sin conexión: se prueba en la próxima */ } finally { loading = false; }
+      var r = await fetch(box.dataset.agt, { credentials: "same-origin", headers: { "Accept": "text/html" } }), now = r.ok && chat(await r.text());
+      if (!now || !box.isConnected || (!yo && (hablando || corta))) return false;
+      igualar(box, now, yo, esc); return true;
+    } catch (e) { return false; } finally { loading = false; }                                // sin conexión: se prueba en la próxima
+  }
+  // al abrir, lo que tiene que decir lo escribe delante de ti
+  function saludar() {
+    var n = q("[data-agt-new]"), e; if (!n) return;
+    n.removeAttribute("data-agt-new"); if (quieto()) return;
+    e = puntos(); n.replaceWith(e); down();
+    setTimeout(function () { if (e.isConnected) contestar(n, e); }, 900);
+    document.addEventListener("turbo:before-cache", function () { if (e.isConnected) e.replaceWith(n); }, { once: true });
   }
   // ---------- mensajes: se cambia solo lo que ha cambiado; lo que está abierto para contestar no se toca ----------
   var leyendo = false;
@@ -131,40 +217,74 @@
 
   // mientras aprende, el chat se va poniendo al día
   function mirar() {
-    clearInterval(timer); timer = null; down();
+    clearInterval(timer); timer = null; down(); saludar();
     if (q("[data-ib]")) { abrir(); return; }
     if (!q("[data-agt]")) return;
-    timer = setInterval(function () { if (!document.hidden && q("[data-agt-busy]")) pintar(); }, 3000);
+    timer = setInterval(function () { if (!document.hidden && !hablando && !corta && q("[data-agt-busy]")) pintar(); }, 3000);
   }
 
   // ---------- hablar con él ----------
-  function globo(cls, text) {
-    var d = document.createElement("div"); d.className = "agt-b " + cls;
-    d.appendChild(document.createElement("p")).textContent = text; q("[data-agt-log]").appendChild(d); down(); return d;
+  function libre(f, b) { f.dataset.sending = ""; b.classList.remove("busy"); b.removeAttribute("aria-busy"); }      // app.js lo marca como «enviando»; aquí ya se ve
+  // enseña que está escribiendo; si tarda, lo dice
+  function escribe(tras) {
+    var esc = puntos(), h = hilo(), av = [], nota = function (x) {
+      if (esc.isConnected) mover(function () { var s = q("em", esc) || esc.appendChild(document.createElement("em")); s.textContent = x; });
+    };
+    av.push(setTimeout(function () { if (h.isConnected) mover(function () { h.appendChild(esc); }, true); }, tras));
+    av.push(setTimeout(nota, 7000, "Pensándolo bien…"), setTimeout(nota, 20000, "Sigo en ello…"));
+    esc.para = function () { av.forEach(clearTimeout); if (!esc.isConnected && h.isConnected) h.appendChild(esc); };
+    return esc;
   }
   async function hablar(f) {
-    var t = q("textarea", f), b = q("button:not([data-agt-tip])", f), err = q("[data-agt-err]", f), text = t.value.trim(), body = new FormData(f), j;
-    if (!text || b.disabled) return;
+    var t = q("textarea", f), b = q("button:not([data-agt-tip])", f), err = q("[data-agt-err]", f), text = t.value.trim(), body = new FormData(f), h = hilo(), j;
+    libre(f, b);
+    if (!text || hablando) return;
+    hablando = true; if (corta) corta();
+    var yo = globo("yo agt-sube", text), esc;
     b.disabled = true; err.hidden = true; t.value = ""; t.style.height = "";
-    var yo = globo("yo", text), el = globo("el agt-dots", "Pensando…");
+    b.classList.remove("agt-va"); void b.offsetWidth; b.classList.add("agt-va");
+    mover(function () { h.appendChild(yo); }, true);
+    esc = escribe(quieto() ? 0 : 450);
+    j = (await Promise.all([fetch(f.action, { method: "POST", body: body, credentials: "same-origin", headers: { "Accept": "application/json" } })
+      .then(function (r) { return r.json(); }).catch(function () { return { ok: false, error: "No ha llegado. Prueba otra vez." }; }), espera(1300)]))[0];
+    esc.para(); b.disabled = false;
+    if (!h.isConnected) { hablando = false; return; }                                          // se ha ido a otra página
+    var ok = j.ok && await pintar(yo, esc);
+    hablando = false;
+    if (ok) return;
+    mover(function () { esc.remove(); if (!j.ok) yo.remove(); });
+    if (!j.ok && !t.value) t.value = text;
+    err.textContent = j.ok ? "Te ha contestado, pero no ha llegado aquí. Recarga la página." : j.error; err.hidden = false; grow(t);
+  }
+  async function deshacer(f) {
+    var b = q("button", f), body = new FormData(f), box = q("[data-agt]"), now = null, esc;
+    libre(f, b);
+    if (hablando) return;
+    hablando = true; if (corta) corta();
+    b.disabled = true; body.set("act", "deshacer"); esc = escribe(0);
     try {
-      j = await (await fetch(f.action, { method: "POST", body: body, credentials: "same-origin", headers: { "Accept": "application/json" } })).json();
-    } catch (e) { j = { ok: false, error: "No ha llegado. Prueba otra vez." }; }
-    b.disabled = false; el.remove();
-    if (j.ok) { yo.remove(); await pintar(); return; }
-    yo.remove(); if (!t.value) t.value = text;
-    err.textContent = j.error; err.hidden = false; grow(t);
+      var r = (await Promise.all([fetch(f.action, { method: "POST", body: body, credentials: "same-origin", headers: { "Accept": "text/html" } }), espera(900)]))[0];
+      now = r.ok && chat(await r.text());
+    } catch (e) { /* se dice abajo */ }
+    esc.para(); hablando = false; b.disabled = false;
+    if (!box.isConnected) return;
+    if (now) igualar(box, now, null, esc); else { mover(function () { esc.remove(); }); toast("No ha llegado. Prueba otra vez.", "error"); }
   }
 
   document.addEventListener("submit", function (e) {
-    if (!e.target.matches("[data-agt-talk]")) return;
-    e.preventDefault(); hablar(e.target);
+    if (!e.target.matches("[data-agt-talk],[data-agt-undo]")) return;
+    e.preventDefault(); if (e.target.matches("[data-agt-undo]")) deshacer(e.target); else hablar(e.target);
   });
+  document.addEventListener("mousedown", function (e) { if (e.target.closest("[data-agt-talk] .agt-w .btn")) e.preventDefault(); });      // al enviar no se va el teclado del móvil
+  document.addEventListener("click", function (e) { if (corta && e.target.closest("[data-agt-log]")) corta(); });                          // con prisa: tocar y sale entero
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-agt-tip]"); if (!b) return;
     var t = q("textarea", b.form); t.value = b.textContent; t.focus(); grow(t);
   });
-  document.addEventListener("input", function (e) { if (e.target.id === "agt-tx") grow(e.target); });
+  document.addEventListener("input", function (e) {
+    if (e.target.id !== "agt-tx") return;
+    var h = hilo(), pega = fondo(h) - h.parentNode.scrollTop < 90; grow(e.target); if (pega) down();
+  });
   document.addEventListener("keydown", function (e) {            // con teclado, Intro manda; en el móvil, salta de línea
     if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.target.id !== "agt-tx" || !window.matchMedia("(pointer:fine)").matches) return;
     e.preventDefault(); e.target.form.requestSubmit();

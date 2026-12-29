@@ -531,8 +531,8 @@ def attempt(ag, text, kind):
 
 
 def chat(ag, n):
-    """Lo último que se ha hablado con él, de lo más antiguo a lo más nuevo. Los resúmenes de lo que leía, de cuando los contaba, ya no se enseñan."""
-    return AgentMsg.query.filter(AgentMsg.agent_id == ag.id, ~AgentMsg.text.like("He leído %Me quedo con %")).order_by(AgentMsg.id.desc()).limit(n).all()[::-1]
+    """Lo último que se ha hablado con él, de lo más antiguo a lo más nuevo. No se enseña lo que ya no vale: los resúmenes de lo que leía y lo del botón «Encender», que ya no está aquí."""
+    return AgentMsg.query.filter(AgentMsg.agent_id == ag.id, ~AgentMsg.text.like("He leído %Me quedo con %"), ~AgentMsg.text.like("%botón «Encender»%")).order_by(AgentMsg.id.desc()).limit(n).all()[::-1]
 
 
 def say(ag, text, now=None):

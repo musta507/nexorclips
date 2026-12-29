@@ -15,6 +15,12 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 12:21 · Claude Code
+- **El chat del agente, más premium** (Mustapha): al enviar, tu mensaje sube desde donde escribes; el agente enseña los tres puntos de «escribiendo» y contesta palabra a palabra; lo que cambia sale con su ✓. Tiene su cara, una esfera que gira y late mientras piensa. Si tarda, lo dice.
+- Los mensajes van en una columna centrada y pegados a donde se escribe. El botón de enviar se enciende al escribir. En el móvil no se va el teclado al enviar.
+- «Deshacer» ya no recarga la página. Tocando el chat, la respuesta sale entera de golpe. Con las animaciones quitadas en el aparato, sale todo sin ellas.
+- Ya no se enseña la respuesta vieja que hablaba del botón «Encender» (ese botón ya no está ahí).
+
 ### 29 dic 2026, 12:04 · Claude Code
 - **La IA se queda sin instrucciones y sin ellas no contesta a nadie** (Mustapha). Solo se le dan en «Hablar con el agente». Hasta entonces no se puede encender, «Contestar con IA» lo avisa sin gastar y «¿qué dirías si…?» también. Escribir a mano sigue funcionando.
 - Quitado el encargo que se le había escrito en la entrada de abajo (conversar y mandar a la web): eso lo dirá quien ponga las instrucciones.

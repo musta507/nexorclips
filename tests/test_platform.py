@@ -7991,13 +7991,15 @@ def test_agent_learns_alone_and_is_switched_on(monkeypatch, tmp_path):
         SG.wake(); SG.wake(A.datetime.utcnow() + timedelta(days=2))
         assert len(asked) == 1 and A.AutoAgent.query.filter_by(campaign_id=cid).count() == 1    # una sola vez, y solo leer: cuesta dinero
         assert A.AgentMsg.query.filter_by(agent_id=aid).count() == 0             # aprende y ya: no cuenta lo que ha encontrado
-        A.db.session.add(A.AgentMsg(agent_id=aid, mine=False, text="He leído 1 página de su web. Me quedo con 15 datos de Marta.\nMe falta saber:\n· ¿Precio?")); A.db.session.commit()
+        A.db.session.add(A.AgentMsg(agent_id=aid, mine=False, text="He leído 1 página de su web. Me quedo con 15 datos de Marta.\nMe falta saber:\n· ¿Precio?"))
+        A.db.session.add(A.AgentMsg(agent_id=aid, mine=False, text="¡Hola! Cuando quieras que empiece, dale al botón «Encender».")); A.db.session.commit()      # ese botón ya no está aquí
     t = page()
     assert "data-agt-talk" in t and "Todavía no tengo instrucciones" in t and "Escribe las instrucciones" in t and "data-agt-busy" not in t
     for x in ("xamen", "49 €", "sábados", "calendly", "Lo que sabe", "He leído", "Encender", "conseguido", "reserva.js", "Trabajando"):
         assert x not in t, x                                                     # solo el chat; lo de antes tampoco se enseña
     none = page(empty)
     assert "Todavía no tengo ninguna cuenta donde contestar" in none and "data-agt-busy" not in none
+    assert "data-agt-hilo" in t and 'data-agt-s data-agt-new><p>Todavía no tengo instrucciones' in t      # lo que dice al abrir lo escribe delante de ti (social.js)
     act = lambda a, **k: post(c, f"/admin/respuestas/agente/{aid}/accion", act=a, volver="mensajes", **k)
     t = act("encender").get_data(as_text=True)
     assert "La IA está apagada" in t and "Todavía no tiene instrucciones" in t      # aprender no basta
@@ -8008,6 +8010,8 @@ def test_agent_learns_alone_and_is_switched_on(monkeypatch, tmp_path):
     # si se le pide en el chat que lea otra vez, avisa al terminar; mientras, sigue contestando
     talk = lambda: post(c, f"/admin/respuestas/agente/{aid}/hablar", texto="lee otra vez su web").get_json()["ok"]
     assert talk() and page().rstrip().count("Ya lo he leído.") == 1
+    with A.app.app_context():
+        assert all(f'id="agm-{m.id}"' in page() for m in A.AgentMsg.query.filter_by(agent_id=aid, mine=True))      # con su número se añade cada mensaje sin repintar los demás
     # si algo falla a medias, se dice en «Mensajes» y no se queda colgado
     monkeypatch.setattr(SG, "learn", lambda ag, tell: 1 / 0)
     assert talk() and "No ha terminado de aprender" in inbox()

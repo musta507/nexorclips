@@ -5,7 +5,9 @@
 {% macro csrf() %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% endmacro %}
 {% block content %}
 {# Hablar con el agente de un cliente: solo el chat (29 dic, Mustapha: «yo pondría solo el chat y ya, quita examen y todo; simplemente se tiene que dejar aprender»).
-   No añadir aquí tarjetas, números ni lo que sabe: se le pregunta. El interruptor y los avisos están en «Mensajes» (bandeja.html). #}
+   No añadir aquí tarjetas, números ni lo que sabe: se le pregunta. El interruptor y los avisos están en «Mensajes» (bandeja.html).
+   Se tiene que sentir vivo (29 dic, Mustapha: «súper premium, con animación de escribiendo»): lo mueve social.js, que añade cada mensaje sin volver a pintar los demás.
+   data-agt-s: lo que dice sin que se guarde; data-agt-new: al abrir la página, lo escribe delante de ti. #}
 <a class="back" href="{{ url_for('admin_autos', cliente=cli) }}">← Mensajes</a>
 {% call ui.head("Hablar con el agente") %}{% if plans|length > 1 %}<form method="get" class="so-cli ib-cli"><select name="cliente" aria-label="Cliente" data-go data-no-chips>
   {% for p in plans %}<option value="{{ p.id }}"{% if cli == p.id %} selected{% endif %}>{{ p.artist }}</option>{% endfor %}</select></form>{% endif %}{% endcall %}
@@ -14,12 +16,12 @@
 <section class="v2-card"><p class="muted">Todavía no hay ningún cliente.</p></section>
 {% else %}
 <section class="v2-card agt-chat" data-agt="{{ url_for('admin_agent', cliente=cli) }}"{% if going %} data-agt-busy{% endif %} aria-label="Chat con el agente de {{ camp.artist }}">
-  <div class="agt-log" data-agt-log aria-live="polite">
-    {% for m in msgs %}<div class="agt-b {{ 'yo' if m.mine else 'el' }}"><p>{{ m.text }}</p>{% if m.done %}<ul>{% for d in m.done.split("\n") %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}
-      {% if m.id == last_change %}<form method="post" action="{{ url_for('admin_agent_act', aid=ag.id) }}">{{ csrf() }}<button class="btn soft sm" name="act" value="deshacer">Deshacer</button></form>{% endif %}</div>{% endfor %}
-    {% if doing %}<div class="agt-b el"><p{% if going %} class="agt-wait"><i></i{% endif %}>{{ doing }}</p></div>
-    {% elif not msgs %}<div class="agt-b el"><p>Dime qué quieres cambiar o pregúntame lo que quieras.</p></div>{% endif %}
-  </div>
+  <div class="agt-log" data-agt-log aria-live="polite"><div class="agt-hilo" data-agt-hilo>
+    {% for m in msgs %}<div class="agt-b {{ 'yo' if m.mine else 'el' }}" id="agm-{{ m.id }}"><p>{{ m.text }}</p>{% if m.done %}<ul>{% for d in m.done.split("\n") %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}
+      {% if m.id == last_change %}<form method="post" action="{{ url_for('admin_agent_act', aid=ag.id) }}" data-agt-undo data-turbo="false">{{ csrf() }}<button class="btn soft sm" name="act" value="deshacer">Deshacer</button></form>{% endif %}</div>{% endfor %}
+    {% if doing %}<div class="agt-b el{% if going %} agt-lee{% endif %}" data-agt-s{% if not going %} data-agt-new{% endif %}><p>{{ doing }}</p></div>
+    {% elif not msgs %}<div class="agt-b el" data-agt-s data-agt-new><p>Dime qué quieres cambiar o pregúntame lo que quieras.</p></div>{% endif %}
+  </div></div>
   <form class="agt-in-f" method="post" action="{{ url_for('admin_agent_talk', aid=ag.id) }}" data-agt-talk data-turbo="false">{{ csrf() }}
     {% if not msgs and ag.knows %}<div class="agt-tips">{% for t in ("¿Qué sabes del cliente?", "¿Qué te falta saber?") %}<button type="button" class="btn soft sm" data-agt-tip>{{ t }}</button>{% endfor %}</div>{% endif %}
     <p class="au-bad" data-agt-err role="alert" hidden></p>
