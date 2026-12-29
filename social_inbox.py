@@ -315,9 +315,9 @@ def _status(ag, waiting, cid):
     where = " y ".join(official.LABELS[n] for n in AU.NETS if any(a.platform == n for a in accs)) + f" · {len(accs)} " + ("cuenta" if len(accs) == 1 else "cuentas")
     works = ag.on and not rest and st[0] == "ok"
     return {"on": ag.on and not rest, "act": "seguir" if rest else "parar" if ag.on else "encender", "can": ag.on or not ag.busy and not lack, "n": len(accs),
-            "title": "La IA está contestando" if works else "La IA está aprendiendo" if ag.busy and not ag.on else "La IA está en pausa" if ag.on else "La IA está apagada",
+            "title": "La IA está contestando" if works else "La IA está leyendo su web" if ag.busy and not ag.on else "La IA está en pausa" if ag.on else "La IA está apagada",
             "sub": where if works else "Cuando termine, la podrás encender." if ag.busy and not ag.on else st[1] + "." if rest else social_ia.blocked() or lack or "Nadie está contestando estos mensajes.",
-            "reach": AU.reach([cid]) if ag.on else None, "waiting": waiting, "soon": bool(ag.busy) or SG.pending(ag)}
+            "reach": AU.reach([cid]) if ag.on else None, "waiting": waiting, "soon": bool(ag.busy)}
 
 
 @app.route("/admin/respuestas")

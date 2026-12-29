@@ -5943,7 +5943,6 @@ table.rt tbody tr.cd-row.mc-more > td{padding:14px!important;cursor:default}
 /* donde se escribe */
 .agt-in-f{padding-top:12px}
 .agt-in-f p{margin:0 0 8px;font-size:13px}
-.agt-tips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .agt-w{display:flex;align-items:flex-end;gap:6px;padding:6px;border-radius:28px;background:#fff;box-shadow:0 0 0 1px #dde1e9,0 10px 26px -14px rgba(15,23,42,.28);transition:box-shadow .2s ease}
 .agt-w:focus-within{box-shadow:0 0 0 1.5px #3566f0,0 0 0 5px rgba(53,102,240,.12),0 12px 28px -14px rgba(15,23,42,.32)}
 .pn-pro .agt-w textarea{flex:1;min-width:0;min-height:44px;max-height:180px;padding:11px 6px 11px 14px;border:0!important;border-radius:22px;background:none!important;box-shadow:none!important;outline:0;resize:none;field-sizing:content;font-size:16px;line-height:1.375}

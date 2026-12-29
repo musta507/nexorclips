@@ -1049,9 +1049,9 @@ class AutoAgent(db.Model):
     apagado. Se cambia hablando con él."""
     id = db.Column(db.Integer, primary_key=True)
     campaign_id = db.Column(db.Integer, db.ForeignKey("campaign.id"), nullable=False, unique=True)
-    web = db.Column(db.String(500), default="")                  # la web que lee para aprender
+    web = db.Column(db.String(500), default="")                  # su web, si se la han dicho
     knows_js = db.Column(db.Text, default="")                    # lo que sabe: [{t: texto, by: web · equipo}]
-    asks_js = db.Column(db.Text, default="")                     # lo que no ha encontrado y le pregunta al equipo
+    asks_js = db.Column(db.Text, default="")                     # lo que no encontró al leer su web
     orders_js = db.Column(db.Text, default="")                   # lo que le ha mandado el equipo
     links_js = db.Column(db.Text, default="")                    # enlaces que puede mandar: [{n: para qué, u: dirección}]
     tone = db.Column(db.String(400), default="")                 # cómo habla
@@ -1064,10 +1064,9 @@ class AutoAgent(db.Model):
     hour_from = db.Column(db.Integer, default=9)
     hour_to = db.Column(db.Integer, default=23)
     exam_js = db.Column(db.Text, default="")                     # ya no se usa (el examen se quitó el 29 dic): forget_people lo vacía
-    busy = db.Column(db.String(10), default="")                  # aprender: lo está haciendo ahora
+    busy = db.Column(db.String(10), default="")                  # aprender: está leyendo su web ahora
     busy_at = db.Column(db.DateTime, nullable=True)
-    learned_at = db.Column(db.DateTime, nullable=True)           # cuándo leyó su material
-    tries = db.Column(db.Integer, default=0)                     # veces que se ha puesto solo a aprender
+    learned_at = db.Column(db.DateTime, nullable=True)           # cuándo la leyó, si se lo pidieron
     on = db.Column(db.Boolean, default=False, index=True)
     on_at = db.Column(db.DateTime, nullable=True)                # solo contesta lo escrito después de encenderlo
     stop_until = db.Column(db.DateTime, nullable=True)           # «para hasta el lunes»
@@ -1812,6 +1811,27 @@ def forget_agent_chat():
         log.warning("No se pudo borrar el chat del agente: %s", e)
 
 
+def forget_found():
+    """29 dic, Mustapha: el agente no sabe nada del cliente «hasta que te lo digan». Quita, una sola vez, lo que habían encontrado solos; lo que les dijo
+    el equipo se queda. Lo quitado se guarda en el ajuste «agentes_encontrado» por si hiciera falta."""
+    try:
+        if db.session.get(Setting, "agentes_encontrado"):
+            return
+        old = {}
+        for ag in AutoAgent.query.filter(AutoAgent.learned_at.isnot(None)).all():
+            told = "\n".join(d or "" for (d,) in db.session.query(AgentMsg.done).filter(AgentMsg.agent_id == ag.id))
+            old[ag.campaign_id] = {"web": ag.web, "knows": ag.knows, "asks": ag.asks, "links": ag.links, "tone": ag.tone}
+            ag.knows, ag.asks, ag.web, ag.learned_at = [f for f in ag.knows if f.get("by") == "equipo"], [], "", None
+            ag.links = [x for x in ag.links if x.get("u") and x["u"] in told]
+            ag.tone = ag.tone if ag.tone and ag.tone in told else ""
+        db.session.add(Setting(key="agentes_encontrado", value=json.dumps(old, ensure_ascii=False)))
+        db.session.commit()
+        log.info("Agentes en blanco: quitado lo que habían buscado solos en %s", len(old))
+    except Exception as e:  # noqa: BLE001 — si falla, la web arranca igual
+        db.session.rollback()
+        log.warning("No se pudo quitar lo que habían buscado los agentes: %s", e)
+
+
 def migrate_members():
     """Antes, la solicitud iba unida a la cuenta. Crea la solicitud de quien ya tenía cuentas en una campaña (solo una vez)."""
     if CampaignMember.query.first() or not CampaignAccount.query.first():
@@ -1853,6 +1873,7 @@ def _startup_migrations():
     migrate_money_columns()
     migrate_members()
     forget_agent_chat()
+    forget_found()
 
 
 with app.app_context():

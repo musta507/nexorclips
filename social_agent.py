@@ -2,10 +2,9 @@
 requiera hablarle si es necesario cambiar una cosa»): cómo aprende y la conversación con el equipo.
 El motor que contesta está en social_auto.py y lo que se le pide a la IA, en social_ia.py.
 
-- Se crea solo (wake; 29 dic, Mustapha: «que esté creado automáticamente para cada cliente»): cada cliente tiene el suyo, apagado. Aprende una
-  vez, sin que nadie lo pida, en cuanto hay una cuenta donde contestar. Antes no: cuesta dinero y no serviría de nada.
-- Aprende (learn): lee la web del cliente, sus perfiles y los textos de sus vídeos. No hay formulario que rellenar ni
-  se enseña lo que ha encontrado (29 dic, Mustapha: «quita examen y todo; simplemente se tiene que dejar aprender y ya»): quien quiera verlo, se lo pregunta.
+- Se crea solo (wake; 29 dic, Mustapha: «que esté creado automáticamente para cada cliente»): cada cliente tiene el suyo, apagado y en blanco.
+- No busca nada del cliente por su cuenta (29 dic, Mustapha: «eso a ti no te importa hasta que te lo digan»): solo sabe lo que le cuenta el equipo.
+  Si en el chat le piden que lea su web, la lee (learn), con sus perfiles y los textos de sus vídeos.
 - Instrucciones (orders): nace sin ninguna y sin ellas no contesta a nadie, ni solo ni con «Contestar» (29 dic, Mustapha: «quédate sin instrucciones, y no
   puedes responder sin instrucciones hasta que te las den en el agente»). Solo entran por el chat; ni las escribe el programa ni las saca de la web.
 - Se le habla (say): la IA entiende la orden, pero los cambios los aplica apply(), con sus límites. El último se puede deshacer.
@@ -40,7 +39,6 @@ Todavía no tengo instrucciones, así que de momento no contesto a nadie. Cuént
 
 No hace falta que me lo digas todo de una vez: puedes volver aquí cuando quieras y lo vamos ajustando."""
 BUSY_MAX = timedelta(minutes=10)
-TRIES, RETRY, QUIET = 3, timedelta(minutes=15), timedelta(minutes=5)      # veces que lo intenta solo, espera tras un fallo y rato sin hablarle antes de ponerse
 ASK_MANY = "Has hablado mucho rato seguido con él. Espera un poco."
 KEEP = ("knows_js", "asks_js", "orders_js", "links_js", "tone", "off", "comments", "dms", "robot", "every_min", "max_day", "hour_from", "hour_to", "on", "stop_until")
 DAYS_ES = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
@@ -149,7 +147,7 @@ def read_web(url):
     return pages, [x for x in useful if not re.search(r"privaci|cookie|legal", x[0], re.I)][:40]
 
 
-# ---------------------------------------------------------------- aprender (en segundo plano)
+# ---------------------------------------------------------------- leer su web, solo si se lo piden (en segundo plano)
 def _say(ag, text, done="", before=""):
     db.session.add(AgentMsg(agent_id=ag.id, mine=False, text=text, done=done, before=before))
 
@@ -173,9 +171,8 @@ def profiles(ag):
 _SOCIAL = re.compile(r"//(?:[a-z]+\.)*(?:instagram|facebook|fb|tiktok|youtube|youtu|twitter|x)\.(?:com|be|me)(?:/|$)", re.I)
 
 
-def learn(ag, tell=False):
-    """Lee su web, sus perfiles y sus vídeos y se queda con lo que tiene que saber. Lo que le ha dicho el equipo no se toca.
-    Solo dice algo si se lo han pedido (tell) o si no tiene nada que leer."""
+def learn(ag):
+    """Se lo han pedido en el chat: lee su web, sus perfiles y sus vídeos, se queda con lo que tiene que saber y avisa. Lo que le ha dicho el equipo no se toca."""
     client = ag.campaign.artist
     bios, webs = profiles(ag)
     if not ag.web:                                                # la web se busca sola: la de sus enlaces o la que más pone en sus perfiles
@@ -200,26 +197,25 @@ def learn(ag, tell=False):
     ag.knows = team + [{"t": t, "by": "web"} for t in got["facts"]][:MAX_FACTS - len(team)]
     ag.tone, ag.asks = ag.tone or got["tone"], got["asks"]
     ag.links = ag.links or got["links"] or [{"n": "su web", "u": u} for u, _t in links[:1]]
-    if tell:
-        _say(ag, "Ya lo he leído." if pages or not ag.web else "He leído sus vídeos, pero en su web no puedo entrar. Cuéntame tú lo importante.")
+    _say(ag, "Ya lo he leído." if pages or not ag.web else "He leído sus vídeos, pero en su web no puedo entrar. Cuéntame tú lo importante.")
     db.session.commit()
 
 
-CUT = "No ha terminado de aprender: se ha cortado a medias."
+CUT = "No ha terminado de leer su web: se ha cortado a medias."
 
 
-def _job(aid, tell):
-    """Aprender tarda uno o dos minutos: va aparte para no tener a nadie esperando."""
+def _job(aid):
+    """Leer tarda uno o dos minutos: va aparte para no tener a nadie esperando."""
     with app.app_context():
         ag, note = db.session.get(AutoAgent, aid), ""
         try:
-            learn(ag, tell)
+            learn(ag)
         except social_ia.IAError as e:
             db.session.rollback()
             note = str(e)
         except Exception:  # noqa: BLE001
             db.session.rollback()
-            log.exception("El agente %s no ha podido terminar de aprender", aid)
+            log.exception("El agente %s no ha podido terminar de leer", aid)
             note = CUT
         ag = db.session.get(AutoAgent, aid)
         if ag:
@@ -227,14 +223,14 @@ def _job(aid, tell):
             db.session.commit()
 
 
-def start(ag, tell=False):
-    """Lo pone a aprender. tell: se lo han pedido en el chat, así que avisa allí al terminar. Devuelve por qué no puede, o vacío."""
+def start(ag):
+    """Lo pone a leer porque se lo han pedido en el chat: nada más puede llamar aquí. Devuelve por qué no puede, o vacío."""
     why = "Ya está en ello." if ag.busy else social_ia.blocked()
     if why:
         return why
     ag.busy, ag.busy_at, ag.note = "aprender", datetime.utcnow(), ""
     db.session.commit()
-    A._spawn(_job, ag.id, tell)
+    A._spawn(_job, ag.id)
     return ""
 
 
@@ -249,36 +245,17 @@ def ensure():
 
 
 def unstick(ag, now=None):
-    """Si la web se reinició mientras aprendía, no se queda ocupado para siempre."""
+    """Si la web se reinició mientras leía, no se queda ocupado para siempre."""
     if ag.busy and (not ag.busy_at or ag.busy_at < (now or datetime.utcnow()) - BUSY_MAX):
         ag.busy, ag.note = "", CUT
         db.session.commit()
 
 
-def pending(ag):
-    """Si le toca aprender solo: una vez, y cuando ya hay una cuenta donde contestar."""
-    return not (ag.busy or ag.learned_at or (ag.tries or 0) >= TRIES) and bool(AU.accounts(ag))
-
-
 def wake(now=None):
-    """En cada vuelta del proceso de fondo: crea los agentes que falten y pone a uno, de uno en uno, a aprender."""
-    now = now or datetime.utcnow()
+    """En cada vuelta del proceso de fondo: crea los agentes que falten. No se pone a leer nada (no gasta IA)."""
     ensure()
-    if social_ia.blocked(now):
-        return
-    for ag in AutoAgent.query.join(Campaign, Campaign.id == AutoAgent.campaign_id).filter(
-            Campaign.status == A.DIST_STATUS, AutoAgent.learned_at.is_(None)).order_by(AutoAgent.id):
+    for ag in AutoAgent.query.filter(AutoAgent.busy != "").all():
         unstick(ag, now)
-        if ag.busy:
-            return
-        if not pending(ag) or ag.note and ag.busy_at and now - ag.busy_at < RETRY:
-            continue
-        told = db.session.query(db.func.max(AgentMsg.created_at)).filter(AgentMsg.agent_id == ag.id, AgentMsg.mine.is_(True)).scalar()
-        if told and now - told < QUIET:                           # le están contando cosas: que terminen
-            continue
-        ag.tries = (ag.tries or 0) + 1
-        start(ag)
-        return
 
 
 # ---------------------------------------------------------------- cómo está
@@ -319,8 +296,6 @@ def missing(ag):
         return "Falta conectar su Instagram o su Facebook con permiso para contestar."
     if not ag.orders:
         return NO_ORDERS
-    if not ag.knows and pending(ag):
-        return social_ia.blocked() or "Está a punto de empezar a aprender."
     return "" if social_ia.ready() else "Falta la clave de la IA. La pone el técnico."
 
 
@@ -329,12 +304,8 @@ def doing(ag):
     if ag.busy:
         return "Estoy leyendo su web y sus vídeos. Tardo uno o dos minutos.", True
     if not AU.accounts(ag):
-        return "Todavía no tengo ninguna cuenta donde contestar. Cuando esté conectado su Instagram o su Facebook, aprendo solo.", False
-    if not pending(ag):
-        return "" if ag.orders else HELLO.format(ag.campaign.artist), False
-    if social_ia.blocked():
-        return social_ia.blocked(), False
-    return ("No he podido terminar de aprender. Lo vuelvo a intentar solo en unos minutos." if ag.note else "Empiezo a aprender en menos de un minuto."), not ag.note
+        return "Todavía no tengo ninguna cuenta donde contestar. Cuando esté conectado su Instagram o su Facebook, me pongo con ello.", False
+    return "" if ag.orders else HELLO.format(ag.campaign.artist), False
 
 
 def switch_on(ag):
@@ -366,7 +337,7 @@ def situation(ag, now=None):
     on = {a.id for a in AU.accounts(ag)}
     d = {"ahora": f"{DAYS_ES[t.weekday()]} {t:%Y-%m-%d %H:%M}, hora de España", "estado": state(ag, now)[1] + ("" if ag.on_at else " (nunca se ha encendido)"),
          "datos": [f"{i}. {f['t']}" for i, f in enumerate(ag.knows, 1)], "ordenes": [f"{i}. {o}" for i, o in enumerate(ag.orders, 1)],
-         "su_web": ag.web or "no la sé", "tono": ag.tone or "cercano, de tú", "enlaces": [f"{i}. {x['n']}: {x['u']}" for i, x in enumerate(ag.links, 1)], "me_falta_saber": [f"{i}. {x}" for i, x in enumerate(ag.asks, 1)],
+         "su_web": ag.web or "no te la han dicho", "tono": ag.tone or "cercano, de tú", "enlaces": [f"{i}. {x['n']}: {x['u']}" for i, x in enumerate(ag.links, 1)], "me_falta_saber": [f"{i}. {x}" for i, x in enumerate(ag.asks, 1)],
          "cuentas": [f"{i}. {AU.shown(a)} ({official.LABELS[a.platform]}): {'contesto' if a.id in on else 'no contesto'}" for i, a in enumerate(AU.client_accounts(ag.campaign_id), 1)],
          "contesto_comentarios": yes(ag.comments), "escribo_privados": yes(ag.dms), "robot": yes(ag.robot),
          "horario_en_publico": f"{ag.hour_from}-{ag.hour_to}", "respuestas_publicas_al_dia_por_cuenta": ag.max_day, "minutos_entre_respuestas_publicas": ag.every_min,
@@ -400,7 +371,7 @@ def _clean_url(s):
 
 
 def apply(ag, changes, said, now=None):
-    """Aplica lo que ha entendido la IA, con sus límites: (lo cambiado, lo que no se ha podido, ¿hay que volver a aprender?, [lo que hay que probar]).
+    """Aplica lo que ha entendido la IA, con sus límites: (lo cambiado, lo que no se ha podido, ¿hay que leer su web?, [lo que hay que probar]).
     said: lo que ha escrito el equipo; una dirección solo vale si está ahí, no si la IA la saca de otro sitio."""
     now, done, bad, read, tries, go = now or datetime.utcnow(), [], [], False, [], False
     facts, orders, links = ag.knows, ag.orders, ag.links
@@ -570,7 +541,7 @@ def say(ag, text, now=None):
         msg.text += "\n" + shown
         db.session.commit()
     if read:
-        why = start(ag, tell=True)
+        why = start(ag)
         if why:
             db.session.get(AgentMsg, mid).text += "\n" + why
             db.session.commit()
@@ -643,7 +614,7 @@ def admin_agent():
 @test_panel_only
 def admin_agent_talk(aid):
     ag, text = agent_or_404(aid), (request.form.get("texto") or "").strip()[:MAX_SAID]
-    why = ("Escríbele algo." if not text else "Está aprendiendo. Espera a que termine." if ag.busy else social_ia.blocked()
+    why = ("Escríbele algo." if not text else "Está leyendo su web. Espera a que termine." if ag.busy else social_ia.blocked()
            or ("" if A._traffic_allowed(f"agente:{current_user.id}", 80) else ASK_MANY))
     if not why:
         try:
@@ -661,7 +632,7 @@ def admin_agent_act(aid):
     ag, act = agent_or_404(aid), request.form.get("act")
     camp, why = ag.campaign, ""
     if act == "encender":
-        why = "Está aprendiendo. Espera a que termine." if ag.busy else missing(ag)
+        why = "Está leyendo su web. Espera a que termine." if ag.busy else missing(ag)
         if not why:
             switch_on(ag)
             flash("Encendido: contesta a lo que escriban desde ahora.", "ok")

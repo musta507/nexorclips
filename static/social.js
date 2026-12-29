@@ -72,12 +72,11 @@
   }
   // pone el chat como lo tiene el servidor. yo: lo que se acaba de mandar; esc: los tres puntos, que se convierten en la respuesta
   function igualar(box, now, yo, esc) {
-    var h = hilo(), nuevos = [], t = q("#agt-tx", box), tips = q(".agt-tips", box), dice = function (n) { return q("p", n).textContent; };
+    var h = hilo(), nuevos = [], t = q("#agt-tx", box), dice = function (n) { return q("p", n).textContent; };
     var S = qa("[data-agt-s]", h).pop(), N = q("[data-agt-s]", now);
     box.toggleAttribute("data-agt-busy", now.hasAttribute("data-agt-busy"));
     t.placeholder = q("#agt-tx", now).placeholder;
     mover(function () {
-      if (tips && !q(".agt-tips", now)) tips.remove();
       qa(".agt-b[id]", h).forEach(function (o) { if (!q("#" + o.id, now)) o.remove(); });
       qa(".agt-b[id]", now).forEach(function (n) {
         var o = q("#" + n.id, h);
@@ -221,7 +220,7 @@
     if (e.target.name === "act" && e.target.closest("[data-ib-form]")) q("textarea", e.target.form).maxLength = e.target.value === "privado" ? 880 : 290;
   });
 
-  // mientras aprende, el chat se va poniendo al día
+  // mientras lee su web, el chat se va poniendo al día
   function mirar() {
     clearInterval(timer); timer = null; down(); saludar();
     if (q("[data-ib]")) { abrir(); return; }
@@ -242,7 +241,7 @@
     return esc;
   }
   async function hablar(f) {
-    var t = q("textarea", f), b = q("button:not([data-agt-tip])", f), err = q("[data-agt-err]", f), text = t.value.trim(), body = new FormData(f), h = hilo(), j;
+    var t = q("textarea", f), b = q("button", f), err = q("[data-agt-err]", f), text = t.value.trim(), body = new FormData(f), h = hilo(), j;
     libre(f, b);
     if (!text || hablando) return;
     hablando = true; if (corta) corta();
@@ -283,10 +282,6 @@
   });
   document.addEventListener("mousedown", function (e) { if (e.target.closest("[data-agt-talk] .agt-w .btn")) e.preventDefault(); });      // al enviar no se va el teclado del móvil
   document.addEventListener("click", function (e) { if (corta && e.target.closest("[data-agt-log]")) corta(); });                          // con prisa: tocar y sale entero
-  document.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-agt-tip]"); if (!b) return;
-    var t = q("textarea", b.form); t.value = b.textContent; t.focus(); grow(t);
-  });
   document.addEventListener("input", function (e) {
     if (e.target.id !== "agt-tx") return;
     var h = hilo(), pega = fondo(h) - h.parentNode.scrollTop < 90; grow(e.target); if (pega) down();

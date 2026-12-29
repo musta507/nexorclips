@@ -1,6 +1,6 @@
 """El motor de los agentes que contestan comentarios y mensajes (28 dic, Felipe: «un ManyChat propio de ClipProfit»; Mustapha: «un agente
 que trabaje solo, totalmente solo»). Los modelos (AutoAgent, AutoEvent) están en app.py, lo que habla con las redes en social_api.py, la IA
-en social_ia.py, y cómo aprende y el chat, en social_agent.py.
+en social_ia.py, y el chat con él, en social_agent.py.
 
 Cómo va: cada medio minuto se leen los comentarios y mensajes nuevos de las cuentas de cada agente encendido (scan), se apunta a quién hay
 que contestar, la IA decide y escribe (think) y sale al ritmo puesto (answer). Nadie lo revisa antes. Lo que no debe resolver una máquina

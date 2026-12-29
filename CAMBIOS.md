@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 14:20 · Claude Code
+- **El agente ya no busca nada del cliente por su cuenta** (Mustapha: «quita lo de información que has buscado del cliente, eso a ti no te importa hasta que te lo digan»). Nace en blanco: solo sabe lo que se le cuenta en el chat, y su web y sus vídeos los lee solo si se le pide ahí. Sin eso, no gasta IA.
+- Quitados los botones «¿Qué sabes del cliente?» y «¿Qué te falta saber?».
+- Lo que ya habían encontrado solos se quita una vez (`forget_found`); lo que les dijo el equipo se queda. Queda una copia en el ajuste `agentes_encontrado`.
+
 ### 29 dic 2026, 13:50 · Claude Code
 - **Primer mensaje del agente, largo pero general** (Mustapha: «no tan explícito», «largo pero no diciendo cosas muy precisas»): saluda con el nombre del cliente, dice de qué se encarga y que aún no tiene instrucciones, y pide que le cuenten cómo quieren que trabaje. Sin lista ni ejemplos.
 

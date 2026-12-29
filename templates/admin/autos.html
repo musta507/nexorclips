@@ -4,6 +4,7 @@
 {% macro csrf() %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% endmacro %}
 {% block content %}
 {# Hablar con el agente de un cliente: solo el chat (29 dic, Mustapha: «yo pondría solo el chat y ya, quita examen y todo; simplemente se tiene que dejar aprender»).
+   Tampoco preguntas hechas sobre el cliente: del cliente no sabe nada hasta que se lo digan (29 dic, Mustapha: «eso a ti no te importa hasta que te lo digan»).
    No añadir aquí tarjetas, números ni lo que sabe: se le pregunta. El interruptor y los avisos están en «Mensajes» (bandeja.html).
    Se tiene que sentir vivo (29 dic, Mustapha: «súper premium, con animación de escribiendo»): lo mueve social.js, que añade cada mensaje sin volver a pintar los demás.
    data-agt-s: lo que dice sin que se guarde; data-agt-new: al abrir la página, lo escribe delante de ti. #}
@@ -22,7 +23,6 @@
     {% elif not msgs %}<div class="agt-b el" data-agt-s data-agt-new><p>Dime qué quieres cambiar o pregúntame lo que quieras.</p></div>{% endif %}
   </div></div>
   <form class="agt-in-f" method="post" action="{{ url_for('admin_agent_talk', aid=ag.id) }}" data-agt-talk data-turbo="false">{{ csrf() }}
-    {% if not msgs and ag.knows %}<div class="agt-tips">{% for t in ("¿Qué sabes del cliente?", "¿Qué te falta saber?") %}<button type="button" class="btn soft sm" data-agt-tip>{{ t }}</button>{% endfor %}</div>{% endif %}
     <p class="au-bad" data-agt-err role="alert" hidden></p>
     <div class="agt-w"><textarea name="texto" id="agt-tx" rows="1" maxlength="8000" required aria-label="Mensaje para el agente" placeholder="{{ 'Escríbele…' if ag.orders else 'Escribe las instrucciones…' }}"></textarea>
       <button class="btn accent" aria-label="Enviar">{{ icon("send") }}</button></div></form>
