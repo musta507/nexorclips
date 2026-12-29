@@ -88,7 +88,7 @@
       j = await (await fetch(f.dataset.draft, { method: "POST", body: body, credentials: "same-origin", headers: { "Accept": "application/json" } })).json();
     } catch (e) { j = { ok: false, error: "No ha llegado. Prueba otra vez." }; }
     delete f.dataset.busy; b.disabled = false; t.readOnly = false; t.placeholder = hueco;
-    if (j.ok) { t.value = j.text; grow(t); t.focus({ preventScroll: true }); }
+    if (j.ok) { t.value = j.text; grow(t); alFinal(); t.focus({ preventScroll: true }); }
     ojo.textContent = j.ok ? (j.note ? "Ojo: " + j.note : "Léelo antes de enviarlo.") : j.error;
     ojo.classList.toggle("bad", !j.ok); ojo.hidden = false; boton(t);
   }

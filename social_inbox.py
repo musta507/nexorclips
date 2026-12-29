@@ -472,7 +472,7 @@ def admin_inbox_draft(tid):
     name, urls = AU._name(t), [x["u"] for x in ag.links]
     ask = dict(kind="privado" if dm else "comentario", platform=t.platform, handle=t.handle, client=camp.artist, know=AU.know(ag), hint=hint, private=t.kind == "privado",
                talk=[{"mine": m["m"], "text": m["t"].replace(name, "{nombre}") if name else m["t"]} for m in t.msgs[-12:]],
-               caption=(t.caption or AU.caption_of(t.platform, t.media, t.url)) if t.kind == "comentario" else "")
+               caption=max(t.caption or "", AU.caption_of(t.platform, t.media, t.url) or "", key=len) if t.kind == "comentario" else "")
     db.session.commit()                                         # la base de datos queda libre mientras escribe
     try:
         got = social_ia.draft(**ask)

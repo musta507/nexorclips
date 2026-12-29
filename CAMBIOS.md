@@ -21,6 +21,7 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 - En la lista se ve qué ha contestado la IA. Los números rojos son solo de las personas que ella no ha sabido contestar.
 - El agente que contesta solo pasa a su propia página, con el botón «Agente IA» de arriba. A quien no sabe contestar lo pone el primero de la bandeja con «Te necesita». Sigue todo apagado.
 - Los mensajes se leen solos cada 10 minutos, y cada minuto con la página abierta (gratis, por la API oficial). Se guardan 90 días. Tabla nueva `social_talk`; `campaign_account` gana `msgs_at` y `msgs_err`.
+- En la página del agente, «Encendido, contestará solo» parecía decir que ya lo estaba: ahora dice «Cuando lo enciendas, contestará solo en 8 cuentas».
 - Si una red falla, lo escrito no se pierde y se dice por qué al lado del recuadro. Lo que la red no permite (un privado de más de 24 horas) se explica en vez de fallar.
 - Desaparecen «Contestar a mano» (`/admin/respuestas/ultimos`) y las tarjetas de «Necesita que lo mires». Política de privacidad (2.4) al día.
 

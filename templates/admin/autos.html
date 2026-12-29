@@ -21,7 +21,7 @@
 <div class="agt" data-agt="{{ url_for('admin_agent', cliente=cli, dias=days if days != 1 else none) }}"{% if ag.busy or (soon and not ag.note) %} data-agt-busy{% endif %}>
 <section class="v2-card agt-top">
   <span class="agt-av" aria-hidden="true">{{ icon("chat") }}</span>
-  <span class="so-tx"><b>Agente de {{ camp.artist }}</b><small>{% if on_ids %}{{ "Contesta solo" if ag.on else "Encendido, contestará solo" }} en {{ on_ids|length }} {{ "cuenta" if on_ids|length == 1 else "cuentas" }}{% else %}Sin cuentas donde contestar{% endif %}</small></span>
+  <span class="so-tx"><b>Agente de {{ camp.artist }}</b><small>{% if on_ids %}{{ "Contesta solo" if ag.on else "Cuando lo enciendas, contestará solo" }} en {{ on_ids|length }} {{ "cuenta" if on_ids|length == 1 else "cuentas" }}{% else %}Sin cuentas donde contestar{% endif %}</small></span>
   <span class="agt-st">{{ ag_.pill(st) }}
     {% if ag.busy %}{% elif ag.on %}{% if rest %}{{ boton("seguir", "Seguir ya", "accent") }}{% else %}{{ boton("parar", "Parar", "soft") }}{% endif %}{% elif not missing %}{{ boton("encender", "Encender", "accent", "¿Encender el agente de " ~ camp.artist ~ "? Contestará solo, sin preguntarte, en " ~ on_ids|length ~ (" cuenta" if on_ids|length == 1 else " cuentas") ~ " a lo que escriban desde ahora.") }}{% endif %}</span>
 </section>
