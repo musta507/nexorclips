@@ -15,6 +15,15 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 01:40 · Claude Code
+- «Respuestas» ahora es **«Mensajes»**: una bandeja con todos los comentarios y privados de las cuentas de cada cliente, separada por Instagram y Facebook. A la izquierda quién ha escrito (Todos, Sin contestar, Comentarios, Privados y por cuenta); a la derecha la conversación entera. En el móvil, primero la lista y al tocar se abre la conversación.
+- Contesta la IA. Si está apagada, se dice arriba con el botón para encenderla. En un mensaje suelto, «Contestar con IA» deja el texto y avisa de lo que no sabe; sale al pulsar «Enviar». Cada borrador cuesta alrededor de 1 céntimo y cuenta en el tope diario. «Escribir a mano» está al lado, en pequeño, para cuando haga falta (Mustapha: «posiblemente nunca se use»).
+- En la lista se ve qué ha contestado la IA. Los números rojos son solo de las personas que ella no ha sabido contestar.
+- El agente que contesta solo pasa a su propia página, con el botón «Agente IA» de arriba. A quien no sabe contestar lo pone el primero de la bandeja con «Te necesita». Sigue todo apagado.
+- Los mensajes se leen solos cada 10 minutos, y cada minuto con la página abierta (gratis, por la API oficial). Se guardan 90 días. Tabla nueva `social_talk`; `campaign_account` gana `msgs_at` y `msgs_err`.
+- Si una red falla, lo escrito no se pierde y se dice por qué al lado del recuadro. Lo que la red no permite (un privado de más de 24 horas) se explica en vez de fallar.
+- Desaparecen «Contestar a mano» (`/admin/respuestas/ultimos`) y las tarjetas de «Necesita que lo mires». Política de privacidad (2.4) al día.
+
 ### 29 dic 2026, 00:55 · Claude Code
 - **Respuestas: cada cliente tiene ya su agente, sin crearlo.** Mustapha: «que el agente esté creado automáticamente para cada cliente, por ahora solo Instagram y Facebook». Fuera el botón «Crear agente», el campo de la web y «Borrar el agente».
 - En cuanto un cliente tiene una cuenta de Instagram o Facebook con permiso para contestar, su agente aprende y se examina solo, una vez. Sin cuentas no gasta nada: queda esperando. **Sigue naciendo apagado: encenderlo es cosa de una persona, con el botón.**

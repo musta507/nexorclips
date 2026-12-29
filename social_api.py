@@ -110,24 +110,28 @@ def profile(platform, access, account):
 
 def recent_comments(platform, access, account, handle):
     """Los últimos comentarios de los vídeos recientes de una cuenta, con una sola petición.
-    [{id, text, at, person, who, media, url, done}]; done: la cuenta ya ha contestado a ese comentario."""
+    [{id, text, at, person, who, media, url, caption, done, talk, parent}]; done: la cuenta ya ha contestado a ese comentario;
+    talk: sus respuestas [{id, text, at, mine, who}]; parent: el comentario al que contesta, si es una respuesta."""
     me, out = (handle or "").lower(), []
     if platform == "instagram":
         base, node, token = _ig(access)
         d = _talk(requests.get(f"{base}/{node}/media", timeout=TIMEOUT, params={
-            "fields": "id,permalink,comments.limit(50){id,text,timestamp,username,from,replies.limit(10){username}}", "limit": 25,
+            "fields": "id,permalink,caption,comments.limit(50){id,text,timestamp,username,from,replies.limit(10){id,text,timestamp,username}}", "limit": 25,
             "access_token": token}), "Instagram")
         for m in d.get("data") or []:
             for c in (m.get("comments") or {}).get("data") or []:
                 who = c.get("username") or (c.get("from") or {}).get("username") or ""
                 if who.lower() == me:
                     continue
+                said = (c.get("replies") or {}).get("data") or []
                 out.append({"id": c["id"], "text": c.get("text") or "", "at": _when(c.get("timestamp")), "who": who,
-                            "person": str((c.get("from") or {}).get("id") or who), "media": m["id"], "url": m.get("permalink") or "",
-                            "done": any((r.get("username") or "").lower() == me for r in (c.get("replies") or {}).get("data") or [])})
+                            "person": str((c.get("from") or {}).get("id") or who), "media": m["id"], "url": m.get("permalink") or "", "caption": m.get("caption") or "",
+                            "done": any((r.get("username") or "").lower() == me for r in said), "parent": "",
+                            "talk": [{"id": r["id"], "text": r.get("text") or "", "at": _when(r["timestamp"]), "mine": (r.get("username") or "").lower() == me,
+                                      "who": r.get("username") or ""} for r in said if r.get("id") and _when(r.get("timestamp"))]})
     elif platform == "facebook":
         d = _talk(requests.get(f"{FB_GRAPH}/{account}/video_reels", timeout=TIMEOUT, params={
-            "fields": "id,permalink_url,comments.limit(50).filter(stream).order(reverse_chronological){id,message,from,created_time,parent}",
+            "fields": "id,permalink_url,description,comments.limit(50).filter(stream).order(reverse_chronological){id,message,from,created_time,parent}",
             "limit": 25, "access_token": access}), "Facebook")
         for m in d.get("data") or []:
             rows = (m.get("comments") or {}).get("data") or []
@@ -139,7 +143,11 @@ def recent_comments(platform, access, account, handle):
                 if str(f.get("id")) == str(account) or c.get("parent") and not f.get("id"):
                     continue
                 out.append({"id": c["id"], "text": c.get("message") or "", "at": _when(c.get("created_time")), "who": f.get("name") or "",
-                            "person": str(f.get("id") or ""), "media": m["id"], "done": c["id"] in mine,
+                            "person": str(f.get("id") or ""), "media": m["id"], "done": c["id"] in mine, "caption": m.get("description") or "",
+                            "parent": str((c.get("parent") or {}).get("id") or ""),
+                            "talk": [{"id": r["id"], "text": r.get("message") or "", "at": _when(r["created_time"]), "who": (r.get("from") or {}).get("name") or "",
+                                      "mine": str((r.get("from") or {}).get("id")) == str(account)} for r in rows
+                                     if (r.get("parent") or {}).get("id") == c["id"] and _when(r.get("created_time"))],
                             "url": "https://www.facebook.com" + link if link.startswith("/") else link})
     elif platform == "youtube":
         d = _talk(requests.get(f"{YT}/commentThreads", timeout=TIMEOUT, headers={"Authorization": f"Bearer {access}"}, params={
@@ -180,6 +188,11 @@ def _chats(platform, access, account, handle, messages, **more):
             rows.sort(key=lambda m: m["at"])
             out.append((person, who, rows))
     return out
+
+
+def threads(platform, access, account, handle, messages=10):
+    """Las conversaciones privadas recientes con sus últimos mensajes: [(persona, nombre, [{id, text, at, mine}])]."""
+    return _chats(platform, access, account, handle, messages)
 
 
 def inbox(platform, access, account, handle):

@@ -4,7 +4,7 @@ en social_ia.py, y cómo aprende, el examen, el chat y la pantalla, en social_ag
 
 Cómo va: cada medio minuto se leen los comentarios y mensajes nuevos de las cuentas de cada agente encendido (scan), se apunta a quién hay
 que contestar, la IA decide y escribe (think) y sale al ritmo puesto (answer). Nadie lo revisa antes. Lo que no debe resolver una máquina
-(quejas, cobros, temas legales, lo que no sabe) se lo pasa al equipo: queda en «Necesita que lo mires» y se avisa por correo (tell_team).
+(quejas, cobros, temas legales, lo que no sabe) se lo pasa al equipo: sale arriba del todo en «Mensajes» y se avisa por correo (tell_team).
 
 Reglas para no poner en riesgo las cuentas (no quitarlas):
 - Todo nace apagado y solo se contesta lo escrito después de encenderlo.
@@ -28,7 +28,7 @@ import official
 import social
 import social_api
 import social_ia
-from app import AutoAgent, AutoEvent, CampaignAccount, DIST_STATUS, app, db, get_setting, log, set_setting
+from app import AutoAgent, AutoEvent, CampaignAccount, DIST_STATUS, SocialTalk, app, db, get_setting, log, set_setting
 
 NETS = social.ASK
 JOBS = (("comment", "comentario"), ("message", "privado"))    # permiso que hace falta y qué se lee con él
@@ -479,7 +479,7 @@ def cases(ids=None):
 
 
 def tell_team(now=None):
-    """Un correo a cada admin que ve «Respuestas» cuando el agente le pasa a alguien. Se juntan: uno por agente cada media hora."""
+    """Un correo a cada admin que ve «Mensajes» cuando el agente le pasa a alguien. Se juntan: uno por agente cada media hora."""
     now, sent = now or datetime.utcnow(), 0
     waiting = {}
     for e in cases():
@@ -517,6 +517,8 @@ def run(now=None):
 
 def wake(now=None):
     import social_agent                                       # aquí dentro: aquel módulo usa este
+    import social_inbox
+    social_inbox.back_sync(now)
     social_agent.wake(now)
 
 
@@ -526,6 +528,7 @@ def forget_people(now=None):
     old = now - timedelta(days=KEEP_DAYS)
     cases().filter(AutoEvent.team_at < now - timedelta(days=CASE_DAYS)).order_by(None).update({"team_done": now}, synchronize_session=False)
     AutoAgent.query.filter(AutoAgent.busy_at < old, AutoAgent.exam_js != "").update({"exam_js": ""}, synchronize_session=False)
+    SocialTalk.query.filter(db.or_(SocialTalk.said_at < old, SocialTalk.said_at.is_(None))).delete(synchronize_session=False)
     return AutoEvent.query.filter(AutoEvent.created_at < old, AutoEvent.person != "").update(
         {"person": "", "who": "", "text": "", "reply_text": "", "dm_text": "", "team_text": "", "note": ""}, synchronize_session=False)
 

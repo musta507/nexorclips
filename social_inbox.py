@@ -1,0 +1,483 @@
+"""La bandeja «Mensajes» (29 dic, Mustapha: «que se ponga todos los mensajes de las cuentas, separado por redes y todo muy intuitivo, que hay
+función para responder a mano pero también con IA»): todos los comentarios y privados de las cuentas de los clientes, como en una app de mensajes.
+
+- Se guarda una fila por conversación (SocialTalk en app.py): un comentario con sus respuestas, o lo hablado por privado con una persona.
+- Se lee de las redes de fondo cada diez minutos y, con la página abierta, cada minuto (sync). Leer no manda nada ni marca nada como leído.
+- Lo normal es que conteste la IA (Mustapha: «que se pueda escribir a mano, pero posiblemente nunca se use; no le des tanta importancia»).
+  Contesta sola la de social_auto.py, si está encendida; en un mensaje suelto, «Contestar con IA» deja el texto (draft) y alguien lo manda.
+- Escribir a mano existe, en pequeño. Si el equipo contesta antes, la IA ya no escribe a esa persona.
+"""
+import json
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+
+import requests
+from flask import abort, jsonify, redirect, render_template, request, session, url_for
+from flask_login import current_user
+
+import app as A
+import official
+import social
+import social_agent as SG
+import social_api
+import social_auto as AU
+import social_ia
+from app import AutoAgent, AutoEvent, Campaign, CampaignAccount, SocialTalk, admin_required, app, audit, db, log, test_panel_only
+
+OPEN, BACK = timedelta(seconds=55), timedelta(minutes=10)     # cada cuánto se lee una cuenta: con la página abierta y de fondo
+KEEP = timedelta(days=AU.KEEP_DAYS)                           # lo más antiguo que se guarda
+ROOM = 30                                                     # mensajes que se guardan de cada conversación
+FIRST, MORE = 40, 300                                         # conversaciones que se enseñan de entrada y con «Ver más»
+BUSY = timedelta(seconds=60)
+# Meta deja escribir por privado a quien comenta durante 7 días (una sola vez) y a quien escribe, durante 24 horas
+DM_LEFT = {"comentario": timedelta(days=7), "privado": timedelta(hours=24)}
+VIEWS = (("", "Todos"), ("pendientes", "Sin contestar"), ("comentarios", "Comentarios"), ("privados", "Privados"))
+
+
+# ---------------------------------------------------------------- leer de las redes
+def _msg(i, text, at, mine, who="", **more):
+    return {"i": str(i)[:190], "t": (text or "")[:1000], "a": at.isoformat(timespec="seconds"), "m": int(bool(mine)), "w": (who or "")[:120], **more}
+
+
+def _when(m):
+    return datetime.fromisoformat(m["a"])
+
+
+def _same(m):
+    return AU._bare(m["t"]) or m["t"].strip()
+
+
+def merge(old, fresh):
+    """Lo guardado con lo recién leído: la red manda, y se conservan lo más antiguo y lo que se acaba de mandar y aún no sale en ella."""
+    ids, first, said = {m["i"] for m in fresh}, min(m["a"] for m in fresh), {_same(m) for m in fresh if m["m"]}
+    keep = [m for m in old if m["i"] not in ids and (m["a"] < first or m.get("l") and _same(m) not in said)]
+    return sorted(keep + fresh, key=lambda m: m["a"])[-ROOM:]
+
+
+def settle(t):
+    """Pone al día cuándo escribió la persona por última vez y si está esperando respuesta."""
+    msgs = t.msgs
+    their = [m["a"] for m in msgs if not m["m"] and (t.kind == "privado" or m["i"] == t.key or t.who and m["w"] == t.who)]
+    mine = max((m["a"] for m in msgs if m["m"]), default="")
+    said = max(their, default="")
+    if said:
+        t.said_at = datetime.fromisoformat(said)
+    t.waiting = bool(said) and said > mine and not (t.done_at and t.done_at >= t.said_at)
+
+
+def _put(acc, have, kind, key, who, person, msgs, now, answered=False, **more):
+    """Guarda una conversación. Devuelve si ha cambiado algo."""
+    t = have.get((kind, key))
+    if t is None:
+        if max(_when(m) for m in msgs) < now - KEEP:
+            return False
+        t = have[kind, key] = SocialTalk(platform=acc.platform, handle=acc.handle, kind=kind, key=key, person=person[:120], created_at=now)
+        db.session.add(t)
+    elif t.busy_at and t.busy_at > now - BUSY:                 # se está mandando algo ahora mismo: en la próxima vuelta
+        return False
+    before = (t.msgs_js, t.waiting, t.who, t.campaign_id)
+    t.campaign_id, t.who = acc.campaign_id, (who or t.who or "")[:120]
+    for k, v in more.items():
+        setattr(t, k, v or getattr(t, k) or "")
+    t.msgs = merge(t.msgs, msgs)
+    if answered and not t.done_at and not any(m["m"] for m in t.msgs):      # la red dice que ya se contestó, aunque no enseñe la respuesta
+        t.done_at = now
+    settle(t)
+    return before != (t.msgs_js, t.waiting, t.who, t.campaign_id)
+
+
+def store(acc, comments=None, chats=None, now=None):
+    """Guarda lo leído de una cuenta: los comentarios de recent_comments() y las conversaciones de threads()."""
+    now, n = now or datetime.utcnow(), 0
+    have = {(t.kind, t.key): t for t in SocialTalk.query.filter_by(platform=acc.platform, handle=acc.handle)}
+    tops = {c["id"] for c in comments or ()}
+    for c in comments or ():
+        if c.get("parent") in tops:                            # una respuesta: ya va dentro de su comentario
+            continue
+        msgs = [_msg(c["id"], c["text"], c["at"], False, c["who"])] + [_msg(r["id"], r["text"], r["at"], r["mine"], r["who"]) for r in c.get("talk") or ()]
+        n += _put(acc, have, "comentario", c["id"][:190], c["who"], c["person"], msgs, now, answered=c["done"],
+                  media=c["media"][:120], url=c["url"][:500], caption=" ".join((c.get("caption") or "").split())[:300])
+    for person, who, rows in chats or ():
+        n += _put(acc, have, "privado", person[:190], who, person, [_msg(m["id"], m["text"], m["at"], m["mine"]) for m in rows], now)
+    try:
+        db.session.commit()
+    except A.IntegrityError:                                   # lo ha guardado el otro servidor a la vez
+        db.session.rollback()
+    return n
+
+
+def _read(job):
+    """Lo que hay en una cuenta, hablando solo con la red: (número, comentarios, conversaciones, [(qué, fallo)])."""
+    aid, platform, handle, ext, access, ways = job
+    got, bad = {}, []
+    for what, kind in ways:
+        try:
+            got[kind] = (social_api.recent_comments if kind == "comentario" else social_api.threads)(platform, access, ext, handle)
+        except Exception as e:  # noqa: BLE001 — una cosa que falla no para las demás
+            bad.append((kind, e))
+    return aid, got.get("comentario"), got.get("privado"), bad
+
+
+def ways(acc, now=None):
+    """Lo que se puede leer de una cuenta ahora: [(permiso, tipo)]."""
+    if AU.paused(acc.platform, acc.handle, now=now):
+        return []
+    return [(w, k) for w, k in AU.JOBS if social.account_state(acc, w)[0] and not AU.paused(acc.platform, acc.handle, k + "s", now)]
+
+
+def sync(accs, older, now=None):
+    """Lee las cuentas que llevan más de «older» sin mirarse, varias a la vez. Devuelve cuántas conversaciones han cambiado."""
+    now, jobs, n = now or datetime.utcnow(), [], 0
+    for a in accs:
+        way = ways(a, now)
+        if not way or a.msgs_at and a.msgs_at > now - older:
+            continue
+        mine = CampaignAccount.query.filter(CampaignAccount.id == a.id, db.or_(CampaignAccount.msgs_at.is_(None), CampaignAccount.msgs_at <= now - older)).update(
+            {"msgs_at": now}, synchronize_session=False)       # solo la lee uno de los servidores
+        db.session.commit()
+        tok = A.api_token_for(a.platform, a.handle)
+        if not mine or not tok:
+            continue
+        try:
+            jobs.append((a.id, a.platform, a.handle, tok.ext_id, A.api_access(tok), way))
+        except Exception as e:  # noqa: BLE001
+            db.session.rollback()
+            db.session.get(CampaignAccount, a.id).msgs_err = social.nice_error(e)[:300]
+            db.session.commit()
+    if not jobs:
+        return 0
+    with ThreadPoolExecutor(min(6, len(jobs))) as pool:
+        for aid, comments, chats, bad in pool.map(_read, jobs):
+            acc = db.session.get(CampaignAccount, aid)
+            if not acc:
+                continue
+            n += store(acc, comments, chats, now)
+            err = []
+            for kind, e in bad:
+                what = "otro" if isinstance(e, requests.RequestException) else social_api.trouble(e)
+                if what in ("spam", "ritmo"):
+                    AU.pause(acc.platform, acc.handle, AU.PAUSE[what], "" if what == "spam" else kind + "s", now)
+                err.append(f"los {kind}s: {social.nice_error(e)}")
+                log.warning("Bandeja: no se pudieron leer los %ss de %s @%s: %s", kind, acc.platform, acc.handle, social.nice_error(e)[:200])
+            acc.msgs_err = " · ".join(err)[:300]
+            db.session.commit()
+    return n
+
+
+def client_ready(cid):
+    """Las cuentas de un cliente de las que se puede leer algo."""
+    return [a for a in AU.client_accounts(cid) if any(social.account_state(a, w)[0] for w, _k in AU.JOBS)]
+
+
+def back_sync(now=None):
+    """De fondo: mantiene al día la bandeja de todos los clientes."""
+    accs = CampaignAccount.query.join(Campaign, Campaign.id == CampaignAccount.campaign_id).filter(
+        Campaign.status == A.DIST_STATUS, CampaignAccount.platform.in_(AU.NETS)).all()
+    return sync(accs, BACK, now)
+
+
+# ---------------------------------------------------------------- qué hay en la bandeja
+def _of(accs):
+    """Las conversaciones de estas cuentas."""
+    return db.or_(False, *(db.and_(SocialTalk.platform == a.platform, SocialTalk.handle == a.handle) for a in accs))
+
+
+def case_talks(ids):
+    """Lo que la IA ha pasado al equipo: {número de conversación: aviso}. Si aún no se ha leído de la red, se apunta con lo que sabe la IA."""
+    evs = {(e.platform, e.handle, e.kind, (e.ext_id if e.kind == "comentario" else e.person)[:190]): e for e in AU.cases(ids).limit(200)}
+    if not evs:
+        return {}
+    have = {(t.platform, t.handle, t.kind, t.key): t for t in SocialTalk.query.filter(SocialTalk.key.in_([k[3] for k in evs]))}
+    for k, e in evs.items():
+        if k in have:
+            continue
+        t = have[k] = SocialTalk(campaign_id=e.campaign_id, platform=e.platform, handle=e.handle, kind=e.kind, key=k[3], person=e.person, who=e.who,
+                                 media=e.media, url=e.url, created_at=datetime.utcnow())
+        said, at = e.dm_text if e.kind == "privado" else e.reply_text, e.dm_at if e.kind == "privado" else e.reply_at
+        t.msgs = [_msg(e.ext_id, e.text, e.said_at or e.created_at, False, e.who)] + ([_msg(f"l{e.id}", said, at, True, l=1)] if said and at else [])
+        settle(t)
+        db.session.add(t)
+    db.session.commit()
+    return {have[k].id: e for k, e in evs.items()}
+
+
+def talk_or_404(tid):
+    """Una conversación de una cuenta de un cliente que puede ver quien mira: (conversación, cuenta, cliente)."""
+    t = db.session.get(SocialTalk, tid) or abort(404)
+    plans = {p.id: p for p in A.dist_plans_q()}
+    accs = CampaignAccount.query.filter(CampaignAccount.platform == t.platform, CampaignAccount.handle == t.handle,
+                                        CampaignAccount.campaign_id.in_(list(plans) or [0])).all()
+    acc = next((a for a in accs if a.campaign_id == t.campaign_id), accs[0] if accs else None) or abort(404)
+    return t, acc, plans[acc.campaign_id]
+
+
+def events_of(t):
+    """Lo que la IA o el equipo han apuntado de esta conversación, de lo más nuevo a lo más antiguo."""
+    q = AutoEvent.query.filter(AutoEvent.platform == t.platform, AutoEvent.kind == t.kind)
+    q = q.filter(AutoEvent.ext_id == t.key) if t.kind == "comentario" else q.filter(AutoEvent.handle == t.handle, AutoEvent.person == t.key)
+    return q.order_by(AutoEvent.id.desc()).limit(40).all()
+
+
+def can_send(t, acc, evs, now=None):
+    """Cómo se le puede contestar ahora: (¿en público?, ¿por privado?, por qué no se puede de ninguna manera)."""
+    now, red = now or datetime.utcnow(), official.LABELS[t.platform]
+    public, why = social.account_state(acc, "comment") if t.kind == "comentario" else (False, "")
+    dm, why_dm = social.account_state(acc, "message")
+    since = _when(t.msgs[0]) if t.kind == "comentario" and t.msgs else t.said_at
+    if dm and (not since or now - since > DM_LEFT[t.kind]):
+        dm, why_dm = False, f"Ha pasado más de un día desde su último mensaje y {red} ya no deja contestarle desde aquí. Hazlo desde la app."
+    if t.kind == "comentario" and any(e.dm_state == "hecho" for e in evs):       # solo se puede una vez por comentario
+        dm = False
+    return public, dm, "" if public or dm else (why if t.kind == "comentario" else why_dm) + ("" if "app." in why_dm and t.kind == "privado" else ".")
+
+
+def bubbles(t, evs):
+    """La conversación para pintarla: [{text, at, mine, who, tag}]."""
+    ai = {AU._bare(x) for e in evs if e.agent_id for x in ((e.reply_text,) if t.kind == "comentario" else (e.dm_text,)) if x and x != e.team_text}
+    out = [{"text": m["t"], "at": _when(m), "mine": m["m"], "who": m["w"] if not m["m"] and m["w"] != t.who else "",
+            "tag": "IA" if m["m"] and AU._bare(m["t"]) in ai else ""} for m in t.msgs]
+    if t.kind == "comentario":                                  # lo que además se le escribió por privado
+        out += [{"text": SG.nice(e.dm_text), "at": e.dm_at, "mine": 1, "who": "", "tag": "Por privado" + (" · IA" if e.agent_id and e.dm_text != e.team_text else "")}
+                for e in evs if e.dm_state == "hecho" and e.dm_at and e.dm_text]
+        out.sort(key=lambda m: m["at"])
+    return out
+
+
+def ai_done(talks):
+    """En cuáles de estas conversaciones ha contestado la IA: {número}."""
+    keys = [t.key for t in talks]
+    evs = AutoEvent.query.filter(AutoEvent.agent_id.isnot(None), db.or_(AutoEvent.reply_state == "hecho", AutoEvent.dm_state == "hecho"),
+                                 db.or_(AutoEvent.ext_id.in_(keys), AutoEvent.person.in_(keys))).all() if keys else []
+    done = {(e.platform, e.handle, e.kind, e.ext_id if e.kind == "comentario" else e.person) for e in evs}
+    return {t.id for t in talks if (t.platform, t.handle, t.kind, t.key) in done}
+
+
+def _row(t, case, ai=False):
+    """Una conversación en la lista: qué texto se enseña y cómo está."""
+    msgs = t.msgs
+    last = msgs[-1] if t.kind == "privado" else next((m for m in reversed(msgs) if not m["m"] and (m["i"] == t.key or t.who and m["w"] == t.who)), msgs[0])
+    return {"t": t, "text": ("Tú: " if last["m"] else "") + (last["t"] or "(foto, audio u otra cosa)"), "case": bool(case), "wait": t.waiting, "ai": ai}
+
+
+@app.route("/admin/respuestas")
+@admin_required
+@test_panel_only
+def admin_autos():
+    """Mensajes: a la izquierda quién ha escrito, a la derecha la conversación y dónde se contesta."""
+    plans, now, arg = A.dist_plans_q().order_by(Campaign.artist).all(), datetime.utcnow(), request.args
+    SG.ensure()
+    ids = [p.id for p in plans]
+    t = db.session.get(SocialTalk, arg.get("hilo", type=int) or 0)
+    cli = arg.get("cliente", type=int) or (t.campaign_id if t else None)
+    if cli not in ids:                                          # sin elegir: el primero con cuentas de las que leer
+        cli = next((i for i in ids if client_ready(i)), ids[0] if ids else None)
+    camp = next((p for p in plans if p.id == cli), None)
+    if not camp:
+        return render_template("admin/bandeja.html", plans=plans, camp=None, cli=None, opened=False)
+    accs, ready, cases = AU.client_accounts(cli), client_ready(cli), case_talks(ids)
+    nets = [n for n in AU.NETS if any(a.platform == n for a in accs)]
+    pend = db.or_(SocialTalk.waiting.is_(True), SocialTalk.id.in_(list(cases) or [0]))
+    mine = {(a.platform, a.handle) for a in accs}
+    if t and (t.platform, t.handle) not in mine:
+        t = None
+    net = arg.get("red") if arg.get("red") in nets else t.platform if t else nets[0] if nets else ""
+    if t and t.platform != net:
+        t = None
+    here = [a for a in accs if a.platform == net]
+    acc = next((a for a in here if a.id == arg.get("cuenta", type=int)), None)
+    view = arg.get("ver") if arg.get("ver") in dict(VIEWS) else ""
+    q = SocialTalk.query.filter(_of([acc] if acc else here))
+    q = q.filter(pend) if view == "pendientes" else q.filter(SocialTalk.kind == view[:-1]) if view else q
+    room = MORE if arg.get("mas") else FIRST
+    first = db.case((SocialTalk.id.in_(list(cases) or [0]), 0), else_=1)         # arriba, a quien la IA no ha sabido contestar
+    talks = q.order_by(first, SocialTalk.said_at.desc(), SocialTalk.id.desc()).limit(room + 1).all()
+    opened, ai = bool(t), ai_done(talks[:room])
+    t = t or (talks[0] if talks else None)                      # en el ordenador se abre la primera; en el móvil se ve solo la lista
+    evs = events_of(t) if t else []
+    t_acc = next((a for a in here if t and a.handle == t.handle), None)
+    public, dm, why = can_send(t, t_acc, evs, now) if t else (False, False, "")
+    ag = AutoAgent.query.filter_by(campaign_id=cli).first()
+    kept = session.pop("msg_borrador", None) if session.get("msg_borrador") else None        # lo que no llegó a salir
+
+    def go(**k):
+        now_ = {"cliente": cli, "red": net if len(nets) > 1 else None, "ver": view or None, "cuenta": acc.id if acc else None, "mas": arg.get("mas") and 1}
+        return url_for("admin_autos", **{a: b for a, b in {**now_, **k}.items() if b})
+    return render_template(
+        "admin/bandeja.html", plans=plans, camp=camp, cli=cli, opened=opened, go=go, accs=accs, ready=ready, nets=nets, net=net, here=here, acc=acc, view=view, views=VIEWS,
+        by_client={i: sum(e.campaign_id == i for e in cases.values()) for i in ids},      # en rojo, solo a quien la IA no ha sabido contestar
+        by_net={n: sum(e.platform == n and (n, e.handle) in mine for e in cases.values()) for n in nets},
+        rows=[_row(x, cases.get(x.id), x.id in ai) for x in talks[:room]], more=len(talks) > room and room == FIRST, t=t, t_acc=t_acc, log=bubbles(t, evs) if t else [], case=cases.get(t.id) if t else None,
+        turn=bool(ag and ag.on and any({"pensar", "espera"} & {e.reply_state, e.dm_state} for e in evs)), public=public, dm=dm, why=why,
+        names={a.handle: AU.shown(a) for a in here}, kept=kept if kept and t and kept[0] == t.id else None, ag=ag, st=SG.state(ag) if ag else ("", ""), lack=SG.missing(ag) if ag and not ag.on else "", first_time=bool(ready) and not any(a.msgs_at for a in ready),
+        bad=[f"{AU.shown(a)}: no se han podido leer {a.msgs_err}" for a in here if a.msgs_err] + [
+            f"{AU.shown(a)}: {social.account_state(a, 'comment')[1].lower()}." for a in here if a not in ready])
+
+
+@app.route("/admin/respuestas/leer", methods=["POST"])
+@admin_required
+@test_panel_only
+def admin_inbox_read():
+    """Con la página abierta: lee lo nuevo de las cuentas del cliente. No manda nada."""
+    camp = social.plan_or_404(request.form.get("cliente", type=int))
+    return jsonify(ok=True, n=sync(client_ready(camp.id), OPEN))
+
+
+# ---------------------------------------------------------------- contestar
+def back_to(t, camp):
+    """A la misma conversación, con los mismos filtros."""
+    keep = {k: request.form.get(k) for k in ("ver", "cuenta", "mas") if (request.form.get(k) or "").isalnum()}
+    return redirect(url_for("admin_autos", cliente=camp.id, red=t.platform, hilo=t.id, **keep))
+
+
+def again(tid, text, dm, why, back):
+    """No ha salido: se vuelve con lo escrito en su sitio y el motivo al lado."""
+    session["msg_borrador"] = [tid, text, dm, why]
+    return back
+
+
+def attended(t, evs, now, text=""):
+    """El equipo se ocupa de esta persona: la IA ya no le escribe y su aviso se cierra."""
+    for e in evs:
+        if {"pensar", "espera"} & {e.reply_state, e.dm_state}:
+            AU._drop(e, "Lo ha llevado el equipo.")
+        if e.team_at and not e.team_done:
+            e.team_done, e.team_text = now, text or e.team_text
+    A._ttl.pop("auto_alerts", None)
+
+
+def written(t, camp, evs, now):
+    """El apunte de lo último que ha dicho esa persona. Con él, la IA sabe que ya se ocupa el equipo."""
+    theirs = next((m for m in reversed(t.msgs) if not m["m"]), None)
+    ext = t.key if t.kind == "comentario" else theirs["i"] if theirs else f"t{t.id}"
+    ev = next((e for e in evs if e.ext_id == ext), None)
+    if not ev:
+        ev = AutoEvent(campaign_id=camp.id, platform=t.platform, handle=t.handle, kind=t.kind, ext_id=ext, media=t.media or "", url=t.url or "", code=AU._code(),
+                       person=t.person or "?" + t.key[:119], who=t.who or "", text=(theirs["t"] if theirs else "")[:300], said_at=t.said_at, created_at=now)
+        db.session.add(ev)
+    return ev
+
+
+def send_now(platform, handle, text, dm, comment_id="", person=""):
+    """Manda ahora mismo un texto del equipo a una persona: (¿ha salido?, qué decir, número que le da la red)."""
+    stop = AU.paused(platform, handle) or AU.paused(platform, handle, "privados" if dm else "comentarios")
+    if stop:
+        return False, f"La cuenta está parada hasta {SG.when_es(stop)}: la red pidió ir más despacio.", ""
+    tok = A.api_token_for(platform, handle)
+    try:
+        if not tok:
+            return False, "Hay que volver a conectar la cuenta.", ""
+        access = A.api_access(tok)
+        mid = (social_api.message(platform, access, text, *((comment_id,) if comment_id else ("", person))) if dm
+               else social_api.reply(platform, access, comment_id, text))
+        return True, "Privado enviado." if dm else "Contestado en público.", mid or ""
+    except Exception as e:  # noqa: BLE001
+        kind = "otro" if isinstance(e, requests.RequestException) else social_api.trouble(e)
+        if kind in ("spam", "ritmo"):
+            AU.pause(platform, handle, AU.PAUSE[kind], "" if kind == "spam" else "privados" if dm else "comentarios")
+        log.warning("Contestar desde el panel en %s @%s: %s", platform, handle, social.nice_error(e)[:200])
+        return False, ("La red ha tardado demasiado: mira si ha llegado antes de repetirlo." if isinstance(e, requests.Timeout) else "No se ha mandado. " + social.nice_error(e)), ""
+
+
+@app.route("/admin/respuestas/<int:tid>/contestar", methods=["POST"])
+@admin_required
+@test_panel_only
+def admin_inbox_send(tid):
+    """Manda lo que ha escrito el equipo a una sola persona: en público o por privado."""
+    t, acc, camp = talk_or_404(tid)
+    now, back, evs = datetime.utcnow(), back_to(t, camp), events_of(t)
+    dm = t.kind == "privado" or request.form.get("act") == "privado"
+    text = (request.form.get("texto") or "").strip()
+    text = text[:880] if dm else " ".join(text.split())[:290]
+    public, private, why = can_send(t, acc, evs, now)
+    last = t.msgs[-1] if t.msgs else None
+    if not text:
+        why = "Escribe el texto antes de mandarlo."
+    elif not (private if dm else public):
+        why = why or ("Ya se le escribió por privado, o ha pasado demasiado tiempo." if dm else "Esta cuenta no puede contestar en público.")
+    elif last and last["m"] and last["t"] == text and now - _when(last) < timedelta(minutes=2):
+        why = "Eso ya se le ha mandado."
+    else:                                                       # se apunta antes de mandar: dos clics seguidos no mandan dos veces
+        free = SocialTalk.query.filter(SocialTalk.id == t.id, db.or_(SocialTalk.busy_at.is_(None), SocialTalk.busy_at < now - BUSY)).update(
+            {"busy_at": now}, synchronize_session=False)
+        why = "" if free else "Ya se está mandando."
+    if why:
+        db.session.rollback()
+        return again(t.id, text, dm, why, back)
+    attended(t, evs, now, text)
+    ev = written(t, camp, evs, now)
+    if "hecho" not in (ev.reply_state, ev.dm_state):
+        ev.agent_id = None                                      # la IA no llegó a escribirle: la respuesta es del equipo
+    ev.team_text = text
+    try:
+        db.session.commit()
+    except A.IntegrityError:                                    # lo acaba de apuntar la IA
+        db.session.rollback()
+        SocialTalk.query.filter_by(id=tid).update({"busy_at": None})
+        db.session.commit()
+        return again(tid, text, dm, "La IA le estaba contestando a la vez. Mira la conversación antes de mandarlo.", back)
+    ok, msg, mid = send_now(t.platform, t.handle, text, dm, t.key if t.kind == "comentario" else "", t.person)
+    t.busy_at = None
+    at = datetime.utcnow()
+    if dm and ev.dm_state != "hecho":
+        ev.dm_state, ev.dm_text, ev.dm_at = "hecho" if ok else "error", text, at
+    elif not dm and ev.reply_state != "hecho":
+        ev.reply_state, ev.reply_text, ev.reply_at = "hecho" if ok else "error", text, at
+    if ok:
+        if dm and t.kind == "comentario":
+            t.done_at = at
+        else:
+            t.msgs = (t.msgs + [_msg(mid or f"l{t.id}-{at:%H%M%S}", text, at, True, l=1)])[-ROOM:]
+        settle(t)
+    else:
+        ev.note = msg[:300]
+    audit("respuesta_a_mano", f"{camp.artist} · {t.platform} @{t.handle} · {'privado' if dm else 'público'}: {'hecho' if ok else 'fallo'}")
+    db.session.commit()
+    return back if ok else again(t.id, text, dm, msg, back)     # si ha salido, ya se ve en la conversación
+
+
+@app.route("/admin/respuestas/<int:tid>/listo", methods=["POST"])
+@admin_required
+@test_panel_only
+def admin_inbox_done(tid):
+    """«Ya está»: deja de salir como pendiente sin mandar nada."""
+    t, _acc, camp = talk_or_404(tid)
+    now, back, evs = datetime.utcnow(), back_to(t, camp), events_of(t)
+    t.done_at = now
+    attended(t, evs, now)
+    ev = written(t, camp, evs, now)
+    if not (ev.reply_state or ev.dm_state):                      # la IA tampoco le escribe
+        ev.reply_state, ev.note = "saltado", "Lo ha llevado el equipo."
+    settle(t)
+    try:
+        db.session.commit()
+    except A.IntegrityError:                                    # la IA lo acaba de apuntar: en la próxima vuelta verá que ya está
+        db.session.rollback()
+        SocialTalk.query.filter_by(id=tid).update({"done_at": now, "waiting": False})
+        db.session.commit()
+    return back
+
+
+@app.route("/admin/respuestas/<int:tid>/borrador", methods=["POST"])
+@admin_required
+@test_panel_only
+def admin_inbox_draft(tid):
+    """«Contestar con IA»: un borrador para que el equipo lo lea y lo mande. No sale nada."""
+    t, _acc, camp = talk_or_404(tid)
+    dm, hint = t.kind == "privado" or request.form.get("act") == "privado", (request.form.get("texto") or "").strip()[:900]
+    why = social_ia.blocked() or ("" if A._traffic_allowed(f"borrador:{current_user.id}", 150) else "Has pedido muchos seguidos. Espera un poco.")
+    if why:
+        return jsonify(ok=False, error=why)
+    SG.ensure()
+    ag = AutoAgent.query.filter_by(campaign_id=camp.id).one()
+    name, urls = AU._name(t), [x["u"] for x in ag.links]
+    ask = dict(kind="privado" if dm else "comentario", platform=t.platform, handle=t.handle, client=camp.artist, know=AU.know(ag), hint=hint, private=t.kind == "privado",
+               talk=[{"mine": m["m"], "text": m["t"].replace(name, "{nombre}") if name else m["t"]} for m in t.msgs[-12:]],
+               caption=(t.caption or AU.caption_of(t.platform, t.media, t.url)) if t.kind == "comentario" else "")
+    db.session.commit()                                         # la base de datos queda libre mientras escribe
+    try:
+        got = social_ia.draft(**ask)
+    except social_ia.IAError as e:
+        db.session.rollback()
+        return jsonify(ok=False, error=str(e))
+    text = AU.re.sub(r"\{enlace(\d*)\}", lambda m: urls[int(m[1] or 1) - 1] if dm and 1 <= int(m[1] or 1) <= len(urls) else "", got["text"])
+    return jsonify(ok=bool(text), text=AU.fill(text, t), note=got["why"], error="" if text else got["why"] or "La IA no ha querido contestar a esto. Escríbelo tú.")

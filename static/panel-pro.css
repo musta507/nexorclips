@@ -1147,6 +1147,8 @@
   & .rs-f{margin-bottom:16px;max-width:100%;overflow-x:auto}
   & .rs-g{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
   & .rs-l{padding:0;overflow:hidden}
+  & .v2-card.ib{padding:0}
+  @media (max-width:900px){ & .ib-open > .pn-head{display:none} }   /* mensajes en el móvil: la conversación, a toda la pantalla */
   & .rs-l section > h2{margin:0;padding:16px 22px 9px;font-size:13px;font-weight:600;color:var(--muted)}
   & .rs-r{display:grid;grid-template-columns:86px minmax(0,1fr) auto 118px;gap:14px;align-items:center;width:100%;padding:12px 22px;border:0;border-top:1px solid var(--line);background:none;text-align:left;font:400 14px/1.4 var(--font);color:var(--ink);cursor:pointer}
   & .rs-r b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1396,7 +1398,7 @@
     & .rg-btn{min-height:40px}
 
     /* tarjetas: mismo aire en todas */
-    & .v2-card:not(.pn-ktc,.pn-cl,.rs-l,.st-list,.ad-daycard,.rs-d){padding:16px}
+    & .v2-card:not(.pn-ktc,.pn-cl,.rs-l,.st-list,.ad-daycard,.rs-d,.ib){padding:16px}
     & .v2-kpis{gap:10px}
     & .v2-card.v2-kpi{padding:14px}
     & .tf-card{padding:16px}

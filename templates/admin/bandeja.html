@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% import "admin/_ui.html" as ui %}
+{% import "admin/_ag.html" as ag_ with context %}
+{% from "_icons.html" import icon %}
+{% block title %}Mensajes · Admin{% endblock %}
+{% macro csrf() %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% endmacro %}
+{% macro filtros() %}{% if view %}<input type="hidden" name="ver" value="{{ view }}">{% endif %}{% if acc %}<input type="hidden" name="cuenta" value="{{ acc.id }}">{% endif %}{% if request.args.get("mas") %}<input type="hidden" name="mas" value="1">{% endif %}{% endmacro %}
+{% block content %}
+{# Todos los mensajes de las cuentas, como en una app de mensajes (29 dic, Mustapha: «todo separado por redes y muy intuitivo, responder a mano pero también con IA»).
+   Arriba la red; a la izquierda quién ha escrito; a la derecha la conversación. Contesta la IA; escribir a mano está, en pequeño («posiblemente nunca se use»). En el móvil, primero la lista y al tocar, la conversación. #}
+<div class="ibx{% if opened %} ib-open{% endif %}"{% if ready %} data-ib="{{ url_for('admin_inbox_read') }}" data-cliente="{{ cli }}" data-token="{{ csrf_token() }}"{% endif %}>
+{% call ui.head("Mensajes") %}{% if camp %}<a class="btn soft ib-ia" href="{{ url_for('admin_agent', cliente=cli) }}">Agente IA {{ ag_.pill(st) }}</a>{% endif %}{% endcall %}
+<div class="ib-top">{% if plans|length > 1 %}<form method="get" class="so-cli au-cli"><select name="cliente" aria-label="Cliente" data-go data-no-chips>
+  {% for p in plans %}<option value="{{ p.id }}"{% if cli == p.id %} selected{% endif %}>{{ p.artist }}{% if by_client[p.id] %} ({{ by_client[p.id] }}){% endif %}</option>{% endfor %}</select></form>{% endif %}
+{% if camp and ready %}<nav class="ib-nets" aria-label="Red" data-part="redes">{% for n in nets %}<a href="{{ go(red=n, cuenta=none, mas=none) }}"{% if n == net %} class="on" aria-current="true"{% endif %}><i class="ps-k-{{ n }}">{{ icon(n) }}</i>{{ {"instagram": "Instagram", "facebook": "Facebook", "youtube": "YouTube"}[n] }}{% if by_net[n] %}<b class="ib-c-n" title="Te necesitan">{{ by_net[n] if by_net[n] < 1000 else "999+" }}</b>{% endif %}</a>{% endfor %}</nav>{% endif %}</div>
+
+{% if not camp %}
+<section class="v2-card"><p class="muted">Todavía no hay ningún cliente.</p></section>
+{% elif not ready %}
+<section class="v2-card"><p class="muted agt-in">Falta conectar su Instagram o su Facebook con permiso para leer y contestar mensajes.</p><a class="btn accent" href="{{ url_for('admin_dist', did=camp.id) }}">Abrir su ficha</a></section>
+{% else %}
+<div data-part="avisos">{% if ag and not ag.on and not ag.busy %}<section class="card tight ib-off"><p><b>La IA está apagada.</b> Nadie está contestando estos mensajes.</p><a class="btn accent sm" href="{{ url_for('admin_agent', cliente=cli) }}">{{ "Ver qué le falta" if lack else "Encenderla" }}</a></section>{% endif %}{% if bad %}<section class="card tight so-warn ib-bad">{% for b in bad[:4] %}<p>{{ b }}</p>{% endfor %}</section>{% endif %}</div>
+
+<div class="v2-card ib">
+<section class="ib-l" aria-label="Conversaciones">
+  <div class="ib-f">
+    <nav class="ib-v" aria-label="Qué ver">{% for v, name in views %}<a href="{{ go(ver=v, mas=none) }}" data-turbo-action="replace"{% if v == view %} class="on" aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}</nav>
+    {% if here|length > 1 %}<form method="get"><input type="hidden" name="cliente" value="{{ cli }}"><input type="hidden" name="red" value="{{ net }}">{% if view %}<input type="hidden" name="ver" value="{{ view }}">{% endif %}
+      <select name="cuenta" aria-label="Cuenta" data-go data-no-chips><option value="">Todas las cuentas</option>{% for a in here %}<option value="{{ a.id }}"{% if acc and acc.id == a.id %} selected{% endif %}>{{ agent_shown(a) }}</option>{% endfor %}</select></form>{% endif %}
+  </div>
+  <div class="ib-ls" data-ib-ls data-part="lista">
+    {% for r in rows %}<a class="ib-i{% if t and r.t.id == t.id %} on{% endif %}{% if r.wait or r.case %} new{% endif %}" href="{{ go(hilo=r.t.id) }}"{% if t and r.t.id == t.id %} aria-current="true"{% endif %}>
+      <span class="ib-av" aria-hidden="true">{{ (r.t.who or "?")[0]|upper }}</span>
+      <span class="ib-tx"><span class="ib-n"><b>{{ r.t.who or "Sin nombre" }}</b><time>{{ ag_.ago(r.t.said_at) }}</time></span>
+        <span class="ib-p">{{ r.text }}</span>
+        <span class="ib-k"><small>{{ "Privado" if r.t.kind == "privado" else "Comentario" }}{% if here|length > 1 and not acc %} · {{ names[r.t.handle] }}{% endif %}</small>{% if r.case %}<em class="ib-te">Te necesita</em>{% elif r.wait %}<em class="ib-sin">Sin contestar</em>{% elif r.ai %}<em class="ib-ok">Contestó la IA</em>{% else %}<em class="ib-ok">Contestado</em>{% endif %}</span></span></a>
+    {% else %}{% if first_time %}<p class="agt-wait ib-0"><i></i>Leyendo los mensajes…</p>{% else %}<p class="muted ib-0">{{ "No queda nadie por contestar." if view == "pendientes" else "Nadie ha escrito en los últimos 90 días." }}</p>{% endif %}{% endfor %}
+    {% if more %}<a class="btn soft ib-mas" href="{{ go(mas=1) }}" data-turbo-action="replace">Ver más</a>{% endif %}
+  </div>
+</section>
+
+{% if t %}
+<section class="ib-c" aria-label="Conversación con {{ t.who or 'esta persona' }}">
+  <header class="ib-h"><a class="ib-back" href="{{ go() }}" aria-label="Volver a la lista">{{ icon("back") }}</a>
+    <span class="ib-av" aria-hidden="true">{{ (t.who or "?")[0]|upper }}</span>
+    <span class="so-tx"><b>{{ t.who or "Sin nombre" }}</b><small>{{ "Privado a" if t.kind == "privado" else "Comentario en" }} {{ names[t.handle] }}{% if t.url %} · <a class="link" href="{{ t.url }}" target="_blank" rel="noopener">Ver el vídeo</a>{% endif %}</small></span>
+    <span data-part="listo">{% if t.waiting or case %}<form method="post" action="{{ url_for('admin_inbox_done', tid=t.id) }}">{{ csrf() }}{{ filtros() }}<button class="btn soft sm" title="Quitar de los pendientes sin contestar">Ya está</button></form>{% endif %}</span></header>
+  <div class="ib-log" data-ib-log data-part="charla" tabindex="0" aria-label="Mensajes">
+    {% if t.kind == "comentario" and t.caption %}<p class="ib-cap">En el vídeo «{{ t.caption|truncate(140, true, "…") }}»</p>{% endif %}
+    {% for m in log %}<div class="agt-b {{ 'yo' if m.mine else 'el' }}">{% if m.who %}<small class="ib-w">{{ m.who }}</small>{% endif %}<p>{{ m.text or "(foto, audio u otra cosa que no es texto)" }}</p></div>
+    <small class="ib-m{{ ' yo' if m.mine }}">{% if m.tag %}{{ m.tag }} · {% endif %}{{ ag_.ago(m.at) }}</small>{% endfor %}
+    {% if case %}<p class="ib-nota">La IA te lo pasa a ti. {{ case.note }}</p>
+    {% elif turn %}<p class="ib-nota">La IA le va a contestar sola.</p>{% endif %}
+  </div>
+  {% if why %}<p class="ib-no">{{ why }}</p>
+  {% else %}<form class="ib-w-f" method="post" action="{{ url_for('admin_inbox_send', tid=t.id) }}" data-ib-form{% if kept %} data-open{% endif %} data-draft="{{ url_for('admin_inbox_draft', tid=t.id) }}">{{ csrf() }}{{ filtros() }}
+    <div class="ib-bar"><button type="button" class="btn {{ 'accent' if (t.waiting or case) and not turn else 'soft' }}" data-ib-ia>{{ icon("bulb") }}Contestar con IA</button><button type="button" class="ib-mano" data-ib-mano>Escribir a mano</button></div>
+    <div class="ib-ed">
+    {% if public and dm %}<div class="ib-how" role="radiogroup" aria-label="Cómo contestar"><label><input type="radio" name="act" value="publico"{% if not (kept and kept[2]) %} checked{% endif %}><span>En público</span></label><label><input type="radio" name="act" value="privado"{% if kept and kept[2] %} checked{% endif %}><span>Por privado</span></label></div>
+    {% else %}<input type="hidden" name="act" value="{{ 'publico' if public else 'privado' }}">{% if t.kind == "comentario" %}<p class="ib-solo">{{ "En público" if public else "Por privado" }}</p>{% endif %}{% endif %}
+    <textarea name="texto" id="ib-tx" rows="2" maxlength="{{ 290 if public and not (kept and kept[2] and dm) else 880 }}" required aria-label="Respuesta a {{ t.who or 'esta persona' }}" placeholder="Escribe la respuesta…">{{ kept[1] if kept }}</textarea>
+    <p class="ib-ojo{% if kept %} bad{% endif %}" data-ib-ojo role="status"{% if not kept %} hidden{% endif %}>{{ kept[3] if kept }}</p>
+    <div class="ib-b"><button type="button" class="btn soft" data-ib-ia>{{ icon("bulb") }}<span>Mejorar con IA</span></button><button class="btn accent">Enviar {{ icon("send") }}</button></div></div></form>{% endif %}
+</section>
+{% else %}<section class="ib-c ib-vacio"><p class="muted">Aquí se abre la conversación.</p></section>{% endif %}
+</div>
+{% endif %}
+</div>
+{% endblock %}

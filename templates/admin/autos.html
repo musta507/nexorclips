@@ -2,47 +2,35 @@
 {% import "admin/_ui.html" as ui %}
 {% import "admin/_ag.html" as ag_ with context %}
 {% from "_icons.html" import icon %}
-{% block title %}Respuestas · Admin{% endblock %}
+{% block title %}Agente IA · Admin{% endblock %}
 {% macro csrf() %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% endmacro %}
 {% macro boton(act, label, cls="soft sm", ask="") %}<form method="post" action="{{ url_for('admin_agent_act', aid=ag.id) }}">{{ csrf() }}<button class="btn {{ cls }}" name="act" value="{{ act }}"{% if ask %} data-confirm="{{ ask }}"{% endif %}>{{ label }}</button></form>{% endmacro %}
 {% block content %}
 {# El agente de cada cliente (28 dic, Mustapha: «un agente que trabaje solo, totalmente solo, que requiera hablarle si es necesario cambiar una cosa»).
-   Cada cliente tiene el suyo sin crearlo (29 dic). Sin formularios: arriba cómo está, a la izquierda lo que necesita y lo que ha hecho, a la derecha se habla con él. #}
-{% call ui.head("Respuestas") %}{% if camp %}<a class="btn soft" href="{{ url_for('admin_auto_last', cliente=cli) }}">Contestar a mano</a>{% endif %}{% endcall %}
+   Cada cliente tiene el suyo sin crearlo (29 dic). Sin formularios: arriba cómo está, a la izquierda lo que ha hecho, a la derecha se habla con él.
+   Los mensajes de la gente, y a quién pasa al equipo, están en «Mensajes» (bandeja.html). #}
+<a class="back" href="{{ url_for('admin_autos', cliente=cli) }}">← Mensajes</a>
+{% call ui.head("Agente IA") %}{% endcall %}
 {% if plans|length > 1 %}<form method="get" class="so-cli au-cli"><select name="cliente" aria-label="Cliente" data-go>
-  {% for p in plans %}<option value="{{ p.id }}"{% if cli == p.id %} selected{% endif %}>{{ p.artist }}{% if waiting.get(p.id) %} ({{ waiting[p.id] }}){% endif %}</option>{% endfor %}</select></form>{% endif %}
+  {% for p in plans %}<option value="{{ p.id }}"{% if cli == p.id %} selected{% endif %}>{{ p.artist }}</option>{% endfor %}</select></form>{% endif %}
 
 {% if not camp %}
 <section class="v2-card"><p class="muted">Todavía no hay ningún cliente.</p></section>
 
 {% else %}
-<div class="agt" data-agt="{{ url_for('admin_autos', cliente=cli, dias=days if days != 1 else none) }}"{% if ag.busy or (soon and not ag.note) %} data-agt-busy{% endif %}>
+<div class="agt" data-agt="{{ url_for('admin_agent', cliente=cli, dias=days if days != 1 else none) }}"{% if ag.busy or (soon and not ag.note) %} data-agt-busy{% endif %}>
 <section class="v2-card agt-top">
   <span class="agt-av" aria-hidden="true">{{ icon("chat") }}</span>
-  <span class="so-tx"><b>Agente de {{ camp.artist }}</b><small>{% if on_ids %}{{ "Contesta" if ag.on else "Contestará" }} en {{ on_ids|length }} {{ "cuenta" if on_ids|length == 1 else "cuentas" }}{% else %}Sin cuentas donde contestar{% endif %}</small></span>
+  <span class="so-tx"><b>Agente de {{ camp.artist }}</b><small>{% if on_ids %}{{ "Contesta solo" if ag.on else "Encendido, contestará solo" }} en {{ on_ids|length }} {{ "cuenta" if on_ids|length == 1 else "cuentas" }}{% else %}Sin cuentas donde contestar{% endif %}</small></span>
   <span class="agt-st">{{ ag_.pill(st) }}
     {% if ag.busy %}{% elif ag.on %}{% if rest %}{{ boton("seguir", "Seguir ya", "accent") }}{% else %}{{ boton("parar", "Parar", "soft") }}{% endif %}{% elif not missing %}{{ boton("encender", "Encender", "accent", "¿Encender el agente de " ~ camp.artist ~ "? Contestará solo, sin preguntarte, en " ~ on_ids|length ~ (" cuenta" if on_ids|length == 1 else " cuentas") ~ " a lo que escriban desde ahora.") }}{% endif %}</span>
 </section>
 {% set falta = missing if missing and not soon and missing not in troubles else "" %}
+{% if asked %}<section class="card tight so-warn"><p>{{ "Una persona espera" if asked == 1 else asked ~ " personas esperan" }} a que {{ "la" if asked == 1 else "las" }} contestes tú.</p><a class="btn soft sm" href="{{ url_for('admin_autos', cliente=cli, ver='pendientes') }}">Verlo en Mensajes</a></section>{% endif %}
 {% if troubles or falta %}<section class="card tight so-warn">{% for t in troubles %}<p>{{ t }}</p>{% endfor %}{% if falta %}<p>{{ falta }}</p>{% endif %}{% if not on_ids and not ag.busy %}<a class="btn soft sm" href="{{ url_for('admin_dist', did=camp.id) }}">Abrir su ficha</a>{% endif %}</section>{% endif %}
 
 <div class="agt-g">
 <div class="agt-a">
-{% if cases %}
-<section class="v2-card" id="casos"><div class="pn-card-h"><div><h2>Necesita que lo mires</h2></div><span class="pn-sub">{{ cases|length }}</span></div>
-  {% for e in cases %}{% if loop.index == 5 %}<details class="so-more" id="agt-mas-casos"><summary>Ver {{ cases|length - 4 }} más</summary>{% endif %}
-  <form method="post" action="{{ url_for('admin_agent_case', eid=e.id) }}" class="au-ck">{{ csrf() }}
-    <div class="so-do"><i class="ps-k-{{ e.platform }}">{{ icon(e.platform) }}</i><span class="so-tx"><b>{{ e.who or "Sin nombre" }}</b><small>{{ "Privado" if e.kind == "privado" else "Comentario" }} · {{ ag_.ago(e.said_at) }}{% if e.url %} · <a class="link" href="{{ e.url }}" target="_blank" rel="noopener">vídeo</a>{% endif %}</small></span></div>
-    <p class="au-said">{{ e.text or "(foto, audio u otra cosa que no es texto)" }}</p>
-    <p class="au-why">{{ e.note }}{% set dijo = e.dm_text if e.kind == "privado" else e.reply_text %}{% if dijo and "hecho" in (e.reply_state, e.dm_state) %}{{ " " if e.note.endswith(".") else ". " }}Le dije: «{{ dijo }}»{% endif %}</p>
-    {% if e.id in late %}<p class="au-why">Ha pasado más de un día y la red ya no deja contestarle desde aquí. Hazlo desde la app.</p>
-    <div class="au-ok-r"><span class="so-acts"><button class="btn soft sm" name="act" value="listo">Ya está</button></span></div>
-    {% else %}<textarea name="texto" id="caso-{{ e.id }}" rows="2" maxlength="{{ 880 if e.kind == 'privado' else 290 }}" aria-label="Respuesta a {{ e.who or 'esta persona' }}" placeholder="Escríbele tú"></textarea>
-    <div class="au-ok-r"><span class="so-acts"><button class="btn soft sm" name="act" value="listo">Ya está</button>{% if e.kind == "privado" %}<button class="btn accent sm" name="act" value="privado">Mandar</button>{% else %}{% if e.platform != "youtube" and e.dm_state != "hecho" %}<button class="btn soft sm" name="act" value="privado">Por privado</button>{% endif %}<button class="btn accent sm" name="act" value="publico">En público</button>{% endif %}</span></div>{% endif %}</form>
-  {% if loop.last and cases|length > 4 %}</details>{% endif %}{% endfor %}
-</section>
-{% endif %}
-
 {% if not ag.on_at or ag.exam or ag.busy %}
 <section class="v2-card" id="examen"><div class="pn-card-h"><div><h2>Examen</h2></div>{% if ag.exam and not ag.busy %}<span class="so-acts">{% if ag.on_at %}{{ boton("quitar", "Quitar") }}{% endif %}{{ boton("examen", "Repetir") }}</span>{% endif %}</div>
   {% if ag.busy == "aprender" %}<p class="agt-wait"><i></i>Está leyendo su web y sus vídeos. Tarda uno o dos minutos.</p>
@@ -62,7 +50,7 @@
 {% endif %}
 {% if ag.on_at %}
 <section class="v2-card agt-res"><div class="pn-card-h"><div><h2>Lo que ha conseguido</h2></div>
-    <nav class="pn-chips au-pre agt-d" aria-label="Días">{% for d, t in [(1, "Hoy"), (7, "7 días"), (30, "30 días")] %}<a href="{{ url_for('admin_autos', cliente=cli, dias=d if d != 1 else none) }}" data-turbo-action="replace"{% if days == d %} class="on" aria-current="true"{% endif %}>{{ t }}</a>{% endfor %}</nav></div>
+    <nav class="pn-chips au-pre agt-d" aria-label="Días">{% for d, t in [(1, "Hoy"), (7, "7 días"), (30, "30 días")] %}<a href="{{ url_for('admin_agent', cliente=cli, dias=d if d != 1 else none) }}" data-turbo-action="replace"{% if days == d %} class="on" aria-current="true"{% endif %}>{{ t }}</a>{% endfor %}</nav></div>
   <div class="agt-n">{% for n, t in [(tot.answered, "contestados"), (tot.hot, "interesados"), (tot.clicks, "abren el enlace"), (tot.booked, "reservas")] %}
     <div><b class="tnum">{{ "{:,}".format(n)|replace(",", ".") }}</b><small>{{ t }}</small></div>{% endfor %}</div>
 </section>

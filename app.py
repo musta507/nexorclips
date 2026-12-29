@@ -730,6 +730,8 @@ class CampaignAccount(db.Model):
     avatar_data = db.deferred(db.Column(db.LargeBinary, nullable=True))  # foto guardada (las de las redes caducan)
     avatar_ok = db.Column(db.Boolean, default=False)
     go_code = db.Column(db.String(40), default="", index=True)    # su enlace neutro: <dominio>/<go_code>
+    msgs_at = db.Column(db.DateTime, nullable=True)            # última vez que se leyeron sus mensajes para la bandeja
+    msgs_err = db.Column(db.String(300), default="")           # por qué no se pudieron leer
     user = db.relationship("User")
     campaign = db.relationship("Campaign")
 
@@ -1127,6 +1129,29 @@ class AutoEvent(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
 
 
+class SocialTalk(db.Model):
+    """La bandeja «Mensajes»: un comentario con sus respuestas, o la conversación privada con una persona, en la cuenta de un cliente."""
+    __table_args__ = (db.UniqueConstraint("platform", "handle", "kind", "key", name="uq_social_talk"),)
+    id = db.Column(db.Integer, primary_key=True)
+    campaign_id = db.Column(db.Integer, index=True)
+    platform = db.Column(db.String(20), nullable=False)
+    handle = db.Column(db.String(100), nullable=False, index=True)
+    kind = db.Column(db.String(10), nullable=False)              # comentario · privado
+    key = db.Column(db.String(190), nullable=False, index=True)  # número del comentario, o de la persona si es un privado
+    person = db.Column(db.String(120), default="")
+    who = db.Column(db.String(120), default="")
+    media = db.Column(db.String(120), default="")
+    url = db.Column(db.String(500), default="")
+    caption = db.Column(db.String(300), default="")              # el texto del vídeo donde ha comentado
+    msgs_js = db.Column(db.Text, default="")                     # [{i: número, t: texto, a: hora, m: ¿nuestro?, w: quién, l: mandado desde aquí}]
+    said_at = db.Column(db.DateTime, nullable=True, index=True)  # lo último que ha escrito la persona
+    waiting = db.Column(db.Boolean, default=False, index=True)   # espera respuesta
+    done_at = db.Column(db.DateTime, nullable=True)              # «Ya está»: no cuenta como pendiente hasta que escriba otra vez
+    busy_at = db.Column(db.DateTime, nullable=True)              # se le está mandando algo ahora mismo
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    msgs = _json_list("msgs_js")
+
+
 class LandingTile(db.Model):
     """Imágenes de las columnas de la portada pública: portadas de vídeos que elige el admin pegando sus enlaces."""
     id = db.Column(db.Integer, primary_key=True)
@@ -1299,8 +1324,8 @@ TEAM_PERMS = {
     "clientes": ("Clientes", "Ver y editar los clientes y sus planes", {"admin_dists", "admin_dist", "admin_find", "admin_ag_alerts"}),
     "cuentas": ("Cuentas", "Ver y añadir cuentas de los clientes", {"admin_ag_accounts", "admin_find"}),
     "informes": ("Informes", "Los enlaces de informe de cada cliente", {"admin_ag_reports"}),
-    "respuestas": ("Respuestas automáticas", "Contestar comentarios y mensajes de las cuentas de los clientes",
-                   {"admin_autos", "admin_agent_talk", "admin_agent_act", "admin_agent_case", "admin_auto_last", "admin_auto_hand"}),
+    "respuestas": ("Mensajes", "Leer y contestar los comentarios y privados de las cuentas de los clientes",
+                   {"admin_autos", "admin_inbox_read", "admin_inbox_send", "admin_inbox_done", "admin_inbox_draft", "admin_agent", "admin_agent_talk", "admin_agent_act"}),
     "reservas": ("Reservas", "Las llamadas reservadas y el horario", {"admin_leads", "admin_lead_whatsapp", "admin_book_hours"}),
     "trafico": ("Tráfico de la landing", "Visitas y conversión de la web", {"admin_traffic"}),
     "anuncios": ("Anuncios", "Las campañas de Meta Ads", {"admin_ag_ads", "admin_ag_ad"}),   # conectar Meta Ads: solo el técnico
@@ -7792,6 +7817,7 @@ def dist_visible(q):
 def drop_social(camp_ids):
     """Al borrar un cliente, fuera también su agente, lo hablado con él y la gente a la que contestó."""
     AutoEvent.query.filter(AutoEvent.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
+    SocialTalk.query.filter(SocialTalk.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
     mine = AutoAgent.query.filter(AutoAgent.campaign_id.in_(camp_ids or [0]))
     AgentMsg.query.filter(AgentMsg.agent_id.in_([a.id for a in mine] or [0])).delete(synchronize_session=False)
     mine.delete(synchronize_session=False)
@@ -17163,6 +17189,7 @@ import social  # noqa: E402 — cuentas conectadas de los clientes: necesita que
 import social_ia  # noqa: E402 — la IA que escribe las respuestas
 import social_auto  # noqa: E402 — el motor de los agentes que contestan, y de qué reel viene cada persona
 import social_agent  # noqa: E402,F401 — cómo aprende cada agente, el chat con él y su pantalla
+import social_inbox  # noqa: E402,F401 — «Mensajes»: todos los comentarios y privados, y contestar a mano o con IA
 
 
 if __name__ == "__main__":
