@@ -369,7 +369,7 @@ def admin_posts():
                            state=state, states=STATES, label=label, tags=tags, tag={t.id: t for t in tags}, out=out_, filters=sum(map(bool, (net, kind, state, label))) + (not out_),
                            first=first, last=nxt - timedelta(days=1), today=today, now=A._local(), name=name, go=go, back=move(prev), fwd=move(nxt),
                            grid=[start + timedelta(days=i) for i in range((end - start).days)], days=days, count=len(inside), stats=stats, ahead=ahead, strip=strip, best_of=best, hot=hot, low=low,
-                           dates=specials(start, end), notes=day_notes(ids, start, end), todo=P.todo_items(ids), status=P.STATUS, wd=WEEK, share=share_url(cli),
+                           dates=specials(start, end), notes=day_notes(ids, start, end), status=P.STATUS, wd=WEEK, share=share_url(cli),
                            no="almacen" if not P.storage_ok() else "apagado" if not on else "cuentas" if not ready else "")
 
 

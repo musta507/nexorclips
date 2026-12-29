@@ -49,16 +49,6 @@
 [data-c="1"]{--cb:#ffe4e9;--cf:#9d1740;--cp:#f43f6e}[data-c="2"]{--cb:#ffe8d6;--cf:#8f3a05;--cp:#fb7a24}[data-c="3"]{--cb:#fdf0c4;--cf:#6f4d00;--cp:#eab308}[data-c="4"]{--cb:#dcf5e3;--cf:#14602f;--cp:#22b35b}
 [data-c="5"]{--cb:#d6f3f1;--cf:#0b5b57;--cp:#14b0a6}[data-c="6"]{--cb:#dcedff;--cf:#0d4a86;--cp:#3b8ff2}[data-c="7"]{--cb:#ece4ff;--cf:#4f2a9e;--cp:#8b5cf6}[data-c="8"]{--cb:#e6e8ec;--cf:#3b414b;--cp:#79818f}
 
-/* por hacer a mano, plegado */
-/* «!important»: el panel nuevo pone su relleno a todas las tarjetas con mucho más peso */
-.pl-todo{padding-block:0!important}
-.pl-todo > summary{display:flex;align-items:center;gap:10px;min-height:58px;list-style:none;cursor:pointer}
-.pl-todo > summary::-webkit-details-marker{display:none}
-.pl-todo > summary h2{flex:1;margin:0;font-size:16px;font-weight:600}
-.pl-todo > summary svg{width:18px;height:18px;color:var(--muted);transition:transform .2s}
-.pl-todo[open] > summary svg{transform:rotate(90deg)}
-.pl-todo[open]{padding-bottom:10px!important}
-
 /* lo próximo */
 .pl.so-page section.v2-card.pl-hero{display:grid;grid-template-columns:minmax(290px,.85fr) minmax(0,1.5fr);padding:0!important;overflow:hidden}
 .pl-next{position:relative;isolation:isolate;display:flex;align-items:center;gap:18px;min-width:0;padding:18px 20px;overflow:hidden}

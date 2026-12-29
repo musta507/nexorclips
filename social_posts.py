@@ -799,7 +799,7 @@ def admin_post_act(pid):
     else:
         abort(400)
     db.session.commit()
-    return redirect(url_for("admin_posts") if form.get("volver") == "lista" else url_for("admin_post", pid=pid))
+    return redirect(url_for("admin_post", pid=pid))
 
 
 @app.route("/admin/publicaciones/escribir", methods=["POST"])
@@ -887,7 +887,7 @@ def post_ok_video(token):
 # ---------------------------------------------------------------- calendario
 def todo_items(plan_ids):
     """Lo que tiene que hacer una persona: mirar lo que no ha salido, lo que el cliente quiere cambiar, terminar los vídeos que están en los borradores de
-    TikTok y fijar los comentarios (ninguna red deja hacerlo desde fuera). [(qué, publicación, destino)]"""
+    TikTok y fijar los comentarios (ninguna red deja hacerlo desde fuera). Solo lo usa el conector de Claude. [(qué, publicación, destino)]"""
     T, since = SocialTarget, datetime.utcnow() - timedelta(days=14)
     bad = db.and_(T.status == "error", SocialPost.status.in_(("error", "parcial")))
     late = db.and_(T.done_at >= since, db.or_(T.status == "en_app", T.comment_state == "error", db.and_(T.comment_state == "hecho", T.pinned.is_(False))))
@@ -901,21 +901,13 @@ def todo_items(plan_ids):
     return out + [("fijar", t.post, t) for t in fresh if t.comment_state == "hecho" and t.pinned is False]
 
 
-def todo_count():
-    try:
-        return A.ttl_cache("social_todo", 60, lambda: len(todo_items([p.id for p in A.dist_plans_q()])))
-    except Exception:  # noqa: BLE001
-        db.session.rollback()
-        return 0
-
-
 def target_name(t):
     """El nombre de la cuenta de un destino: el de la página si es de Facebook (su dirección es un número)."""
     acc = CampaignAccount.query.filter_by(platform=t.platform, handle=t.handle, campaign_id=t.post.campaign_id).first() if t.handle.isdigit() else None
     return who(acc) if acc else f"@{t.handle}"
 
 
-app.jinja_env.globals.update(posts_todo=todo_count, target_name=target_name, NETS=official.LABELS)
+app.jinja_env.globals.update(target_name=target_name, NETS=official.LABELS)
 
 
 # ---------------------------------------------------------------- publicar a su hora

@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 23:46 · Claude Code
+- Publicaciones: quitada la tarjeta «Por hacer a mano» (Mustapha: «elimínalo por completo, no sé qué es») y el número rojo del menú, que contaba lo mismo. No volver a ponerla.
+- Lo que avisaba sigue en su sitio: lo que no ha salido se marca en rojo en el calendario y manda un correo, y los botones («Ya está fijado», «Reintentar comentario»…) están dentro de cada publicación.
+
 ### 29 dic 2026, 23:37 · Claude Code
 - **Publicaciones, lo que se veía mal en un vídeo de Mustapha usándola.** Al volver atrás y pulsar una hora, la página se quedaba en blanco un instante, salía otra vez el calendario y luego la página nueva: la marca de la animación de entrada seguía puesta y empezaba de nuevo. Ahora se quita al salir (en todo el panel nuevo), al volver atrás no hay animación y Publicaciones no lleva ninguna.
 - Mes, Semana, Lista, las flechas y «Nueva» (también desde una hora del calendario) salen en el acto: `static/instante.js` guarda su copia. De «Nueva» se guarda una por cliente y se le pone el día y la hora pulsados; si en `post.html` cambian los cuatro sitios donde van, hay una prueba que avisa. Las portadas se traen por detrás con la copia.

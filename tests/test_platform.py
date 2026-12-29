@@ -8984,7 +8984,10 @@ def test_posts_from_upload_to_every_network(monkeypatch, tmp_path):
         assert {k for k, _p, _t in P.todo_items([cid])} == {"error", "en_app", "fijar"}
         tid = next(t.id for t in p.targets if t.platform == "instagram")
     page = c.get(f"/admin/publicaciones?mes={A._local(at):%Y-%m}&cliente={cid}").get_data(as_text=True)
-    assert "Fijar el comentario" in page and "Terminar en la app de TikTok" in page
+    assert "a mano" not in page and "Terminar en la app de TikTok" not in page and "pl-todo" not in page      # 29 dic, Mustapha: «elimínalo por completo»
+    assert not re.search(r'href="/admin/publicaciones"[^>]*>(?:(?!</a>).)*adm-n', page, re.S)               # ni el número rojo del menú, que contaba lo mismo
+    one = c.get(f"/admin/publicaciones/{pid}").get_data(as_text=True)
+    assert "Ya está fijado" in one and "Ya está publicado" in one                                          # dentro de cada publicación se sigue pudiendo
     post(c, f"/admin/publicaciones/{pid}/accion", act="fijado", tid=tid)
     with A.app.app_context():
         assert A.db.session.get(A.SocialTarget, tid).pinned
