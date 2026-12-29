@@ -282,6 +282,20 @@ def lanes(items):
     return items
 
 
+def pack(items):
+    """En la semana de quien publica mucho: si en un día coinciden más de dos, lo que ya salió por fuera del panel se junta por horas en una sola ficha."""
+    lanes(items)
+    if not any(x["of"] > 2 for x in items):
+        return items
+    hours, out = {}, [x for x in items if x["what"] != "clip"]
+    for x in items:
+        if x["what"] == "clip":
+            hours.setdefault(x["at"].hour, []).append(x)
+    for h, xs in hours.items():
+        out.append({**max(xs, key=lambda x: x["views"]), "at": xs[0]["at"].replace(minute=0), "pack": len(xs), "views": sum(x["views"] for x in xs)})
+    return lanes(sorted(out, key=lambda x: x["at"]))
+
+
 def _plans():
     """(clientes que se ven, el elegido o None, sus números)."""
     plans = A.dist_plans_q().order_by(Campaign.artist).all()
@@ -332,8 +346,7 @@ def admin_posts():
         days.setdefault(x["at"].date(), []).append(x)
     hot, low = heat(ids, net) if view != "lista" else None, 8
     if view == "semana":
-        for x in days.values():
-            lanes(x)
+        days = {d: pack(x) for d, x in days.items()}
         low = min([8] + [x["at"].hour for x in items])
     inside = [x for x in items if first <= x["at"].date() < nxt]
     stats = {"wait": sum(x["st"] in ("programada", "publicando", "auto") for x in inside), "done": sum(x["st"] in ("publicada", "parcial") for x in inside), "views": sum(x["views"] for x in inside)}
@@ -343,7 +356,12 @@ def admin_posts():
     if not ahead:
         p = posts_q(ids).filter(SocialPost.status == "programada", SocialPost.publish_at > now).order_by(SocialPost.publish_at).first()
         ahead = as_item(p, covers([p])) if p else None
-    strip = [{"d": d, "its": [x for x in soon if x["at"].date() == d], "hour": (hot or {}).get("best", {}).get(d.weekday())} for d in (today + timedelta(days=i) for i in range(7))]
+    at_now = A._local().hour
+
+    def best(d):                                             # la mejor hora de ese día, si aún no ha pasado
+        h = (hot or {}).get("best", {}).get(d.weekday())
+        return h if h is not None and (d > today or h > at_now) else None
+    strip = [{"d": d, "its": [x for x in soon if x["at"].date() == d], "hour": best(d)} for d in (today + timedelta(days=i) for i in range(7))]
     accs = CampaignAccount.query.filter(CampaignAccount.campaign_id.in_(ids or [0])).all()
     on = social.publish_on()
     ready = any(a.platform in on and account_state(a, "publish")[0] for a in accs)
@@ -356,7 +374,7 @@ def admin_posts():
     return render_template("admin/posts.html", plans=plans, cli=cli, view=view, views=VIEWS, net=net, nets=[n for n in NETS if any(a.platform == n for a in accs)], kind=kind, kinds=SP.KINDS,
                            state=state, states=STATES, label=label, tags=tags, tag={t.id: t for t in tags}, out=out_, filters=sum(map(bool, (net, kind, state, label))) + (not out_),
                            first=first, last=nxt - timedelta(days=1), today=today, now=A._local(), name=name, go=go, back=move(prev), fwd=move(nxt),
-                           grid=[start + timedelta(days=i) for i in range((end - start).days)], days=days, count=len(inside), stats=stats, ahead=ahead, strip=strip, hot=hot, low=low,
+                           grid=[start + timedelta(days=i) for i in range((end - start).days)], days=days, count=len(inside), stats=stats, ahead=ahead, strip=strip, best_of=best, hot=hot, low=low,
                            dates=specials(start, end), notes=day_notes(ids, start, end), todo=P.todo_items(ids), status=P.STATUS, wd=WEEK, share=share_url(cli), lists=_lists(ids),
                            no="almacen" if not P.storage_ok() else "apagado" if not on else "cuentas" if not ready else "")
 

@@ -76,10 +76,10 @@
 {% if view == "mes" %}
 <section class="pl-cal" data-pl-cal aria-label="{{ name }}">
   <div class="pl-wd" aria-hidden="true">{% for d in WD %}<span>{{ d[:3] }}</span>{% endfor %}</div>
-  <div class="pl-grid">{% for d in grid %}{% set its, sp, nt = days.get(d, []), dates.get(d, []), notes.get(d, []) %}{% set n = its|length %}{% set m = [n, 4]|min %}{% set best = (hot or {}).get("best", {}).get(d.weekday()) %}
+  <div class="pl-grid">{% for d in grid %}{% set its, sp, nt = days.get(d, []), dates.get(d, []), notes.get(d, []) %}{% set n = its|length %}{% set m = [n, 3]|min %}{% set best = best_of(d) %}
     <div class="pl-d{% if d.month != first.month %} out{% endif %}{% if d == today %} hoy{% elif d < today %} pas{% endif %}{{ ' vac' if not n else ' uno' if n == 1 else ' var' }}" style="--i:{{ loop.index0 }}"{% if d >= today %} data-so-dia="{{ d.isoformat() }}"{% endif %}>
       <button type="button" class="pl-open" data-pl-day="{{ d.isoformat() }}" aria-label="{{ WD[d.weekday()] }} {{ d.day }} de {{ ME[d.month - 1] }}: {{ n or 'ninguna' }} {{ 'publicación' if n < 2 else 'publicaciones' }}{% for e, s in sp %}, {{ s }}{% endfor %}"></button>
-      {% if n %}<div class="pl-fan">{% for x in its[:m] %}{{ carta(x, loop.index0, m) }}{% endfor %}</div>{% endif %}
+      {% if n %}<div class="pl-fan">{% for x in (its|rejectattr("what", "equalto", "clip")|list + its|selectattr("what", "equalto", "clip")|sort(attribute="views", reverse=true))[:m] %}{{ carta(x, m - 1 - loop.index0, m) }}{% endfor %}</div>{% endif %}
       <button type="button" class="pl-num tnum" data-pl-day="{{ d.isoformat() }}" tabindex="-1" aria-hidden="true" title="Abrir el día">{{ d.day }}</button>
       {% if sp %}<span class="pl-fecha" title="{{ sp|map(attribute=1)|join(' · ') }}"><i aria-hidden="true">{{ sp[0][0] }}</i>{% if not n %}<small>{{ sp[0][1] }}</small>{% endif %}</span>{% endif %}
       {% if nt %}<span class="pl-nota" title="{{ nt|map(attribute='text')|join('
@@ -98,8 +98,8 @@
   <div class="pl-sg" data-pl-scroll><div class="pl-hs" aria-hidden="true">{% for h in range(low, 24) %}<span class="tnum">{{ "%02d:00" % h }}</span>{% endfor %}</div>
     {% for d in grid %}{% set its = days.get(d, []) %}<div class="pl-col{% if d == today %} hoy{% endif %}" data-col="{{ loop.index0 }}">
       {% for h in range(low, 24) %}{% set hot_ = hot.grid[d.weekday()][h] if hot else 0 %}{% set ok = d > today or (d == today and h > now.hour) %}<{{ "a" if ok else "span" }} class="pl-h{% if hot and hot.best.get(d.weekday()) == h %} top{% endif %}" style="--q:{{ hot_ }}"{% if ok %} href="{{ nueva(d, h) }}" data-so-dia="{{ d.isoformat() }}" data-hora="{{ '%02d:00' % h }}" aria-label="Programar el {{ WD[d.weekday()]|lower }} {{ d.day }} a las {{ h }}:00"{% endif %}>{% if ok %}<em class="tnum">{{ icon("plus") }}{{ "%02d:00" % h }}</em>{% endif %}</{{ "a" if ok else "span" }}>{% endfor %}
-      {% for x in its %}<a class="pl-ev pl-{{ x.st }}{% if x.ask in ('pedido', 'cambios') %} pl-esp{% endif %}{% if x.of > 1 %} est{% endif %}" style="--t:{{ (x.m - low * 60) / 60 }};--l:{{ x.lane }};--o:{{ x.of }}" href="{{ x.url }}"{% if x.what == "clip" %} target="_blank" rel="noopener"{% endif %}{{ lleva(x) }} title="{{ x.at.strftime('%H:%M') }}{% if not cli %} · {{ x.camp }}{% endif %}
-{{ x.text|truncate(140, true, '…') }}">{{ pl.cara(x) }}<span><b class="tnum">{{ x.at.strftime("%H:%M") }}{% if x.views %} · {{ x.views|short }}{% endif %}</b><small>{{ x.text|truncate(50, true, "…") if cli else x.camp }}</small>{{ pl.redes(x.nets) }}</span></a>{% endfor %}
+      {% for x in its %}{% if x.pack and x.pack > 1 %}<button type="button" class="pl-ev pl-pack pl-publicada{% if x.of > 1 %} est{% endif %}" style="--t:{{ (x.m - low * 60) / 60 }};--l:{{ x.lane }};--o:{{ x.of }}" data-pl-day="{{ d.isoformat() }}" aria-label="{{ x.pack }} vídeos a las {{ x.at.hour }}">{{ pl.cara(x) }}<span><b class="tnum">{{ x.pack }} vídeos</b><small class="tnum">{% if x.views %}{{ x.views|short }} visitas{% else %}{{ x.at.strftime("%H:%M") }}{% endif %}</small></span></button>{% else %}<a class="pl-ev pl-{{ x.st }}{% if x.ask in ('pedido', 'cambios') %} pl-esp{% endif %}{% if x.of > 1 %} est{% endif %}" style="--t:{{ (x.m - low * 60) / 60 }};--l:{{ x.lane }};--o:{{ x.of }}" href="{{ x.url }}"{% if x.what == "clip" %} target="_blank" rel="noopener"{% endif %}{{ lleva(x) }} title="{{ x.at.strftime('%H:%M') }}{% if not cli %} · {{ x.camp }}{% endif %}
+{{ x.text|truncate(140, true, '…') }}">{{ pl.cara(x) }}<span><b class="tnum">{{ x.at.strftime("%H:%M") }}{% if x.views %} · {{ x.views|short }}{% endif %}</b><small>{{ x.text|truncate(50, true, "…") if cli else x.camp }}</small>{{ pl.redes(x.nets) }}</span></a>{% endif %}{% endfor %}
       {% if d == today and now.hour >= low %}<i class="pl-ya" data-pl-ya="{{ low }}" style="--t:{{ (now.hour * 60 + now.minute - low * 60) / 60 }}"></i>{% endif %}
     </div>{% endfor %}</div>
   {% if hot and not hot.own %}<p class="hint pl-ley">Las horas en naranja salen de todos los clientes: {{ "este aún tiene" if cli else "aún hay" }} pocos vídeos para saber las suyas.</p>{% elif hot %}<p class="hint pl-ley">En naranja, las horas en que mejor le{{ "" if cli else "s" }} ha ido.</p>{% endif %}
@@ -108,7 +108,10 @@
 {% else %}
 <section class="v2-card pl-lista" data-pl-cal aria-label="{{ name }}">
   {% for d in grid if days.get(d) %}<div class="pl-dia"><h3{% if d == today %} class="hoy"{% endif %}><button type="button" data-pl-day="{{ d.isoformat() }}">{{ WD[d.weekday()] }} {{ d.day }}</button>{% for e, s in dates.get(d, []) %}<span class="pl-fecha" title="{{ s }}"><i aria-hidden="true">{{ e }}</i><small>{{ s }}</small></span>{% endfor %}</h3>
-    {% for x in days[d] %}{{ pl.fila(x, tag, status, not cli, True) }}{% endfor %}</div>{% endfor %}
+    {# Lo del panel sale siempre entero; de lo publicado por fuera, si hay mucho, las cinco con más visitas #}
+    {% set out_d = days[d]|selectattr("what", "equalto", "clip")|list %}{% set top_d = (out_d|sort(attribute="views", reverse=true))[:5]|map(attribute="id")|list if out_d|length > 7 else none %}
+    {% for x in days[d] if top_d is none or x.what != "clip" or x.id in top_d %}{{ pl.fila(x, tag, status, not cli, True) }}{% endfor %}
+    {% if top_d is not none %}<button type="button" class="btn soft sm pl-resto" data-pl-day="{{ d.isoformat() }}">Ver las {{ days[d]|length }} de este día</button>{% endif %}</div>{% endfor %}
   {% if not count %}<div class="pl-nada"><p>{% if filters %}No hay ninguna así en estas fechas.{% else %}Aún no hay nada en estas fechas.{% endif %}</p><a class="btn accent" href="{{ url_for('admin_post', cliente=cli) }}">{{ icon("plus") }} Nueva</a></div>{% endif %}
 </section>
 {# La barra que sale al elegir varias #}

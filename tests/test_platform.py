@@ -9660,3 +9660,29 @@ def test_posts_plan_screens_need_the_permission(monkeypatch, tmp_path):
     for r in news:
         if "GET" in r.methods:
             assert out.get(r.rule.replace("<int:lid>", "1")).status_code in (302, 401, 403), r.rule
+
+
+def test_posts_calendar_with_many_videos_a_day(monkeypatch, tmp_path):
+    """Quien publica treinta al día: tres portadas por casilla, la semana los junta por horas y la lista enseña cinco y el resto al abrir el día."""
+    import social_plan as L
+    cid, ids = _posts_plan(monkeypatch, tmp_path)
+    c = client_for("admin@test.com", panel="nuevo")
+    day = A._local().date() - timedelta(days=1)
+    with A.app.app_context():
+        for i in range(30):
+            _a_clip(cid, f"Vídeo número {i}", 100 + i, L._utc(day) + timedelta(hours=10 + i % 3, minutes=i))
+        A.db.session.commit()
+    q = f"?cliente={cid}&mes={day:%Y-%m}"
+    month = _plan_page(c, q)
+    cell = month.split(f'class="pl-open" data-pl-day="{day.isoformat()}"')[1].split('class="pl-num')[0]
+    assert cell.count('class="pl-c ') == 3 and "Vídeo número 29" in cell and "Vídeo número 3<" not in cell
+    week = _plan_page(c, f"?cliente={cid}&ver=semana&dia={day}")
+    assert week.count("pl-pack") == 3 and "10 vídeos" in week and "--o:1" in week and "--o:3" not in week
+    rows = _plan_page(c, q + "&ver=lista").split("pl-lista")[1].split("pl-bulk")[0]
+    assert rows.count('class="pl-row') == 5 and "Vídeo número 29" in rows and "Ver las 30 de este día" in rows
+    assert c.get(f"/admin/publicaciones/dia?cliente={cid}&dia={day}").get_data(as_text=True).count('class="pl-row') == 30
+    old = [x for x in range(7, 24)]
+    now = A._local()
+    monkeypatch.setattr(L, "heat", lambda ids, net="": {"grid": [[1] * 24] * 7, "best": dict.fromkeys(range(7), max(now.hour - 1, 0)), "top": [(0, old[0])], "own": True})
+    page = _plan_page(c, f"?cliente={cid}")
+    assert f"a las {max(now.hour - 1, 0)}:00, su mejor hora" in page and page.count("su mejor hora") == 6              # la de hoy ya ha pasado

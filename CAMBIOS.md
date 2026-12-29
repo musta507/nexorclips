@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 17:07 · Claude Code
+- Publicaciones con muchos vídeos al día (Fixcal sube 20 o 40): en el mes salen tres portadas por casilla y ya no se montan sobre el día de al lado; en la semana, lo publicado por fuera se junta por horas en una ficha («8 vídeos»); en la lista salen los cinco con más visitas y un botón para ver el resto del día (la página pesaba 1,8 MB con todos los clientes).
+- La hora naranja de hoy ya no sale si esa hora ha pasado.
+
 ### 29 dic 2026, 16:55 · Claude Code
 - **Publicaciones, nuevo de arriba abajo** (pedido por Mustapha: el calendario le parecía muy recto y muy estático, y quería lo de Metricool). El mes es una pared de portadas que se abren en abanico; arriba, lo próximo con cuenta atrás y los siete días que vienen; la semana va por horas y pinta en naranja las que mejor le van a ese cliente. Se arrastra entre días y entre horas.
 - **Lo ya publicado fuera del panel también sale en el calendario**, con sus visitas. No gasta nada: son los vídeos que la web ya lee.
