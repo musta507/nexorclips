@@ -12,7 +12,11 @@
   function quieto() { return document.hidden || window.matchMedia("(prefers-reduced-motion:reduce)").matches; }
   function espera(ms) { return new Promise(function (r) { setTimeout(r, quieto() ? 0 : ms); }); }
   function hilo() { return q("[data-agt-hilo]"); }
-  function fondo(h) { var l = h.parentNode; return Math.max(0, h.offsetTop + h.offsetHeight + 8 - l.clientHeight); }
+  // hasta dónde se baja: al final, pero sin pasarse del principio del último mensaje (uno largo se lee desde arriba)
+  function fondo(h) {
+    var l = h.parentNode, n = h.lastElementChild, alto = h.offsetTop + h.offsetHeight + 8 - l.clientHeight;
+    return Math.max(0, Math.min(alto, n && n.matches(".el") ? h.offsetTop + n.getBoundingClientRect().top - h.getBoundingClientRect().top - 24 : alto));
+  }
   function down() { var h = hilo(); if (h) h.parentNode.scrollTop = fondo(h); }
   // cambia algo y lo que ya había se desliza hasta su sitio nuevo. Si se está leyendo más arriba, no se mueve nada
   function mover(cambia, baja) {

@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 13:35 · Claude Code
+- **Hablar con el agente: primer mensaje mejor** (Mustapha). Saluda con el nombre del cliente y pide tres cosas con ejemplos: qué quieres conseguir, cómo habla y qué no puede decir. Es el texto `HELLO` de `social_agent.py`; sale solo mientras no tiene instrucciones.
+- En el chat, un mensaje del agente que no cabe entero (móviles pequeños) se ve desde el principio, no desde el final.
+
 ### 29 dic 2026, 13:20 · Claude Code
 - **Borrado lo hablado con el agente de Fixcal Asesores** (Mustapha lo pidió y lo confirmó). Se hace una sola vez al arrancar (`forget_agent_chat`): solo ese chat. Lo que sabe el agente, los mensajes de la gente y lo que se hable después no se tocan.
 

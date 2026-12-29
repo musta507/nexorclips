@@ -33,6 +33,11 @@ PAGES, WEB_SECONDS = 7, 45                                    # páginas de su w
 VIDEOS = 60                                                   # textos de vídeos que lee
 MAX_FACTS, MAX_ORDERS, MAX_LINKS, MAX_SAID = 80, 60, 6, 8000              # MAX_SAID: caben unas instrucciones largas pegadas de una vez
 NO_ORDERS = "Todavía no tiene instrucciones, y sin ellas no contesta a nadie. Se le dan en «Hablar con el agente»."
+HELLO = """¡Hola! Soy el agente de {}. Antes de contestar a nadie, cuéntame tres cosas:
+
+1. Qué quieres conseguir: que entren en la web, que reserven…
+2. Cómo hablo: de tú o de usted, serio o cercano.
+3. Qué no puedo decir: precios, plazos…"""                  # lo primero que se lee en el chat, mientras no tiene instrucciones
 BUSY_MAX = timedelta(minutes=10)
 TRIES, RETRY, QUIET = 3, timedelta(minutes=15), timedelta(minutes=5)      # veces que lo intenta solo, espera tras un fallo y rato sin hablarle antes de ponerse
 ASK_MANY = "Has hablado mucho rato seguido con él. Espera un poco."
@@ -325,7 +330,7 @@ def doing(ag):
     if not AU.accounts(ag):
         return "Todavía no tengo ninguna cuenta donde contestar. Cuando esté conectado su Instagram o su Facebook, aprendo solo.", False
     if not pending(ag):
-        return "" if ag.orders else "Todavía no tengo instrucciones, y sin ellas no contesto a nadie. Dime para qué estoy, cómo quieres que conteste y qué no puedo decir.", False
+        return "" if ag.orders else HELLO.format(ag.campaign.artist), False
     if social_ia.blocked():
         return social_ia.blocked(), False
     return ("No he podido terminar de aprender. Lo vuelvo a intentar solo en unos minutos." if ag.note else "Empiezo a aprender en menos de un minuto."), not ag.note
