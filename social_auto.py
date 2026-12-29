@@ -92,8 +92,12 @@ def off_ids(ag):
 
 
 def client_accounts(cid):
-    rows = CampaignAccount.query.filter(CampaignAccount.campaign_id == cid, CampaignAccount.platform.in_(NETS)).all()
-    return sorted(rows, key=lambda a: (NETS.index(a.platform), a.handle))
+    def load():
+        rows = CampaignAccount.query.filter(CampaignAccount.campaign_id == cid, CampaignAccount.platform.in_(NETS)).all()
+        return sorted(rows, key=lambda a: (NETS.index(a.platform), a.handle))
+    if has_request_context() and request.method == "GET":       # al pintar Mensajes se pide cinco veces
+        return list(A._per_request(f"client_accounts:{cid}", load))
+    return load()
 
 
 def accounts(ag, what=""):

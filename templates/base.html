@@ -27,8 +27,9 @@
       </nav>
       {% endif %}
       {% set unread = unread_messages() %}
-      {% set bell = bell_data() %}
       <div class="top-right">
+      {# el panel nuevo no tiene campanita (la quitó Mustapha): no se calcula, eran 9 preguntas a la base de datos en cada página #}
+      {% if not (admin_page and panel_nuevo()) %}{% set bell = bell_data() %}
       <details class="bell-menu" data-bell>
         <summary class="bell-btn" aria-label="Notificaciones{% if bell.unread %} · {{ bell.unread }} sin leer{% endif %}">{{ icon("bell") }}<span class="bell-n" id="bell-n"{% if not bell.unread %} hidden{% endif %}>{{ bell.unread if bell.unread < 100 else "99+" }}</span></summary>
         <div class="bell-panel">
@@ -46,7 +47,7 @@
           </div>
           {% else %}<p class="bell-empty small muted">No tienes notificaciones.</p>{% endif %}
         </div>
-      </details>
+      </details>{% endif %}
       <details class="user-menu">
         <summary class="avatar" aria-label="Tu cuenta{% if unread %} · {{ unread }} mensajes sin leer{% endif %}"><span class="dot" id="avatar-dot" aria-hidden="true"{% if not unread %} hidden{% endif %}></span>
           {% if current_user.avatar_url %}<img src="{{ current_user.avatar_url }}" alt="" referrerpolicy="no-referrer">{% else %}{{ current_user.initial }}{% endif %}
@@ -84,7 +85,7 @@
     </div>
   </header>
   {% if admin_page %}
-  {% set nc = admin_counts() %}
+  {% set nc = panel_counts() if panel_nuevo() else admin_counts() %}
   <div class="adm">
     <aside class="adm-side" id="adm-side" aria-label="Secciones del panel">
       {# 20 dic, Mustapha eligió la opción A: sin barra de arriba en el panel nuevo; el logo arriba de la barra y su perfil abajo #}

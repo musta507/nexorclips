@@ -2133,19 +2133,34 @@ def set_setting(key, value):
 
 
 def get_setting(key, default=""):
-    """Un ajuste. Si una página pregunta por más de dos, se leen todos de una vez: hay pantallas que preguntan por 10 o 30, y cada
-    pregunta era un viaje a la base de datos (29 dic, auditoría de rendimiento)."""
+    """Un ajuste. Al abrir una página se leen todos de una vez y se guardan en memoria: hay pantallas que preguntan por 10 o 30, y cada
+    pregunta era un viaje de 10 ms a la base de datos (29 dic, auditoría de rendimiento). Al guardar algo se lee siempre lo último."""
     if has_request_context():
         memo = g.setdefault("_memo", {})
         memo["settings_n"] = memo.get("settings_n", 0) + 1
-        if memo["settings_n"] > 2:
-            have = _per_request("settings", _settings_load)
+        if request.method == "GET" or memo["settings_n"] > 2:
+            have = _per_request("settings", _settings_mem)
             if key not in have:
                 return default
             if have[key] is not None:
                 return have[key]
     row = db.session.get(Setting, key)
     return row.value if row else default
+
+
+_settings = {"gen": 0, "at": 0.0, "have": None}       # los ajustes en memoria; se tiran en cuanto alguien guarda uno
+
+
+def _settings_mem():
+    """Los ajustes de la memoria (como mucho, de hace un minuto). La página que está guardando algo los lee de la base de datos."""
+    if app.testing or os.environ.get("PYTEST_CURRENT_TEST") or request.method != "GET" or g.get("_settings_own"):
+        return _settings_load()
+    if _settings["have"] is None or time.time() - _settings["at"] > 60:
+        gen, have = _settings["gen"], _settings_load()
+        if gen != _settings["gen"]:                       # mientras se leían ha cambiado alguno: valen para esta página y ya
+            return have
+        _settings.update(have=have, at=time.time())
+    return _settings["have"]
 
 
 def _settings_load():
@@ -2163,8 +2178,31 @@ def _memo_drop(_session, _ctx=None):
         memo.pop("tokens", None)
 
 
+def _settings_seen(ses, _ctx=None):
+    if any(isinstance(x, Setting) for xs in (ses.new, ses.dirty, ses.deleted) for x in xs):
+        _settings_drop(ses)
+
+
+def _settings_drop(ses):
+    """Se está guardando un ajuste: fuera los de la memoria ahora y otra vez al terminar de guardar."""
+    ses.info["settings"] = True
+    _settings.update(gen=_settings["gen"] + 1, have=None)
+    if has_request_context():
+        g._settings_own = True
+
+
+def _settings_done(ses):
+    if ses.info.pop("settings", None):
+        _settings.update(gen=_settings["gen"] + 1, have=None)
+
+
 for _ev in ("after_flush", "after_commit", "after_rollback"):
     event.listen(db.session, _ev, _memo_drop)
+event.listen(db.session, "after_flush", _settings_seen)
+for _ev in ("after_commit", "after_rollback"):
+    event.listen(db.session, _ev, _settings_done)
+for _ev in ("after_bulk_update", "after_bulk_delete"):    # los cambios en bloque no pasan por after_flush
+    event.listen(db.session, _ev, lambda ctx: _settings_drop(ctx.session))
 
 
 def _sql_start(_conn, _cur, _sql, _params, ctx, _many):
@@ -2180,6 +2218,16 @@ def _sql_end(_conn, _cur, _sql, _params, ctx, _many):
 with app.app_context():
     event.listen(db.engine, "before_cursor_execute", _sql_start)
     event.listen(db.engine, "after_cursor_execute", _sql_end)
+    _ping, _used = db.engine.dialect.do_ping, {}
+
+    @event.listens_for(db.engine, "checkin")
+    def _conn_used(conn, _rec):
+        _used[id(conn)] = time.monotonic()
+
+    def _ping_if_idle(conn):
+        """Antes de usar una conexión se comprueba que sigue viva; si se acaba de usar, sobra: era un viaje más en cada petición."""
+        return True if time.monotonic() - _used.get(id(conn), -1e9) < 20 else _ping(conn)
+    db.engine.dialect.do_ping = _ping_if_idle
 
 
 with app.app_context():
@@ -3510,19 +3558,28 @@ def read_audiences():
     return n
 
 
-def audience_for(subs, real_only=False):
+def aud_rows_of(subs):
+    """(audiencias de esos vídeos, audiencias de todas las cuentas), para no preguntarlo otra vez por cada red."""
+    if not subs:
+        return [], []
+    return (AudienceStat.query.filter(AudienceStat.submission_id.in_([s.id for s in subs])).all(),
+            AudienceStat.query.filter(AudienceStat.submission_id.is_(None)).all())
+
+
+def audience_for(subs, real_only=False, stats=None):
     """Audiencia media (en %) de unos clips, pesada por sus vistas. Usa la del clip y, si no hay, la de su cuenta.
-    real_only: solo lo que dio la API de la red (sin los datos de demostración)."""
+    real_only: solo lo que dio la API de la red (sin los datos de demostración). stats: lo de aud_rows_of, si ya está leído."""
     if not subs:
         return {}
-    ids = [s.id for s in subs]
-    aud_rows = AudienceStat.query.filter(AudienceStat.submission_id.in_(ids)).all()
+    ids = {s.id for s in subs}
+    aud_all, acc_all = stats or aud_rows_of(subs)
+    aud_rows = [r for r in aud_all if r.submission_id in ids]
     if real_only:
         aud_rows = [r for r in aud_rows if not r.demo]
     per_sub = {r.submission_id: json.loads(r.data or "{}") for r in aud_rows}
     demo_only = bool(aud_rows) and all(r.demo for r in aud_rows)      # todo lo que hay es inventado (datos de demostración)
     handles = {(s.platform, (s.author or "").lower()) for s in subs}
-    acc_rows = [r for r in AudienceStat.query.filter(AudienceStat.submission_id.is_(None)).all()
+    acc_rows = [r for r in acc_all
                 if (r.platform, r.handle.lower()) in handles and not (real_only and r.demo)]
     per_acc = {(r.platform, r.handle.lower()): json.loads(r.data or "{}") for r in acc_rows}
     acc_demo = {(r.platform, r.handle.lower()): bool(r.demo) for r in acc_rows}
@@ -3561,11 +3618,12 @@ def audience_real(subs):
     sin cuentas conectadas, vacío». Devuelve (audiencia de todo, {red: audiencia}); la de una red sin datos propios
     lleva est=True. Solo cuenta lo que dio la API (nunca los datos de demostración)."""
     nets = {s.platform for s in subs}
-    by = {k: audience_for([s for s in subs if s.platform == k], real_only=True) for k in nets}
+    stats = aud_rows_of(subs)
+    by = {k: audience_for([s for s in subs if s.platform == k], real_only=True, stats=stats) for k in nets}
     have = [k for k in nets if by.get(k)]
     if not have:
         return {}, {}
-    overall = audience_for([s for s in subs if s.platform in have], real_only=True)
+    overall = audience_for([s for s in subs if s.platform in have], real_only=True, stats=stats)
     overall["demo"] = False
     overall["est_nets"] = sorted(k for k in nets if not by.get(k))
     for k in nets:
@@ -3582,11 +3640,15 @@ def plan_subs(cid):
     return db.session.query(x.id, x.platform, x.author, x.status, x.views, x.likes, x.comments, x.shares, x.posted_at, x.created_at).filter(x.campaign_id == cid).all()
 
 
-def plan_net_extra(camp, subs):
+def plan_accs(cid):
+    return CampaignAccount.query.filter_by(campaign_id=cid).order_by(CampaignAccount.platform, CampaignAccount.handle).all()
+
+
+def plan_net_extra(camp, subs, accs=None):
     """Por red, lo que dan las APIs además de las visitas: seguidores de las cuentas, me gusta, comentarios y compartidos."""
     out = {}
-    api = {(p, (h or "").lower()) for p, h in db.session.query(ApiToken.platform, ApiToken.handle).filter(ApiToken.status == "ok")}
-    for a in CampaignAccount.query.filter_by(campaign_id=camp.id).all():
+    api = {k for k, toks in page_tokens().items() if any(t.status == "ok" for t in toks)}
+    for a in accs if accs is not None else plan_accs(camp.id):
         r = out.setdefault(a.platform, {"followers": None, "likes": 0, "comments": 0, "shares": 0, "api": 0})
         if a.followers is not None:
             r["followers"] = (r["followers"] or 0) + a.followers
@@ -4842,6 +4904,8 @@ def before():
         if not sent or not expected or not secrets.compare_digest(sent, expected):
             stat_add(csrf=1)
             abort(400, description="csrf")
+    if request.endpoint == "static":                             # los archivos de diseño son iguales para todos: ni se mira quién los pide
+        return None
     if current_user.is_authenticated:
         if request.method == "GET" and "text/html" in request.headers.get("Accept", ""):
             csrf_token()                                         # desde la primera página: dos a la vez no pueden inventar dos códigos distintos
@@ -5364,7 +5428,7 @@ def inject_globals():
             "PAYOUT_METHODS": PAYOUT_METHODS, "PAYOUT_AVAILABLE": PAYOUT_AVAILABLE, "USDT_METHOD": USDT_METHOD, "WHOP_METHOD": WHOP_METHOD, "WHOP_CLIENT_ID": WHOP_CLIENT_ID, "WHOP_AUTO_MAX": WHOP_AUTO_MAX, "whop_enabled": whop_enabled, "account_verified": account_verified, "profile_url": profile_url, "CATEGORIES": CATEGORIES, "CATEGORY_ONE": CATEGORY_ONE,
             "LOGO_MAIN": LOGO_MAIN, "LOGO_SUB": LOGO_SUB, "SUPPORT_EMAIL": SUPPORT_EMAIL,
             "FLAG_LABELS": FLAG_LABELS, "PAYOUT_DAYS": PAYOUT_DAYS, "YEAR": datetime.utcnow().year, "now_utc": datetime.utcnow(),
-            "REFRESH_DAYS": REFRESH_DAYS, "REFRESH_HOURS": REFRESH_HOURS, "REFRESH_AT": REFRESH_AT, "next_scan_utc": next_scan_utc, "admin_counts": admin_counts, "unread_messages": unread_messages, "notice_data": notice_data, "new_leads": new_leads,
+            "REFRESH_DAYS": REFRESH_DAYS, "REFRESH_HOURS": REFRESH_HOURS, "REFRESH_AT": REFRESH_AT, "next_scan_utc": next_scan_utc, "panel_counts": panel_counts, "admin_counts": admin_counts, "unread_messages": unread_messages, "notice_data": notice_data, "new_leads": new_leads,
             "REJECT_REASONS": REJECT_REASONS, "COUNTRIES": COUNTRIES, "LANGUAGES": LANGUAGES, "CAMPAIGN_KINDS": CAMPAIGN_KINDS,
             "clip_stage": clip_stage, "STAGE_LABELS": STAGE_LABELS, "STAGE_DOTS": STAGE_DOTS, "stats_embed": stats_embed, "stats_due": stats_due, "staff_can": staff_can, "perm_ok": perm_ok, "clip_deletable": clip_deletable, "clip_thumb": clip_thumb, "pop_undo": pop_undo, "api_ready": api_ready, "api_mode": api_mode, "OFFICIAL": official, "BASE_URL": BASE_URL, "STAGING": STAGING, "my_available": my_available, "when_madrid": when_madrid, "RESOURCE_ICONS": RESOURCE_ICONS, "is_mod": is_mod, "mod_can": mod_can, "mod_home": mod_home,
             "mod_campaigns": mod_campaigns, "acting_as_mod": acting_as_mod,
@@ -7582,6 +7646,17 @@ def admin_counts():
     return _per_request("admin_counts", _admin_counts)
 
 
+def panel_counts():
+    """Los dos números que usa el panel nuevo en todas sus páginas, en una sola pregunta. Lo de la campanita (clips, retiros…) solo se
+    calcula donde hay campanita."""
+    def load():
+        n = lambda model, *cond: db.select(db.func.count()).select_from(model).where(*cond).scalar_subquery()  # noqa: E731
+        unread, leads = db.session.execute(db.select(n(Message, Message.from_admin.is_(False), Message.read_by_admin.is_(False)),
+                                                     n(CampaignLead, CampaignLead.status == "nueva"))).one()
+        return {"unread": int(unread or 0), "leads": int(leads or 0)}
+    return _per_request("panel_counts", load)
+
+
 def _admin_counts():
     def n(model, *cond):                              # cada número, una subconsulta: todos juntos en UNA consulta
         return db.select(db.func.count()).select_from(model).where(*cond).scalar_subquery()
@@ -8320,13 +8395,14 @@ def dist_scan_accounts(ids, days=DIST_NEW_DAYS):
             db.session.remove()
 
 
-def dist_summary(camp, days=30):
+def dist_summary(camp, days=30, subs=None, accs=None):
+    """Lo de un cliente en números. subs y accs: sus vídeos (plan_subs) y sus cuentas (plan_accs), si ya están leídos."""
     since = datetime.utcnow() - timedelta(days=days)
-    subs = (db.session.query(Submission.platform, Submission.author, Submission.views, Submission.posted_at, Submission.created_at)
+    subs = subs if subs is not None else (db.session.query(Submission.platform, Submission.author, Submission.views, Submission.posted_at, Submission.created_at)
             .filter(Submission.campaign_id == camp.id).all())         # solo lo que se suma: con miles de vídeos se nota
     new = lambda s: (s.posted_at or s.created_at) >= since  # noqa: E731
     recent = [s for s in subs if new(s)]
-    accs = CampaignAccount.query.filter_by(campaign_id=camp.id).order_by(CampaignAccount.platform, CampaignAccount.handle).all()
+    accs = accs if accs is not None else plan_accs(camp.id)
     per = {}
     for s in subs:
         r = per.setdefault((s.platform, (s.author or "").lower()), {"views": 0, "clips": 0, "recent": 0, "best": 0})
@@ -8748,18 +8824,18 @@ def admin_dist(did):
     report_url = (BASE_URL or request.host_url.rstrip("/")) + url_for("report", token=camp.report_token)
     # 29 dic (auditoría de rendimiento): enteros solo los 60 que se enseñan; del resto, lo que se suma
     clips = Submission.query.filter_by(campaign_id=did).order_by(db.func.coalesce(Submission.posted_at, Submission.created_at).desc(), Submission.id).limit(60).all()
-    subs = plan_subs(did)
+    subs, accs_ = plan_subs(did), plan_accs(did)
     # 20 dic, Mustapha: en el panel de prueba, la audiencia también por red (sexo, edad y país de cada una)
     aud_by, net_x = {}, {}
     if panel_nuevo():                             # 21 dic: solo datos reales de las APIs, con media para las redes sin datos
         aud_real, aud_by = audience_real(subs)
-        net_x = plan_net_extra(camp, subs)
+        net_x = plan_net_extra(camp, subs, accs_)
     an = ttl_cache(f"plan_an:{did}", 120, lambda: campaign_analytics(camp), later=lambda: campaign_analytics(db.session.get(Campaign, did)))
     per = dist_period(an, subs) if panel_nuevo() else None
     links, link_groups = [], []
     if per:                                       # 20 dic: el enlace neutro de cada cuenta y sus clics, por red
         gs = go_stats(camp, per["start"], per["end"])
-        for a in CampaignAccount.query.filter_by(campaign_id=camp.id).order_by(CampaignAccount.platform, CampaignAccount.handle):
+        for a in accs_:
             links.append({"a": a, "url": go_link(a), **gs.get(a.id, {"clicks": 0, "people": 0})})
         links.sort(key=lambda x: -x["clicks"])
         for p in ("tiktok", "instagram", "youtube", "facebook"):
@@ -8768,7 +8844,7 @@ def admin_dist(did):
                 link_groups.append({"p": p, "label": official.LABELS.get(p, p.title()), "rows": rows,
                                     "clicks": sum(l["clicks"] for l in rows), "people": sum(l["people"] for l in rows)})
         link_groups.sort(key=lambda g: -g["clicks"])
-    return render_template("admin/dist.html", quota=plan_quota(camp), rep_secs=REPORT_SECTIONS, rep_on=report_shown(camp), camp=camp, sm=dist_summary(camp), an=an, clips=clips, links=links,
+    return render_template("admin/dist.html", quota=plan_quota(camp), rep_secs=REPORT_SECTIONS, rep_on=report_shown(camp), camp=camp, sm=dist_summary(camp, subs=subs, accs=accs_), an=an, clips=clips, links=links,
                            link_groups=link_groups, go_base=(f"{GO_DOMAIN}/" if GO_DOMAIN else urlparse(BASE_URL or request.host_url).netloc + "/go/"),
                            go_domain=GO_DOMAIN,
                            aud=plan_audience(camp, aud_real if panel_nuevo() else audience_for(subs)), aud_by=aud_by,
@@ -13584,17 +13660,17 @@ def ag_settings():
     """Ajustes del panel nuevo (20 dic, Mustapha: «simplificar y ampliar»): sin información técnica ni errores. Dos
     partes: Conexiones (cómo van las APIs de cada red y Meta Ads) y Datos (datos de ejemplo, retocar clientes y su
     audiencia, aviso legal y copia de seguridad)."""
-    nets = []
-    for p in ("tiktok", "instagram", "youtube", "facebook"):
-        nets.append({"key": p, "label": official.LABELS[p], "ready": official.configured(p),
-                     "n": ApiToken.query.filter_by(platform=p, status="ok").count(),
-                     "bad": ApiToken.query.filter_by(platform=p).filter(ApiToken.status != "ok").count(),
-                     "accs": CampaignAccount.query.join(Campaign).filter(Campaign.status == DIST_STATUS,
-                                                                       CampaignAccount.platform == p).count()})
-    plans = Campaign.query.filter_by(status=DIST_STATUS).order_by(Campaign.artist).all()
-    auds = {}
+    import copy
+    toks = [t for ts in page_tokens().values() for t in ts]
+    n_accs = dict(db.session.query(CampaignAccount.platform, db.func.count(CampaignAccount.id)).join(Campaign)
+                  .filter(Campaign.status == DIST_STATUS).group_by(CampaignAccount.platform).all())
+    nets = [{"key": p, "label": official.LABELS[p], "ready": official.configured(p),
+             "n": sum(t.platform == p and t.status == "ok" for t in toks), "bad": sum(t.platform == p and t.status != "ok" for t in toks),
+             "accs": n_accs.get(p, 0)} for p in ("tiktok", "instagram", "youtube", "facebook")]
+    plans, auds = Campaign.query.filter_by(status=DIST_STATUS).order_by(Campaign.artist).all(), {}
     for c in plans:
-        a = plan_audience(c, audience_for(plan_subs(c.id))) or {}
+        read = lambda cid=c.id: audience_for(plan_subs(cid))  # noqa: E731
+        a = plan_audience(c, copy.deepcopy(ttl_cache(f"plan_aud:{c.id}", 600, read, later=read))) or {}
         auds[c.id] = {"gender": a.get("gender") or {}, "age": a.get("age") or {}, "country": a.get("country") or {},
                       "fixed": bool(get_setting(f"aud_fix:{c.id}", ""))}
     # 20 dic, Mustapha: Ajustes como una sola lista larga de cosas útiles, sin secciones
@@ -14738,7 +14814,7 @@ def unread_messages():
     if not current_user.is_authenticated:
         return 0
     if current_user.is_admin:
-        return _per_request("unread_admin", lambda: Message.query.filter_by(from_admin=False, read_by_admin=False).count())
+        return panel_counts()["unread"]
     uid = current_user.id
     return _per_request("unread_user", lambda: Message.query.filter_by(user_id=uid, from_admin=True, read_by_user=False).count())
 
@@ -15973,7 +16049,8 @@ def read_notices():
 @login_required
 def notices():
     d = notice_data()
-    d["bell"] = bell_data()["unread"]
+    if not request.args.get("sin"):                      # el panel nuevo no tiene campanita: no se cuenta nada para ella
+        d["bell"] = bell_data()["unread"]
     return d
 
 

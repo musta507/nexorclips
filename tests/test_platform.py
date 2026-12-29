@@ -5,6 +5,7 @@ import io
 import os
 import sys
 import tempfile
+import time
 from datetime import datetime, timedelta
 
 DB = os.path.join(tempfile.mkdtemp(), "test.db")
@@ -10363,3 +10364,74 @@ def test_las_portadas_se_guardan_en_el_navegador():
     assert r.status_code == 200 and r.data == b"\xff\xd8foto" and "max-age=2592000" in r.headers["Cache-Control"] and "private" in r.headers["Cache-Control"]
     with A.app.app_context():
         A.db.session.delete(A.db.session.get(A.Submission, sid)); A.db.session.commit()
+
+
+def test_el_panel_nuevo_no_cuenta_lo_que_no_ensena(monkeypatch):
+    """La campanita está quitada del panel nuevo, pero se calculaba en cada página y cada 20 segundos: 9 preguntas para nada."""
+    nuevo = client_for("admin@test.com", panel="nuevo")
+    monkeypatch.setattr(A, "bell_data", lambda: 1 / 0)
+    t = nuevo.get("/admin/equipo").get_data(as_text=True)
+    assert "bell-menu" not in t and "Equipo" in t
+    d = nuevo.get("/avisos?sin=campanita").get_json()
+    assert "unread" in d and "bell" not in d
+    monkeypatch.undo()
+    viejo = client_for("admin@test.com", panel="antiguo")                       # donde sí hay campanita, sigue igual
+    assert 'id="bell-n"' in viejo.get("/admin").get_data(as_text=True) and "bell" in viejo.get("/avisos").get_json()
+    clip = client_for("sincampana@test.com")
+    assert 'id="bell-n"' in clip.get("/").get_data(as_text=True) and "bell" in clip.get("/avisos").get_json()
+
+
+def test_pocos_viajes_a_la_base_de_datos():
+    """Cada pregunta cuesta unos 10 ms en la web real aunque sea pequeña: las páginas de todos los días no pueden llevar muchas."""
+    c = client_for("admin@test.com", panel="nuevo")
+    # aquí se calculan siempre los dos números del menú (Publicaciones y Mensajes); en la web se guardan un minuto
+    top = {"/admin/equipo": 11, "/admin/solicitudes": 10, "/admin/cuentas": 11, "/admin/informes": 11, "/admin/ajustes": 16, "/avisos?sin=campanita": 5, "/static/app.js": 0}
+    [c.get(u) for u in top]
+    got = {u: _sql(c, u) for u in top}
+    assert all(got[u] <= n for u, n in top.items()), got
+
+
+def test_los_ajustes_en_memoria_no_se_quedan_viejos(monkeypatch):
+    monkeypatch.setattr(A.app, "testing", False)
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    ver = lambda: [A.get_setting("mem_a"), A.get_setting("mem_b", "nada")]  # noqa: E731
+    with A.app.app_context():
+        A.set_setting("mem_a", "1")
+    with A.app.test_request_context("/"):
+        assert ver() == ["1", "nada"] and A._settings["have"]
+    with A.app.app_context():                                                   # lo cambia otro (otra página o una tarea de fondo)
+        A.set_setting("mem_a", "2")
+    assert A._settings["have"] is None
+    with A.app.test_request_context("/"):
+        assert ver() == ["2", "nada"]
+        A.db.session.merge(A.Setting(key="mem_a", value="3")); A.db.session.flush()
+        assert ver() == ["3", "nada"] and A._settings["have"] is None           # quien está guardando ve lo suyo, y no lo deja en la memoria
+        A.db.session.rollback()
+        assert ver() == ["2", "nada"]
+    with A.app.test_request_context("/"):
+        assert ver() == ["2", "nada"] and A._settings["have"]
+    with A.app.app_context():
+        A.Setting.query.filter_by(key="mem_a").delete(); A.db.session.commit()  # un borrado en bloque también cuenta
+    with A.app.test_request_context("/"):
+        assert ver() == ["", "nada"]
+    with A.app.test_request_context("/", method="POST"):                        # al guardar no se usa la memoria
+        A._settings.update(have={"mem_a": "vieja"}, at=time.time())
+        assert ver() == ["", "nada"] and A.get_setting("mem_a") == ""
+    A._settings.update(have=None)
+
+
+def test_una_conexion_recien_usada_no_se_comprueba(monkeypatch):
+    class Con:
+        n = 0
+        def cursor(self): Con.n += 1; raise RuntimeError("comprobada")
+    con = Con()
+    with A.app.app_context():
+        ping = A.db.engine.dialect.do_ping
+        with pytest.raises(RuntimeError):
+            ping(con)
+        A._used[id(con)] = time.monotonic()
+        assert ping(con) is True and Con.n == 1
+        A._used[id(con)] = time.monotonic() - 60                                # parada un minuto: se vuelve a mirar
+        with pytest.raises(RuntimeError):
+            ping(con)
+        A._used.pop(id(con))

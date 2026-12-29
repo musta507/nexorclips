@@ -15,6 +15,12 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 22:24 · Claude Code
+- **Segunda parte de la auditoría de rendimiento: la mitad de viajes a la base de datos.** Al medir la web real salió que cada pregunta a la base de datos cuesta unos 10 ms aunque sea pequeña (la web y la base están en la misma región, pero en máquinas distintas; es así todo el día, no depende de cada subida). En la copia local no se nota. Lo que manda es cuántas preguntas lleva cada página.
+- La campanita está quitada del panel nuevo, pero se seguía calculando en cada página y cada 20 segundos en cada pestaña abierta: 9 preguntas para nada. Ya no. En la parte de clippers y en el panel antiguo sigue igual.
+- Los ajustes se guardan en memoria y se tiran en cuanto alguien guarda uno; los archivos de diseño ya no miran quién los pide; una conexión recién usada no se comprueba otra vez.
+- Preguntas por página, antes → ahora: Equipo 14 → 4, Resumen 23 → 13, ficha de cliente 32 → 15, Publicaciones 44 → 22, Mensajes 48 → 23, Ajustes 40 → 7, el aviso de cada 20 segundos 11 → 2. Las 23 páginas comprobadas salen idénticas a las de antes.
+
 ### 29 dic 2026, 22:06 · Claude Code
 - **Auditoría de rendimiento del panel y todo al instante** (Mustapha: «hay botones que tengo que pulsar 2 veces o pulso y tengo que esperar… quiero todo al instante; somos 5 personas en el equipo»). Qué pasaba: la web atiende 8 cosas a la vez para todo el equipo; un calendario pedía 50 portadas de golpe y cada página de Mensajes abierta ocupaba un hueco de 4 a 7 segundos por minuto, así que los clics hacían cola. Y al pulsar un cliente no cambiaba nada en pantalla hasta que llegaba la página: parecía que no había funcionado, y pulsar otra vez la empezaba de nuevo.
 - **Al pulsar, sale al momento** (`static/instante.js`, nuevo, solo en el panel nuevo): las secciones y pestañas se piden por detrás y se guardan en la memoria de la pestaña; al pulsar salen en unas centésimas y, si algo ha cambiado, se pone al día sin saltos. Al guardar cualquier cosa se tiran las copias. Pulsar dos veces ya no empieza de nuevo y lo pulsado se atenúa si hay que esperar.

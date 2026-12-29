@@ -229,13 +229,14 @@ def as_item(p, minis, res=None, notes=None, at=None):
             "labels": p.labels, "notes": (notes or {}).get(p.id, 0), "drag": p.status in ("programada", "borrador"), "p": p}
 
 
-def posts_q(ids):
-    return SocialPost.query.filter(SocialPost.campaign_id.in_(ids or [0])).options(selectinload(SocialPost.targets), selectinload(SocialPost.campaign))
+def posts_q(ids, camps=True):
+    """Las publicaciones de unos clientes con sus destinos. camps=False: los clientes ya están leídos en esta página."""
+    return SocialPost.query.filter(SocialPost.campaign_id.in_(ids or [0])).options(selectinload(SocialPost.targets), *([selectinload(SocialPost.campaign)] if camps else []))
 
 
-def gather(ids, a, b, net="", kind="", state="", label=0, clips_too=True):
+def gather(ids, a, b, net="", kind="", state="", label=0, clips_too=True, camps=True):
     """Todo lo que hay entre dos momentos, por orden de hora: publicaciones y vídeos que ya salieron por su cuenta."""
-    q = posts_q(ids).filter(SocialPost.publish_at >= a, SocialPost.publish_at < b)
+    q = posts_q(ids, camps).filter(SocialPost.publish_at >= a, SocialPost.publish_at < b)
     if net:
         q = q.filter(SocialPost.targets.any(SocialTarget.platform == net))
     if kind:
@@ -333,7 +334,7 @@ def admin_posts():
         nxt, prev = (first + timedelta(days=32)).replace(day=1), (first - timedelta(days=1)).replace(day=1)
         name = f"{MONTHS[first.month - 1]} {first.year}"
         start, end = (first, nxt) if view == "lista" else (first - timedelta(days=first.weekday()), nxt + timedelta(days=(7 - nxt.weekday()) % 7))
-    items = gather(ids, _utc(start), _utc(end), net, kind, state, label, out_)
+    items = gather(ids, _utc(start), _utc(end), net, kind, state, label, out_, camps=False)
     days = {}
     for x in items:
         days.setdefault(x["at"].date(), []).append(x)
@@ -344,7 +345,7 @@ def admin_posts():
     inside = [x for x in items if first <= x["at"].date() < nxt]
     stats = {"wait": sum(x["st"] in ("programada", "publicando") for x in inside), "done": sum(x["st"] in ("publicada", "parcial") for x in inside), "views": sum(x["views"] for x in inside)}
     # «Lo próximo» y los siete días que vienen no dependen de los filtros
-    soon = [x for x in gather(ids, now, _utc(today + timedelta(days=7)), clips_too=False) if x["st"] in ("programada", "publicando")]
+    soon = [x for x in gather(ids, now, _utc(today + timedelta(days=7)), clips_too=False, camps=False) if x["st"] in ("programada", "publicando")]
     ahead = soon[0] if soon else None
     if not ahead:
         p = posts_q(ids).filter(SocialPost.status == "programada", SocialPost.publish_at > now).order_by(SocialPost.publish_at).first()

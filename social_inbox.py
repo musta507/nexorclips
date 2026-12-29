@@ -230,6 +230,8 @@ def case_talks(ids, again=True):
     if not evs:
         return {}
     have = {(t.platform, t.handle, t.kind, t.key): t for t in SocialTalk.query.filter(SocialTalk.key.in_([k[3] for k in evs]))}
+    if all(k in have for k in evs):                             # lo normal: nada que apuntar (y sin guardar no hay que volver a leerlo todo)
+        return {have[k].id: e for k, e in evs.items()}
     for k, e in evs.items():
         if k in have:
             continue

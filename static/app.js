@@ -192,7 +192,7 @@ document.addEventListener("click", function (e) {
     var url = body.getAttribute("data-notices");
     if (!url || document.hidden || body.getAttribute("data-on-chat") === "1") return;
     if (shown === null) shown = parseInt(body.getAttribute("data-unread") || "0", 10);
-    fetch(url, { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
+    fetch(url + (document.getElementById("bell-n") ? "" : "?sin=campanita"), { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (!d) return;

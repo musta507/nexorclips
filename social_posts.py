@@ -28,7 +28,7 @@ from zoneinfo import ZoneInfo
 import requests
 from flask import Response, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import contains_eager, selectinload
 
 import app as A
 import official
@@ -888,13 +888,17 @@ def post_ok_video(token):
 def todo_items(plan_ids):
     """Lo que tiene que hacer una persona: mirar lo que no ha salido, lo que el cliente quiere cambiar, terminar los vídeos que están en los borradores de
     TikTok y fijar los comentarios (ninguna red deja hacerlo desde fuera). [(qué, publicación, destino)]"""
-    q = SocialTarget.query.join(SocialPost).filter(SocialPost.campaign_id.in_(plan_ids or [0])).options(selectinload(SocialTarget.post).selectinload(SocialPost.campaign))
-    since = datetime.utcnow() - timedelta(days=14)
-    out = [("error", t.post, t) for t in q.filter(SocialTarget.status == "error", SocialPost.status.in_(("error", "parcial")))]
+    T, since = SocialTarget, datetime.utcnow() - timedelta(days=14)
+    bad = db.and_(T.status == "error", SocialPost.status.in_(("error", "parcial")))
+    late = db.and_(T.done_at >= since, db.or_(T.status == "en_app", T.comment_state == "error", db.and_(T.comment_state == "hecho", T.pinned.is_(False))))
+    rows = (T.query.join(SocialPost).filter(SocialPost.campaign_id.in_(plan_ids or [0]), db.or_(bad, late)).order_by(T.id)      # todo en una pregunta: eran cuatro
+            .options(contains_eager(T.post)).all())
+    fresh = [t for t in rows if t.done_at and t.done_at >= since]
+    out = [("error", t.post, t) for t in rows if t.status == "error" and t.post.status in ("error", "parcial")]
     out += [("cambios", p, None) for p in SocialPost.query.filter(SocialPost.campaign_id.in_(plan_ids or [0]), SocialPost.ask == "cambios", SocialPost.status == "programada")]
-    out += [("en_app", t.post, t) for t in q.filter(SocialTarget.status == "en_app", SocialTarget.done_at >= since)]
-    out += [("comentario", t.post, t) for t in q.filter(SocialTarget.comment_state == "error", SocialTarget.done_at >= since)]
-    return out + [("fijar", t.post, t) for t in q.filter(SocialTarget.comment_state == "hecho", SocialTarget.pinned.is_(False), SocialTarget.done_at >= since)]
+    out += [("en_app", t.post, t) for t in fresh if t.status == "en_app"]
+    out += [("comentario", t.post, t) for t in fresh if t.comment_state == "error"]
+    return out + [("fijar", t.post, t) for t in fresh if t.comment_state == "hecho" and t.pinned is False]
 
 
 def todo_count():
