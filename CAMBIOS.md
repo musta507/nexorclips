@@ -15,6 +15,14 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 23:37 · Claude Code
+- **Publicaciones, lo que se veía mal en un vídeo de Mustapha usándola.** Al volver atrás y pulsar una hora, la página se quedaba en blanco un instante, salía otra vez el calendario y luego la página nueva: la marca de la animación de entrada seguía puesta y empezaba de nuevo. Ahora se quita al salir (en todo el panel nuevo), al volver atrás no hay animación y Publicaciones no lleva ninguna.
+- Mes, Semana, Lista, las flechas y «Nueva» (también desde una hora del calendario) salen en el acto: `static/instante.js` guarda su copia. De «Nueva» se guarda una por cliente y se le pone el día y la hora pulsados; si en `post.html` cambian los cuatro sitios donde van, hay una prueba que avisa. Las portadas se traen por detrás con la copia.
+- La opción pulsada de una barra que se desliza ya no se ve gris. Mientras carga una portada se ve un gris claro, no naranjas y morados. La hora que sale bajo el ratón no deja rastro.
+- Con «Filtros», «···» o un desplegable abierto, pulsar fuera solo lo cierra: antes abría «Nueva publicación» con la hora que hubiera debajo.
+- «Lo próximo» dice las mismas horas en Lista que en Semana y Mes (en Lista ponía «Libre» en todos). La primera hora de la semana ya se lee y su ficha no va pegada a los días. Las horas del calendario ya no enseñan su dirección abajo a la izquierda, encima del menú.
+- El segundo clic de un doble clic no cuenta si la página ya ha cambiado.
+
 ### 29 dic 2026, 22:40 · Claude Code
 - Medido en la web real con todo puesto. Lo que tarda el servidor por página, antes → ahora: Resumen 333–524 → 52–76 ms, Clientes 307–616 → 26–45, Cuentas 331–1.563 → 28–66, Publicaciones 322–780 → 45–82, Mensajes 489–588 → 46–59, ficha de cliente 694–1.009 → 111–296. Una parte viene de hacer la mitad de preguntas y otra de que a esta subida le tocó una máquina más rápida, así que en otra subida puede salir algo peor.
 - Al pulsar en el panel, con las copias en memoria: menú 36–108 ms (Ajustes 218) y ficha de cliente 96–99 ms, con un solo clic.

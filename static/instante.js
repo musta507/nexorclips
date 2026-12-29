@@ -15,7 +15,21 @@
   var copias = new Map(), pidiendo = new Map(), obra = 0, tocado = 0;
 
   function dir(u) { u = new URL(u, location.href); u.hash = ""; return u; }
-  function vale(u) { return u.origin === location.origin && SI.test(u.pathname) && !u.searchParams.has("hilo"); }
+  function vale(u) { return u.origin === location.origin && (SI.test(u.pathname) && !u.searchParams.has("hilo") || esNueva(u) && !u.searchParams.has("dia") && !u.searchParams.has("hora")); }
+  // «Nueva publicación» en blanco: se guarda una sola copia por cliente y, al pulsar una hora del calendario, se le pone ese día y esa hora
+  var NUEVA = "/admin/publicaciones/nueva", DI = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"], ME = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  function esNueva(u) { return u.pathname === NUEVA && Array.from(u.searchParams.keys()).every(function (k) { return /^(cliente|dia|hora)$/.test(k); }); }
+  function nueva(u) {
+    var d = u.searchParams.get("dia"), h = u.searchParams.get("hora"), b = new URL(u), c, f, t;
+    b.searchParams.delete("dia"); b.searchParams.delete("hora"); c = copia(b.href); if (!c) return null;
+    // sin día y hora sale «dentro de una hora»: una copia de la hora anterior ya no vale
+    if (!d || !h) return !d && !h && new Date(c.t).getHours() === new Date().getHours() ? c : null;
+    if (!/^20\d\d-\d\d-\d\d$/.test(d) || !/^\d\d:\d\d$/.test(h) || isNaN(f = new Date(d + "T12:00:00"))) return null;
+    t = DI[f.getDay()] + " " + f.getDate() + " " + ME[f.getMonth()];
+    var n = 0, pon = function (re, v) { b = b.replace(re, function (_, a, z) { n++; return a + v + z; }); };
+    b = c.h; pon(/(<input id="so-day"[^>]* value=")[^"]*(")/, d); pon(/(<input id="so-hour"[^>]* value=")[^"]*(")/, h); pon(/(<b data-np-dia>)[^<]*(<)/, t); pon(/(<b class="tnum" data-np-hora>)[^<]*(<)/, h);
+    return n === 4 ? { h: b, t: c.t } : null;                                               // si la página cambia y no se encuentra algo, se pide entera
+  }
   // una página con un aviso («Guardado») o con una elección a medias es de ese momento: no se guarda
   function limpia(h) { return h && h.indexOf('id="contenido"') > 0 && h.indexOf('class="toasts"') < 0 && h.indexOf('id="api-pick"') < 0; }
   function guarda(url, html) {
@@ -42,9 +56,22 @@
     ac.r = fetch(url, { credentials: "same-origin", priority: "low", signal: ac.signal, headers: { "Accept": "text/html", "X-Precarga": "1" } })
       .then(function (r) { ac.c = r.clone(); return r; });
     return ac.r.then(function (r) { return r.ok && !r.redirected ? r.text() : r.redirected ? false : null; })
-      .then(function (h) { if (n !== obra || !limpia(h)) return h === false ? false : null; guarda(url, h); return h; })
+      .then(function (h) { if (n !== obra || !limpia(h)) return h === false ? false : null; if (vale(dir(url))) guarda(url, h); fotos(url, h); return h; })
       .catch(function () { return null; })
       .then(function (h) { if (pidiendo.get(url) === ac) pidiendo.delete(url); return h; });
+  }
+
+  // las portadas del calendario se traen con la copia, de cuatro en cuatro: al pasar a «Mes» ya están
+  var vistas = new Map(), cola = [], yendo = 0;
+  function fotos(url, h) {
+    if (dir(url).pathname !== "/admin/publicaciones") return;
+    (h.match(/<img src="\/[^"]+"/g) || []).forEach(function (s) { s = s.slice(10, -1).replace(/&amp;/g, "&"); if (!vistas.has(s)) { vistas.set(s, null); cola.push(s); } });
+    while (yendo < 4 && cola.length) trae();
+  }
+  function trae() {
+    var s = cola.shift(), i = new Image(), ya = function () { yendo--; if (cola.length) trae(); };
+    yendo++; vistas.set(s, i); i.fetchPriority = "low"; i.onload = i.onerror = ya; i.src = s;
+    if (vistas.size > 400) vistas.delete(vistas.keys().next().value);
   }
 
   // ---------- lo que se descarga al navegar o al pasar el ratón también se queda
@@ -71,11 +98,12 @@
   var de = nav.proposeVisit.bind(nav), va = null;
   nav.proposeVisit = function (loc, op) {
     op = op || {};
-    var u = dir(loc), normal = !op.response && (op.action || "advance") === "advance", v = nav.currentVisit;
+    var u = dir(loc), otra = u.href !== dir(location.href).href, v = nav.currentVisit;
+    var normal = !op.response && ((op.action || "advance") === "advance" || op.action === "replace" && otra);      // «replace»: Mes / Semana / Lista, las flechas y los filtros
     var hace = va && va.u === u.href ? Date.now() - va.t : 1e9;
     if (normal && (hace < 700 || hace < 10000 && v && v.state === "started")) return;       // la segunda pulsación de lo mismo: ya está en camino
     va = { u: u.href, t: Date.now() };
-    var c = normal && u.href !== dir(location.href).href && vale(u) && copia(u.href);
+    var c = normal && otra && (esNueva(u) ? nueva(u) : vale(u) && copia(u.href));
     if (c && !mismaSesion(c.h)) { tira(); c = null; }
     if (!c) return de(loc, op);
     de(loc, Object.assign({}, op, { response: { statusCode: 200, responseHTML: c.h, redirected: false } }));
@@ -97,7 +125,12 @@
       })(0);
     });
   }
-  ["pointerdown", "keydown", "input"].forEach(function (k) { document.addEventListener(k, function (e) { if (e.isTrusted) tocado = Date.now(); }, true); });
+  ["pointerdown", "keydown", "input", "dragenter"].forEach(function (k) { document.addEventListener(k, function (e) { if (e.isTrusted) tocado = Date.now(); }, true); });
+
+  // al salir la página en el acto, el segundo clic de un doble clic caería en la página nueva (abriría lo que hubiera debajo): ese no cuenta
+  var salio = 0;
+  document.addEventListener("turbo:render", function () { salio = Date.now(); });
+  window.addEventListener("click", function (e) { if (e.isTrusted && e.detail > 1 && Date.now() - salio < 500) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
   // ---------- se ve al momento que ha funcionado
   var pulsado = null, luz = 0;
@@ -128,8 +161,10 @@
   function espera(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function lista() {
     var out = [], pon = function (h) { try { var u = dir(h); if (vale(u) && u.href !== dir(location.href).href && out.indexOf(u.href) < 0) out.push(u.href); } catch (err) { /* un enlace raro */ } };
+    // Publicaciones: crear una, las otras vistas y las flechas; van las primeras porque es lo que se pulsa
+    ['.btn[href*="/publicaciones/nueva"]', ".so-ver a[href]:not(.on)", "[data-pl-ir][href]"].forEach(function (s) { document.querySelectorAll("#contenido " + s).forEach(function (a) { pon(a.href); }); });
     var aqui = document.querySelectorAll("#contenido .pn-th > a[href], #contenido .pn-has-ink a[href], #contenido .pl-nav a[href], #contenido a[href^='/admin/distribucion/']");
-    for (var i = 0; i < aqui.length && out.length < 6; i++) pon(aqui[i].href);
+    for (var i = 0; i < aqui.length && out.length < 7; i++) pon(aqui[i].href);
     document.querySelectorAll("#adm-side a.adm-link").forEach(function (a) { pon(a.getAttribute("data-cp-href") || a.href); });
     return out;
   }

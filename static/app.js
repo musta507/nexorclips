@@ -1022,8 +1022,12 @@ if (window.Turbo) {
   // Animación de entrada: solo el contenido (la barra de arriba no se mueve) y solo al navegar
   // Si solo cambia una pestaña o un filtro de la misma página (misma dirección, distinto «?…»),
   // no hay animación y la página se queda donde estaba, como si fuera una pestaña.
-  var pathActual = location.pathname, pathNuevo = null, scrollGuardado = null;
+  // Panel nuevo (29 dic, vídeo de Mustapha): en Publicaciones no hay animación de entrada, ni en ningún sitio al volver atrás. Y al salir se
+  // quita la marca: si se quedaba puesta, al volver y pulsar algo la animación empezaba otra vez y la página se veía en blanco un instante.
+  var pathActual = location.pathname, pathNuevo = null, scrollGuardado = null, volviendo = false;
   document.addEventListener("turbo:visit", function (e) {
+    var c = document.querySelector("body.pn-pro #contenido.entra"); if (c) c.classList.remove("entra");
+    volviendo = e.detail.action === "restore";
     if (e.detail.action === "restore") { pathNuevo = null; return; }   // «atrás»: Turbo ya recoloca la página
     try { pathNuevo = new URL(e.detail.url, location.href).pathname; } catch (err) { pathNuevo = null; }
   });
@@ -1033,7 +1037,8 @@ if (window.Turbo) {
     // Misma página (pestaña, filtro o un botón que vuelve aquí): Turbo no la sube arriba, así no salta
     try { var v = Turbo.session.navigator.currentVisit; if (misma && v) { v.scrolled = true; scrollGuardado = null; } } catch (err) {}
     var main = e.detail.newBody && e.detail.newBody.querySelector("#contenido");
-    if (main && !misma) main.classList.add("entra");
+    var quieta = main && e.detail.newBody.classList.contains("pn-pro") && (volviendo || /^\/admin\/publicaciones(\/|$)/.test(pathNuevo || location.pathname));
+    if (main && quieta) main.classList.remove("entra"); else if (main && !misma) main.classList.add("entra");
   });
   document.addEventListener("turbo:render", function () {
     if (scrollGuardado !== null) window.scrollTo(0, scrollGuardado);
@@ -2546,7 +2551,8 @@ document.addEventListener("close", function (e) {           // al cerrar, la pr�
 (function () {
   function init() {
     if (!document.body.classList.contains("pn-pro")) return;
-    document.querySelectorAll("#adm-side a.adm-link[href], #adm-side a.pn-brand[href]").forEach(function (a) {
+    // 29 dic: también las horas y los días libres de Publicaciones, donde la dirección tapaba el menú de abajo a la izquierda
+    document.querySelectorAll("#adm-side a.adm-link[href], #adm-side a.pn-brand[href], a.pl-h[href], a.pl-ring0[href], a.pl-next0[href]").forEach(function (a) {
       a.setAttribute("data-cp-href", a.getAttribute("href"));
       a.removeAttribute("href");
       a.setAttribute("role", "link");

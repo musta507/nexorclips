@@ -22,6 +22,11 @@
 
 /* la cara de una publicación, sus redes, su estado y sus etiquetas */
 .pl-face{position:relative;display:block;overflow:hidden;flex:none;background:linear-gradient(160deg,hsl(var(--h,220) 64% 60%),hsl(calc(var(--h,220) + 42) 66% 42%))}
+/* con foto, mientras llega se ve un gris claro (antes, naranjas y morados con texto). Si la foto falla se quita y vuelve el color */
+.pl-face:has(> img){background:#e8ebf1}
+.pl-face:has(> img) > :is(em,svg){visibility:hidden}
+/* con «Filtros» o «···» abierto, pulsar fuera solo lo cierra: no abre lo que hay detrás */
+.pl:has(.pl-bar details[open]) :is([data-pl-cal],.pl-hero),.pl:has(.dd.open) :is([data-pl-cal],.pl-hero){pointer-events:none}
 .pl-face em{position:absolute;inset:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;margin:7px;color:#fff;font:600 10.5px/1.25 var(--font);font-style:normal;overflow-wrap:anywhere}
 .pl .pl-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;outline:0}
 .pl-face.pl-mas{display:grid;place-items:center;background:#f1f3f7;color:var(--muted)}
@@ -187,6 +192,7 @@ html.pl-q .pl *{animation:none}
 /* la semana, por horas */
 .pl-sem{padding:0 14px 14px 0!important}
 .pl-sh,.pl-sg{display:grid;grid-template-columns:54px repeat(7,minmax(0,1fr))}
+.pl-sg{padding-top:14px}   /* la primera hora se lee y su ficha no se pega a los días */
 .pl-sh{position:sticky;top:0;z-index:12;padding:12px 0 8px;border-radius:18px 18px 0 0;background:rgba(255,255,255,.93);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .pl-sd{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:0 4px}
 .pl-sd > button:first-child{display:flex;align-items:center;gap:7px;padding:4px 8px;border:0;border-radius:12px;background:none;color:var(--ink);cursor:default}
@@ -198,12 +204,11 @@ html.pl-q .pl *{animation:none}
 .pl-sd .pl-fecha small{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pl-sd .pl-nota{width:100%;padding:5px 8px;border-radius:4px 9px 9px 9px;cursor:pointer}
 .pl-hs span{display:block;height:var(--h);padding-right:9px;color:var(--muted);font-size:12px;text-align:right;transform:translateY(-8px)}
-.pl-hs span:first-child{visibility:hidden}
 .pl-col{position:relative;min-width:0;border-left:1px solid #eef0f4}
 .pl-h{position:relative;display:block;height:var(--h);border-top:1px solid #eef0f4;background:rgba(255,138,30,calc(var(--q,0)*var(--q,0)*.3));transition:background-color .15s}
 .pl-h:first-child{border-top-color:transparent}
 .pl-h.top{box-shadow:inset 3px 0 0 var(--naranja)}
-.pl-h em{position:absolute;inset:3px;display:flex;align-items:center;justify-content:center;gap:5px;border:1.5px dashed #aab2c0;border-radius:11px;background:rgba(255,255,255,.75);color:var(--ink);font-size:13px;font-style:normal;font-weight:600;opacity:0;transition:opacity .12s}
+.pl-h em{position:absolute;inset:3px;display:flex;align-items:center;justify-content:center;gap:5px;border:1.5px dashed #aab2c0;border-radius:11px;background:rgba(255,255,255,.75);color:var(--ink);font-size:13px;font-style:normal;font-weight:600;opacity:0}   /* sin transición: al mover el ratón dejaba rastro */
 .pl-h em svg{width:14px;height:14px}
 .pl-h.so-aqui em,.pl-h:focus-visible em{opacity:1;border-color:var(--pn-blue,#0e0e0e)}
 @media (hover:hover){a.pl-h:hover em{opacity:1}}
@@ -234,6 +239,7 @@ html.pl-q .pl *{animation:none}
 .pl-ley{margin:12px 0 0 54px}
 
 /* la lista, y las filas del día abierto */
+.pl-lista .pl-dia{content-visibility:auto;contain-intrinsic-size:auto 420px;margin-inline:-12px;padding-inline:12px}   /* los días que no se ven no se pintan hasta llegar a ellos: la lista sale en el acto */
 .pl-dia h3{display:flex;align-items:center;gap:12px;margin:18px 0 6px;font-size:15px;font-weight:650}
 .pl-dia:first-child h3{margin-top:0}
 .pl-dia h3 button{min-height:36px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
@@ -489,7 +495,7 @@ html[data-pl-no~=horas] .pl-h{--q:0!important;box-shadow:none}
   .pl-sd > button.on{background:#f1f3f7}
   .pl-sd button > i{display:block;position:absolute;bottom:3px;width:5px;height:5px;border-radius:50%;background:#f0386b}
   .pl-sd > :is(.pl-fecha,.pl-nota){display:none}
-  .pl-sg{grid-template-columns:50px minmax(0,1fr);margin-top:12px}
+  .pl-sg{grid-template-columns:50px minmax(0,1fr)}
   .pl-col{display:none}
   .pl-col.on{display:block}
   .pl-ley{margin-left:14px}

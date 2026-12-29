@@ -10435,3 +10435,43 @@ def test_una_conexion_recien_usada_no_se_comprueba(monkeypatch):
         with pytest.raises(RuntimeError):
             ping(con)
         A._used.pop(id(con))
+
+
+# ---------------------------------------------------------------- Publicaciones, lo que se veía mal en el vídeo de Mustapha (29 dic)
+def test_nueva_publicacion_se_puede_abrir_con_una_copia(monkeypatch, tmp_path):
+    """Al pulsar una hora del calendario, static/instante.js enseña la copia de «Nueva» y le pone el día y la hora: los cuatro sitios que cambia
+    tienen que estar una sola vez, y el resultado ser igual que la página que manda el servidor."""
+    did = _social_plan(monkeypatch, tmp_path)
+    c = client_for("admin@test.com", panel="nuevo")
+    day = (A._local() + timedelta(days=3)).date()
+    base, real = (c.get(u, headers=HTML).get_data(as_text=True) for u in ("/admin/publicaciones/nueva", f"/admin/publicaciones/nueva?dia={day}&hora=18:00"))
+    txt = f"{A.DIAS[day.weekday()][:3].capitalize()} {day.day} {A.MESES_ES[day.month - 1]}"
+    for rx, v in ((r'(<input id="so-day"[^>]* value=")[^"]*(")', str(day)), (r'(<input id="so-hour"[^>]* value=")[^"]*(")', "18:00"), (r"(<b data-np-dia>)[^<]*(<)", txt), (r'(<b class="tnum" data-np-hora>)[^<]*(<)', "18:00")):
+        base, n = re.subn(rx, lambda m: m[1] + v + m[2], base)
+        assert n == 1, rx
+    assert base == real and did
+    js = open(os.path.join(A.app.static_folder, "instante.js"), encoding="utf-8").read()
+    assert [x.strip().strip('"') for x in re.search(r"DI = \[(.*?)\]", js)[1].split(",")] == [d[:3].capitalize() for d in A.DIAS[6:] + A.DIAS[:6]]
+    assert [x.strip().strip('"') for x in re.search(r" ME = \[(.*?)\]", js)[1].split(",")] == list(A.MESES_ES)
+
+
+def test_lo_proximo_dice_las_mismas_horas_en_las_tres_vistas(monkeypatch, tmp_path):
+    """En «Lista» salía «Libre» en todos los días, y en «Semana» y «Mes» la mejor hora."""
+    _social_plan(monkeypatch, tmp_path)
+    monkeypatch.setattr(sys.modules["social_plan"], "heat", lambda ids, net="": {"grid": [[0] * 24 for _ in range(7)], "best": {d: 9 + d for d in range(7)}, "top": [], "own": True})
+    c = client_for("admin@test.com", panel="nuevo")
+    see = [re.findall(r'<small class="tnum(?: pl-hueco)?"[^>]*>([^<]*)</small>\s*<em>', c.get(f"/admin/publicaciones{q}").get_data(as_text=True)) for q in ("", "?ver=mes", "?ver=lista")]
+    assert len(see[0]) == 7 and see[0] == see[1] == see[2] and see[0].count("Libre") <= 1, see
+
+
+def test_publicaciones_sin_blancos_ni_rastros():
+    lee = lambda f: open(os.path.join(A.app.static_folder, f), encoding="utf-8").read()  # noqa: E731
+    app, inst, css, pro = lee("app.js"), lee("instante.js"), lee("planificar.css"), lee("panel-pro.css")
+    # la marca de la animación se quita al salir (si no, al volver atrás y pulsar se repetía y la página salía en blanco) y Publicaciones no la lleva
+    assert 'querySelector("body.pn-pro #contenido.entra")' in app and "/^\\/admin\\/publicaciones(\\/|$)/.test(pathNuevo" in app
+    # Mes, Semana, Lista y las flechas son «replace»: también salen de la copia
+    assert 'op.action === "replace" && otra' in inst and '".so-ver a[href]:not(.on)", "[data-pl-ir][href]"' in inst
+    hora = re.search(r"\.pl-h em\{[^}]*\}", css)[0]
+    assert "opacity:0" in hora and "transition" not in hora                                     # la hora que sale bajo el ratón no deja rastro
+    assert ".pl:has(.pl-bar details[open]) :is([data-pl-cal],.pl-hero)" in css                  # pulsar fuera de «Filtros» solo lo cierra
+    assert ".pl-face:has(> img){background:#e8ebf1}" in css and ".pn-has-ink [data-va]{opacity:1!important}" in pro

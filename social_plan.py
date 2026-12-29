@@ -338,7 +338,7 @@ def admin_posts():
     days = {}
     for x in items:
         days.setdefault(x["at"].date(), []).append(x)
-    hot, low = heat(ids, net) if view != "lista" else None, 8
+    hot, low = heat(ids, net), 8                             # también en la lista: «Lo próximo» enseña las mismas horas en las tres vistas
     if view == "semana":
         days = {d: pack(x) for d, x in days.items()}
         low = min([8] + [x["at"].hour for x in items])
