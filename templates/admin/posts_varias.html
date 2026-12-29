@@ -15,6 +15,7 @@
   <div class="so-a"><section class="v2-card so-sec">
     <label class="so-drop" data-so-drop><span class="so-ph">{{ icon("plus") }}<b>Elegir vídeos y fotos</b><small>Una publicación por archivo, hasta 60</small></span><input type="file" accept="video/mp4,video/quicktime,image/jpeg,image/png,image/webp" multiple data-so-file{% if no == "almacen" %} disabled{% endif %}></label>
     <p class="so-err" data-so-err role="alert" hidden></p>
+    <div class="so-acts pl-hoja"><label class="btn soft sm so-upc">{{ icon("down") }} Rellenar con un Excel<input type="file" accept=".csv,text/csv" data-so-hoja></label><button type="button" class="btn soft sm" data-so-plantilla>Bajar la plantilla</button><span class="hint" data-so-hojan role="status"></span></div>
     <div class="so-rows" data-so-items></div>
   </section></div>
   <div class="so-b"><section class="v2-card so-sec">

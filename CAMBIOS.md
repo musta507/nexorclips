@@ -15,6 +15,16 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 16:55 · Claude Code
+- **Publicaciones, nuevo de arriba abajo** (pedido por Mustapha: el calendario le parecía muy recto y muy estático, y quería lo de Metricool). El mes es una pared de portadas que se abren en abanico; arriba, lo próximo con cuenta atrás y los siete días que vienen; la semana va por horas y pinta en naranja las que mejor le van a ese cliente. Se arrastra entre días y entre horas.
+- **Lo ya publicado fuera del panel también sale en el calendario**, con sus visitas. No gasta nada: son los vídeos que la web ya lee.
+- **Nuevo:** ideas en tres columnas, listas automáticas (sacan sus piezas solas los días y horas que se digan, con o sin vuelta a empezar), cómo quedará el perfil (y cambiar dos de sitio), notas del equipo, etiquetas de colores, fechas señaladas, cambiar varias a la vez (día, etiqueta, copiar a otro cliente, a una lista, borrar), descargar para Excel y un calendario por enlace para el cliente.
+- **Al crear una publicación:** los hashtags que mejor le van, emojis, enlace medido, canción de Instagram, no avisar a los suscriptores de YouTube, etiquetas y notas. En «Varias a la vez» se puede rellenar todo con un Excel.
+- **Las listas automáticas nacen apagadas.** No se ha encendido ninguna ni se ha publicado nada.
+- **Lo de Metricool que no se ha metido:** anuncios, bandeja de mensajes y página de enlaces (la web ya tiene los suyos), las redes que no están conectadas (X, LinkedIn, Pinterest, Threads, Google), música de TikTok (su API no deja) y traer archivos de Canva o Drive.
+- Sin comprobar de verdad: publicar con una canción de Instagram (la API lo admite, falta una publicación real).
+- 10 pruebas nuevas. `social_plan.py` es nuevo; la pantalla del calendario ha salido de `social_posts.py`.
+
 ### 29 dic 2026, 15:55 · Claude Code
 - **Publicar encendido en Instagram y Facebook** (Mustapha dijo que sí): marcadas en Ajustes → «Publicar desde el panel». TikTok y YouTube siguen apagados.
 - **Cuentas de Fixcal Asesores reconectadas** con Adrian Mollina: los 4 Instagram y las 4 páginas de Facebook ya tienen el permiso de publicar. No se ha publicado nada: falta una publicación de prueba con el sí de Mustapha.

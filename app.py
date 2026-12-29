@@ -1128,11 +1128,16 @@ class SocialPost(db.Model):
     ask = db.Column(db.String(10), default="")                   # visto bueno del cliente: "" · pedido · ok · cambios
     ask_note = db.Column(db.String(1000), default="")            # lo que ha pedido cambiar
     serie = db.Column(db.String(16), default="", index=True)     # las que se crearon juntas al repetir
+    labels_js = db.Column(db.Text, default="")                   # números de SocialLabel
+    board = db.Column(db.String(10), default="")                 # un borrador, en qué columna de «Ideas» está: "" (idea) · haciendo · lista
+    list_id = db.Column(db.Integer, nullable=True, index=True)   # es una pieza de una lista automática (estado «lista»): de ella salen copias
+    pos = db.Column(db.Integer, default=0)                       # su orden en esa lista
     created_by = db.Column(db.Integer, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     campaign = db.relationship("Campaign")
     targets = db.relationship("SocialTarget", backref="post", cascade="all, delete-orphan", order_by="SocialTarget.id")
     files, texts, opts = _json_list("files_js"), _json_dict("texts_js"), _json_dict("opts_js")
+    labels = _json_list("labels_js")
 
 
 class SocialTarget(db.Model):
@@ -1161,6 +1166,50 @@ class SocialText(db.Model):
     campaign_id = db.Column(db.Integer, db.ForeignKey("campaign.id"), nullable=False, index=True)
     name = db.Column(db.String(60), default="")
     text = db.Column(db.Text, default="")
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class SocialLabel(db.Model):
+    """Una etiqueta de color para ordenar las publicaciones. Sirve para todos los clientes."""
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(40), nullable=False)
+    color = db.Column(db.Integer, default=1)                     # del 1 al 8 (planificar.css)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class SocialNote(db.Model):
+    """Una nota del equipo: en un día del calendario o en una publicación. El cliente no las ve."""
+    id = db.Column(db.Integer, primary_key=True)
+    campaign_id = db.Column(db.Integer, db.ForeignKey("campaign.id"), nullable=True, index=True)   # vacío: para todos los clientes
+    post_id = db.Column(db.Integer, nullable=True, index=True)
+    day = db.Column(db.Date, nullable=True, index=True)
+    text = db.Column(db.String(1000), default="")
+    user_id = db.Column(db.Integer, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class SocialList(db.Model):
+    """Una lista automática: publicaciones en fila que van saliendo solas los días y horas que se le digan. Nace apagada."""
+    id = db.Column(db.Integer, primary_key=True)
+    campaign_id = db.Column(db.Integer, db.ForeignKey("campaign.id"), nullable=False, index=True)
+    name = db.Column(db.String(80), default="")
+    accs_js = db.Column(db.Text, default="")                     # números de CampaignAccount
+    days_js = db.Column(db.Text, default="")                     # 0 lunes … 6 domingo
+    hours_js = db.Column(db.Text, default="")                    # «19:00»
+    loops = db.Column(db.Boolean, default=False)                 # al acabar vuelve a empezar
+    active = db.Column(db.Boolean, default=False)
+    turn = db.Column(db.Integer, default=0)                      # a qué pieza le toca
+    next_at = db.Column(db.DateTime, nullable=True, index=True)
+    created_by = db.Column(db.Integer, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    accs, days, hours = _json_list("accs_js"), _json_list("days_js"), _json_list("hours_js")
+
+
+class SocialShare(db.Model):
+    """El enlace con el que un cliente ve su calendario sin entrar en la web."""
+    id = db.Column(db.Integer, primary_key=True)
+    campaign_id = db.Column(db.Integer, db.ForeignKey("campaign.id"), nullable=False, unique=True)
+    token = db.Column(db.String(32), unique=True, index=True, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
@@ -1422,7 +1471,9 @@ TEAM_PERMS = {
     "respuestas": ("Mensajes", "Leer y contestar los comentarios y privados de las cuentas de los clientes",
                    {"admin_autos", "admin_inbox_read", "admin_inbox_send", "admin_inbox_done", "admin_inbox_draft", "admin_inbox_photo", "admin_agent", "admin_agent_talk", "admin_agent_act"}),
     "publicaciones": ("Publicaciones", "Programar y publicar en las cuentas de los clientes",
-                      {"admin_posts", "admin_post", "admin_post_act", "admin_posts_many", "admin_post_upload", "admin_post_mini", "admin_post_video", "admin_post_write", "admin_post_texts"}),
+                      {"admin_posts", "admin_post", "admin_post_act", "admin_posts_many", "admin_post_upload", "admin_post_mini", "admin_post_video", "admin_post_write", "admin_post_texts",
+                       "admin_posts_day", "admin_posts_ideas", "admin_posts_feed", "admin_posts_lists", "admin_posts_list", "admin_posts_note", "admin_posts_label", "admin_posts_bulk",
+                       "admin_posts_share", "admin_posts_csv", "admin_post_music", "admin_post_tags"}),
     "reservas": ("Reservas", "Las llamadas reservadas y el horario", {"admin_leads", "admin_lead_whatsapp", "admin_book_hours"}),
     "trafico": ("Tráfico de la landing", "Visitas y conversión de la web", {"admin_traffic"}),
     "anuncios": ("Anuncios", "Las campañas de Meta Ads", {"admin_ag_ads", "admin_ag_ad"}),   # conectar Meta Ads: solo el técnico
@@ -7956,7 +8007,8 @@ def drop_social(camp_ids):
     posts = [p.id for p in SocialPost.query.filter(SocialPost.campaign_id.in_(camp_ids or [0]))]
     SocialTarget.query.filter(SocialTarget.post_id.in_(posts or [0])).delete(synchronize_session=False)
     SocialPost.query.filter(SocialPost.id.in_(posts or [0])).delete(synchronize_session=False)      # sus archivos los borra clean_files
-    SocialText.query.filter(SocialText.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
+    for m in (SocialText, SocialNote, SocialList, SocialShare):
+        m.query.filter(m.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
     AutoEvent.query.filter(AutoEvent.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
     SocialTalk.query.filter(SocialTalk.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
     social_faces.forget()
@@ -17342,7 +17394,8 @@ import social_auto  # noqa: E402 — el motor de los agentes que contestan, y de
 import social_agent  # noqa: E402,F401 — cómo aprende cada agente, el chat con él y su pantalla
 import social_faces  # noqa: E402 — las fotos de perfil de quien escribe
 import social_inbox  # noqa: E402,F401 — «Mensajes»: todos los comentarios y privados, y contestar a mano o con IA
-import social_posts  # noqa: E402,F401 — «Publicaciones»: el calendario, crear publicaciones y lo que las publica a su hora
+import social_posts  # noqa: E402,F401 — «Publicaciones»: crear publicaciones y lo que las publica a su hora
+import social_plan  # noqa: E402,F401 — «Publicaciones»: el calendario, las ideas, las listas automáticas, el perfil y el calendario del cliente
 
 
 if __name__ == "__main__":

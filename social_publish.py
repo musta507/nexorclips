@@ -243,7 +243,10 @@ def _ig_opts(kind, video, m):
             q["poll_attachment"] = json.dumps({f"option_{'abcd'[i]}": x for i, x in enumerate(poll)}, ensure_ascii=False)
     if kind == "video":
         q["share_to_feed"] = "false" if o.get("ig_nofeed") else "true"
-        if o.get("ig_audio"):
+        if ig_via_fb() and str(o.get("ig_song") or "").isdigit():      # una canción de la biblioteca de Instagram
+            loud = {k: min(100, max(1, int(o[f]))) for k, f in (("audio_volume", "ig_song_vol"), ("video_volume", "ig_video_vol")) if str(o.get(f) or "").isdigit()}
+            q["audio_configuration"] = json.dumps({"audio_id": o["ig_song"], **loud})
+        elif o.get("ig_audio"):
             q["audio_name"] = o["ig_audio"][:80]
         if o.get("ig_trial"):
             q["trial_params"] = json.dumps({"graduation_strategy": "SS_PERFORMANCE" if o["ig_trial"] == "auto" else "MANUAL"})
@@ -451,7 +454,8 @@ def _youtube(access, account, m, st, save):
                     "status": {"privacyStatus": o.get("yt_priv") or "public", "selfDeclaredMadeForKids": bool(o.get("yt_kids")), "containsSyntheticMedia": bool(o.get("ia"))}}
             if o.get("pago"):
                 body["paidProductPlacementDetails"] = {"hasPaidProductPlacement": True}
-            r = requests.post(f"{YT_UP}/videos", params={"uploadType": "resumable", "part": ",".join(body)}, data=json.dumps(body).encode(),
+            quiet = {"notifySubscribers": "false"} if o.get("yt_callado") else {}
+            r = requests.post(f"{YT_UP}/videos", params={"uploadType": "resumable", "part": ",".join(body), **quiet}, data=json.dumps(body).encode(),
                               headers={**head, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Length": str(f0["size"]),
                                        "X-Upload-Content-Type": "video/mp4"}, timeout=TIMEOUT)
             if r.status_code >= 400 or not r.headers.get("Location"):

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "admin/_ui.html" as ui %}
+{% import "admin/_post.html" as po with context %}
+{% import "admin/_plan.html" as pl with context %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ l.name }} · Listas automáticas · Admin{% endblock %}
+{% block content %}
+<div class="ibx so-page pl" data-token="{{ csrf_token() }}">
+<a class="back" href="{{ url_for('admin_posts_lists', cliente=l.campaign_id) }}">← Automáticas</a>
+{% call ui.head(l.name) %}<form method="post" class="pl-onoff">{{ po.csrf() }}<input type="hidden" name="act" value="{{ 'apagar' if l.active else 'encender' }}"><button class="pl-power{% if l.active %} on{% endif %}" role="switch" aria-checked="{{ 'true' if l.active else 'false' }}"{% if not l.active %} data-confirm="¿Encenderla? Saldrá una publicación sola {{ text[0]|lower }}{{ text[1:] }}."{% endif %}><i></i><span>{{ "Encendida" if l.active else "Apagada" }}</span></button></form>{% endcall %}
+<div class="so-form">
+  <div class="so-a"><section class="v2-card so-sec"><header class="pl-ch"><h2>En fila</h2><b class="tnum">{{ its|length }}</b></header>
+    <div class="pl-cola" data-pl-cola="{{ url_for('admin_posts_list', lid=l.id) }}">{% for x in its %}<div class="pl-pz{% if l.active and loop.index0 == (l.turn % its|length) %} sig{% endif %}" draggable="true" data-id="{{ x.id }}"><span class="pl-asa" aria-hidden="true">{{ icon("grip") }}</span><a href="{{ x.url }}">{{ pl.cara(x) }}<span class="pl-rt"><b>{{ x.text|truncate(110, true, "…") }}</b><small class="tnum">{% if when.get(x.id) %}{{ pl.WD[when[x.id].weekday()] }} {{ when[x.id].day }} {{ pl.ME[when[x.id].month - 1] }}, {{ when[x.id].strftime("%H:%M") }}{% elif l.active %}Ya ha salido{% else %}{{ {"video": "Vídeo", "foto": "Foto", "carrusel": "Carrusel", "historia": "Historia", "texto": "Texto"}[x.kind] }}{% endif %}</small></span></a>
+      <span class="pl-pa"><button type="button" class="so-ib" data-pl-sube="-1" aria-label="Subir">{{ icon("up") }}</button><button type="button" class="so-ib" data-pl-sube="1" aria-label="Bajar">{{ icon("down") }}</button><form method="post">{{ po.csrf() }}<input type="hidden" name="pid" value="{{ x.id }}"><button class="so-ib" name="act" value="sacar" aria-label="Sacar de la lista">×</button></form></span></div>{% endfor %}</div>
+    <div class="so-acts"><a class="btn {{ 'soft' if its else 'accent' }}" href="{{ url_for('admin_post', lista=l.id) }}">{{ icon("plus") }} Crear una</a>{% if drafts %}<button type="button" class="btn soft" data-open="pl-meter">{{ icon("stack") }} Meter borradores</button>{% endif %}</div></section></div>
+  <div class="so-b"><form method="post" class="v2-card so-sec">{{ po.csrf() }}
+    <div class="field"><label for="pl-l-n">Nombre</label><input id="pl-l-n" name="nombre" value="{{ l.name }}" maxlength="80" required></div>
+    <div class="field"><span class="label">Dónde sale</span>{{ po.cuentas(groups, l.campaign_id, on, where) }}</div>
+    <div class="field"><span class="label">Qué días</span><div class="so-days">{% for d in ["L", "M", "X", "J", "V", "S", "D"] %}<label><input type="checkbox" name="dias" value="{{ loop.index0 }}"{% if loop.index0 in l.days %} checked{% endif %} aria-label="{{ wd[loop.index0] }}"><span>{{ d }}</span></label>{% endfor %}</div></div>
+    <div class="field"><span class="label">A qué horas (de España)</span><div class="so-hours" data-pl-horas>{% for h in l.hours or ["19:00"] %}<span><input type="time" name="horas" value="{{ h }}" aria-label="Hora"><button type="button" class="so-ib" data-pl-hx aria-label="Quitar esta hora">×</button></span>{% endfor %}<button type="button" class="btn soft sm" data-pl-hmas>{{ icon("plus") }} Otra hora</button></div>
+      {% if hot %}<div class="so-best"><span>Mejores horas</span>{% for h in hot.top|map(attribute=1)|unique %}<button type="button" data-pl-hpon="{{ '%02d:00' % h }}">{{ "%02d:00" % h }}</button>{% endfor %}</div>{% endif %}</div>
+    <label class="so-ck"><input type="checkbox" name="repetir" value="1"{% if l.loops %} checked{% endif %}><span>Al terminar, vuelve a empezar</span></label>
+    <button class="btn accent" name="act" value="guardar">Guardar</button></form></div>
+</div>
+<div class="so-del"><form method="post" data-confirm="¿Borrar la lista y lo que hay en ella? No se puede deshacer.">{{ po.csrf() }}<button class="btn sm red" name="act" value="borrar">Borrar la lista</button></form></div>
+{% if drafts %}<dialog class="wd-dialog pn-dlg pl-dlg" id="pl-meter"><div class="pn-dlg-h"><h2>Meter borradores</h2><button type="button" class="pn-dlg-x" data-close aria-label="Cerrar">×</button></div>
+  <form method="post">{{ po.csrf() }}<div class="pl-eli">{% for x in drafts %}<label><input type="checkbox" name="pid" value="{{ x.id }}">{{ pl.cara(x) }}<span>{{ x.text|truncate(70, true, "…") }}</span></label>{% endfor %}</div><button class="btn accent block" name="act" value="ideas">Meterlos</button></form></dialog>{% endif %}
+</div>
+{% endblock %}

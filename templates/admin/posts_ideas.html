@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% import "admin/_ui.html" as ui %}
+{% import "admin/_post.html" as po with context %}
+{% import "admin/_plan.html" as pl with context %}
+{% from "_icons.html" import icon %}
+{% block title %}Ideas · Publicaciones · Admin{% endblock %}
+{% block content %}
+{# Las ideas y los borradores en tres columnas (29 dic, de la «biblioteca» de Metricool). Se arrastran; en el móvil, con el menú de cada una #}
+<div class="ibx so-page pl" data-token="{{ csrf_token() }}">
+{% call ui.head("Publicaciones") %}{{ pl.cliente(plans, cli) }}
+  <button type="button" class="btn soft" data-open="pl-etiquetas">{{ icon("tag") }} Etiquetas</button>
+  <a class="btn accent" href="{{ url_for('admin_post', cliente=cli) }}">{{ icon("plus") }} Nueva</a>{% endcall %}
+{{ pl.tabs("ideas", cli) }}
+<form method="post" class="v2-card pl-idea">{{ po.csrf() }}
+  {% if cli or plans|length == 1 %}<input type="hidden" name="did" value="{{ cli or plans[0].id }}">{% elif plans %}<select name="did" aria-label="Cliente" data-ico="users" data-no-chips>{% for p in plans %}<option value="{{ p.id }}">{{ p.artist }}</option>{% endfor %}</select>{% endif %}
+  <input name="idea" maxlength="100" required autocomplete="off" aria-label="Idea" placeholder="Apunta una idea"><button class="btn soft"{% if not plans %} disabled{% endif %}>Añadir</button></form>
+<div class="pn-tg pl-seg3" role="group" aria-label="Columna">{% for c in cols %}<button type="button" data-pl-kc="{{ loop.index0 }}"{% if loop.first %} class="on"{% endif %} aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ "Listas" if c.k == "lista" else c.name }} <b class="tnum">{{ c.its|length }}</b></button>{% endfor %}</div>
+<div class="pl-kan" data-pl-kan="{{ url_for('admin_posts_ideas') }}">{% for c in cols %}
+  <section class="pl-kc{% if loop.first %} on{% endif %}" data-col="{{ c.k }}" aria-label="{{ c.name }}"><header><h2>{{ c.name }}</h2><b class="tnum">{{ c.its|length }}</b></header>
+    <div class="pl-ki">{% for x in c.its %}<article class="pl-kd" draggable="true" data-id="{{ x.id }}" style="--i:{{ loop.index0 }}"><a href="{{ x.url }}">{% if x.img %}{{ pl.cara(x) }}{% endif %}<span class="pl-kt"><b>{{ x.p.title or x.p.caption|truncate(90, true, "…") or x.text }}</b>{% if x.p.title and x.p.caption %}<small>{{ x.p.caption|truncate(90, true, "…") }}</small>{% endif %}
+        <span class="pl-rb">{% if x.nets %}{{ pl.redes(x.nets) }}{% endif %}{% if not cli %}<span class="pl-mt">{{ x.camp }}</span>{% endif %}{% if x.at %}<span class="pl-mt tnum">{{ icon("cal") }}{{ x.at.day }} {{ pl.ME[x.at.month - 1] }}</span>{% endif %}{% if x.notes %}<span class="pl-mt tnum">{{ icon("doc") }}{{ x.notes }}</span>{% endif %}{{ pl.etiquetas(x.labels, tag, True) }}</span></span></a>
+      <details class="rowmenu"><summary aria-label="Más">{{ icon("dots") }}</summary><div class="rowmenu-list">{% for k in cols if k.k != c.k %}<button type="button" data-pl-a="{{ k.k }}">{{ icon("arrow") }} A «{{ k.name }}»</button>{% endfor %}<a href="{{ x.url }}">{{ icon("cal") }} Abrir y programar</a><form method="post" action="{{ url_for('admin_post_act', pid=x.id) }}" data-confirm="¿Borrar este borrador? No se puede deshacer.">{{ po.csrf() }}<input type="hidden" name="volver" value="ideas"><button class="danger" name="act" value="borrar">{{ icon("trash") }} Borrar</button></form></div></details></article>{% endfor %}</div>
+    <p class="pl-kv">Arrastra aquí</p></section>{% endfor %}</div>
+{{ pl.dlg_etiquetas(tag.values()) }}
+</div>
+{% endblock %}

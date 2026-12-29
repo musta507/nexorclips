@@ -18,8 +18,10 @@
   <link rel="preload" href="{{ url_for('static', filename='fonts/inter.woff2') }}" as="font" type="font/woff2" crossorigin>
   <meta name="turbo-cache-control" content="no-preview">
   <link rel="stylesheet" href="{{ static_url('style.css') }}" data-turbo-track="reload">
-  {% if pn_public or (current_user.is_authenticated and panel_nuevo()) %}<link rel="stylesheet" href="{{ static_url('panel-pro.css') }}" data-turbo-track="reload">{% endif %}
+  {% if pn_public or (current_user.is_authenticated and panel_nuevo()) %}<link rel="stylesheet" href="{{ static_url('panel-pro.css') }}" data-turbo-track="reload">
+  <link rel="stylesheet" href="{{ static_url('planificar.css') }}" data-turbo-track="reload">{% endif %}
   <script src="{{ static_url('turbo.js') }}" defer data-turbo-track="reload"></script>
   <script src="{{ static_url('app.js') }}" defer data-turbo-track="reload"></script>
   {% if current_user.is_authenticated and panel_nuevo() %}<script src="{{ static_url('social.js') }}" defer data-turbo-track="reload"></script>
-  <script src="{{ static_url('publicar.js') }}" defer data-turbo-track="reload"></script>{% endif %}
+  <script src="{{ static_url('publicar.js') }}" defer data-turbo-track="reload"></script>
+  <script src="{{ static_url('planificar.js') }}" defer data-turbo-track="reload"></script>{% endif %}

@@ -1,0 +1,16 @@
+{% extends "_plain.html" %}
+{% import "admin/_plan.html" as pl with context %}
+{% from "_icons.html" import icon %}
+{% block title %}Calendario de {{ camp.artist }} · {{ APP_NAME }}{% endblock %}
+{% block extra_head %}<meta name="robots" content="noindex"><link rel="stylesheet" href="{{ static_url('planificar.css') }}">{% endblock %}
+{% block content %}
+{# El calendario que ve el cliente con su enlace, sin entrar en la web (29 dic) #}
+{% macro una(x, ok=False) %}<article class="pl-cc">{{ pl.cara(x) }}<div><small class="tnum">{{ x.at.strftime("%H:%M") }} · {{ kinds[x.kind] }}</small><p>{{ x.text|truncate(180, true, "…") }}</p><span class="pl-rb">{{ pl.redes(x.nets) }}{% if x.views %}<span class="pl-mt tnum">{{ icon("eye") }}{{ x.views|short }}</span>{% endif %}{% if x.ask == "ok" %}<span class="pl-st bien">Con tu visto bueno</span>{% elif x.ask == "cambios" %}<span class="pl-st ojo">Has pedido cambios</span>{% endif %}</span>
+  {% if ok %}<a class="btn accent sm" href="{{ url_for('post_ok', token=x.p.token) }}">Ver y dar el visto bueno</a>{% elif x.links %}<span class="so-acts">{% for n, u, v in x.links %}<a class="btn soft sm" href="{{ u }}" target="_blank" rel="noopener">{{ NETS[n] }}</a>{% endfor %}</span>{% endif %}</div></article>{% endmacro %}
+<div class="ibx so-page pl pl-pubcal">
+  <h1>{{ camp.artist }}</h1>
+  {% if ask %}<section><h2>Esperan tu visto bueno</h2>{% for x in ask %}<h3 class="pl-ccd">{{ wd[x.at.weekday()] }} {{ x.at.day }} {{ pl.ME[x.at.month - 1] }}</h3>{{ una(x, True) }}{% endfor %}</section>{% endif %}
+  <section><h2>Lo que va a salir</h2>{% for d, its in days.items() %}<h3 class="pl-ccd">{{ "Hoy" if d == today else wd[d.weekday()] ~ " " ~ d.day ~ " " ~ pl.ME[d.month - 1] }}</h3>{% for x in its %}{{ una(x) }}{% endfor %}{% else %}<p class="muted">Aún no hay nada programado.</p>{% endfor %}</section>
+  {% if past %}<section><h2>Publicado este mes</h2><div class="pl-ccp">{% for x in past %}<a class="pl-gc" {% if x.links %}href="{{ x.links[0][1] }}" target="_blank" rel="noopener"{% endif %} title="{{ x.text|truncate(120, true, '…') }}">{{ pl.cara(x) }}{% if x.views %}<span class="pl-gv tnum">{{ icon("play") }}{{ x.views|short }}</span>{% endif %}</a>{% endfor %}</div></section>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{# El día abierto. Se mete en la ventana del calendario; no es una página #}
+{% import "admin/_plan.html" as pl with context %}
+{% from "_icons.html" import icon %}
+<header class="pl-dh"><div><small>{{ "Hoy" if d == today else wd[d.weekday()] }}</small><h2>{{ d.day }} de {{ month }}</h2></div><button type="button" class="pn-dlg-x" data-close aria-label="Cerrar">×</button></header>
+{% if dates %}<p class="pl-dfs">{% for e, s in dates %}<span class="pl-fecha"><i aria-hidden="true">{{ e }}</i><small>{{ s }}</small></span>{% endfor %}</p>{% endif %}
+<div class="pl-dl">{% for x in its %}{{ pl.fila(x, tag, status, many) }}{% else %}<p class="muted pl-d0">{{ "No hay nada este día." if d < today else "Aún no hay nada este día." }}</p>{% endfor %}</div>
+{% if d >= today %}
+<section class="pl-ds"><h3>Programar{% if hours %} a una buena hora{% endif %}</h3><div class="pl-dhs">{% for h in hours %}<a class="pl-hh tnum" href="{{ url_for('admin_post', dia=d.isoformat(), hora='%02d:00' % h, cliente=cli) }}">{{ icon("flame") }}{{ "%02d:00" % h }}</a>{% endfor %}<a class="btn accent" href="{{ url_for('admin_post', dia=d.isoformat(), cliente=cli) }}">{{ icon("plus") }} Nueva</a></div>
+  {% if hours and not own %}<p class="hint">Horas de todos los clientes: {{ "este aún tiene" if cli else "aún hay" }} pocos vídeos para saber las suyas.</p>{% endif %}</section>
+{% if ideas %}<section class="pl-ds"><h3>Usar un borrador</h3><div class="pl-ids">{% for x in ideas %}<a href="{{ url_for('admin_post', pid=x.id, dia=d.isoformat(), hora=('%02d:00' % hours[-1]) if hours else none) }}" title="{{ x.text|truncate(120, true, '…') }}">{{ pl.cara(x) }}<small>{{ x.text|truncate(34, true, "…") }}</small></a>{% endfor %}</div></section>{% endif %}
+{% endif %}
+<section class="pl-ds" data-pl-notas="{{ url_for('admin_posts_note') }}" data-dia="{{ d.isoformat() }}" data-did="{{ cli or '' }}"><h3>Notas del equipo</h3>
+  <div class="pl-nts">{% for n in notes %}<p class="pl-nt1" data-id="{{ n.id }}"><span>{{ n.text }}</span><button type="button" class="so-ib" data-pl-ndel aria-label="Borrar la nota">×</button></p>{% endfor %}</div>
+  <form data-pl-nnew><textarea name="texto" rows="2" maxlength="1000" required aria-label="Nota" placeholder="Escribe una nota"></textarea><button class="btn soft sm">Guardar nota</button></form></section>

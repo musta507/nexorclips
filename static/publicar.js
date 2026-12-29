@@ -245,13 +245,16 @@
     var box = q("[data-so-items]", f), yt = redes(f).indexOf("youtube") >= 0;
     usados(f).forEach(function (x) {
       if (!x.fila) {
-        var d = x.fila = el("div", "so-row"), c = el("div", "so-rowc"), h = el("div", "so-rowh"), t = el("textarea"), i = el("input"); x.dia = el("b", "tnum"); x.txt = el("small", "tnum");
+        var d = x.fila = el("div", "so-row"), c = el("div", "so-rowc"), h = el("div", "so-rowh"), t = el("textarea"), i = el("input"); x.dia = el("button", "so-dia tnum"); x.txt = el("small", "tnum");
         t.rows = 2; t.maxLength = 5000; t.placeholder = "Texto"; t.setAttribute("aria-label", "Texto de " + x.name); i.maxLength = 100; i.placeholder = "Título para YouTube"; i.setAttribute("aria-label", "Título para YouTube de " + x.name);
+        var w = el("span", "so-rowd"); w.hidden = true; x.fd = el("input"); x.fd.type = "date"; x.fd.setAttribute("aria-label", "Día de " + x.name); x.fh = el("input"); x.fh.type = "time"; x.fh.setAttribute("aria-label", "Hora de " + x.name);
+        x.fd.setAttribute("data-so-plan", ""); x.fh.setAttribute("data-so-plan", ""); w.appendChild(x.fd); w.appendChild(x.fh); x.dia.type = "button"; x.dia.title = "Ponerle otro día"; x.dia.addEventListener("click", function () { w.hidden = !w.hidden; if (!w.hidden) x.fd.focus(); });
         x.cap = t; x.tit = i; h.appendChild(x.dia); h.appendChild(x.txt); h.appendChild(boton("×", "Quitar", function () { d.remove(); quita(f, x); }));
-        c.appendChild(h); c.appendChild(t); c.appendChild(i); x.cv = mini(x); d.appendChild(x.cv); d.appendChild(c); box.appendChild(d);
+        c.appendChild(h); c.appendChild(w); c.appendChild(t); c.appendChild(i); x.cv = mini(x); d.appendChild(x.cv); d.appendChild(c); box.appendChild(d);
       }
       if (!x.cv.firstChild && (x.see || x.mini)) { var n = mini(x); x.cv.replaceWith(n); x.cv = n; }
-      if (x.id) { x.cap.name = "txt_" + x.id; x.tit.name = "tit_" + x.id; }
+      if (x.id) { x.cap.name = "txt_" + x.id; x.tit.name = "tit_" + x.id; x.fd.name = "dia_" + x.id; x.fh.name = "hora_" + x.id; }
+      if (f._s.hoja) deHoja(f, x);
       x.tit.hidden = !yt || !esVideo(x); x.txt.textContent = [x.name, datos(x)].filter(Boolean).join(" · ");
     });
     plan(f);
@@ -260,6 +263,40 @@
     var c = q("[data-so-hours]", f); if (h && qa("input", c).some(function (i) { return i.value === h; })) return;
     var s = el("span"), i = el("input"); i.type = "time"; i.name = "horas"; i.value = h || "12:00"; i.setAttribute("aria-label", "Hora"); i.setAttribute("data-so-plan", "");
     s.appendChild(i); s.appendChild(boton("×", "Quitar esta hora", function () { s.remove(); plan(f); })); c.insertBefore(s, q("[data-so-mash]", c)); plan(f);
+  }
+  // Una hoja de Excel guardada como CSV: archivo; texto; título; día; hora. Cada fila va al archivo que se llama igual
+  function lee(t) {
+    var sep = (t.split("\n")[0].match(/;/g) || []).length ? ";" : ",", out = [], r = [], c = "", d = false, i;
+    for (i = 0; i < t.length; i++) {
+      var h = t[i];
+      if (d) { if (h === '"') { if (t[i + 1] === '"') { c += h; i++; } else d = false; } else c += h; }
+      else if (h === '"') d = true; else if (h === sep) { r.push(c); c = ""; } else if (h === "\n") { r.push(c); out.push(r); r = []; c = ""; } else if (h !== "\r") c += h;
+    }
+    if (c || r.length) { r.push(c); out.push(r); }
+    return out;
+  }
+  function llano(s) { return String(s || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+  function nombre(s) { return llano(s).replace(/\.(mp4|mov|jpe?g|png|webp)$/, ""); }
+  function hoja(f, buf) {
+    var t; try { t = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch (e) { t = new TextDecoder("windows-1252").decode(buf); }
+    var l = lee(t.replace(/^\ufeff/, "")), cab = (l.shift() || []).map(llano), S = f._s, n = q("[data-so-hojan]", f);
+    if (cab.indexOf("archivo") < 0) { error(f, "A esa hoja le falta la columna «archivo». Baja la plantilla y rellénala."); return; }
+    error(f, ""); S.hoja = {}; S.files.forEach(function (x) { x.dehoja = false; });
+    l.forEach(function (r) { var o = {}; cab.forEach(function (c, i) { o[c] = (r[i] || "").trim(); }); if (o.archivo) S.hoja[nombre(o.archivo)] = o; });
+    pinta(f); var si = S.files.filter(function (x) { return x.dehoja; }).length, hay = Object.keys(S.hoja).length;
+    n.textContent = si ? "Rellenadas " + si + (si < hay ? (hay - si > 1 ? ". Faltan " + (hay - si) + " archivos por subir." : ". Falta 1 archivo por subir.") : ".") : hay ? "Ahora sube los archivos: se rellenan solos." : "La hoja está vacía.";
+  }
+  function deHoja(f, x) {
+    var o = f._s.hoja[nombre(x.name)]; if (!o || x.dehoja) return; x.dehoja = true;
+    if (o.texto) x.cap.value = o.texto; if (o.titulo) x.tit.value = o.titulo.slice(0, 100);
+    var d = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(o.dia || ""), h = /^(\d{1,2})[:.](\d\d)/.exec(o.hora || ""), dos = function (v) { return ("0" + v).slice(-2); };
+    if (d) x.fd.value = d[3] + "-" + dos(d[2]) + "-" + dos(d[1]); else if (/^\d{4}-\d\d-\d\d$/.test(o.dia || "")) x.fd.value = o.dia;
+    if (h) x.fh.value = dos(h[1]) + ":" + h[2];
+  }
+  function plantilla(f) {
+    var l = [["archivo", "texto", "título", "día", "hora"]].concat(f._s.files.length ? f._s.files.map(function (x) { return [x.name, x.cap ? x.cap.value : "", x.tit ? x.tit.value : "", "", ""]; }) : [["video1.mp4", "Lo que se lee debajo del vídeo", "Solo para YouTube", "", ""]]);
+    var a = el("a"); a.download = "publicaciones.csv"; a.href = "data:text/csv;charset=utf-8," + encodeURIComponent("\ufeff" + l.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/^[=+@-]/, "'$&").replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n"));
+    document.body.appendChild(a); a.click(); a.remove();
   }
   function plan(f) {
     var us = usados(f), s = q("[data-so-sum]", f), hs = qa("[name=horas]", f).map(function (i) { return i.value; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).sort();
@@ -272,8 +309,10 @@
       }
     }
     function di(x, sem) { return x.toLocaleDateString("es-ES", { weekday: sem ? "short" : undefined, day: "numeric", month: "short", timeZone: "UTC" }); }
-    us.forEach(function (x, i) { x.dia.textContent = out[i] ? di(out[i][0], true) + ", " + out[i][1] : ""; });
-    s.textContent = out.length ? us.length + (us.length === 1 ? " publicación, el " + di(out[0][0]) : " publicaciones, del " + di(out[0][0]) + " al " + di(out[us.length - 1][0])) : "";
+    var libre = 0, todas = out.length ? us.map(function (x) { return x.fd && x.fd.value ? [new Date(x.fd.value + "T12:00:00Z"), x.fh.value || hs[0]] : out[libre++]; }) : [];
+    us.forEach(function (x, i) { x.dia.textContent = todas[i] ? di(todas[i][0], true) + ", " + todas[i][1] : ""; });
+    todas = todas.map(function (t) { return t[0]; }).sort(function (a, b) { return a - b; });
+    s.textContent = todas.length ? us.length + (us.length === 1 ? " publicación, el " + di(todas[0]) : " publicaciones, del " + di(todas[0]) + " al " + di(todas[todas.length - 1])) : "";
   }
 
   // ---------- textos guardados e IA ----------
@@ -309,6 +348,7 @@
     else if (t.matches("[name=ig_fit]")) vista(f);
     else if (t.matches("[data-so-rep]")) q("[data-so-veces]", f).hidden = t.value === "0";
     else if (t.matches("[data-so-plan]")) plan(f);
+    else if (t.matches("[data-so-hoja]") && t.files[0]) { t.files[0].arrayBuffer().then(function (b) { hoja(f, b); }); t.value = ""; }
     else if (t.matches("[data-so-cover]") && t.files[0]) { q("[name=cover_shot]", f).value = ""; q("[name=cover_ms]", f).value = 0; leer(t.files[0]).then(function (u) { conPortada(f, u); }); }
   });
   document.addEventListener("input", function (e) {
@@ -330,6 +370,7 @@
     else if (t.matches("[data-so-guarda]")) guarda(f, { texto: q("[data-so-cap]", f).value });
     else if (t.matches("[data-so-nc]")) sinPortada(f);
     else if (t.matches("[data-so-mash]")) masHora(f);
+    else if (t.matches("[data-so-plantilla]")) plantilla(f);
   });
 
   // ---------- arrastrar: archivos a la caja, y publicaciones a otro día ----------
@@ -346,9 +387,9 @@
     e.preventDefault(); z.classList.remove("so-aqui");
     if (!lleva) { var f = z.closest("[data-so-form]"); if (f && f._s) entra(f, e.dataTransfer.files); return; }
     var a = lleva, de = a.closest("[data-so-dia]"); if (de === z) return;
-    manda(a.dataset.soDrag, { _csrf: q(".so-page").dataset.token, act: "mover", dia: z.dataset.soDia }).then(function (j) {
+    manda(a.dataset.soDrag, { _csrf: q(".so-page").dataset.token, act: "mover", dia: z.dataset.soDia, hora: z.dataset.hora || "" }).then(function (j) {
       if (!j.ok) return aviso(j.error, "error");
-      aviso("Cambiada de día.", "ok"); if (window.Turbo) window.Turbo.visit(location.href, { action: "replace" }); else location.reload();
+      aviso(z.dataset.hora ? "Cambiada a las " + z.dataset.hora + "." : "Cambiada de día.", "ok"); window.plRepinta();
     }, function () { aviso("No hay conexión.", "error"); });
   });
 
