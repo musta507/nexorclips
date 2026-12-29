@@ -7983,6 +7983,32 @@ def test_dropdowns_of_the_panel_look_like_the_date_one(monkeypatch, tmp_path):
         assert '<select name="cliente" aria-label="Cliente" data-ico="users"' in c.get(u).get_data(as_text=True)
 
 
+def test_agent_model_is_shown_and_changed_from_its_chat(monkeypatch, tmp_path):
+    """El modelo se ve debajo del chat y se cambia ahí, solo para ese agente. Con ese se contesta y se habla."""
+    IA, _asked = _ai(monkeypatch, talk=lambda s: ("Vale.", []))
+    cid, _ids = _social_plan(monkeypatch, tmp_path)
+    c = client_for("admin@test.com", panel="nuevo")
+    page = lambda: c.get(f"/admin/respuestas/ia?cliente={cid}").get_data(as_text=True)
+    html = page()
+    assert 'data-agt-ai="' in html and '<option value="opus"' in html and re.search(r'<option value="opus"[^>]*selected>Opus 5.6<', html)
+    with A.app.app_context():
+        aid = A.AutoAgent.query.filter_by(campaign_id=cid).one().id
+    used, fake = [], IA._call
+    monkeypatch.setattr(IA, "_call", lambda *a, **k: (used.append(k.get("ai")), fake(*a, **k))[1])
+    url = f"/admin/respuestas/agente/{aid}/"
+    assert c.post(url + "accion", data={"_csrf": "t", "act": "modelo", "modelo": "otro"}).status_code == 400
+    r = c.post(url + "accion", data={"_csrf": "t", "act": "modelo", "modelo": "haiku"}).get_json()
+    assert r == {"ok": True, "name": "Haiku 5.5"} and re.search(r'<option value="haiku"[^>]*selected>', page())
+    assert c.post(url + "hablar", data={"_csrf": "t", "texto": "Hola"}).get_json()["ok"] and used == ["haiku"]
+    with A.app.app_context():
+        import social_agent as SG
+        ag = A.db.session.get(A.AutoAgent, aid)
+        assert IA.model(ag.ai_model)["id"] == "claude-haiku-5-5" and IA.model()["id"] == "claude-opus-5-6"      # los demás siguen con el de Ajustes
+        assert "Claude Haiku 5.5" in SG.situation(ag) and SG.AU.know(ag)["ai"] == "haiku"
+        IA.write("comentario", "instagram", "x", "Marta", SG.AU.know(ag), text="Hola")
+    assert used[-1] == "haiku"
+
+
 def test_agent_starts_blank_and_reads_only_if_told(monkeypatch, tmp_path):
     """Nadie lo crea: cada cliente tiene el suyo, en blanco. No busca nada del cliente hasta que se lo dicen en el chat. Su página es solo el chat."""
     cid, ids = _social_plan(monkeypatch, tmp_path)

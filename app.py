@@ -1059,6 +1059,7 @@ class AutoAgent(db.Model):
     comments = db.Column(db.Boolean, default=True)               # contesta comentarios
     dms = db.Column(db.Boolean, default=True)                    # escribe por privado
     robot = db.Column(db.Boolean, default=True)                  # pone 🤖 al final de los comentarios
+    ai_model = db.Column(db.String(10), default="")              # con qué Claude funciona (social_ia.MODELS); vacío = el de Ajustes
     every_min = db.Column(db.Integer, default=10)                # minutos entre dos respuestas públicas de la misma cuenta
     max_day = db.Column(db.Integer, default=60)                  # respuestas públicas al día en cada cuenta
     hour_from = db.Column(db.Integer, default=9)
@@ -13295,7 +13296,7 @@ def admin_ag_data():
         return redirect(url_for("admin_settings", _anchor="contestar"))
     if act == "ia":                                         # qué IA escribe las respuestas y cuánto puede gastar al día
         social_ia.save(request.form)
-        audit("ia_respuestas", f"{social_ia.model()['name']} · {social_ia.cap():g} $ al día")
+        audit("ia_respuestas", f"{social_ia.model()['model']} · {social_ia.cap():g} $ al día")
         db.session.commit()
         flash("Guardado.", "ok")
         return redirect(url_for("admin_settings", _anchor="contestar"))

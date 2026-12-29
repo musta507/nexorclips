@@ -1736,6 +1736,7 @@ function desplegables() {
         if (op.hidden) return;                                     // el texto de ayuda no es una opción
         var li = document.createElement("li");
         li.setAttribute("role", "option"); li.textContent = op.text; li.dataset.i = i;
+        if (op.dataset.sub) { var tx = document.createElement("span"), su = document.createElement("small"); tx.textContent = op.text; su.textContent = op.dataset.sub; tx.appendChild(su); li.replaceChildren(tx); }
         if (i === sel.selectedIndex) { li.className = "on"; li.setAttribute("aria-selected", "true"); }
         if (op.disabled) li.setAttribute("aria-disabled", "true");
         list.appendChild(li);

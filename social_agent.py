@@ -190,7 +190,7 @@ def learn(ag):
         _say(ag, ("No he podido leer su web" if ag.web else "No sé cuál es su web") + " y no tengo textos de sus vídeos. Cuéntame por aquí qué ofrece, cuánto cuesta y cómo se reserva.")
         db.session.commit()
         return
-    got = social_ia.learn(client, pages + [("perfil", t) for t in bios], videos, links)
+    got = social_ia.learn(client, pages + [("perfil", t) for t in bios], videos, links, ai=ag.ai_model or "")
     db.session.refresh(ag)
     ag.learned_at = datetime.utcnow()
     team = [f for f in ag.knows if f.get("by") == "equipo"]
@@ -340,6 +340,7 @@ def situation(ag, now=None):
          "su_web": ag.web or "no te la han dicho", "tono": ag.tone or "cercano, de tú", "enlaces": [f"{i}. {x['n']}: {x['u']}" for i, x in enumerate(ag.links, 1)], "me_falta_saber": [f"{i}. {x}" for i, x in enumerate(ag.asks, 1)],
          "cuentas": [f"{i}. {AU.shown(a)} ({official.LABELS[a.platform]}): {'contesto' if a.id in on else 'no contesto'}" for i, a in enumerate(AU.client_accounts(ag.campaign_id), 1)],
          "contesto_comentarios": yes(ag.comments), "escribo_privados": yes(ag.dms), "robot": yes(ag.robot),
+         "modelo": f"Claude {social_ia.model(ag.ai_model)['model']}. Lo cambia el equipo en el desplegable de debajo de este chat, no tú",
          "horario_en_publico": f"{ag.hour_from}-{ag.hour_to}", "respuestas_publicas_al_dia_por_cuenta": ag.max_day, "minutos_entre_respuestas_publicas": ag.every_min,
          "numeros": {"hoy": row(AU.numbers(ids, day_start(now))), "ultimos_7_dias": since(7), "ultimos_30_dias": since(30)},
          "videos_de_30_dias": [{"video": v.get("title") or v["url"] or v["media"], "red": official.LABELS[v["platform"]], **row(v)} for v in AU.numbers(ids, media=True)[:10]],
@@ -515,10 +516,10 @@ def chat(ag, n):
 def say(ag, text, now=None):
     """El equipo le dice algo. Se guarda la pregunta, la respuesta, lo que ha cambiado y cómo estaba antes. Lanza IAError si no ha podido."""
     past = chat(ag, 12)
-    history, sit, client = [{"mine": m.mine, "text": m.text} for m in past], situation(ag, now), ag.campaign.artist
+    history, sit, client, ai = [{"mine": m.mine, "text": m.text} for m in past], situation(ag, now), ag.campaign.artist, ag.ai_model or ""
     recent = " ".join([m.text for m in past if m.mine][-3:] + [text])
     db.session.commit()                                                                   # la base de datos queda libre mientras piensa
-    got = social_ia.talk(client, sit, history, text)
+    got = social_ia.talk(client, sit, history, text, ai=ai)
     db.session.refresh(ag)
     before = snapshot(ag)
     done, bad, read, tries = apply(ag, got["changes"], recent, now)
@@ -599,7 +600,7 @@ def admin_agent():
     camp, ag = next((p for p in plans if p.id == cli), None), agents.get(cli)
     if ag:
         unstick(ag)
-    base = dict(plans=plans, cli=cli, camp=camp, ag=ag)
+    base = dict(plans=plans, cli=cli, camp=camp, ag=ag, models=social_ia.MODELS, model=social_ia.model_key(ag.ai_model if ag else ""))
     if not camp:
         return render_template("admin/autos.html", **base)
     msgs = chat(ag, 40)
@@ -644,6 +645,11 @@ def admin_agent_act(aid):
         ag.stop_until = None
     elif act == "deshacer":
         why = "" if undo(ag) else "No hay nada que deshacer."
+    elif act == "modelo":                                              # desde el chat, sin recargar la página
+        ag.ai_model = request.form.get("modelo") if request.form.get("modelo") in social_ia.MODELS else abort(400)
+        audit("agente_modelo", f"{camp.artist} · {social_ia.model(ag.ai_model)['model']}")
+        db.session.commit()
+        return jsonify(ok=True, name=social_ia.model(ag.ai_model)["model"])
     else:
         abort(400)
     if why:

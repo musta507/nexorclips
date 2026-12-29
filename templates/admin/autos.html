@@ -25,6 +25,8 @@
   <form class="agt-in-f" method="post" action="{{ url_for('admin_agent_talk', aid=ag.id) }}" data-agt-talk data-turbo="false">{{ csrf() }}
     <p class="au-bad" data-agt-err role="alert" hidden></p>
     <div class="agt-w"><textarea name="texto" id="agt-tx" rows="1" maxlength="8000" required aria-label="Mensaje para el agente" placeholder="{{ 'Escríbele…' if ag.orders else 'Escribe las instrucciones…' }}"></textarea>
+      {# Con qué Claude funciona este agente (29 dic, Mustapha: «pon el modelo que tiene y que se pueda cambiar»). Se guarda al elegirlo. #}
+      <div class="agt-ai"><select aria-label="Modelo del agente" data-ico="ia" data-agt-ai="{{ url_for('admin_agent_act', aid=ag.id) }}" data-no-chips>{% for k, m in models.items() %}<option value="{{ k }}" data-sub="{{ m.name }} · {{ m.each }} por respuesta"{% if k == model %} selected{% endif %}>{{ m.model }}</option>{% endfor %}</select></div>
       <button class="btn accent" aria-label="Enviar">{{ icon("send") }}</button></div></form>
 </section>
 {% endif %}

@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 15:05 · Claude Code
+- **Hablar con el agente: se ve con qué modelo funciona y se puede cambiar** (Mustapha: «en el agente pon el modelo que tiene y que se pueda cambiar»). Debajo de donde se escribe hay un desplegable: Opus 5.6, Sonnet 5.6 o Haiku 5.5, con lo que cuesta cada respuesta. Se guarda al elegirlo, solo para ese cliente, y con ese contesta, aprende y habla.
+- Quien no elige nada usa el de Ajustes (Opus 5.6). En Ajustes ahora también salen los nombres de los modelos.
+- Datos: columna nueva `AutoAgent.ai_model` (vacía = el de Ajustes; se crea sola). El tope de gasto al día sigue siendo uno para todos.
+
 ### 29 dic 2026, 14:50 · Claude Code
 - **Todos los desplegables del panel, como el de «Últimos 30 días»** (Mustapha: «cambia todas las barras de este tipo, no me gustan»). Fuera el borde azul al abrir y la opción en azul y negrita: ahora las opciones van en gris y la elegida en negro sobre gris con el ✓. Son los de cliente (Mensajes, «Hablar con el agente» y Cuentas), Ajustes, Tráfico, Avisos, las ventanas y los menús de pestañas del móvil. Los de cliente llevan icono, como el del calendario.
 - De paso: en Avisos (móvil) ya no se corta el texto de los filtros, y el menú de clientes de Cuentas queda alineado con su botón en el móvil.

@@ -291,6 +291,16 @@
     e.preventDefault(); e.target.form.requestSubmit();
   });
   document.addEventListener("change", function (e) { if (e.target.matches("[data-go]")) e.target.form.requestSubmit(); });
+  // el modelo del agente: se guarda al elegirlo; si no llega, vuelve al que tenía
+  document.addEventListener("focusin", function (e) { var s = e.target.closest(".agt-ai"); s = s && q("select", s); if (s && !s.dataset.era) s.dataset.era = s.value; });
+  document.addEventListener("change", async function (e) {
+    var s = e.target, body = new FormData(), j; if (!s.matches("[data-agt-ai]")) return;
+    body.append("_csrf", q("[name=_csrf]", s.form).value); body.append("act", "modelo"); body.append("modelo", s.value);
+    try { j = await (await fetch(s.dataset.agtAi, { method: "POST", body: body, credentials: "same-origin", headers: { "Accept": "application/json" } })).json(); } catch (x) { j = null; }
+    if (j && j.ok) { s.dataset.era = s.value; return toast("Ahora usa " + j.name + ".", "ok"); }
+    if (s.dataset.era) { s.value = s.dataset.era; s.dispatchEvent(new Event("input")); q(".dd-btn span", s.parentNode).textContent = s.options[s.selectedIndex].text; }
+    toast("No se ha podido cambiar. Prueba otra vez.", "error");
+  });
   document.addEventListener("turbo:load", mirar);
   document.addEventListener("turbo:render", mirar);
   if (document.readyState !== "loading") mirar(); else document.addEventListener("DOMContentLoaded", mirar);

@@ -114,7 +114,7 @@ def live(now=None):
 
 def know(ag):
     """Lo que la IA necesita saber para contestar por este cliente."""
-    return {"facts": [f["t"] for f in ag.knows], "orders": ag.orders, "tone": ag.tone or "", "links": [x["n"] for x in ag.links]}
+    return {"facts": [f["t"] for f in ag.knows], "orders": ag.orders, "tone": ag.tone or "", "links": [x["n"] for x in ag.links], "ai": ag.ai_model or ""}
 
 
 # ---------------------------------------------------------------- pausas por cuenta
