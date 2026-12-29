@@ -6232,28 +6232,24 @@ table.rt tbody tr.cd-row.mc-more > td{padding:14px!important;cursor:default}
 .cl-par s::after{content:"";position:absolute;top:-3px;left:0;width:8px;height:8px;border-radius:50%;background:var(--cl);animation:cl-va 2.6s cubic-bezier(.6,0,.4,1) infinite alternate}
 @keyframes cl-va{0%,12%{transform:none}88%,100%{transform:translateX(50px)}}
 .cl h2{margin:0;font-size:17px;font-weight:600}
-.cl-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:start}
+.cl .cl-hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px 48px;align-items:center}
+.cl-hero > div{min-width:0}
 .cl-hero{background:radial-gradient(120% 90% at 100% 0,var(--cl-bg),#fff 62%)!important}
 .cl-hero h2{margin:22px 0 14px;font-size:24px!important;letter-spacing:-.025em}
 .cl-url{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 16px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px rgba(15,23,42,.1),0 10px 22px -18px rgba(15,23,42,.4)}
 .cl-url code{flex:1;min-width:0;font:500 14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere;user-select:all}
 .cl-url .btn{flex:none}
-.cl-steps{display:flex;flex-direction:column;gap:14px;margin:22px 0 0;padding:0;list-style:none;counter-reset:cl}
+.cl-steps{display:flex;flex-direction:column;gap:14px;margin:0;padding:0;list-style:none;counter-reset:cl}
 .cl-steps li{display:flex;gap:12px;font-size:14.5px;line-height:1.5;counter-increment:cl}
 .cl-steps li::before{content:counter(cl);display:grid;place-items:center;flex:none;width:24px;height:24px;margin-top:-1px;border-radius:50%;background:#0e0e0e;color:#fff;font-size:12.5px;font-weight:600}
 .cl-steps a{white-space:nowrap;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .cl-steps a svg{width:13px;height:13px;vertical-align:-1px}
-.cl-code{margin-top:20px;border-top:1px solid rgba(15,23,42,.08)}
+.cl-code{grid-column:1/-1;border-top:1px solid rgba(15,23,42,.08)}
 .cl-code > summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:8px 0;color:var(--muted);font-size:14px;font-weight:500;cursor:pointer;list-style:none}
 .cl-code > summary::-webkit-details-marker{display:none}
 .cl-code > summary svg{width:16px;height:16px;transition:transform .2s}
 .cl-code[open] > summary svg{transform:rotate(90deg)}
 .cl-code p{margin:12px 0 4px;color:var(--muted);font-size:13.5px}
-.cl-say{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
-.cl-say h2{align-self:flex-start;margin-bottom:4px}
-.cl-say button{max-width:94%;padding:11px 15px;border:0;border-radius:18px 18px 5px 18px;background:#f1ece8;color:#2b211c;font:500 14px/1.45 var(--font);text-align:left;cursor:pointer;transition:background-color .15s,transform .15s}
-.cl-say button:active{transform:scale(.98)}
-@media (hover:hover){.cl-say button:hover{background:#eae2dc}}
 .cl-list{margin-top:18px}
 .cl-list h2{margin-bottom:6px}
 .cl-row{display:flex;align-items:center;gap:13px;padding:13px 0;border-top:1px solid #eef0f4}
@@ -6288,7 +6284,7 @@ table.rt tbody tr.cd-row.mc-more > td{padding:14px!important;cursor:default}
 .cl-no svg{flex:none;width:17px;height:17px;margin-top:1px;color:#0f8a4b}
 .cl-go{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
 .cl-ask .cl-ojo{font-size:13.5px;color:var(--muted)}
-@media (max-width:900px){.cl-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.cl .cl-hero{grid-template-columns:minmax(0,1fr)}.cl .cl-steps{margin-top:0}}
 @media (max-width:640px){
   .cl-hero h2{font-size:22px!important}
   .cl-url{flex-direction:column;align-items:stretch;padding:12px}
@@ -6300,4 +6296,4 @@ table.rt tbody tr.cd-row.mc-more > td{padding:14px!important;cursor:default}
   .cl-row .cl-acts form:first-child{flex:1;min-width:0}
   .cl-row .cl-acts select{width:100%}
 }
-@media (prefers-reduced-motion:reduce){.cl-par s::after{animation:none;left:25px}.cl-code > summary svg,.cl-say button,.cl-can label{transition:none}}
+@media (prefers-reduced-motion:reduce){.cl-par s::after{animation:none;left:25px}.cl-code > summary svg,.cl-can label{transition:none}}

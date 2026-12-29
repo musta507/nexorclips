@@ -2,15 +2,17 @@
 {% import "admin/_ui.html" as ui %}
 {% from "_icons.html" import icon %}
 {% block title %}Claude · Admin{% endblock %}
-{# El conector con Claude (29 dic, Mustapha): la dirección que se pega en Claude, quién está conectado, qué pedirle y lo que ha hecho #}
+{# El conector con Claude (29 dic, Mustapha): la dirección que se pega en Claude, quién está conectado y lo que ha hecho.
+   Sin frases de ejemplo para pedirle: las quitó él #}
 {% block content %}
 <div class="cl">
 {{ ui.head("Claude") }}
-<div class="cl-grid">
-  <section class="v2-card cl-hero">
+<section class="v2-card cl-hero">
+  <div>
     {% include "admin/_claude_par.html" %}
     <h2>{{ "Conecta otro Claude" if links else "Conecta tu Claude" }}</h2>
     <div class="cl-url"><code>{{ url }}</code><button type="button" class="btn accent" data-copy-text="{{ url }}" data-copy-ok="Copiada">Copiar</button></div>
+  </div>
     <ol class="cl-steps">
       <li><span>Copia la dirección.</span></li>
       <li><span>En Claude, entra en <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer">Conectores {{ icon("ext") }}</a>, pulsa «+» y «Añadir conector personalizado» (Add custom connector), y pégala.</span></li>
@@ -21,12 +23,6 @@
       <p>Después, dentro de Claude Code, escribe <code>/mcp</code>, elige «clipprofit» y permite la conexión.</p>
     </details>
   </section>
-
-  <section class="v2-card cl-say">
-    <h2>Pídele</h2>
-    {% for t in examples %}<button type="button" data-copy-text="{{ t }}" data-copy-ok="Copiado"><span>{{ t }}</span></button>{% endfor %}
-  </section>
-</div>
 
 {% if links %}
 <section class="v2-card cl-list">

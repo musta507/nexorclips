@@ -885,14 +885,4 @@ def admin_claude():
     done = AuditLog.query.filter(AuditLog.action.in_(list(DID)))
     done = (done if boss else done.filter_by(admin_id=current_user.id)).order_by(AuditLog.id.desc()).limit(8).all()
     return render_template("admin/claude.html", url=base() + "/mcp", links=links.order_by(db.func.coalesce(ClaudeLink.last_at, ClaudeLink.created_at).desc()).all(), options=CAN, clients=CLIENTS,
-                           done=done, did=DID, who=dict(db.session.query(User.id, User.name).filter(User.id.in_([x.admin_id or 0 for x in done] or [0]))) if boss else {},
-                           examples=_examples())
-
-
-def _examples():
-    """Frases para pedirle, con un cliente de verdad y solo de lo que esta persona puede ver."""
-    p = next((x.artist for x in sorted(_plans(), key=lambda x: -(x.id or 0))), "mi cliente")
-    return [t for e, t in (("admin_posts", "¿Qué sale esta semana y qué falta por hacer?"), ("admin_dist", f"¿Qué vídeos de {p} han tenido más visitas este mes y qué tienen en común?"),
-                           ("admin_posts_ideas", f"Dame cinco ideas para {p} según sus mejores vídeos y apúntalas en el panel."),
-                           ("admin_post", f"Prepara un borrador para {p} el viernes a su mejor hora con este vídeo de Drive: "), ("admin_leads", "¿Cuántas llamadas hay reservadas para mañana?"),
-                           ("admin_traffic", "¿De dónde vienen las visitas de la web este mes?")) if A.admin_can(e)]
+                           done=done, did=DID, who=dict(db.session.query(User.id, User.name).filter(User.id.in_([x.admin_id or 0 for x in done] or [0]))) if boss else {})

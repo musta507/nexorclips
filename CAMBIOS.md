@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 17:31 · Claude Code
+- **Claude: fuera la tarjeta «Pídele»** con las frases de ejemplo (Mustapha: «quita esto»). La de conectar ocupa todo el ancho, con los tres pasos al lado.
+
 ### 29 dic 2026, 17:24 · Claude Code
 - **Conector con Claude** (Mustapha: «quiero que crees un conector con Claude»; es lo que pidió Felipe: darle órdenes al panel hablando con Claude). Pantalla nueva «Claude», en «Sistema». Se copia la dirección `https://app.clipprofit.es/mcp`, se pega en Claude (Conectores → «+» → Añadir conector personalizado) y se pulsa «Permitir». Sin claves. Vale en la web, el móvil y el ordenador, y en Claude Code.
 - **Al permitirlo se elige qué podrá hacer:** «Solo mirar», «Mirar y preparar» (la marcada) o «Mirar, preparar y programar». Se cambia o se quita después en la pantalla.
