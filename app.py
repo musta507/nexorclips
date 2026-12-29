@@ -1063,13 +1063,11 @@ class AutoAgent(db.Model):
     max_day = db.Column(db.Integer, default=60)                  # respuestas públicas al día en cada cuenta
     hour_from = db.Column(db.Integer, default=9)
     hour_to = db.Column(db.Integer, default=23)
-    exam_js = db.Column(db.Text, default="")                     # el examen: qué habría contestado, sin mandar nada
-    exam_at = db.Column(db.DateTime, nullable=True)
-    exam_old = db.Column(db.Boolean, default=False)              # se le ha cambiado algo después del examen
-    busy = db.Column(db.String(10), default="")                  # aprender · examen: lo está haciendo ahora
+    exam_js = db.Column(db.Text, default="")                     # ya no se usa (el examen se quitó el 29 dic): forget_people lo vacía
+    busy = db.Column(db.String(10), default="")                  # aprender: lo está haciendo ahora
     busy_at = db.Column(db.DateTime, nullable=True)
     learned_at = db.Column(db.DateTime, nullable=True)           # cuándo leyó su material
-    tries = db.Column(db.Integer, default=0)                     # veces que se ha puesto solo a aprender o examinarse
+    tries = db.Column(db.Integer, default=0)                     # veces que se ha puesto solo a aprender
     on = db.Column(db.Boolean, default=False, index=True)
     on_at = db.Column(db.DateTime, nullable=True)                # solo contesta lo escrito después de encenderlo
     stop_until = db.Column(db.DateTime, nullable=True)           # «para hasta el lunes»
@@ -1078,7 +1076,7 @@ class AutoAgent(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     campaign = db.relationship("Campaign")
     knows, asks, orders = _json_list("knows_js"), _json_list("asks_js"), _json_list("orders_js")
-    links, exam = _json_list("links_js"), _json_list("exam_js")
+    links = _json_list("links_js")
 
 
 class AgentMsg(db.Model):

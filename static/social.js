@@ -56,7 +56,7 @@
     try {
       var f = new FormData(); f.set("cliente", box.dataset.cliente); f.set("_csrf", box.dataset.token);
       var j = await (await fetch(box.dataset.ib, { method: "POST", body: f, credentials: "same-origin", headers: { "Accept": "application/json" } })).json();
-      if (j.ok && (j.n || q("[data-ib-0]"))) await repasar();
+      if (j.ok && (j.n || q("[data-ib-0],[data-ib-ap]"))) await repasar();
     } catch (e) { /* sin conexión: se prueba en la próxima */ } finally { leyendo = false; }
   }
   function abrir() {
@@ -129,7 +129,7 @@
     if (e.target.name === "act" && e.target.closest("[data-ib-form]")) q("textarea", e.target.form).maxLength = e.target.value === "privado" ? 880 : 290;
   });
 
-  // mientras aprende o se examina, la pantalla se va poniendo al día
+  // mientras aprende, el chat se va poniendo al día
   function mirar() {
     clearInterval(timer); timer = null; down();
     if (q("[data-ib]")) { abrir(); return; }

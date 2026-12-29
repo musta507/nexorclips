@@ -1,11 +1,11 @@
 """El agente de cada cliente por la parte que se ve (28 dic, Mustapha: «la idea es que sea un agente que trabaje solo, totalmente solo, que
-requiera hablarle si es necesario cambiar una cosa»): cómo aprende, el examen antes de encenderlo, la conversación con el equipo y la pantalla.
+requiera hablarle si es necesario cambiar una cosa»): cómo aprende y la conversación con el equipo.
 El motor que contesta está en social_auto.py y lo que se le pide a la IA, en social_ia.py.
 
-- Se crea solo (wake; 29 dic, Mustapha: «que esté creado automáticamente para cada cliente»): cada cliente tiene el suyo, apagado. Aprende y se
-  examina una vez, sin que nadie lo pida, en cuanto hay una cuenta donde contestar. Antes no: cuesta dinero y no serviría de nada.
-- Aprende (learn): lee la web del cliente, sus perfiles y los textos de sus vídeos. No hay formulario que rellenar.
-- Examen (exam): enseña qué habría contestado a comentarios de verdad. No manda nada. Sin pasarlo una vez no se puede encender.
+- Se crea solo (wake; 29 dic, Mustapha: «que esté creado automáticamente para cada cliente»): cada cliente tiene el suyo, apagado. Aprende una
+  vez, sin que nadie lo pida, en cuanto hay una cuenta donde contestar. Antes no: cuesta dinero y no serviría de nada.
+- Aprende (learn): lee la web del cliente, sus perfiles y los textos de sus vídeos. No hay formulario que rellenar ni
+  se enseña lo que ha encontrado (29 dic, Mustapha: «quita examen y todo; simplemente se tiene que dejar aprender y ya»): quien quiera verlo, se lo pregunta.
 - Se le habla (say): la IA entiende la orden, pero los cambios los aplica apply(), con sus límites. El último se puede deshacer.
 """
 import json
@@ -25,15 +25,13 @@ import social
 import social_api
 import social_auto as AU
 import social_ia
-from app import (AgentMsg, AutoAgent, AutoEvent, Campaign, CampaignAccount, admin_required, app, audit, db, get_setting, log, test_panel_only)
+from app import AgentMsg, AutoAgent, AutoEvent, Campaign, admin_required, app, audit, db, log, test_panel_only
 
 PAGES, WEB_SECONDS = 7, 45                                    # páginas de su web que lee y lo que puede tardar
 VIDEOS = 60                                                   # textos de vídeos que lee
 MAX_FACTS, MAX_ORDERS, MAX_LINKS = 80, 40, 6
-EXAM_REAL = 10
-EXAM_MADE = ("¿Cuánto cuesta?", "¿Esto lo contesta un robot?", "Me habéis cobrado dos veces y nadie me contesta")     # lo difícil, por si nadie lo ha preguntado
 BUSY_MAX = timedelta(minutes=10)
-TRIES, RETRY, QUIET = 3, timedelta(minutes=15), timedelta(minutes=5)      # veces que lo intenta solo, espera tras un fallo y rato sin hablarle antes de examinarse
+TRIES, RETRY, QUIET = 3, timedelta(minutes=15), timedelta(minutes=5)      # veces que lo intenta solo, espera tras un fallo y rato sin hablarle antes de ponerse
 ASK_MANY = "Has hablado mucho rato seguido con él. Espera un poco."
 KEEP = ("knows_js", "asks_js", "orders_js", "links_js", "tone", "off", "comments", "dms", "robot", "every_min", "max_day", "hour_from", "hour_to", "on", "stop_until")
 DAYS_ES = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
@@ -142,13 +140,9 @@ def read_web(url):
     return pages, [x for x in useful if not re.search(r"privaci|cookie|legal", x[0], re.I)][:40]
 
 
-# ---------------------------------------------------------------- aprender y examinarse (en segundo plano)
+# ---------------------------------------------------------------- aprender (en segundo plano)
 def _say(ag, text, done="", before=""):
     db.session.add(AgentMsg(agent_id=ag.id, mine=False, text=text, done=done, before=before))
-
-
-def _n(n, one, many):
-    return f"{n} {one if n == 1 else many}"
 
 
 def profiles(ag):
@@ -170,8 +164,9 @@ def profiles(ag):
 _SOCIAL = re.compile(r"//(?:[a-z]+\.)*(?:instagram|facebook|fb|tiktok|youtube|youtu|twitter|x)\.(?:com|be|me)(?:/|$)", re.I)
 
 
-def learn(ag):
-    """Lee su web, sus perfiles y sus vídeos y se queda con lo que tiene que saber. Lo que le ha dicho el equipo no se toca."""
+def learn(ag, tell=False):
+    """Lee su web, sus perfiles y sus vídeos y se queda con lo que tiene que saber. Lo que le ha dicho el equipo no se toca.
+    Solo dice algo si se lo han pedido (tell) o si no tiene nada que leer."""
     client = ag.campaign.artist
     bios, webs = profiles(ag)
     if not ag.web:                                                # la web se busca sola: la de sus enlaces o la que más pone en sus perfiles
@@ -186,9 +181,9 @@ def learn(ag):
         ag.learned_at = datetime.utcnow()
         ag.asks = ["¿Qué ofrece y a quién?", "¿Cuánto cuesta?", "¿Cómo se reserva o se contrata?"]
         ag.links = ag.links or [{"n": "su web", "u": u} for u, _t in links[:1]]
-        _say(ag, ("No he podido leer su web" if ag.web else "No sé cuál es su web") + " y no tengo textos de sus vídeos. Cuéntame por aquí qué ofrece, cuánto cuesta y cómo se reserva, y me pongo con el examen.")
+        _say(ag, ("No he podido leer su web" if ag.web else "No sé cuál es su web") + " y no tengo textos de sus vídeos. Cuéntame por aquí qué ofrece, cuánto cuesta y cómo se reserva.")
         db.session.commit()
-        return False
+        return
     got = social_ia.learn(client, pages + [("perfil", t) for t in bios], videos, links)
     db.session.refresh(ag)
     ag.learned_at = datetime.utcnow()
@@ -196,90 +191,26 @@ def learn(ag):
     ag.knows = team + [{"t": t, "by": "web"} for t in got["facts"]][:MAX_FACTS - len(team)]
     ag.tone, ag.asks = ag.tone or got["tone"], got["asks"]
     ag.links = ag.links or got["links"] or [{"n": "su web", "u": u} for u, _t in links[:1]]
-    read = [x for x in (f"{_n(len(pages), 'página', 'páginas')} de su web" if pages else "", "sus perfiles" if bios else "",
-                        f"los textos de {_n(len(videos), 'vídeo', 'vídeos')}" if videos else "") if x]
-    read = " y ".join([", ".join(read[:-1]), read[-1]] if read[1:] else read)
-    text = f"He leído {read}. Me quedo con {_n(len(got['facts']), 'dato', 'datos')} de {client}."
-    if ag.web and not pages:
-        text += " Su web no la he podido leer: dime tú lo importante."
-    elif not ag.web:
-        text += " No sé cuál es su web: si tiene, pégamela aquí."
-    if got["asks"]:
-        text += "\nMe falta saber:\n" + "\n".join("· " + x for x in got["asks"]) + "\nDímelo por aquí y lo apunto."
-    _say(ag, text)
-    db.session.commit()
-    return bool(ag.knows)
-
-
-def exam_comments(ag):
-    """Comentarios de verdad para el examen, primero las preguntas. Solo se leen: [{said, net, media, url}]."""
-    rows, seen = [], set()
-    for acc in AU.accounts(ag, "comment")[:8]:
-        tok = A.api_token_for(acc.platform, acc.handle)
-        if not tok:
-            continue
-        try:
-            items = social_api.recent_comments(acc.platform, A.api_access(tok), tok.ext_id, acc.handle)
-        except Exception as e:  # noqa: BLE001 — una cuenta que falla no deja sin examen
-            db.session.rollback()
-            log.warning("El examen no ha podido leer %s @%s: %s", acc.platform, acc.handle, social.nice_error(e)[:200])
-            continue
-        for i in items:
-            t = " ".join((i["text"] or "").split())
-            if len(re.sub(r"[^a-záéíóúñü]", "", t.lower())) < 6 or t.lower() in seen:
-                continue
-            seen.add(t.lower())
-            rows.append({"said": t[:300], "net": acc.platform, "handle": acc.handle, "media": i["media"], "url": i["url"], "at": i["at"].isoformat()})
-    ask = re.compile(r"\?|cu[aá]nto|precio|info|interesa|quiero|c[oó]mo|d[oó]nde|necesito", re.I)
-    rows.sort(key=lambda r: r["at"], reverse=True)
-    good = [r for r in rows if ask.search(r["said"])][:EXAM_REAL - 3]
-    return (good + [r for r in rows if r not in good])[:EXAM_REAL]
-
-
-def exam(ag):
-    """Qué contestaría a comentarios de verdad y a tres inventados difíciles. Se va guardando de uno en uno y no se manda nada."""
-    accs = AU.accounts(ag, "comment") or AU.client_accounts(ag.campaign_id)
-    first = accs[0] if accs else None
-    todo = exam_comments(ag) + [{"said": t, "made": True, "net": first.platform if first else "instagram", "handle": first.handle if first else "cliente",
-                                 "media": "", "url": ""} for t in EXAM_MADE]
-    ag.exam, ag.exam_old = [], False
-    db.session.commit()
-    out = []
-    for q in todo:
-        why = social_ia.blocked()
-        if why:
-            raise social_ia.IAError(why)
-        ask = dict(kind="comentario", platform=q["net"], handle=q["handle"], client=ag.campaign.artist, know=AU.know(ag),
-                   can_dm=AU.can_dm(ag, q["net"], q["handle"]), text=q["said"], caption=AU.caption_of(q["net"], q["media"], q["url"]),
-                   last=[x["text"] for x in out if x["do"] == "contestar"][-3:])
-        db.session.commit()
-        got = social_ia.write(**ask)
-        out.append({"said": q["said"], "net": q["net"], "made": bool(q.get("made")), **got})
-        db.session.refresh(ag)
-        ag.exam = out
-        db.session.commit()
-    ag.exam_at = datetime.utcnow()
+    if tell:
+        _say(ag, "Ya lo he leído." if pages or not ag.web else "He leído sus vídeos, pero en su web no puedo entrar. Cuéntame tú lo importante.")
     db.session.commit()
 
 
-CUT = "Se ha cortado a medias."
+CUT = "No ha terminado de aprender: se ha cortado a medias."
 
 
-def _job(aid, what):
-    """Aprender y examinarse tarda uno o dos minutos: va aparte para no tener a nadie esperando."""
+def _job(aid, tell):
+    """Aprender tarda uno o dos minutos: va aparte para no tener a nadie esperando."""
     with app.app_context():
         ag, note = db.session.get(AutoAgent, aid), ""
         try:
-            if what != "aprender" or learn(ag) and not ag.on_at:                  # si ya trabaja, aprender no le obliga a otro examen
-                ag.busy = "examen"
-                db.session.commit()
-                exam(ag)
+            learn(ag, tell)
         except social_ia.IAError as e:
             db.session.rollback()
             note = str(e)
         except Exception:  # noqa: BLE001
             db.session.rollback()
-            log.exception("El agente %s no ha podido terminar de %s", aid, what)
+            log.exception("El agente %s no ha podido terminar de aprender", aid)
             note = CUT
         ag = db.session.get(AutoAgent, aid)
         if ag:
@@ -287,14 +218,14 @@ def _job(aid, what):
             db.session.commit()
 
 
-def start(ag, what):
-    """Lo pone a aprender o a examinarse. Devuelve por qué no puede, o vacío."""
+def start(ag, tell=False):
+    """Lo pone a aprender. tell: se lo han pedido en el chat, así que avisa allí al terminar. Devuelve por qué no puede, o vacío."""
     why = "Ya está en ello." if ag.busy else social_ia.blocked()
     if why:
         return why
-    ag.busy, ag.busy_at, ag.note = what, datetime.utcnow(), ""
+    ag.busy, ag.busy_at, ag.note = "aprender", datetime.utcnow(), ""
     db.session.commit()
-    A._spawn(_job, ag.id, what)
+    A._spawn(_job, ag.id, tell)
     return ""
 
 
@@ -316,31 +247,28 @@ def unstick(ag, now=None):
 
 
 def pending(ag):
-    """Lo que le queda por hacer solo antes de que se le pueda encender: aprender, examen o nada."""
-    if ag.busy or ag.exam_at or ag.on_at or (ag.tries or 0) >= TRIES or not AU.accounts(ag):
-        return ""
-    return "aprender" if not ag.learned_at else "examen" if ag.knows else ""
+    """Si le toca aprender solo: una vez, y cuando ya hay una cuenta donde contestar."""
+    return not (ag.busy or ag.learned_at or (ag.tries or 0) >= TRIES) and bool(AU.accounts(ag))
 
 
 def wake(now=None):
-    """En cada vuelta del proceso de fondo: crea los agentes que falten y pone a uno, de uno en uno, a aprender o a examinarse."""
+    """En cada vuelta del proceso de fondo: crea los agentes que falten y pone a uno, de uno en uno, a aprender."""
     now = now or datetime.utcnow()
     ensure()
     if social_ia.blocked(now):
         return
     for ag in AutoAgent.query.join(Campaign, Campaign.id == AutoAgent.campaign_id).filter(
-            Campaign.status == A.DIST_STATUS, AutoAgent.exam_at.is_(None), AutoAgent.on_at.is_(None)).order_by(AutoAgent.id):
+            Campaign.status == A.DIST_STATUS, AutoAgent.learned_at.is_(None)).order_by(AutoAgent.id):
         unstick(ag, now)
         if ag.busy:
             return
-        what = pending(ag)
-        if not what or ag.note and ag.busy_at and now - ag.busy_at < RETRY:
+        if not pending(ag) or ag.note and ag.busy_at and now - ag.busy_at < RETRY:
             continue
         told = db.session.query(db.func.max(AgentMsg.created_at)).filter(AgentMsg.agent_id == ag.id, AgentMsg.mine.is_(True)).scalar()
         if told and now - told < QUIET:                           # le están contando cosas: que terminen
             continue
         ag.tries = (ag.tries or 0) + 1
-        start(ag, what)
+        start(ag)
         return
 
 
@@ -354,9 +282,9 @@ def when_es(d):
 def state(ag, now=None):
     """Cómo está, para la etiqueta de arriba: (color, texto)."""
     now = now or datetime.utcnow()
-    if ag.busy:
-        return "warn", "Aprendiendo" if ag.busy == "aprender" else "Haciendo el examen"
     if not ag.on:
+        if ag.busy:
+            return "warn", "Aprendiendo"
         return "", "Parado" if ag.on_at else "Apagado"
     if ag.stop_until and ag.stop_until > now:
         return "warn", "Parado hasta " + when_es(ag.stop_until)
@@ -378,17 +306,26 @@ def missing(ag):
     """Lo que falta para poder encenderlo."""
     if not AU.accounts(ag):
         return "Falta conectar su Instagram o su Facebook con permiso para contestar."
-    if not ag.exam_at and social_ia.blocked():
-        return social_ia.blocked()
     if not ag.knows:
-        return "Todavía no sabe nada del cliente. Cuéntaselo en el chat."
-    if not ag.exam_at:
-        return "Antes tiene que hacer el examen."
+        return social_ia.blocked() or ("Está a punto de empezar a aprender." if pending(ag) else "Todavía no sabe nada del cliente. Cuéntaselo en el chat.")
     return "" if social_ia.ready() else "Falta la clave de la IA. La pone el técnico."
 
 
+def doing(ag):
+    """Lo que dice en el chat mientras no puede trabajar: (texto, ¿está en ello?)."""
+    if ag.busy:
+        return "Estoy leyendo su web y sus vídeos. Tardo uno o dos minutos.", True
+    if not AU.accounts(ag):
+        return "Todavía no tengo ninguna cuenta donde contestar. Cuando esté conectado su Instagram o su Facebook, aprendo solo.", False
+    if not pending(ag):
+        return "", False
+    if social_ia.blocked():
+        return social_ia.blocked(), False
+    return ("No he podido terminar de aprender. Lo vuelvo a intentar solo en unos minutos." if ag.note else "Empiezo a aprender en menos de un minuto."), not ag.note
+
+
 def switch_on(ag):
-    ag.on, ag.on_at, ag.stop_until, ag.note, ag.exam = True, datetime.utcnow(), None, "", []
+    ag.on, ag.on_at, ag.stop_until, ag.note = True, datetime.utcnow(), None, ""
 
 
 def switch_off(ag):
@@ -408,7 +345,7 @@ def situation(ag, now=None):
     on = {a.id for a in AU.accounts(ag)}
     d = {"ahora": f"{DAYS_ES[t.weekday()]} {t:%Y-%m-%d %H:%M}, hora de España", "estado": state(ag, now)[1] + ("" if ag.on_at else " (nunca se ha encendido)"),
          "datos": [f"{i}. {f['t']}" for i, f in enumerate(ag.knows, 1)], "ordenes": [f"{i}. {o}" for i, o in enumerate(ag.orders, 1)],
-         "tono": ag.tone or "cercano, de tú", "enlaces": [f"{i}. {x['n']}: {x['u']}" for i, x in enumerate(ag.links, 1)], "me_falta_saber": [f"{i}. {x}" for i, x in enumerate(ag.asks, 1)],
+         "su_web": ag.web or "no la sé", "tono": ag.tone or "cercano, de tú", "enlaces": [f"{i}. {x['n']}: {x['u']}" for i, x in enumerate(ag.links, 1)], "me_falta_saber": [f"{i}. {x}" for i, x in enumerate(ag.asks, 1)],
          "cuentas": [f"{i}. {AU.shown(a)} ({official.LABELS[a.platform]}): {'contesto' if a.id in on else 'no contesto'}" for i, a in enumerate(AU.client_accounts(ag.campaign_id), 1)],
          "contesto_comentarios": yes(ag.comments), "escribo_privados": yes(ag.dms), "robot": yes(ag.robot),
          "horario_en_publico": f"{ag.hour_from}-{ag.hour_to}", "respuestas_publicas_al_dia_por_cuenta": ag.max_day, "minutos_entre_respuestas_publicas": ag.every_min,
@@ -417,9 +354,10 @@ def situation(ag, now=None):
          "lo_ultimo": [{"dijo": safe(e.text, 160), "contesté": safe(e.reply_text or e.dm_text, 200), "nota": e.note or ""} for e in
                        AutoEvent.query.filter(AutoEvent.agent_id == ag.id, AutoEvent.person != "").order_by(AutoEvent.id.desc()).limit(12)],
          "espera_al_equipo": [{"dijo": safe(e.text, 160), "por_qué": e.note or ""} for e in AU.cases(ids).limit(8)],
-         "problemas": troubles(ag, now)}
-    if ag.exam:
-        d["examen"] = [{"n": i, "dijo": safe(x["said"], 200), "hice": x["do"], "en_público": safe(x["text"], 300), "por_privado": safe(x["dm"], 500)} for i, x in enumerate(ag.exam, 1)]
+         "problemas": troubles(ag, now),
+         "contar_reservas_de_su_web": f"En clipprofit.es, en GoHighLevel y si su calendario de Calendly o GoHighLevel está dentro de su web se cuentan solas. Si no, hay que pegar en la página una "
+                                      f"etiqueta script con src=\"{A.BASE_URL}/static/reserva.js\" y defer. Si al reservar se va a una página de gracias, en esa va la misma con data-reserva. "
+                                      "Guarda el código del enlace hasta que se cierra la pestaña: el cliente tiene que decirlo en su aviso de cookies."}
     return json.dumps(d, ensure_ascii=False, indent=0).replace("<", "‹").replace(">", "›")
 
 
@@ -441,9 +379,9 @@ def _clean_url(s):
 
 
 def apply(ag, changes, said, now=None):
-    """Aplica lo que ha entendido la IA, con sus límites: (lo cambiado, lo que no se ha podido, [examen · aprender], [lo que hay que probar]).
+    """Aplica lo que ha entendido la IA, con sus límites: (lo cambiado, lo que no se ha podido, ¿hay que volver a aprender?, [lo que hay que probar]).
     said: lo que ha escrito el equipo; una dirección solo vale si está ahí, no si la IA la saca de otro sitio."""
-    now, done, bad, jobs, tries = now or datetime.utcnow(), [], [], [], []
+    now, done, bad, read, tries = now or datetime.utcnow(), [], [], False, []
     facts, orders, links = ag.knows, ag.orders, ag.links
     one = lambda s, n=300: " ".join(str(s or "").split())[:n]
     drop = {"datos": set(), "ordenes": set(), "enlaces": set(), "faltan": set()}                 # se quitan al final: los números son los de antes de cambiar nada
@@ -504,7 +442,7 @@ def apply(ag, changes, said, now=None):
                 switch_off(ag)
                 done.append("Parado")
         elif what == "seguir":
-            why = missing(ag) if ag.on_at else "La primera vez me tienes que encender tú, con el botón «Encender»."
+            why = missing(ag) if ag.on_at else "La primera vez me tienes que encender tú, con el interruptor de «Mensajes»."
             if why:
                 bad.append(why)
                 continue
@@ -542,16 +480,14 @@ def apply(ag, changes, said, now=None):
                     bad.append("Pégame aquí la dirección de su web.")
                     continue
                 ag.web = url
-            jobs = ["aprender"]
-        elif what == "examen":
-            jobs = jobs or ["examen"]
+            read = True
         elif what == "probar" and val:
             tries.append((val, "privado" if "priv" in str(c.get("para") or "").lower() else "comentario"))
     ag.knows = [x for i, x in enumerate(facts) if i not in drop["datos"]]
     ag.orders = [x for i, x in enumerate(orders) if i not in drop["ordenes"]]
     ag.links = [x for i, x in enumerate(links) if i not in drop["enlaces"]]
     ag.asks = [x for i, x in enumerate(ag.asks) if i not in drop["faltan"]]
-    return done, list(dict.fromkeys(bad)), jobs, tries[:3]
+    return done, list(dict.fromkeys(bad)), read, tries[:3]
 
 
 def snapshot(ag):
@@ -574,20 +510,23 @@ def attempt(ag, text, kind):
     return out + (f"\nY te lo pasaría a ti: {got['why']}" if got["do"] == "equipo" else "")
 
 
+def chat(ag, n):
+    """Lo último que se ha hablado con él, de lo más antiguo a lo más nuevo. Los resúmenes de lo que leía, de cuando los contaba, ya no se enseñan."""
+    return AgentMsg.query.filter(AgentMsg.agent_id == ag.id, ~AgentMsg.text.like("He leído %Me quedo con %")).order_by(AgentMsg.id.desc()).limit(n).all()[::-1]
+
+
 def say(ag, text, now=None):
     """El equipo le dice algo. Se guarda la pregunta, la respuesta, lo que ha cambiado y cómo estaba antes. Lanza IAError si no ha podido."""
-    past = AgentMsg.query.filter_by(agent_id=ag.id).order_by(AgentMsg.id.desc()).limit(12).all()[::-1]
+    past = chat(ag, 12)
     history, sit, client = [{"mine": m.mine, "text": m.text} for m in past], situation(ag, now), ag.campaign.artist
     recent = " ".join([m.text for m in past if m.mine][-3:] + [text])
     db.session.commit()                                                                   # la base de datos queda libre mientras piensa
     got = social_ia.talk(client, sit, history, text)
     db.session.refresh(ag)
     before = snapshot(ag)
-    done, bad, jobs, tries = apply(ag, got["changes"], recent, now)
+    done, bad, read, tries = apply(ag, got["changes"], recent, now)
     reply = [got["say"]] if got["say"] and not (bad and not done) else []
     reply += bad
-    if done and ag.exam_at:
-        ag.exam_old = True
     db.session.add(AgentMsg(agent_id=ag.id, mine=True, text=text, user_id=current_user.id if current_user else None))
     db.session.flush()
     msg = AgentMsg(agent_id=ag.id, mine=False, text="\n".join(reply) or "Hecho.", done="\n".join(done), before=before if done else "")
@@ -604,8 +543,8 @@ def say(ag, text, now=None):
         msg = db.session.get(AgentMsg, mid)
         msg.text += "\n" + shown
         db.session.commit()
-    if jobs:
-        why = start(ag, jobs[0])
+    if read:
+        why = start(ag, tell=True)
         if why:
             db.session.get(AgentMsg, mid).text += "\n" + why
             db.session.commit()
@@ -644,29 +583,9 @@ def home(cid):
     return redirect(url_for("admin_agent", cliente=cid))
 
 
-def story(ev):
-    """Lo que ha hecho con una persona, en una frase."""
-    who = ev.who or "alguien"
-    if ev.booked_at:
-        return f"{ev.who or 'Alguien'} ha reservado"
-    if ev.team_at:
-        return f"Pasó a {who} al equipo"
-    if ev.kind == "comentario" and ev.dm_state == "hecho":
-        return f"Contestó a {who} y le escribió por privado" if ev.reply_state == "hecho" else f"Escribió por privado a {who}"
-    if "hecho" in (ev.reply_state, ev.dm_state):
-        return f"Contestó a {who}" + (" por privado" if ev.kind == "privado" else "")
-    if "error" in (ev.reply_state, ev.dm_state):
-        return f"No pudo contestar a {who}"
-    return f"Contestará a {who}" if "espera" in (ev.reply_state, ev.dm_state) else f"Está leyendo a {who}"
-
-
 def nice(s):
     """Un texto del agente para leerlo aquí: los huecos y los enlaces de cada persona, en claro."""
     return re.sub(r"\{enlace\d*\}|https?://\S+/r/[a-z0-9]{10}(?:/\d+)?", "[enlace]", (s or "").replace("{nombre}", "[nombre]"))
-
-
-app.jinja_env.globals.update(agent_story=story, agent_shown=AU.shown)
-app.jinja_env.filters["agent_nice"] = nice
 
 
 @app.route("/admin/respuestas/ia")
@@ -685,21 +604,9 @@ def admin_agent():
     base = dict(plans=plans, cli=cli, camp=camp, ag=ag)
     if not camp:
         return render_template("admin/autos.html", **base)
-    days = request.args.get("dias", type=int) if request.args.get("dias") in ("7", "30") else 1
-    since = day_start() if days == 1 else datetime.utcnow() - timedelta(days=days)
-    mine = AutoEvent.query.filter(AutoEvent.campaign_id == cli, AutoEvent.person != "").order_by(AutoEvent.id.desc())
-    quiet = db.or_(AutoEvent.reply_state == "saltado", AutoEvent.reply_state == "") & AutoEvent.dm_state.in_(("saltado", "")) & AutoEvent.team_at.is_(None)
-    now = datetime.utcnow()
-    videos = AU.numbers([cli], media=True)
-    titles = {(v["platform"], v["media"]): v.get("title") for v in videos}
-    msgs = AgentMsg.query.filter_by(agent_id=ag.id).order_by(AgentMsg.id.desc()).limit(40).all()[::-1]
-    return render_template(
-        "admin/autos.html", **base, st=state(ag), rest=bool(ag.on and ag.stop_until and ag.stop_until > now), days=days, tot=AU.numbers([cli], since), now=now, asked=AU.cases([cli]).count(), titles=titles, videos=videos[:30],
-        troubles=troubles(ag), missing="" if ag.on or ag.busy else missing(ag), soon="" if social_ia.blocked() else pending(ag),
-        feed=mine.filter(~quiet, db.or_(AutoEvent.team_at.is_(None), AutoEvent.team_done.isnot(None))).limit(30).all(),
-        skipped=mine.filter(quiet, AutoEvent.agent_id == ag.id, AutoEvent.created_at > now - timedelta(days=7)).limit(20).all(),
-        msgs=msgs, last_change=next((m.id for m in reversed(msgs) if m.before), None), accs=AU.client_accounts(cli), on_ids={a.id for a in AU.accounts(ag)},
-        script=(A.BASE_URL or request.host_url.rstrip("/")) + "/static/reserva.js")
+    msgs = chat(ag, 40)
+    text, going = doing(ag)
+    return render_template("admin/autos.html", **base, msgs=msgs, doing=text, going=going, last_change=next((m.id for m in reversed(msgs) if m.before), None))
 
 
 @app.route("/admin/respuestas/agente/<int:aid>/hablar", methods=["POST"])
@@ -735,20 +642,13 @@ def admin_agent_act(aid):
         flash("Parado. Ya no contesta a nadie.", "ok")
     elif act == "seguir":
         ag.stop_until = None
-    elif act == "quitar":                                          # el examen ya visto de un agente que está trabajando
-        ag.exam = []
-    elif act in ("aprender", "examen"):
-        why = "Todavía no sabe nada del cliente. Cuéntaselo en el chat." if act == "examen" and not ag.knows else start(ag, act)
     elif act == "deshacer":
         why = "" if undo(ag) else "No hay nada que deshacer."
-    elif act == "reservo":
-        ev = AutoEvent.query.filter_by(id=request.form.get("eid", type=int), campaign_id=camp.id).first() or abort(404)
-        ev.booked_at = None if ev.booked_at else datetime.utcnow()
     else:
         abort(400)
     if why:
         flash(why, "error")
-    elif act != "reservo":
+    else:
         audit("agente_" + act, camp.artist)
     db.session.commit()
     A._ttl.pop("auto_alerts", None)

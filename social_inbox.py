@@ -289,10 +289,10 @@ def _status(ag, waiting, cid):
     accs = AU.accounts(ag)
     where = " y ".join(official.LABELS[n] for n in AU.NETS if any(a.platform == n for a in accs)) + f" · {len(accs)} " + ("cuenta" if len(accs) == 1 else "cuentas")
     works = ag.on and not rest and st[0] == "ok"
-    return {"on": ag.on and not rest, "act": "seguir" if rest else "parar" if ag.on else "encender", "can": not ag.busy and not lack, "lack": lack, "n": len(accs),
-            "title": "La IA está contestando" if works else "La IA está aprendiendo" if ag.busy else "La IA está en pausa" if ag.on else "La IA está apagada",
-            "sub": where if works else "Cuando termine, la podrás encender." if ag.busy else st[1] + "." if rest else social_ia.blocked() or lack or "Nadie está contestando estos mensajes.",
-            "today": AU.numbers([cid], SG.day_start()) if ag.on else None, "waiting": waiting}
+    return {"on": ag.on and not rest, "act": "seguir" if rest else "parar" if ag.on else "encender", "can": (ag.on or not ag.busy) and not lack, "n": len(accs),
+            "title": "La IA está contestando" if works else "La IA está aprendiendo" if ag.busy and not ag.on else "La IA está en pausa" if ag.on else "La IA está apagada",
+            "sub": where if works else "Cuando termine, la podrás encender." if ag.busy and not ag.on else st[1] + "." if rest else social_ia.blocked() or lack or "Nadie está contestando estos mensajes.",
+            "today": AU.numbers([cid], SG.day_start()) if ag.on else None, "waiting": waiting, "soon": bool(ag.busy) or SG.pending(ag)}
 
 
 @app.route("/admin/respuestas")
@@ -320,6 +320,7 @@ def admin_autos():
     first_time = bool(ready) and not any(a.msgs_at for a in ready)
     page = min(max(arg.get("mas", type=int) or 0, 0), MORE // FIRST - 1)
     ag = AutoAgent.query.filter_by(campaign_id=cli).one()
+    SG.unstick(ag)
     held = {x.id: x for x in SocialTalk.query.filter(_of(accs.values()), SocialTalk.id.in_(list(cases) or [0]))}         # a quién no ha sabido contestar la IA
     panes = []
     for key, name in KINDS:
@@ -342,7 +343,7 @@ def admin_autos():
         s=_status(ag, None if first_time else SocialTalk.query.filter(_of(accs.values()), SocialTalk.waiting.is_(True)).count(), cli), ag=ag, n_red=len(held),
         by_client={i: sum(e.campaign_id == i for e in cases.values()) for i in ids},      # en rojo, solo a quien la IA no ha sabido contestar
         first_time=first_time,
-        bad=[f"{AU.shown(a)}: no se han podido leer {a.msgs_err}" for a in here if a.msgs_err] + [
+        bad=list(dict.fromkeys(x for x in [ag.note, *AU.pauses(ag, now)] if x)) + [f"{AU.shown(a)}: no se han podido leer {a.msgs_err}" for a in here if a.msgs_err] + [
             f"{AU.shown(a)}: {social.account_state(a, 'comment')[1].lower()}." for a in here if a not in ready])
 
 

@@ -15,6 +15,14 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 02:51 · Claude Code
+- **«Hablar con el agente» es solo el chat**, a toda la altura de la pantalla (Mustapha: «yo pondría solo el chat y ya, quita examen y todo»).
+- **Fuera el examen**, también por dentro: ni se hace solo ni se puede pedir. Para encender la IA basta con que haya una cuenta conectada y sepa algo del cliente.
+- **Aprende sin contarlo.** Ya no escribe «He leído… me quedo con… me falta saber…», y los que había no se enseñan. Lo aprendido no se ha borrado: es lo que usa para contestar. Se ve o se cambia preguntándole. Solo escribe si no encuentra nada que leer o si se le pide que lea otra vez.
+- Desaparecen de esa página los resultados por días, lo último que ha hecho, la tabla de vídeos, «Lo que sabe», el botón «Reservó» y el código para contar reservas en la web de un cliente. Lo que ha hecho está en «Mensajes»; lo demás se le pregunta en el chat. «Reservó» a mano ya no existe.
+- Los problemas (una cuenta en pausa, un fallo al aprender) salen ahora en «Mensajes», solo si los hay. Mientras vuelve a leer, sigue contestando y se puede parar.
+- **Sigue todo apagado.** No se ha enviado nada a nadie.
+
 ### 29 dic 2026, 02:29 · Claude Code
 - **«Mensajes», con el diseño que eligió Mustapha (el 1, «Pregunta y respuesta»).** A la izquierda lo que escribe cada persona y al lado lo que contesta la IA. Se contesta en la misma fila, sin abrir nada.
 - Una **barra Comentarios | Privados** cambia la página entera al momento. Mustapha: «cambiando con una barra, no agregando más». Los filtros «Todos / Sin contestar» y el de cuentas desaparecen. A la derecha queda la red: Todo, Instagram o Facebook.

@@ -1,6 +1,6 @@
 """El motor de los agentes que contestan comentarios y mensajes (28 dic, Felipe: «un ManyChat propio de ClipProfit»; Mustapha: «un agente
 que trabaje solo, totalmente solo»). Los modelos (AutoAgent, AutoEvent) están en app.py, lo que habla con las redes en social_api.py, la IA
-en social_ia.py, y cómo aprende, el examen, el chat y la pantalla, en social_agent.py.
+en social_ia.py, y cómo aprende y el chat, en social_agent.py.
 
 Cómo va: cada medio minuto se leen los comentarios y mensajes nuevos de las cuentas de cada agente encendido (scan), se apunta a quién hay
 que contestar, la IA decide y escribe (think) y sale al ritmo puesto (answer). Nadie lo revisa antes. Lo que no debe resolver una máquina
@@ -523,11 +523,11 @@ def wake(now=None):
 
 
 def forget_people(now=None):
-    """A los KEEP_DAYS días se borra quién comentó y qué dijo; se quedan los números de cada vídeo. También los exámenes viejos."""
+    """A los KEEP_DAYS días se borra quién comentó y qué dijo; se quedan los números de cada vídeo."""
     now = now or datetime.utcnow()
     old = now - timedelta(days=KEEP_DAYS)
     cases().filter(AutoEvent.team_at < now - timedelta(days=CASE_DAYS)).order_by(None).update({"team_done": now}, synchronize_session=False)
-    AutoAgent.query.filter(AutoAgent.busy_at < old, AutoAgent.exam_js != "").update({"exam_js": ""}, synchronize_session=False)
+    AutoAgent.query.filter(AutoAgent.exam_js != "").update({"exam_js": ""}, synchronize_session=False)          # los exámenes de antes: ya no se usan
     SocialTalk.query.filter(db.or_(SocialTalk.said_at < old, SocialTalk.said_at.is_(None))).delete(synchronize_session=False)
     return AutoEvent.query.filter(AutoEvent.created_at < old, AutoEvent.person != "").update(
         {"person": "", "who": "", "text": "", "reply_text": "", "dm_text": "", "team_text": "", "note": ""}, synchronize_session=False)
