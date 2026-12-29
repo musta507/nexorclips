@@ -3,6 +3,7 @@
 Aquí solo se habla con las redes: nada de base de datos ni de páginas. Lo usan social.py y social_auto.py.
 """
 import json
+import re
 from datetime import datetime, timezone
 
 import requests
@@ -106,6 +107,34 @@ def profile(platform, access, account):
         "fields": "biography,website" if platform == "instagram" else "about,description,website", "access_token": token}), official.LABELS[platform])
     text = "\n".join(dict.fromkeys(d[k].strip() for k in ("biography", "about", "description") if d.get(k)))
     return text, next(iter((d.get("website") or "").replace(",", " ").split()), "")
+
+
+def face(platform, access, person, who="", wrote=False):
+    """El enlace a la foto de perfil de quien escribe; vacío si la red no la da. Solo lee.
+    Instagram la da de quien ha escrito por privado (wrote) y de las cuentas profesionales; Facebook, de quien dice quién es."""
+    if platform == "facebook":
+        if not person.isdigit():
+            return ""
+        d = _talk(requests.get(f"{FB_GRAPH}/{person}/picture", timeout=TIMEOUT, params={"redirect": "false", "width": 160, "access_token": access}), "Facebook")
+        d = d.get("data") or {}
+        return "" if d.get("is_silhouette") else d.get("url") or ""
+    if platform != "instagram":
+        return ""
+    base, node, token = _ig(access)
+    if wrote and person.isdigit():
+        try:
+            pic = _talk(requests.get(f"{base}/{person}", timeout=TIMEOUT, params={"fields": "profile_pic", "access_token": token}), "Instagram").get("profile_pic")
+        except SocialError as e:
+            if trouble(e) in ("spam", "ritmo"):
+                raise
+            pic = ""
+        if pic:
+            return pic
+    if not access.startswith(official.IG_VIA_FB) or not re.fullmatch(r"[A-Za-z0-9._]{1,30}", who or ""):
+        return ""
+    d = _talk(requests.get(f"{base}/{node}", timeout=TIMEOUT, params={
+        "fields": f"business_discovery.username({who}){{profile_picture_url}}", "access_token": token}), "Instagram")
+    return (d.get("business_discovery") or {}).get("profile_picture_url") or ""
 
 
 def recent_comments(platform, access, account, handle):

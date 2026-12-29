@@ -15,6 +15,12 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 12:30 · Claude Code
+- **Fotos de perfil en «Mensajes»** (Mustapha): en vez de la letra sale la foto de quien escribe, con el logo de la red. Se piden solas al leer los mensajes, con las APIs oficiales y sin coste.
+- Las hay de quien ha escrito por privado, de quien comenta en Facebook si la red dice quién es y de quien comenta en Instagram con cuenta profesional. De una cuenta personal que solo comenta, Instagram no la da: se queda la letra.
+- Se guarda una copia pequeña porque los enlaces caducan, y se borra con los mensajes a los 90 días. Añadido a la política de privacidad.
+- Si la red se queja, se dejan de pedir fotos un rato. No se para nada más.
+
 ### 29 dic 2026, 12:21 · Claude Code
 - **El chat del agente, más premium** (Mustapha): al enviar, tu mensaje sube desde donde escribes; el agente enseña los tres puntos de «escribiendo» y contesta palabra a palabra; lo que cambia sale con su ✓. Tiene su cara, una esfera que gira y late mientras piensa. Si tarda, lo dice.
 - Los mensajes van en una columna centrada y pegados a donde se escribe. El botón de enviar se enciende al escribir. En el móvil no se va el teclado al enviar.

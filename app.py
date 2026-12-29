@@ -1150,6 +1150,19 @@ class SocialTalk(db.Model):
     msgs = _json_list("msgs_js")
 
 
+class SocialFace(db.Model):
+    """La foto de perfil de quien escribe en la cuenta de un cliente, para «Mensajes». Se borra con sus mensajes (social_faces.py)."""
+    __table_args__ = (db.UniqueConstraint("platform", "handle", "person", name="uq_social_face"),)
+    id = db.Column(db.Integer, primary_key=True)
+    platform = db.Column(db.String(20), nullable=False)
+    handle = db.Column(db.String(100), nullable=False)
+    person = db.Column(db.String(120), nullable=False, index=True)
+    data = db.deferred(db.Column(db.LargeBinary, nullable=True))
+    ok = db.Column(db.Boolean, default=False)                    # hay foto
+    dm = db.Column(db.Boolean, default=False)                    # cuando se miró, ¿había escrito por privado?
+    next_at = db.Column(db.DateTime, nullable=False)             # cuándo se vuelve a mirar
+
+
 class LandingTile(db.Model):
     """Imágenes de las columnas de la portada pública: portadas de vídeos que elige el admin pegando sus enlaces."""
     id = db.Column(db.Integer, primary_key=True)
@@ -1323,7 +1336,7 @@ TEAM_PERMS = {
     "cuentas": ("Cuentas", "Ver y añadir cuentas de los clientes", {"admin_ag_accounts", "admin_find"}),
     "informes": ("Informes", "Los enlaces de informe de cada cliente", {"admin_ag_reports"}),
     "respuestas": ("Mensajes", "Leer y contestar los comentarios y privados de las cuentas de los clientes",
-                   {"admin_autos", "admin_inbox_read", "admin_inbox_send", "admin_inbox_done", "admin_inbox_draft", "admin_agent", "admin_agent_talk", "admin_agent_act"}),
+                   {"admin_autos", "admin_inbox_read", "admin_inbox_send", "admin_inbox_done", "admin_inbox_draft", "admin_inbox_photo", "admin_agent", "admin_agent_talk", "admin_agent_act"}),
     "reservas": ("Reservas", "Las llamadas reservadas y el horario", {"admin_leads", "admin_lead_whatsapp", "admin_book_hours"}),
     "trafico": ("Tráfico de la landing", "Visitas y conversión de la web", {"admin_traffic"}),
     "anuncios": ("Anuncios", "Las campañas de Meta Ads", {"admin_ag_ads", "admin_ag_ad"}),   # conectar Meta Ads: solo el técnico
@@ -4564,7 +4577,7 @@ ONBOARDING_FREE = {"onboarding", "logout", "static", "terms", "privacy", "legal_
 
 _BOOT = time.time()                                       # cuándo arrancó este proceso (Panel técnico → Salud)
 STAT_SKIP = {"static", "health", "notices", "support_poll", "browser_error", "clip_cover", "account_photo", "cover",
-             "avatar", "landing_cover", "report_photo", "report_videos_list", "ghl_hook"}   # archivos y consultas automáticas: no cuentan como páginas
+             "avatar", "landing_cover", "report_photo", "report_videos_list", "ghl_hook", "admin_inbox_photo"}   # archivos y consultas automáticas: no cuentan como páginas
 _stat, _stat_lock = {"hour": None, "flushed": 0.0, "n": {}}, threading.Lock()
 
 
@@ -7816,6 +7829,7 @@ def drop_social(camp_ids):
     """Al borrar un cliente, fuera también su agente, lo hablado con él y la gente a la que contestó."""
     AutoEvent.query.filter(AutoEvent.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
     SocialTalk.query.filter(SocialTalk.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
+    social_faces.forget()
     mine = AutoAgent.query.filter(AutoAgent.campaign_id.in_(camp_ids or [0]))
     AgentMsg.query.filter(AgentMsg.agent_id.in_([a.id for a in mine] or [0])).delete(synchronize_session=False)
     mine.delete(synchronize_session=False)
@@ -17187,6 +17201,7 @@ import social  # noqa: E402 — cuentas conectadas de los clientes: necesita que
 import social_ia  # noqa: E402 — la IA que escribe las respuestas
 import social_auto  # noqa: E402 — el motor de los agentes que contestan, y de qué reel viene cada persona
 import social_agent  # noqa: E402,F401 — cómo aprende cada agente, el chat con él y su pantalla
+import social_faces  # noqa: E402 — las fotos de perfil de quien escribe
 import social_inbox  # noqa: E402,F401 — «Mensajes»: todos los comentarios y privados, y contestar a mano o con IA
 
 

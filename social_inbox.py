@@ -24,8 +24,9 @@ import social
 import social_agent as SG
 import social_api
 import social_auto as AU
+import social_faces as SF
 import social_ia
-from app import AutoAgent, AutoEvent, Campaign, CampaignAccount, SocialTalk, admin_required, app, audit, db, log, test_panel_only
+from app import AutoAgent, AutoEvent, Campaign, CampaignAccount, SocialFace, SocialTalk, admin_required, app, audit, db, log, test_panel_only
 
 OPEN, BACK = timedelta(seconds=55), timedelta(minutes=10)     # cada cuánto se lee una cuenta: con la página abierta y de fondo
 KEEP = timedelta(days=AU.KEEP_DAYS)                           # lo más antiguo que se guarda
@@ -164,7 +165,8 @@ def sync(accs, older, now=None):
                 log.warning("Bandeja: no se pudieron leer los %ss de %s @%s: %s", kind, acc.platform, acc.handle, social.nice_error(e)[:200])
             acc.msgs_err = " · ".join(err)[:300]
             db.session.commit()
-    return n
+    read = [(db.session.get(CampaignAccount, j[0]), j[4]) for j in jobs]
+    return n + SF.fill([(a, access) for a, access in read if a], now)
 
 
 def client_ready(cid):
@@ -332,7 +334,8 @@ def admin_autos():
             rows.insert(0, t)                                   # la que se pide siempre está
         asks = [x for x in mine if not net or x.platform == net]
         evs = events_for(asks + rows)
-        paint = lambda x: _row(x, accs[x.platform, x.handle], evs[x.id], cases.get(x.id), ag.on, now)
+        pics = SF.of(asks + rows)
+        paint = lambda x: {**_row(x, accs[x.platform, x.handle], evs[x.id], cases.get(x.id), ag.on, now), "pic": pics.get(x.id)}
         panes.append({"key": key, "name": name, "red": len(mine), "asks": [paint(x) for x in asks], "rows": [paint(x) for x in rows], "more": more})
 
     def go(**k):
@@ -354,6 +357,18 @@ def admin_inbox_read():
     """Con la página abierta: lee lo nuevo de las cuentas del cliente. No manda nada."""
     camp = social.plan_or_404(request.form.get("cliente", type=int))
     return jsonify(ok=True, n=sync(client_ready(camp.id), OPEN))
+
+
+@app.route("/admin/respuestas/foto/<int:fid>")
+@admin_required
+@test_panel_only
+def admin_inbox_photo(fid):
+    """La foto de quien ha escrito en la cuenta de un cliente que puede ver quien mira."""
+    f = db.session.get(SocialFace, fid) or abort(404)
+    if not f.ok or not CampaignAccount.query.filter(CampaignAccount.platform == f.platform, CampaignAccount.handle == f.handle,
+                                                    CampaignAccount.campaign_id.in_([p.id for p in A.dist_plans_q()] or [0])).first():
+        abort(404)
+    return A.image_response((f.data, "image/jpeg"))
 
 
 # ---------------------------------------------------------------- contestar

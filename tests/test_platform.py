@@ -7620,6 +7620,7 @@ def _auto_net(monkeypatch, items):
     monkeypatch.setattr(AU.social_api, "recent_comments", lambda p, a, acc, h: list(items))
     monkeypatch.setattr(AU.social_api, "inbox", lambda *a: [])
     monkeypatch.setattr(AU.social_api, "threads", lambda *a, **k: [])
+    monkeypatch.setattr(AU.social_api, "face", lambda *a: "")
     monkeypatch.setattr(AU.social_api, "reply", lambda p, a, cid, t: out["reply"].append((cid, t)) or "r1")
     monkeypatch.setattr(AU.social_api, "message", lambda p, a, t, comment_id="", person="": out["dm"].append((comment_id or person, t)) or "m1")
     AU._looked.clear()
@@ -8306,6 +8307,89 @@ def test_inbox_shows_everything_by_network(monkeypatch, tmp_path):
     with A.app.app_context():
         AU.forget_people(A.datetime.utcnow() + timedelta(days=91)); A.db.session.commit()
         assert A.SocialTalk.query.filter_by(campaign_id=cid).count() == 0        # a los 90 días no queda nada
+
+
+def test_inbox_shows_who_writes_with_their_photo(monkeypatch, tmp_path):
+    """Las fotos de perfil: se guarda una copia, se piden una vez y, si la red no la da, se queda la letra."""
+    import social_faces as SF
+    import social_inbox as IN
+    from PIL import Image
+    cid, ids = _social_plan(monkeypatch, tmp_path, nets=("instagram",))
+    AU, _out = _auto_net(monkeypatch, [_comment(1, who="pepe"), _comment(2, who="eva", ago=9), _comment(3, "otra", who="pepe", ago=12), _comment(4, who="lia", ago=15)])
+    monkeypatch.setattr(AU.social_api, "threads", lambda *a, **k: [_chat("77", "luis", ("m1", "Hola, info", 10, False))])
+    raw, asked, gives = io.BytesIO(), [], {"p-pepe": "https://red.test/pepe.jpg", "77": "https://red.test/luis.jpg", "p-lia": "https://red.test/rota.jpg"}
+    Image.new("RGB", (300, 200), "#c33").save(raw, "JPEG")
+    monkeypatch.setattr(AU.social_api, "face", lambda p, a, person, who, dm: asked.append((person, who, dm)) or gives.get(person, ""))
+    monkeypatch.setattr(A, "fetch_image", lambda url: None if "rota" in url else (raw.getvalue(), "image/jpeg"))
+    c = client_for("admin@test.com", panel="nuevo")
+    assert post(c, "/admin/respuestas/leer", cliente=cid).get_json() == {"ok": True, "n": 7}         # cinco mensajes y dos fotos: la página se repasa
+    assert sorted(asked) == [("77", "luis", True), ("p-eva", "eva", False), ("p-lia", "lia", False), ("p-pepe", "pepe", False)]
+    page = c.get(f"/admin/respuestas?cliente={cid}").get_data(as_text=True)
+    pics = re.findall(r'<img src="(/admin/respuestas/foto/\d+\?v=\d+)"', page)
+    assert len(pics) == 3 and len(set(pics)) == 2 and "rota" not in page and "red.test" not in page          # pepe sale dos veces, con la misma foto
+    r = c.get(pics[0])
+    assert r.status_code == 200 and r.mimetype == "image/jpeg" and Image.open(io.BytesIO(r.data)).size == (96, 96)
+    assert client_for("nadie-foto@test.com").get(pics[0]).status_code in (302, 403, 404) and c.get("/admin/respuestas/foto/9999").status_code == 404
+    with A.app.app_context():
+        acc, now = A.db.session.get(A.CampaignAccount, ids["instagram"]), A.datetime.utcnow()
+        look = lambda **k: (asked.clear(), SF.fill([(acc, "x")], now + timedelta(**k)), sorted(a[0] for a in asked))[1:]
+        face = lambda k: A.SocialFace.query.filter_by(person=k).one()
+        assert look(minutes=5) == (0, []) and look(days=2) == (0, ["p-lia"])                # no se repite; la que falló, al día siguiente
+        IN.store(acc, None, [_chat("p-eva", "eva", ("m9", "hola", 1, False))])
+        gives["p-eva"] = gives["p-pepe"]
+        assert look(minutes=6) == (1, ["p-eva"]) and face("p-eva").ok                        # ha escrito por privado: ahora sí la da
+        gives.pop("p-pepe")
+        assert look(days=40)[0] >= 1 and not face("p-pepe").ok and face("p-pepe").data is None      # la ha quitado
+        # la red se queja: se dejan de pedir fotos un rato, y nada más
+        A.SocialFace.query.delete(); A.db.session.commit()
+
+        def no(*a):
+            asked.append(a[2:]); raise AU.social_api.SocialError("Instagram: vas muy rápido", 613)
+        monkeypatch.setattr(AU.social_api, "face", no)
+        assert look()[0] == 0 and A.SocialFace.query.count() == 0 and look(minutes=10) == (0, [])
+        assert AU.paused("instagram", acc.handle, "fotos", now) and not AU.paused("instagram", acc.handle, now=now) and len(IN.ways(acc, now)) == 2
+        assert not AU.pauses(A.AutoAgent.query.filter_by(campaign_id=cid).one(), now)
+        monkeypatch.setattr(AU.social_api, "face", lambda *a: "https://red.test/x.jpg")
+        assert look(hours=2)[0] == 4
+        AU.forget_people(now); A.db.session.commit()
+        assert A.SocialFace.query.count() == 4
+        AU.forget_people(now + timedelta(days=91)); A.db.session.commit()
+        assert A.SocialFace.query.count() == 0                                               # se van con sus mensajes
+
+
+def test_face_asks_each_network_its_way(monkeypatch):
+    """De dónde sale cada foto: nada de nombres raros dentro de la petición, y lo que la red no da no es un fallo."""
+    import social_api as SA
+    calls, says = [], {}
+
+    class Resp:
+        def __init__(self, d, code=200):
+            self.d, self.status_code = d, code
+
+        def json(self):
+            return self.d
+
+    def get(url, params=None, timeout=None):
+        calls.append((url.split("/")[-1] if "picture" not in url else "picture", params.get("fields", "")))
+        return says["perfil"] if params.get("fields") == "profile_pic" else says["otra"]
+    monkeypatch.setattr(SA.requests, "get", get)
+    no = Resp({"error": {"code": 230, "message": "User consent is required"}}, 403)
+    ig = SA.official.IG_VIA_FB + "99:tok"
+    says.update(perfil=Resp({"profile_pic": "https://x/a.jpg"}), otra=Resp({"business_discovery": {"profile_picture_url": "https://x/b.jpg"}}))
+    assert SA.face("instagram", ig, "77", "luis", True) == "https://x/a.jpg" and calls == [("77", "profile_pic")]
+    calls.clear()
+    assert SA.face("instagram", ig, "77", "luis") == "https://x/b.jpg" and calls == [("99", "business_discovery.username(luis){profile_picture_url}")]
+    says["perfil"] = no
+    assert SA.face("instagram", ig, "77", "luis", True) == "https://x/b.jpg"
+    calls.clear()
+    assert SA.face("instagram", ig, "77", "a){x}") == "" and SA.face("instagram", "directo", "77", "luis") == "" and SA.face("tiktok", "x", "1", "a") == "" and not calls
+    says["perfil"] = Resp({"error": {"code": 613, "message": "rate"}}, 400)
+    with pytest.raises(SA.SocialError):
+        SA.face("instagram", ig, "77", "luis", True)
+    says["otra"] = Resp({"data": {"url": "https://x/c.jpg", "is_silhouette": False}})
+    assert SA.face("facebook", "tok", "55") == "https://x/c.jpg" and SA.face("facebook", "tok", "") == ""
+    says["otra"] = Resp({"data": {"url": "https://x/gris.jpg", "is_silhouette": True}})
+    assert SA.face("facebook", "tok", "55") == ""
 
 
 def test_inbox_answers_one_person_by_hand(monkeypatch, tmp_path):

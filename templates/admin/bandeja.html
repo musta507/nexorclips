@@ -5,8 +5,8 @@
 {% block title %}Mensajes · Admin{% endblock %}
 {% macro csrf() %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% endmacro %}
 {% macro filtros() %}{% if net %}<input type="hidden" name="red" value="{{ net }}">{% endif %}{% if page %}<input type="hidden" name="mas" value="{{ page }}">{% endif %}{% endmacro %}
-{# De quién es: la letra con el logo de su red, el nombre, la cuenta y cuándo #}
-{% macro quien(r) %}<div class="ib-q"><span class="ib-av" aria-hidden="true">{{ (r.t.who or "?")[0]|upper }}<i class="ps-k-{{ r.t.platform }}">{{ icon(r.t.platform) }}</i></span>
+{# De quién es: su foto (o su letra, si la red no la da) con el logo de la red, el nombre, la cuenta y cuándo #}
+{% macro quien(r) %}<div class="ib-q"><span class="ib-av" aria-hidden="true">{{ (r.t.who or "?")[0]|upper }}{% if r.pic %}<img src="{{ url_for('admin_inbox_photo', fid=r.pic[0], v=r.pic[1]) }}" alt="" width="38" height="38" loading="lazy">{% endif %}<i class="ps-k-{{ r.t.platform }}">{{ icon(r.t.platform) }}</i></span>
   <span class="ib-n"><b>{{ r.t.who or "Sin nombre" }}</b><small>{{ r.acc }} · {{ ag_.ago(r.said.at) }}</small></span></div>{% endmacro %}
 {# Lo último que ha escrito, el vídeo donde lo ha puesto y, si hay más, la conversación entera #}
 {% macro dicho(r) %}<p class="ib-t">{{ r.said.text or "(foto, audio u otra cosa que no es texto)" }}</p>

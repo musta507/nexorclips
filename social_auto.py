@@ -529,6 +529,8 @@ def forget_people(now=None):
     cases().filter(AutoEvent.team_at < now - timedelta(days=CASE_DAYS)).order_by(None).update({"team_done": now}, synchronize_session=False)
     AutoAgent.query.filter(AutoAgent.exam_js != "").update({"exam_js": ""}, synchronize_session=False)          # los exámenes de antes: ya no se usan
     SocialTalk.query.filter(db.or_(SocialTalk.said_at < old, SocialTalk.said_at.is_(None))).delete(synchronize_session=False)
+    import social_faces                                       # aquí dentro: aquel módulo usa este
+    social_faces.forget()
     return AutoEvent.query.filter(AutoEvent.created_at < old, AutoEvent.person != "").update(
         {"person": "", "who": "", "text": "", "reply_text": "", "dm_text": "", "team_text": "", "note": ""}, synchronize_session=False)
 
