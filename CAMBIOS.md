@@ -21,6 +21,7 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 - **Día y hora:** al pulsar la fecha sale la semana, con un punto en los días que ya tienen algo, y las mejores horas de ese cliente. Si la hora elegida es una de ellas, lo dice al lado.
 - **Texto:** hashtags, menciones y enlaces en azul mientras se escribe, contador con el límite de la red más corta, y pestañas cuando cada red lleva el suyo. Lo demás (primer comentario, canción, más opciones, portada) va en ventanas y la fila enseña lo que hay puesto.
 - **No se ha perdido ninguna función** ni ha cambiado lo que se guarda: mismos campos, mismas comprobaciones. «Publicar ya» sigue preguntando antes. Intro en un campo ya no envía el formulario sin querer.
+- Sin cuentas elegidas solo enseña las opciones de las redes que ese cliente tiene listas (en Fixcal salía «Título para YouTube» con YouTube apagado).
 - Arreglado de paso: irse de la pantalla con una subida a medias daba un error por detrás.
 - Archivos: `static/publicar.css` (nuevo, clases `np-`), `templates/admin/_estudio.html` (nuevo), `templates/admin/post.html`, `static/publicar.js`, `static/planificar.js`, `social_posts.py` (`brands`, `busy_days`, `day_text`). «Varias a la vez», las listas y el calendario no cambian de aspecto.
 - Comprobado en la copia local: 15 recorridos enteros (guardar, reabrir, programar, editar, carrusel, portada, texto por red, IA…), 14 pantallas en 22 anchos de 320 a 2560 px y 408 pruebas. **Sin comprobar:** una publicación real en las redes con esta pantalla.

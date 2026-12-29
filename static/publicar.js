@@ -125,11 +125,11 @@
       });
     });
     var nets = redes(f); S.nets = nets;
-    if (!nets.length) nets = qa("[name=acc]", f).filter(function (x) { return !x.disabled; }).map(function (x) { return x.dataset.net; });
+    if (!nets.length) nets = (buenas(f)[0] ? buenas(f) : qa("[name=acc]", f).filter(function (x) { return !x.disabled; })).map(function (x) { return x.dataset.net; });   // sin elegir, lo de las redes en las que sí puede
     var propio = q("[data-so-porred]", f);
     qa("[data-so-net],[data-so-kind]", f).forEach(function (x) {
       var n = x.dataset.soNet, t = x.dataset.soKind;
-      x.hidden = !!(n && !n.split(" ").some(function (y) { return nets.indexOf(y) >= 0; })) || !!(t && t.split(" ").indexOf(k) < 0) || (x.hasAttribute("data-so-own") && !propio.checked);
+      x.hidden = !!(n && !n.split(" ").some(function (y) { return nets.indexOf(y) >= 0; })) || !!(t && t.split(" ").indexOf(k) < 0) || (x.hasAttribute("data-so-own") && !propio.checked) || (x.hasAttribute("data-so-solo") && S.nets.indexOf(n) < 0);
     });
     var tx = q("[data-so-text]", f); if (tx) tx.hidden = k === "historia";
     horas(f, id); if (S.many) plan(f); else { cajas(f); fichas(f, id); resumen(f); } cuenta(f);
