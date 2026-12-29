@@ -567,7 +567,7 @@ html[data-pl-no~=horas] .pl-h{--q:0!important;box-shadow:none}
   .pl-ley{margin-left:14px}
   .pl-lk{max-width:none}
   .pl-row{flex-wrap:wrap}
-  .pl-lista .pl-lk{margin:-2px 0 10px 94px;justify-content:flex-start}
+  .pl-lista .pl-lk{flex:0 1 calc(100% - 94px);min-width:0;margin:-2px 0 10px 94px;justify-content:flex-start}   /* con «flex:none» no partía de línea y ensanchaba la página */
   .pl-lista .pl-row{gap:4px}
   .pl-bulk{bottom:calc(88px + env(safe-area-inset-bottom,0px));padding:10px 6px 10px 14px}
   .pl-bulk .btn > span,.pl-bulk .btn{font-size:0;gap:0}

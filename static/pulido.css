@@ -1,0 +1,88 @@
+/* Acabado fino del panel (29 dic 2026, Mustapha: «perfecciona lo que ya existe, con la opción de volver atrás»; «solo el panel»).
+   Capa aparte: se carga solo en el panel nuevo y si «Acabado nuevo» está puesto en Ajustes. Quitada, el panel queda exactamente como antes.
+   Aquí no se cambia ni colores, ni letra, ni sitio de las cosas: solo cómo responden. Se mueve con scale, translate y opacity
+   (no «transform», que ya lo usan otras piezas), en menos de 0,3 s y nada si la persona pide menos movimiento. */
+:root{--pu-sale:cubic-bezier(.22,1,.36,1)}
+
+/* ------------------------------------------------------------- foco: el mismo en todo el panel */
+:where(a,button,summary,label,[role=button],[tabindex]):focus-visible{outline-offset:2px}
+:where(button,summary,select,[role=button],label[for],[data-open],[data-copy],[data-copy-text]):not(:disabled){cursor:pointer}
+:where(button,.btn,.tab,.adm-link,.seg,.sortbar,.pn-chip){-webkit-user-select:none;user-select:none}
+.btn[disabled],.btn[aria-disabled=true]{box-shadow:none}
+
+/* ------------------------------------------------------------- campos: lo que está mal se ve al salir del campo, no al escribir */
+.field :is(input,textarea):user-invalid:not(:focus){border-color:var(--red)!important}
+
+/* ------------------------------------------------------------- números que cambian sin mover lo de al lado */
+:is(.count,.badge,time,.v2-big,.pn-delta,.ag-ch){font-variant-numeric:tabular-nums}
+
+/* con el dedo, los botones pequeños se aciertan aunque se pulse un poco fuera */
+@media (pointer:coarse){
+  :is(.toast-x,.rg-mh button){position:relative}
+  :is(.toast-x,.rg-mh button)::after{content:"";position:absolute;inset:-7px}
+}
+
+@media (prefers-reduced-motion:no-preference){
+  /* respuesta suave por defecto para todo lo que se pulsa; con peso cero: lo que ya tenía la suya la conserva */
+  :where(a,button,summary,label,input,textarea,select,[role=button]){
+    transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .18s ease,opacity .15s ease,scale .16s var(--pu-sale)}
+
+  /* ---------- botones: se hunden un poco al pulsar y vuelven */
+  .btn{transition:background-color .15s ease,color .15s ease,box-shadow .18s ease,opacity .15s ease,filter .15s ease,scale .18s var(--pu-sale)}
+  .btn:not([disabled]):not(.busy):active{scale:.97;opacity:1;filter:brightness(.96);transition-duration:.06s}
+  .btn.block:not([disabled]):active{scale:.985}
+  :is(.pn-dlg-x,.m-ic,.cn-up,.toast-x,.bell-btn,.rg-mh button,.pl-x):not([disabled]):active{scale:.9;transition-duration:.06s}
+  :is(.dd-btn,.rg-btn,.pn-dd-b,.pn-chip,.pn-chips label span,.msel-b):active{scale:.98;transition-duration:.06s}
+  :is(.dd-btn,.rg-btn,.pn-dd-b){transition:background-color .15s ease,border-color .15s ease,box-shadow .18s ease,scale .18s var(--pu-sale)}
+  :is(input[type=checkbox],input[type=radio]){transition:scale .18s var(--pu-sale)}
+  :is(input[type=checkbox],input[type=radio]):active{scale:.88}
+  .btn.busy::after{animation:spin .7s linear infinite,pu-ve .2s ease-out}
+
+  /* ---------- tarjetas y filas que llevan a algún sitio */
+  a:is(.card,.v2-card,.ds-card){transition:border-color .18s ease,box-shadow .22s ease,scale .22s var(--pu-sale)}
+  a:is(.card,.v2-card,.ds-card):active{scale:.99;transition-duration:.08s}
+  :where(tbody tr,.adm-link,.pn-cl-r,.dd-list li,.pn-dd-m a,.menu a){transition:background-color .12s ease,color .12s ease}
+
+  /* ---------- enlaces de volver: la flecha avisa de hacia dónde va */
+  .cn-up svg{transition:translate .2s var(--pu-sale)}
+  .back{transition:color .15s ease,translate .2s var(--pu-sale)}
+  .back:active{translate:-3px 0}
+
+  /* ---------- desplegables: caen desde su botón */
+  .dd.open .dd-list,.rg-pop:not([hidden]),.msel-m:not([hidden]),.pn-dd[open] > .pn-dd-m{animation:pu-cae .17s var(--pu-sale)}
+  .dd.open.up .dd-list{animation-name:pu-sube}
+  .dd-btn::after{transition:transform .2s var(--pu-sale)}
+  :where(details[open]) > :where(:not(summary)){animation:pu-ve .18s ease-out}
+
+  /* ---------- ventanas: entran y salen; el fondo va a la vez */
+  dialog{opacity:0;scale:.975;translate:0 8px;transition:opacity .13s ease,scale .16s ease,translate .16s ease,overlay .16s allow-discrete,display .16s allow-discrete}
+  dialog[open]{opacity:1;scale:none;translate:none;transition:opacity .18s ease-out,scale .26s var(--pu-sale),translate .26s var(--pu-sale),overlay .26s allow-discrete,display .26s allow-discrete}
+  dialog::backdrop{opacity:0;transition:opacity .16s ease,overlay .16s allow-discrete,display .16s allow-discrete}
+  dialog[open]::backdrop{opacity:1;transition:opacity .22s ease-out,overlay .22s allow-discrete,display .22s allow-discrete}
+  @starting-style{
+    dialog[open]{opacity:0;scale:.975;translate:0 8px}
+    dialog[open]::backdrop{opacity:0}
+  }
+  /* la hoja del día sale por donde entró */
+  dialog.pl-sheet{scale:none;translate:36px 0}
+  dialog.pl-sheet[open]{translate:none}
+  @starting-style{dialog.pl-sheet[open]{opacity:1;scale:none;translate:none}}
+
+  /* ---------- avisos: la marca confirma */
+  .toasts .flash::before{animation:pu-marca .34s .1s var(--pu-sale) backwards}
+
+  /* ---------- cambiar de página: adelante sube, atrás solo aparece (la página ya estaba ahí) */
+  #contenido.entra{animation:pu-entra .24s var(--pu-sale) backwards}
+  :root[data-nav=atras] #contenido.entra{animation:pu-ve .16s ease-out backwards}
+  .turbo-progress-bar{transition:width .3s ease-out,opacity .15s .15s ease-in}
+}
+@media (prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine){
+  .cn-up:hover svg{translate:-2px 0}
+  .back:hover{translate:-2px 0}
+  .btn:not([disabled]):not(.busy):not(.soft):not(.white):not(.ghost):not(.link):hover{filter:brightness(1.05)}
+}
+@keyframes pu-ve{from{opacity:0}}
+@keyframes pu-cae{from{opacity:0;translate:0 -6px}}
+@keyframes pu-sube{from{opacity:0;translate:0 6px}}
+@keyframes pu-marca{from{opacity:0;scale:.4}}
+@keyframes pu-entra{from{opacity:0;transform:translateY(7px)}}

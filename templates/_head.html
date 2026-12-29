@@ -25,3 +25,4 @@
   {% if current_user.is_authenticated and panel_nuevo() %}<script src="{{ static_url('social.js') }}" defer data-turbo-track="reload"></script>
   <script src="{{ static_url('publicar.js') }}" defer data-turbo-track="reload"></script>
   <script src="{{ static_url('planificar.js') }}" defer data-turbo-track="reload"></script>{% endif %}
+  {% include "_pulido.html" %}

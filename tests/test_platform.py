@@ -9949,3 +9949,26 @@ def test_claude_can_do_what_its_owner_can(monkeypatch, tmp_path):
     finally:
         with A.app.app_context():
             perms("")
+
+
+def test_acabado_del_panel_se_puede_quitar_y_poner():
+    """29 dic: el acabado fino va en archivos aparte, solo en el panel, y un botón de Ajustes lo quita y lo pone."""
+    client = client_for("admin@test.com", panel="nuevo")
+    con = client.get("/admin/ajustes").get_data(as_text=True)
+    assert "pulido.css" in con and "pulido.js" in con and "Quitarlo" in con
+    assert "pulido" not in client.get("/campanas").get_data(as_text=True) and "pulido" not in client.get("/privacidad").get_data(as_text=True)
+    assert "pulido" not in A.app.test_client().get("/login").get_data(as_text=True)
+    post(client, "/admin/ajustes/datos", act="pulido", on="0")
+    sin = client.get("/admin/ajustes").get_data(as_text=True)
+    assert "pulido.css" not in sin and "pulido.js" not in sin and "Ponerlo" in sin
+    post(client, "/admin/ajustes/datos", act="pulido", on="1")
+    assert "pulido.css" in client.get("/admin/ajustes").get_data(as_text=True)
+
+
+def test_el_acabado_respeta_a_quien_pide_menos_movimiento():
+    """Todo lo que se mueve va dentro de «prefers-reduced-motion: no-preference», y no se mueven medidas (saltos)."""
+    css = open(os.path.join(A.app.static_folder, "pulido.css"), encoding="utf-8").read()
+    antes = css.split("@media (prefers-reduced-motion:no-preference)")[0]
+    assert "transition" not in antes and "animation" not in antes
+    assert "transition:all" not in css.replace(" ", "") and "!important" not in css.split("@media (prefers-reduced-motion")[1]
+

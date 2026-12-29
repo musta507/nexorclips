@@ -17,6 +17,11 @@
 
 <div class="v2-card st-list">
 
+  {% set pul = pulido_on() %}
+  {% call row("eye", "Acabado nuevo", "Cómo responden los botones, los menús, las ventanas y el volver atrás en todo el panel. Si lo quitas, queda como estaba antes." if pul else "Quitado: el panel está como antes. Lo puedes volver a poner cuando quieras.") %}
+  <form method="post" action="{{ url_for('admin_ag_data') }}" data-turbo="false">{{ csrf() }}<input type="hidden" name="act" value="pulido"><input type="hidden" name="on" value="{{ 0 if pul else 1 }}"><button class="btn soft">{{ "Quitarlo" if pul else "Ponerlo" }}</button></form>
+  {% endcall %}
+
   {% call row("pulse", "Cómo se leen los datos", "Visitas, vídeos y audiencia de cada cuenta. Se leen solos cada día a las " ~ refresh_at ~ " (hora de España).", True) %}
   <form method="post" action="{{ url_for('admin_api_mode') }}" data-autosubmit>{{ csrf() }}
     <div class="pn-chips" role="radiogroup" aria-label="Cómo se leen">

@@ -15,6 +15,12 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 17:56 · Claude Code
+- **Acabado fino del panel, con botón para quitarlo** (Mustapha: «perfecciona lo que ya existe… con la opción de volver atrás si no me gusta»; «olvida la sección de clippers, solo el panel»). Sin tocar colores, letra ni sitio de nada: botones que responden al pulsar, desplegables que caen desde su botón, ventanas que entran y salen con su fondo, avisos con marca, fotos que tardan aparecen con fundido.
+- **Volver atrás de verdad**: «← Clientes» y las flechas de volver, si la página de antes es esa, vuelven a ella con sus filtros y a la misma altura (mira el historial real del navegador; si no se sabe, el enlace hace lo de siempre). Atrás y adelante no repiten la animación de página nueva. Escape cierra también el menú de la cuenta.
+- **Interruptor**: Ajustes → «Acabado nuevo» → Quitarlo / Ponerlo (ajuste `pulido`). Va en `static/pulido.css`, `static/pulido.js` y `templates/_pulido.html`; quitado, no se carga nada. No sale en clippers, páginas públicas ni panel antiguo (`pulido_aqui()`).
+- Publicaciones, vista Lista en el móvil: las redes de cada vídeo ensanchaban la página; ahora pasan a la línea de abajo.
+
 ### 29 dic 2026, 17:31 · Claude Code
 - **Claude: fuera la tarjeta «Pídele»** con las frases de ejemplo (Mustapha: «quita esto»). La de conectar ocupa todo el ancho, con los tres pasos al lado.
 

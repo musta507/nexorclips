@@ -5252,7 +5252,7 @@ def static_url(filename):
 
 @app.context_processor
 def inject_globals():
-    return {"csrf_token": csrf_token, "api_pick_view": api_pick_view, "DARK_MODE": DARK_MODE, "REQUIRE_CREATOR": REQUIRE_CREATOR, "admin_can": admin_can, "team_keys": team_keys, "legal_info": legal_info, "LEGAL_FIELDS": LEGAL_FIELDS, "LEGAL_UPDATED": LEGAL_UPDATED, "SENTRY_ON": bool(SENTRY_DSN), "site_verify": site_verify, "camp_admin_url": camp_admin_url, "is_tech": is_tech, "panel_nuevo": panel_nuevo, "ag_alert_count": ag_alert_count, "CLIPPER_WITHDRAW": CLIPPER_WITHDRAW, "storage_ready": storage_ready, "BACKUP_AT": BACKUP_AT, "staff_keys": staff_keys, "staff_home_url": staff_home_url, "bell_data": bell_data, "wallet_ready": wallet_ready, "ADMIN_ROLES": ADMIN_ROLES, "static_url": static_url, "APP_NAME": APP_NAME, "CUR": CURRENCY, "CUR_CODE": CURRENCY_CODE,
+    return {"csrf_token": csrf_token, "api_pick_view": api_pick_view, "DARK_MODE": DARK_MODE, "REQUIRE_CREATOR": REQUIRE_CREATOR, "admin_can": admin_can, "team_keys": team_keys, "legal_info": legal_info, "LEGAL_FIELDS": LEGAL_FIELDS, "LEGAL_UPDATED": LEGAL_UPDATED, "SENTRY_ON": bool(SENTRY_DSN), "site_verify": site_verify, "camp_admin_url": camp_admin_url, "is_tech": is_tech, "panel_nuevo": panel_nuevo, "pulido_on": pulido_on, "pulido_aqui": pulido_aqui, "ag_alert_count": ag_alert_count, "CLIPPER_WITHDRAW": CLIPPER_WITHDRAW, "storage_ready": storage_ready, "BACKUP_AT": BACKUP_AT, "staff_keys": staff_keys, "staff_home_url": staff_home_url, "bell_data": bell_data, "wallet_ready": wallet_ready, "ADMIN_ROLES": ADMIN_ROLES, "static_url": static_url, "APP_NAME": APP_NAME, "CUR": CURRENCY, "CUR_CODE": CURRENCY_CODE,
             "PLATFORMS": PLATFORMS, "cover_src": cover_src, "chan_icon": chan_icon, "cover_meta": cover_meta, "min_pay": min_pay, "MIN_WITHDRAW": MIN_WITHDRAW,
             "PAYOUT_METHODS": PAYOUT_METHODS, "PAYOUT_AVAILABLE": PAYOUT_AVAILABLE, "USDT_METHOD": USDT_METHOD, "WHOP_METHOD": WHOP_METHOD, "WHOP_CLIENT_ID": WHOP_CLIENT_ID, "WHOP_AUTO_MAX": WHOP_AUTO_MAX, "whop_enabled": whop_enabled, "account_verified": account_verified, "profile_url": profile_url, "CATEGORIES": CATEGORIES, "CATEGORY_ONE": CATEGORY_ONE,
             "LOGO_MAIN": LOGO_MAIN, "LOGO_SUB": LOGO_SUB, "SUPPORT_EMAIL": SUPPORT_EMAIL,
@@ -8669,6 +8669,23 @@ def dist_period(an, subs):
 AG_NET = {"tiktok": "TikTok", "instagram": "Instagram", "youtube": "YouTube", "facebook": "Facebook"}
 AG_ENDPOINTS = {"admin_ag_accounts", "admin_ag_alerts", "admin_ag_reports", "admin_ag_ads", "admin_agency_demo",
                   "admin_ag_ad", "admin_ag_ads_import", "admin_meta_ads_connect", "admin_meta_ads_back", "admin_meta_ads"}
+
+
+def pulido_on():
+    """¿Está puesto el acabado fino del panel (static/pulido.css y pulido.js)? Se quita en Ajustes y todo vuelve a estar como antes."""
+    try:
+        return _per_request("pulido", lambda: get_setting("pulido", "1") != "0")
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        return False
+
+
+def pulido_aqui():
+    """Solo en el panel nuevo (y en «Tu cuenta» abierta desde él): ni clippers, ni páginas públicas, ni panel antiguo."""
+    ep = request.endpoint or ""
+    if not (ep.startswith("admin_") or ep == "account") or not current_user.is_authenticated:
+        return False
+    return bool((current_user.is_admin or team_keys()) and panel_nuevo() and pulido_on())
 
 
 def panel_nuevo():
@@ -13456,6 +13473,13 @@ def admin_ag_data():
             set_setting("go_default", url)
             db.session.commit()
             flash("Guardado: los enlaces de las cuentas sin web propia llevan a " + (url or "tu landing") + ".", "ok")
+        return redirect(url_for("admin_settings"))
+    if act == "pulido":                                     # 29 dic: el acabado fino del panel se puede quitar y poner
+        on = request.form.get("on") == "1"
+        set_setting("pulido", "1" if on else "0")
+        audit("acabado_panel", "encendido" if on else "apagado")
+        db.session.commit()
+        flash("Acabado nuevo puesto en todo el panel." if on else "Listo: el panel vuelve a estar como antes.", "ok")
         return redirect(url_for("admin_settings"))
     if act == "permisos":                                   # 28 dic: a qué redes se les pide también permiso para contestar
         on = [n for n in social.ASK if n in request.form.getlist("red")]
