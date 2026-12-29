@@ -249,10 +249,10 @@ def can_send(t, acc, evs, now=None):
     dm, why_dm = social.account_state(acc, "message")
     since = _when(t.msgs[0]) if t.kind == "comentario" and t.msgs else t.said_at
     if dm and (not since or now - since > DM_LEFT[t.kind]):
-        dm, why_dm = False, f"Ha pasado más de un día desde su último mensaje y {red} ya no deja contestarle desde aquí. Hazlo desde la app."
+        dm, why_dm = False, f"Ha pasado más de un día. Contéstale desde la app de {red}."      # la red ya no deja desde fuera
     if t.kind == "comentario" and any(e.dm_state == "hecho" for e in evs):       # solo se puede una vez por comentario
         dm = False
-    return public, dm, "" if public or dm else (why if t.kind == "comentario" else why_dm) + ("" if "app." in why_dm and t.kind == "privado" else ".")
+    return public, dm, "" if public or dm else (why if t.kind == "comentario" else why_dm).rstrip(".") + "."
 
 
 def bubbles(t, evs):
@@ -267,12 +267,35 @@ def bubbles(t, evs):
     return out
 
 
-def _row(t, acc, evs, case=None, on=False, now=None):
-    """Una conversación en la pantalla: lo último que ha escrito la persona y lo que se le ha contestado, o cómo contestarle."""
+LACK = "Le faltan las instrucciones. Dáselas en «Hablar con el agente»."
+
+
+def idle(t, acc, ag, evs=(), now=None):
+    """Por qué la IA no ha contestado todavía a esta persona, en claro."""
+    now, coment = now or datetime.utcnow(), t.kind == "comentario"
+    if not ag.orders:
+        return LACK
+    if not ag.on:
+        return "La IA está apagada. Al encenderla, contestará a lo nuevo."
+    if acc.id in AU.off_ids(ag):
+        return "La IA no contesta en esta cuenta. Se cambia en «Hablar con el agente»."
+    if not (ag.comments if coment else ag.dms):
+        return f"La IA no contesta {'comentarios' if coment else 'mensajes privados'}. Se cambia en «Hablar con el agente»."
+    if evs:
+        return "La IA ha decidido no contestar a esto."
+    if t.said_at and ag.on_at and t.said_at < ag.on_at:
+        return "Escribió antes de encender la IA, que solo contesta a lo nuevo."
+    if t.said_at and now - t.said_at > AU.STALE:
+        return "Ha pasado más de un día y la IA ya no lo contesta."
+    return "La IA está en pausa y ahora no contesta." if SG.state(ag, now)[0] != "ok" else "La IA lo mira en un rato."
+
+
+def _row(t, acc, evs, ag, case=None, now=None):
+    """Una conversación en la pantalla: lo último que ha escrito la persona y lo que se le ha contestado, o por qué no."""
     said_all = bubbles(t, evs)
     said = next((m for m in reversed(said_all) if not m["mine"] and not m["who"]), said_all[0])
     answers = [m for m in said_all if m["mine"] and m["at"] >= said["at"]]
-    turn = on and any({"pensar", "espera"} & {e.reply_state, e.dm_state} for e in evs)
+    turn = ag.on and any({"pensar", "espera"} & {e.reply_state, e.dm_state} for e in evs)
     ev, note = evs[0] if evs else None, ""
     if ev and ev.note and not case and not answers:
         if "error" in (ev.reply_state, ev.dm_state):
@@ -281,7 +304,7 @@ def _row(t, acc, evs, case=None, on=False, now=None):
             note = "La IA no contesta a esto. " + ev.note
     public, dm, why = can_send(t, acc, evs, now)
     return {"t": t, "acc": AU.shown(acc), "said": said, "answers": answers, "log": said_all, "more": len(said_all) - (0 if case else len(answers)) > 1, "case": case, "turn": turn,
-            "hot": any(e.hot for e in evs), "note": note, "open": bool(case) or t.waiting and not turn, "public": public, "dm": dm, "why": why}
+            "hot": any(e.hot for e in evs), "note": note or why or idle(t, acc, ag, evs, now), "open": bool(case) or t.waiting and not turn, "public": public, "dm": dm, "why": why}
 
 
 def _status(ag, waiting, cid):
@@ -335,7 +358,7 @@ def admin_autos():
         asks = [x for x in mine if not net or x.platform == net]
         evs = events_for(asks + rows)
         pics = SF.of(asks + rows)
-        paint = lambda x: {**_row(x, accs[x.platform, x.handle], evs[x.id], cases.get(x.id), ag.on, now), "pic": pics.get(x.id)}
+        paint = lambda x: {**_row(x, accs[x.platform, x.handle], evs[x.id], ag, cases.get(x.id), now), "pic": pics.get(x.id)}
         panes.append({"key": key, "name": name, "red": len(mine), "asks": [paint(x) for x in asks], "rows": [paint(x) for x in rows], "more": more})
 
     def go(**k):
@@ -385,13 +408,16 @@ def again(tid, text, dm, why, back):
 
 
 def attended(t, evs, now, text=""):
-    """El equipo se ocupa de esta persona: la IA ya no le escribe y su aviso se cierra."""
+    """El equipo se ocupa de esta persona: la IA ya no le escribe y su aviso se cierra. Devuelve los avisos que ha cerrado."""
+    closed = []
     for e in evs:
         if {"pensar", "espera"} & {e.reply_state, e.dm_state}:
             AU._drop(e, "Lo ha llevado el equipo.")
         if e.team_at and not e.team_done:
             e.team_done, e.team_text = now, text or e.team_text
+            closed.append(e)
     A._ttl.pop("auto_alerts", None)
+    return closed
 
 
 def written(t, camp, evs, now):
@@ -452,8 +478,9 @@ def admin_inbox_send(tid):
     if why:
         db.session.rollback()
         return again(t.id, text, dm, why, back)
-    attended(t, evs, now, text)
+    closed = attended(t, evs, now, text)
     ev = written(t, camp, evs, now)
+    whose, note = ev.agent_id, ev.note
     if "hecho" not in (ev.reply_state, ev.dm_state):
         ev.agent_id = None                                      # la IA no llegó a escribirle: la respuesta es del equipo
     ev.team_text = text
@@ -477,6 +504,10 @@ def admin_inbox_send(tid):
         else:
             t.msgs = (t.msgs + [_msg(mid or f"l{t.id}-{at:%H%M%S}", text, at, True, l=1)])[-ROOM:]
         settle(t)
+    elif closed:                                                # no ha salido: sigue en «Te necesitan», que es donde se le puede contestar
+        for e in closed:
+            e.team_done = None
+        ev.agent_id, ev.note = whose, note
     else:
         ev.note = msg[:300]
     audit("respuesta_a_mano", f"{camp.artist} · {t.platform} @{t.handle} · {'privado' if dm else 'público'}: {'hecho' if ok else 'fallo'}")
@@ -519,7 +550,7 @@ def admin_inbox_draft(tid):
     SG.ensure()
     ag = AutoAgent.query.filter_by(campaign_id=camp.id).one()
     if not ag.orders:
-        return jsonify(ok=False, error="Le faltan las instrucciones. Dáselas en «Hablar con el agente».")
+        return jsonify(ok=False, error=LACK)
     name, urls = AU._name(t), [x["u"] for x in ag.links]
     ask = dict(kind="privado" if dm else "comentario", platform=t.platform, handle=t.handle, client=camp.artist, know=AU.know(ag), hint=hint, private=t.kind == "privado",
                talk=[{"mine": m["m"], "text": m["t"].replace(name, "{nombre}") if name else m["t"]} for m in t.msgs[-12:]],

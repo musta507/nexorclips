@@ -5792,6 +5792,13 @@ table.rt tbody tr.cd-row.mc-more > td{padding:14px!important;cursor:default}
 .ib-r{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);border-top:1px solid var(--line)}
 .ib-r>div{display:flex;flex-direction:column;gap:7px;min-width:0;padding:15px 20px}
 .ib-r>div+div{justify-content:center;gap:10px;background:#f8f9fb}
+.ib-r :is(.ib-a,.ib-bar){justify-content:center}
+.ib-r .ib-bar .ib-s{flex:0 1 auto}
+.ib-r .ib-bar br{display:none}                              /* si no cabe en una línea, se parte por el punto y sigue centrado */
+.ib-r:not(.ib-th)>div+div{container-type:inline-size}
+@container (max-width:480px){.ib-r .ib-bar br{display:inline}}
+@container (max-width:300px){.ib-r .ib-bar .ib-s{font-size:14px}}
+.ib-th>div+div{text-align:center}
 .ib-r:not(.ib-th)>div:first-child>:not(.ib-q){margin-left:54px}
 .ib-th{border-top:0;font-size:13px;font-weight:500;color:var(--muted)}
 .ib-th>div{padding-block:10px}
@@ -5852,7 +5859,7 @@ table.rt tbody tr.cd-row.mc-more > td{padding:14px!important;cursor:default}
   .ib-r:not(.ib-th)>div:first-child>:not(.ib-q){margin-left:0}
   .ib-th{display:none}
   .ib-th+.ib-r{border-top:0}
-  .ib-a{padding:11px 13px;border-radius:14px;background:#f3f5f8}
+  .ib-r :is(.ib-a,.ib-bar){padding:11px 13px;border-radius:14px;background:#f3f5f8}
   .ib-how span{min-height:38px}
   .ib-log>summary{min-height:36px}
 }

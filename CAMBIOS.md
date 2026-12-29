@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 13:05 · Claude Code
+- **Mensajes: fuera el botón negro «Contestar» y «Sin contestar» de cada fila** (Mustapha). Al lado de cada persona queda la frase con el porqué (le faltan las instrucciones, la IA está apagada, escribió antes de encenderla…), y toda la columna va centrada, también en móvil.
+- «Contestar» se queda solo en las tarjetas de «Te necesitan», porque es el único sitio desde donde atender a quien la IA pasa al equipo. Si el envío falla, esa persona ya no desaparece de ahí.
+- **Sin la bolita azul en las casillas de escribir del panel.** La pone Microsoft Edge (su ayuda para escribir), no la web; se le pide que no salga con `writingsuggestions="false"` en `base.html`.
+
 ### 29 dic 2026, 12:48 · Claude Code
 - **Fotos de quien comenta en Instagram, con yt-dlp** (Mustapha: «con yt-dlp mejor»). Gratis y sin entrar con ninguna cuenta: se abre el vídeo público una vez y salen las fotos de todos los que se ven comentando. Quien no se ha puesto foto sigue con su letra.
 - Lo que no salga ahí se pide por la vía oficial, como antes. Facebook y los privados no cambian.

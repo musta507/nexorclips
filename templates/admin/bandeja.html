@@ -13,12 +13,12 @@
   {% if r.t.url %}<a class="ib-cap" href="{{ r.t.url }}" target="_blank" rel="noopener" title="{{ r.t.caption }}">{{ "En «" ~ r.t.caption ~ "»" if r.t.caption else "Ver el vídeo" }}</a>{% endif %}
   {% if r.more %}<details class="ib-log" id="v{{ r.t.id }}"><summary>Ver conversación</summary><div>{% for m in r.log %}<div class="agt-b {{ 'yo' if m.mine else 'el' }}">{% if m.who %}<small>{{ m.who }}</small>{% endif %}<p>{{ m.text or "(foto, audio u otra cosa que no es texto)" }}</p></div>
     <small class="ib-m{{ ' yo' if m.mine }}">{% if m.mine %}{{ "IA" if m.ai else "Tú" }}{% if m.dm %} por privado{% endif %} · {% endif %}{{ ag_.ago(m.at) }}</small>{% endfor %}</div></details>{% endif %}{% endmacro %}
-{# Lo que falta por contestar, en una sola línea: la marca de la IA vacía, qué pasa y «Contestar» (29 dic, Mustapha: diseño 4, «sin lo de contestar a mano»).
-   «Contestar» pide el texto a la IA; se lee y se manda. Al lado de una persona que lleva el equipo (caso) solo va el botón. #}
-{% macro vacio(texto) %}<div class="ib-bar"><span class="ib-ia no" aria-hidden="true">IA</span><span class="ib-s">{{ texto }}</span></div>{% endmacro %}
-{% macro contestar(r, caso=false) %}{% set k = kept if kept and kept[0] == r.t.id else none %}{% if r.why and not k %}{{ vacio(r.why) }}{% else %}
+{# Lo que falta por contestar: la marca de la IA vacía y por qué no ha contestado, centrado y sin botones (29 dic, Mustapha: «quita el botón negro de contestar
+   y lo de sin contestar», «todo en el medio»). Contestar desde aquí solo se puede a quien la IA ha pasado al equipo: pide el texto a la IA, se lee y se manda. #}
+{% macro vacio(texto) %}<div class="ib-bar"><span class="ib-ia no" aria-hidden="true">IA</span><span class="ib-s">{{ texto|e|replace(". ", ".<br> "|safe, 1) }}</span></div>{% endmacro %}
+{% macro contestar(r) %}{% set k = kept if kept and kept[0] == r.t.id else none %}{% if r.why and not k %}{{ vacio(r.why) }}{% else %}
   <form method="post" action="{{ url_for('admin_inbox_send', tid=r.t.id) }}" data-ib-form{% if k %} data-open{% endif %} data-draft="{{ url_for('admin_inbox_draft', tid=r.t.id) }}">{{ csrf() }}{{ filtros() }}
-    <div class="ib-bar{% if caso %} caso{% endif %}"><span class="ib-ia no" aria-hidden="true">IA</span><span class="ib-s" data-ib-s role="status">{{ "" if caso else r.note or "Sin contestar" }}</span><span class="ib-pts" aria-hidden="true"><i></i><i></i><i></i></span><button type="button" class="btn" data-ib-ia aria-label="Contestar con IA a {{ r.t.who or 'esta persona' }}">Contestar</button></div>
+    <div class="ib-bar caso"><span class="ib-ia no" aria-hidden="true">IA</span><span class="ib-s" data-ib-s role="status"></span><span class="ib-pts" aria-hidden="true"><i></i><i></i><i></i></span><button type="button" class="btn" data-ib-ia aria-label="Contestar con IA a {{ r.t.who or 'esta persona' }}">Contestar</button></div>
     <div class="ib-ed">
     {% if r.public and r.dm %}<div class="ib-how" role="radiogroup" aria-label="Cómo contestar"><label><input type="radio" name="act" value="publico"{% if not (k and k[2]) %} checked{% endif %}><span>En público</span></label><label><input type="radio" name="act" value="privado"{% if k and k[2] %} checked{% endif %}><span>Por privado</span></label></div>
     {% else %}<input type="hidden" name="act" value="{{ 'publico' if r.public else 'privado' }}">{% if r.t.kind == "comentario" %}<small class="ib-solo">{{ "En público" if r.public else "Por privado" }}</small>{% endif %}{% endif %}
@@ -29,7 +29,7 @@
   <div class="ib-h">{{ quien(r) }}<form method="post" action="{{ url_for('admin_inbox_done', tid=r.t.id) }}" data-ib-ya>{{ csrf() }}{{ filtros() }}<button class="ib-ya" title="Quitarlo de aquí sin contestar">Ya está</button></form></div>
   {{ dicho(r) }}
   <p class="ib-nota">La IA te lo pasa a ti. {{ r.case.note }}</p>
-  {{ contestar(r, true) }}</article>{% endmacro %}
+  {{ contestar(r) }}</article>{% endmacro %}
 {% block content %}
 {# Los mensajes de las cuentas (29 dic, Mustapha eligió el diseño 1, «Pregunta y respuesta», y pidió pasar de los comentarios a los privados «con una barra, no agregando más»).
    Arriba, si la IA contesta. La barra cambia la página entera. Primero a quien no ha sabido contestar; debajo, lo que escriben y, al lado, lo que contesta la IA. #}
@@ -63,8 +63,8 @@
     {% for r in p.rows %}<article class="ib-r" id="c{{ r.t.id }}" data-ib-c{% if r.t.id == here %} data-ib-aqui{% endif %}><div>{{ quien(r) }}{{ dicho(r) }}</div>
       <div>{% for m in r.answers %}<div class="ib-a"><span class="ib-ia{% if not m.ai %} tu{% endif %}">{{ "IA" if m.ai else "Tú" }}</span><p>{% if m.dm %}<small>Por privado</small>{% endif %}{{ m.text or "(foto, audio u otra cosa que no es texto)" }}{% if r.hot and loop.last %} <span class="ib-hot">Interesado</span>{% endif %}</p></div>
         {% else %}{% if r.turn %}<div class="ib-a"><span class="ib-ia">IA</span><p class="muted">Le contesta en un rato.</p></div>
-        {% elif r.open %}{{ contestar(r) }}
-        {% else %}{{ vacio("Dado por contestado.") }}{% endif %}{% endfor %}</div></article>{% endfor %}</div>
+        {% elif kept and kept[0] == r.t.id %}{{ contestar(r) }}
+        {% else %}{{ vacio(r.note if r.open else "Dado por contestado.") }}{% endif %}{% endfor %}</div></article>{% endfor %}</div>
     {% if p.more %}<a class="btn soft ib-mas" href="{{ go(mas=page + 1, ver=p.key) }}" data-ib-mas>Ver más</a>{% endif %}
     {% elif first_time %}<div class="v2-card"><p class="agt-wait" data-ib-0><i></i>Leyendo los mensajes…</p></div>
     {% elif not p.asks %}<div class="v2-card"><p class="muted">{{ "Nadie ha escrito por privado" if p.key == "privados" else "Nadie ha comentado" }} en los últimos 90 días.</p></div>{% endif %}</div>

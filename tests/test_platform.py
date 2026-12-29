@@ -8270,7 +8270,8 @@ def test_inbox_shows_everything_by_network(monkeypatch, tmp_path):
     t = page()
     assert "¿cuánto cuesta?" in t and "¿Atendéis hoy?" in t and "&lt;b&gt;hola" in t and "<b>hola</b>" not in t and "TikTok" not in t
     assert "muy viejo" not in t and "respuesta suelta" not in t and t.count("data-ib-c>") == 5      # de entrada, las dos redes juntas
-    assert "En «Los gastos del autónomo»" in t and t.count(">Contestar</button>") == t.count(">Sin contestar</span>") == 3 and "a mano" not in t
+    assert "En «Los gastos del autónomo»" in t and t.count(IN.LACK.replace(". ", ".<br> ")) == 3 and not any(x in t for x in (">Contestar</button>", "Sin contestar<", "data-ib-form", "a mano"))
+    assert '<body' in t and 'writingsuggestions="false"' in t.split("<body", 1)[1].split(">", 1)[0]      # sin la bolita azul de Edge en las casillas del panel
     ig, fb = page("&red=instagram"), page("&red=facebook")
     assert "desde Facebook" in fb and "¿cuánto cuesta?" not in fb and "Ana Ruiz" in fb and "desde Facebook" not in ig and "¿cuánto cuesta?" in ig
     assert "La IA está apagada" in t and '<b class="tnum">3</b><small>sin contestar' in t      # manda la IA: si no contesta nadie, se dice arriba
@@ -8487,8 +8488,11 @@ def test_inbox_answers_one_person_by_hand(monkeypatch, tmp_path):
     mine = lambda h, k: h.split(f'id="c{at[k]}"')[1].split("</article>")[0]
     page = lambda k: mine(c.get(f"/admin/respuestas?cliente={cid}&hilo={at[k]}").get_data(as_text=True), k)
     send = lambda k, text, act="publico": mine(post(c, f"/admin/respuestas/{at[k]}/contestar", texto=text, act=act).get_data(as_text=True), k)
-    assert 'value="publico"' in page("c1") and 'value="privado"' in page("c1") and "Por privado" not in page("c2")     # hace 9 días: ya solo en público
-    assert "ya no deja contestarle desde aquí" in page("88") and "data-ib-form" not in page("88")
+    with A.app.app_context():
+        acc = A.db.session.get(A.CampaignAccount, ids["instagram"])
+        can = lambda k: IN.can_send(A.db.session.get(A.SocialTalk, at[k]), acc, [])[:2]
+        assert can("c1") == (True, True) and can("c2") == (True, False) and can("88") == (False, False)     # c2, hace 9 días: ya solo en público
+    assert "Contéstale desde la app de Instagram." in page("88") and "data-ib-form" not in page("88") + page("c1")
     send("c1", "   "); send("c2", "Hola", "privado"); send("88", "Hola", "privado")
     assert out == {"reply": [], "dm": []}
     t = send("c1", "¡Hola! Te cuento"); send("c1", "¡Hola! Te cuento")
@@ -8560,11 +8564,37 @@ def test_inbox_shows_what_the_ai_answered(monkeypatch, tmp_path):
     assert "Contestar con IA" not in ana and "Ver conversación" not in ana       # ya está todo a la vista
     assert "Le contesta en un rato." in row("leo") and "Contestar con IA" not in row("leo")
     assert '<span class="ib-s">Dado por contestado.' not in row("eva") and "Sin contestar" not in row("eva") + row("sol")      # en vez de eso, el porqué
-    assert "La IA no contesta a esto. Solo es una risa." in row("eva") and "No salió. Instagram no ha contestado." in row("sol")
+    assert "La IA no contesta a esto.<br> Solo es una risa." in row("eva") and "No salió.<br> Instagram no ha contestado." in row("sol")
     assert '<span class="ib-ia">IA</span><p>Sí, el lunes' in row("teo")
+    assert "data-ib-form" in row("caso") and ">Contestar</button>" in row("caso") and t.count(">Contestar</button>") == 1      # solo a quien la IA ha pasado al equipo
     assert "La IA te lo pasa a ti. Dice que le han cobrado dos veces." in row("caso") and "Ver conversación" in row("caso") and "Se lo paso al equipo" in row("caso")
     bar = lambda k: t.split(f'data-part="n-{k}"')[1].split("</span>")[0]
     assert ">1</b>" in bar("privados") and "ib-red" not in bar("comentarios")
+    # si falla el envío, sigue en «Te necesitan» (es el único sitio desde donde contestarle), con lo escrito y el aviso de la IA; al salir bien, se quita
+    monkeypatch.setattr(IB, "send_now", lambda *a, **k: (False, "No se ha mandado. Sin conexión.", ""))
+    bad = post(c, f"/admin/respuestas/{at['caso']}/contestar", texto="Ahora lo miro", act="privado").get_data(as_text=True)
+    assert "ib-caso" in bad and ">Ahora lo miro</textarea>" in bad and "Sin conexión." in bad
+    t = c.get(f"/admin/respuestas?cliente={cid}").get_data(as_text=True)
+    assert ">Contestar</button>" in row("caso") and "La IA te lo pasa a ti. Dice que le han cobrado dos veces." in row("caso")
+    monkeypatch.setattr(IB, "send_now", lambda *a, **k: (True, "Privado enviado.", "z1"))
+    t = post(c, f"/admin/respuestas/{at['caso']}/contestar", texto="Ahora lo miro", act="privado").get_data(as_text=True)
+    assert ">Contestar</button>" not in t and "Ahora lo miro" in row("caso")
+
+
+def test_inbox_says_why_nobody_answered(monkeypatch, tmp_path):
+    """Sin botones: de cada persona sin contestar se dice la verdad de por qué."""
+    from types import SimpleNamespace as NS
+    import social_inbox as IN
+    now = A.datetime.utcnow()
+    ago = lambda **k: now - timedelta(**k)
+    monkeypatch.setattr(IN.SG.social_ia, "blocked", lambda *a: "")
+    base = dict(orders=["x"], on=True, on_at=ago(days=5), off="", comments=True, dms=True, stop_until=None, busy="")
+    say = lambda at=ago(hours=1), kind="comentario", evs=(), **k: IN.idle(NS(kind=kind, said_at=at), NS(id=7), NS(**{**base, **k}), evs, now)
+    monkeypatch.setattr(IN.AU, "off_ids", lambda ag: [7] if ag.off else [])
+    assert say(orders=[], on=False) == IN.LACK and "apagada" in say(on=False) and "en esta cuenta" in say(off="7")
+    assert "no contesta comentarios" in say(comments=False) and "mensajes privados" in say(kind="privado", dms=False) and "en un rato" in say(comments=False, kind="privado")
+    assert "decidido no contestar" in say(evs=[1]) and "antes de encender" in say(at=ago(days=6)) and "más de un día" in say(at=ago(days=2))
+    assert say() == "La IA lo mira en un rato." and "en pausa" in say(stop_until=now + timedelta(hours=3))
 
 
 def test_inbox_opened_twice_at_once(monkeypatch, tmp_path):
