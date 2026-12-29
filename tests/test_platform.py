@@ -8153,6 +8153,40 @@ def test_agent_obeys_when_you_talk_to_it(monkeypatch, tmp_path):
     assert other.get("/admin/respuestas").status_code in (302, 403, 404)
 
 
+def test_agent_chat_of_one_client_is_forgotten_once(monkeypatch, tmp_path):
+    """Se borra lo hablado con el agente de Fixcal, solo eso y una vez: ni lo que sabe, ni los demás chats, ni lo que se hable después."""
+    with A.app.app_context():
+        A.db.session.query(A.Setting).filter_by(key="chat_fixcal_borrado").delete()
+        old = A.db.session.get(A.Campaign, 15)
+        keep = old.artist if old else None
+        if not old:
+            old = A.Campaign(id=15, song="Fixcal", rate=0, budget=0, artist="x", status=A.DIST_STATUS)
+            A.db.session.add(old)
+        old.artist = "Fixcal Asesores"
+        A.db.session.flush()
+        mine = A.AutoAgent.query.filter_by(campaign_id=15).first() or A.AutoAgent(campaign_id=15)
+        mine.knows = [{"t": "Dato de su web.", "by": "web"}]
+        A.db.session.add(mine)
+        A.db.session.flush()
+        said = lambda aid, text: A.db.session.add(A.AgentMsg(agent_id=aid, mine=True, text=text))
+        said(mine.id, "hola"), said(mine.id, "que puedes hacer"), said(987654, "de otro cliente")
+        A.db.session.commit()
+        n = lambda aid: A.AgentMsg.query.filter_by(agent_id=aid).count()
+        A.forget_agent_chat()
+        assert n(mine.id) == 0 and n(987654) == 1 and mine.knows[0]["t"] == "Dato de su web."
+        said(mine.id, "lo de después")
+        A.db.session.commit()
+        A.forget_agent_chat()
+        assert n(mine.id) == 1
+        A.AgentMsg.query.filter(A.AgentMsg.agent_id.in_([mine.id, 987654])).delete()
+        if keep is None:
+            A.db.session.delete(mine)
+            A.db.session.delete(old)
+        else:
+            old.artist = keep
+        A.db.session.commit()
+
+
 def test_agent_is_silent_without_instructions(monkeypatch, tmp_path):
     """Nace sin instrucciones y sin ellas no contesta a nadie, ni solo ni con «Contestar». Solo se le dan en el chat."""
     cid, ids = _social_plan(monkeypatch, tmp_path, nets=("instagram",))

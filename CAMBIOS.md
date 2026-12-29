@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 13:20 · Claude Code
+- **Borrado lo hablado con el agente de Fixcal Asesores** (Mustapha lo pidió y lo confirmó). Se hace una sola vez al arrancar (`forget_agent_chat`): solo ese chat. Lo que sabe el agente, los mensajes de la gente y lo que se hable después no se tocan.
+
 ### 29 dic 2026, 13:05 · Claude Code
 - **Mensajes: fuera el botón negro «Contestar» y «Sin contestar» de cada fila** (Mustapha). Al lado de cada persona queda la frase con el porqué (le faltan las instrucciones, la IA está apagada, escribió antes de encenderla…), y toda la columna va centrada, también en móvil.
 - «Contestar» se queda solo en las tarjetas de «Te necesitan», porque es el único sitio desde donde atender a quien la IA pasa al equipo. Si el envío falla, esa persona ya no desaparece de ahí.

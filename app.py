@@ -1796,6 +1796,22 @@ def migrate_money_columns():
             conn.execute(text('ALTER TABLE "campaign_account" ALTER COLUMN "go_code" TYPE VARCHAR(40)'))
 
 
+def forget_agent_chat():
+    """29 dic, Mustapha pidió borrar lo hablado con el agente de Fixcal Asesores. Solo ese chat y una sola vez: lo que se hable después se queda."""
+    try:
+        if db.session.get(Setting, "chat_fixcal_borrado"):
+            return
+        ag = AutoAgent.query.join(Campaign, Campaign.id == AutoAgent.campaign_id).filter(Campaign.id == 15, Campaign.artist == "Fixcal Asesores").first()
+        if ag:
+            n = AgentMsg.query.filter_by(agent_id=ag.id).delete(synchronize_session=False)
+            db.session.add(Setting(key="chat_fixcal_borrado", value=str(n)))
+            db.session.commit()
+            log.info("Borrado lo hablado con el agente de Fixcal Asesores: %s mensajes", n)
+    except Exception as e:  # noqa: BLE001 — si falla, la web arranca igual
+        db.session.rollback()
+        log.warning("No se pudo borrar el chat del agente: %s", e)
+
+
 def migrate_members():
     """Antes, la solicitud iba unida a la cuenta. Crea la solicitud de quien ya tenía cuentas en una campaña (solo una vez)."""
     if CampaignMember.query.first() or not CampaignAccount.query.first():
@@ -1836,6 +1852,7 @@ def _startup_migrations():
     ensure_schema()
     migrate_money_columns()
     migrate_members()
+    forget_agent_chat()
 
 
 with app.app_context():
