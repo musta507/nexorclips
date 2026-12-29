@@ -15,12 +15,16 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 22:40 · Claude Code
+- Medido en la web real con todo puesto. Lo que tarda el servidor por página, antes → ahora: Resumen 333–524 → 52–76 ms, Clientes 307–616 → 26–45, Cuentas 331–1.563 → 28–66, Publicaciones 322–780 → 45–82, Mensajes 489–588 → 46–59, ficha de cliente 694–1.009 → 111–296. Una parte viene de hacer la mitad de preguntas y otra de que a esta subida le tocó una máquina más rápida, así que en otra subida puede salir algo peor.
+- Al pulsar en el panel, con las copias en memoria: menú 36–108 ms (Ajustes 218) y ficha de cliente 96–99 ms, con un solo clic.
+
 ### 29 dic 2026, 22:35 · Claude Code
 - `/favicon.ico` ya existe (sirve el icono de siempre, sin tocar la base de datos). Los navegadores lo piden solos: en un día falló 243 veces, y cada fallo hacía varias preguntas a la base de datos y se apuntaba en el registro de errores.
 - La subida anterior (`7101f56`, la mitad de preguntas a la base de datos) se quedó más de 10 minutos en Railway sin llegar a arrancar el contenedor, sin ningún error en el registro. La web siguió en pie con la versión de antes. Esta subida la incluye.
 
 ### 29 dic 2026, 22:24 · Claude Code
-- **Segunda parte de la auditoría de rendimiento: la mitad de viajes a la base de datos.** Al medir la web real salió que cada pregunta a la base de datos cuesta unos 10 ms aunque sea pequeña (la web y la base están en la misma región, pero en máquinas distintas; es así todo el día, no depende de cada subida). En la copia local no se nota. Lo que manda es cuántas preguntas lleva cada página.
+- **Segunda parte de la auditoría de rendimiento: la mitad de viajes a la base de datos.** Al medir la web real salió que cada pregunta a la base de datos cuesta entre 1 y 13 ms aunque sea pequeña (la web y la base están en la misma región, pero en máquinas distintas: depende de la que asigne Railway en cada subida). En la copia local no se nota. Lo que manda es cuántas preguntas lleva cada página.
 - La campanita está quitada del panel nuevo, pero se seguía calculando en cada página y cada 20 segundos en cada pestaña abierta: 9 preguntas para nada. Ya no. En la parte de clippers y en el panel antiguo sigue igual.
 - Los ajustes se guardan en memoria y se tiran en cuanto alguien guarda uno; los archivos de diseño ya no miran quién los pide; una conexión recién usada no se comprueba otra vez.
 - Preguntas por página, antes → ahora: Equipo 14 → 4, Resumen 23 → 13, ficha de cliente 32 → 15, Publicaciones 44 → 22, Mensajes 48 → 23, Ajustes 40 → 7, el aviso de cada 20 segundos 11 → 2. Las 23 páginas comprobadas salen idénticas a las de antes.

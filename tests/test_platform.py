@@ -10382,7 +10382,7 @@ def test_el_panel_nuevo_no_cuenta_lo_que_no_ensena(monkeypatch):
 
 
 def test_pocos_viajes_a_la_base_de_datos():
-    """Cada pregunta cuesta unos 10 ms en la web real aunque sea pequeña: las páginas de todos los días no pueden llevar muchas."""
+    """Cada pregunta cuesta entre 1 y 13 ms en la web real aunque sea pequeña: las páginas de todos los días no pueden llevar muchas."""
     c = client_for("admin@test.com", panel="nuevo")
     # aquí se calculan siempre los dos números del menú (Publicaciones y Mensajes); en la web se guardan un minuto
     top = {"/admin/equipo": 11, "/admin/solicitudes": 10, "/admin/cuentas": 11, "/admin/informes": 11, "/admin/ajustes": 16, "/avisos?sin=campanita": 5, "/static/app.js": 0, "/favicon.ico": 0}
