@@ -3,16 +3,17 @@
 {% import "admin/_ag.html" as ag with context %}
 {% import "admin/_post.html" as po with context %}
 {% import "admin/_plan.html" as pl with context %}
+{% import "admin/_estudio.html" as es with context %}
 {% from "_icons.html" import icon %}
 {% block title %}{{ "Publicación" if post else "Nueva publicación" }} · Admin{% endblock %}
 {% macro act(name, text, cls="btn soft sm", tid=none, ask="") %}<form method="post" action="{{ url_for('admin_post_act', pid=post.id) }}"{% if ask %} data-confirm="{{ ask }}"{% endif %}>{{ po.csrf() }}{% if tid %}<input type="hidden" name="tid" value="{{ tid }}">{% endif %}<button class="{{ cls }}" name="act" value="{{ name }}">{{ text }}</button></form>{% endmacro %}
-{% macro marca(name, text) %}<label class="so-ck"><input type="checkbox" name="{{ name }}" value="1"{% if o.get(name) %} checked{% endif %}><span>{{ text }}</span></label>{% endmacro %}
-{% macro chips() %}<div class="field"><span class="label">Etiquetas</span><div class="pl-ets" data-pl-ets>{% for t in tags %}<label><input type="checkbox" name="etiqueta" value="{{ t.id }}"{% if post and t.id in post.labels %} checked{% endif %}><span class="pl-tag" data-c="{{ t.color }}">{{ t.name }}</span></label>{% endfor %}<button type="button" class="pl-mast" data-open="pl-etiquetas" aria-label="Crear o cambiar etiquetas">{{ icon("plus") }}</button></div></div>{% endmacro %}
+{% macro marca(name, text, nets, kinds, r) %}<label class="np-sr" data-so-net="{{ nets }}" data-so-kind="{{ kinds }}" data-np-op="{{ r }}"><span>{{ text }}</span>{{ es.inter(name, o.get(name)) }}</label>{% endmacro %}
+{% macro chips() %}<div class="np-gr" data-np-ets><h3>Etiquetas del calendario</h3><div class="pl-ets" data-pl-ets>{% for t in tags %}<label><input type="checkbox" name="etiqueta" value="{{ t.id }}"{% if post and t.id in post.labels %} checked{% endif %}><span class="pl-tag" data-c="{{ t.color }}">{{ t.name }}</span></label>{% endfor %}<button type="button" class="pl-mast" data-open="pl-etiquetas" aria-label="Crear o cambiar etiquetas">{{ icon("plus") }}</button></div></div>{% endmacro %}
 {% block content %}
 {% set pieza = into and not locked and (not post or post.status == "lista") %}
-<div class="ibx so-page pl" data-token="{{ csrf_token() }}">
+<div class="ibx so-page pl np" data-token="{{ csrf_token() }}">
 {% if pieza %}<a class="back" href="{{ url_for('admin_posts_list', lid=into.id) }}">← {{ into.name }}</a>{% else %}<a class="back" href="{{ url_for('admin_posts', cliente=cli) }}">← Publicaciones</a>{% endif %}
-{% call ui.head("Publicación" if post else "Nueva publicación") %}{% if post %}{{ ag.pill((status[post.status][1], status[post.status][0])) }}{{ act("duplicar", "Hacer una copia", "btn soft") }}{% endif %}{% endcall %}
+{% call ui.head("Publicación" if post else "Nueva publicación") %}{% if post %}{{ ag.pill((status[post.status][1], status[post.status][0])) }}{{ act("duplicar", "Hacer una copia", "btn soft") }}{% endif %}{% if not locked and not pieza %}{{ es.cliente(groups, cli) }}{% endif %}{% endcall %}
 {{ po.aviso(no) }}
 
 {% if post and post.status not in ("borrador", "lista") %}
@@ -40,98 +41,108 @@
 <section class="v2-card so-done"><span class="so-cv lg">{% if post.cover_ok %}<img src="{{ url_for('post_cover', token=post.token) }}" alt="Portada">{% elif files %}<img src="{{ files[0].mini }}" alt="">{% else %}{{ icon("film") }}{% endif %}</span>
   <div><b>{{ post.campaign.artist }}</b><p class="so-cap">{{ post.caption or "Sin texto" }}</p>{% for n, t in own.items() %}<p class="so-cap"><b>{{ NETS[n] }}:</b> {{ t }}</p>{% endfor %}{% if post.first_comment %}<p class="muted small">Primer comentario: {{ post.first_comment }}</p>{% endif %}</div></section>
 {% else %}
-<form method="post" enctype="multipart/form-data" class="so-form" data-so-form data-up="{{ url_for('admin_post_upload') }}" data-chunk="{{ chunk }}" data-max="{{ max_mb }}"
+<form method="post" enctype="multipart/form-data" class="np-f" novalidate id="np-form" data-so-form{% if pieza %} data-np-pieza{% endif %} data-up="{{ url_for('admin_post_upload') }}" data-chunk="{{ chunk }}" data-max="{{ max_mb }}"
       data-ia="{{ url_for('admin_post_write') }}" data-textos="{{ url_for('admin_post_texts') }}">
-  <script type="application/json" data-so-data>{{ {"files": files, "alt": o.get("alt", {}), "texts": texts, "hours": hours, "limits": limits, "names": NETS}|tojson }}</script>
+  <script type="application/json" data-so-data>{{ {"files": files, "alt": o.get("alt", {}), "texts": texts, "hours": hours, "busy": busy, "limits": limits, "names": NETS}|tojson }}</script>
+  {% for n in where %}<template data-np-red="{{ n }}"><i class="ps-k-{{ n }}">{{ icon(n) }}</i></template>{% endfor %}
   {{ po.csrf() }}<input type="hidden" name="files" value="{{ files|map(attribute='id')|join(',') }}"><input type="hidden" name="cover_shot"><input type="hidden" name="cover_ms" value="{{ post.cover_ms if post else 0 }}"><input type="hidden" name="sin_portada">
-  <div class="so-a">
-  <section class="v2-card so-sec">
-    <div class="so-kinds" role="radiogroup" aria-label="Qué es">{% for k, n in kinds.items() %}<label><input type="radio" name="kind" value="{{ k }}"{% if k == (post.kind if post else "video") %} checked{% endif %}><span>{{ icon({"video": "film", "foto": "image", "carrusel": "stack", "historia": "clock", "texto": "doc"}[k]) }}{{ n }}</span></label>{% endfor %}</div>
-    <div data-so-media>
-      <div class="so-items" data-so-items></div>
-      <label class="so-drop" data-so-drop><span class="so-ph">{{ icon("plus") }}<b data-so-pick>Elegir vídeo</b><small data-so-hint></small></span><input type="file" accept="video/mp4,video/quicktime,image/jpeg,image/png,image/webp" multiple data-so-file{% if no == "almacen" %} disabled{% endif %}></label>
-      <p class="so-err" data-so-err role="alert" hidden></p>
-    </div>
-    <div class="so-cov" data-so-cov hidden>
-      <div class="so-covi"><img alt="Portada elegida" data-so-img{% if post and post.cover_ok %} src="{{ url_for('post_cover', token=post.token) }}"{% else %} hidden{% endif %}><video playsinline muted preload="auto" hidden data-so-vid></video><span data-so-nocov{% if post and post.cover_ok %} hidden{% endif %}>{{ icon("image") }}</span></div>
-      <div class="so-covt"><span class="label">Portada</span>
-        <div data-so-frame hidden><label class="sr-only" for="so-at">Momento del vídeo</label><input id="so-at" type="range" min="0" max="1000" value="0" data-so-at></div>
-        <span class="so-acts"><label class="btn soft sm so-upc">Subir imagen<input type="file" name="cover" accept="image/jpeg,image/png,image/webp" data-so-cover></label><button type="button" class="btn soft sm" data-so-nc{% if not (post and post.cover_ok) %} hidden{% endif %}>Quitar</button></span></div>
-    </div>
-  </section>
+  <div class="np-g">
+  <section class="np-card">
+    <div class="np-to"><div class="np-sg np-ks" role="radiogroup" aria-label="Qué es">{% for k, n in kinds.items() %}<label><input type="radio" name="kind" value="{{ k }}"{% if k == (post.kind if post else "video") %} checked{% endif %}><span>{{ icon({"video": "film", "foto": "image", "carrusel": "stack", "historia": "clock", "texto": "doc"}[k]) }}{{ n }}</span></label>{% endfor %}</div></div>
+    <div class="np-ac"><span class="np-la">Publicar en</span><div class="np-cs" data-np-cs></div>{% if not pieza %}<button type="button" class="np-mas" data-open="np-cuentas">{{ icon("plus") }}<span data-np-mas>Añadir</span></button>{% endif %}</div>
 
-  <section class="v2-card so-sec" data-so-text>
-    <div class="field"><label for="so-cap">Texto</label><textarea id="so-cap" name="caption" rows="6" maxlength="5000" data-so-cap>{{ post.caption if post else "" }}</textarea>
-      <div class="so-tools"><button type="button" class="btn soft sm" data-so-open="ia" aria-expanded="false">{{ icon("bulb") }} Escribir con IA</button><button type="button" class="btn soft sm" data-so-open="textos" aria-expanded="false">{{ icon("doc") }} Textos guardados</button>
-        <span class="pl-th"><button type="button" class="btn soft sm" data-so-open="tags" aria-expanded="false" aria-label="Hashtags" title="Hashtags">{{ icon("hash") }}</button><button type="button" class="btn soft sm" data-so-open="emoji" aria-expanded="false" aria-label="Emojis" title="Emojis">{{ icon("smile") }}</button><button type="button" class="btn soft sm" data-so-open="utm" aria-expanded="false" aria-label="Enlace que se puede medir" title="Enlace que se puede medir">{{ icon("link") }}</button></span><span class="hint tnum" data-so-n aria-live="polite"></span></div>
-      <div class="so-pop" data-so-pop="tags" data-src="{{ url_for('admin_post_tags') }}" hidden><div class="pl-hts"></div></div>
-      <div class="so-pop" data-so-pop="emoji" hidden><div class="pl-emos"></div></div>
-      <div class="so-pop" data-so-pop="utm" hidden><div class="pl-utm"><div class="field"><label for="pl-u-l">Enlace</label><input id="pl-u-l" type="text" inputmode="url" autocapitalize="none" autocomplete="off" placeholder="https://"></div>
-        <div class="field"><label for="pl-u-r">Dónde se pone</label><select id="pl-u-r" data-no-chips>{% for n in where %}<option value="{{ n }}">{{ NETS[n] }}</option>{% endfor %}</select></div><div class="field"><label for="pl-u-c">Campaña</label><input id="pl-u-c" maxlength="60" autocomplete="off" placeholder="navidad"></div></div>
-        <p class="so-err" data-pl-uerr role="alert"></p><span class="so-acts"><button type="button" class="btn accent sm" data-pl-utm>Ponerlo en el texto</button></span><p class="hint">Al enlace se le añade de dónde viene la visita. Se ve en las estadísticas de esa web.</p></div>
-      <div class="so-pop" data-so-pop="ia" hidden><label for="so-idea">De qué va</label><textarea id="so-idea" rows="2" maxlength="900" data-so-idea placeholder="Una frase basta. Si ya hay texto escrito, lo mejora."{% if not ia %} disabled{% endif %}></textarea>
-        <span class="so-acts"><button type="button" class="btn accent sm" data-so-ia{% if not ia %} disabled{% endif %}>Escribir</button><button type="button" class="btn soft sm" data-so-undo hidden>Volver al texto de antes</button></span><p class="hint" data-so-ojo role="status">{% if not ia %}Falta la clave de la IA.{% endif %}</p></div>
-      <div class="so-pop" data-so-pop="textos" hidden><div data-so-textos></div><span class="so-acts"><button type="button" class="btn soft sm" data-so-guarda>Guardar el texto de ahora</button></span></div>
-    </div>
-    <label class="so-ck"><input type="checkbox" name="porred" value="1" data-so-porred{% if own %} checked{% endif %}><span>Un texto distinto en cada red</span></label>
-    {% for n in where %}<div class="field" data-so-net="{{ n }}" data-so-own hidden><label for="so-t-{{ n }}">{{ NETS[n] }}</label><textarea id="so-t-{{ n }}" name="txt_{{ n }}" rows="4" maxlength="5000" placeholder="Vacío: el texto de arriba">{{ own.get(n, "") }}</textarea></div>{% endfor %}
-    <div class="field" data-so-net="youtube" data-so-kind="video" hidden><label for="so-ti">Título para YouTube</label><input id="so-ti" name="title" maxlength="100" value="{{ post.title if post else '' }}"></div>
-    <div class="field" data-so-kind="texto" hidden><label for="so-li">Enlace (opcional)</label><input id="so-li" name="link" type="url" inputmode="url" maxlength="500" value="{{ post.link if post else '' }}" placeholder="https://"></div>
-    <div class="field" data-so-net="instagram facebook youtube"><label for="so-com">Primer comentario (opcional)</label><textarea id="so-com" name="first_comment" rows="2" maxlength="2000">{{ post.first_comment if post else "" }}</textarea><span class="hint">Se pone solo al publicarse. Fijarlo es a mano: el panel te lo recuerda.</span></div>
-  </section>
-
-  <details class="v2-card so-sec so-opts" data-so-opts{% if o %} open{% endif %}><summary><h2>Más opciones</h2>{{ icon("chev") }}</summary>
-    <div class="so-og">
-      <div class="field" data-so-net="instagram"><label for="so-tags">Etiquetar en Instagram</label><input id="so-tags" name="ig_tags" maxlength="400" value="{{ o.get('ig_tags', '') }}" placeholder="@cuenta, @otra"></div>
-      <div class="field" data-so-net="instagram" data-so-kind="video foto carrusel"><label for="so-col">Colaboradores en Instagram (hasta 3)</label><input id="so-col" name="ig_collab" maxlength="120" value="{{ o.get('ig_collab', '') }}" placeholder="@cuenta"></div>
-      {% if musica %}<div class="field so-full" data-so-net="instagram" data-so-kind="video"><span class="label">Canción en Instagram</span><input type="hidden" name="ig_song" value="{{ o.get('ig_song', '') }}"><input type="hidden" name="ig_song_name" value="{{ o.get('ig_song_name', '') }}">
-        <fieldset class="pl-son" data-pl-song{% if not o.get("ig_song") %} hidden disabled{% endif %}><div class="pl-mus"><span class="pl-mi">{{ icon("music") }}</span><span><b>{{ o.get("ig_song_name", "") }}</b><small>Solo en Instagram</small></span><button type="button" class="btn soft sm" data-open="pl-musica">Cambiar</button><button type="button" class="so-ib" data-pl-nosong aria-label="Quitar la canción">×</button></div>
-          <div class="pl-vol"><label><span class="label">Volumen de la canción</span><input type="range" name="ig_song_vol" min="1" max="100" value="{{ o.get('ig_song_vol') or 30 }}"></label><label><span class="label">Volumen del vídeo</span><input type="range" name="ig_video_vol" min="1" max="100" value="{{ o.get('ig_video_vol') or 100 }}"></label></div></fieldset>
-        <span class="so-acts" data-pl-sinson{% if o.get("ig_song") %} hidden{% endif %}><button type="button" class="btn soft sm" data-open="pl-musica">{{ icon("music") }} Elegir canción</button></span></div>{% endif %}
-      <div class="field" data-so-net="instagram" data-so-kind="video"><label for="so-aud">Nombre del audio en Instagram</label><input id="so-aud" name="ig_audio" maxlength="80" value="{{ o.get('ig_audio', '') }}"></div>
-      <div class="field" data-so-net="instagram" data-so-kind="video"><label for="so-tri">Reel de prueba</label><select id="so-tri" name="ig_trial"><option value="">No</option><option value="mano"{% if o.get("ig_trial") == "mano" %} selected{% endif %}>Sí, y yo decido si lo enseño a todos</option><option value="auto"{% if o.get("ig_trial") == "auto" %} selected{% endif %}>Sí, y si va bien se enseña solo</option></select></div>
-      <div class="field" data-so-net="instagram" data-so-kind="foto carrusel"><label for="so-fit">Fotos que no caben en Instagram</label><select id="so-fit" name="ig_fit"><option value="">Con bandas blancas</option><option value="recortar"{% if o.get("ig_fit") %} selected{% endif %}>Recortadas por el centro</option></select></div>
-      <div class="field" data-so-net="instagram" data-so-kind="video foto carrusel"><label for="so-poll">Encuesta en Instagram</label><textarea id="so-poll" name="ig_poll" rows="3" maxlength="110" placeholder="Una respuesta por línea, de 2 a 4">{{ o.get("ig_poll", "") }}</textarea></div>
-      <div class="field" data-so-net="youtube" data-so-kind="video"><label for="so-yt">Etiquetas de YouTube</label><input id="so-yt" name="yt_tags" maxlength="400" value="{{ o.get('yt_tags', '') }}" placeholder="una, otra"></div>
-      <div class="field" data-so-net="youtube" data-so-kind="video"><label for="so-pr">Quién lo ve en YouTube</label><select id="so-pr" name="yt_priv"><option value="">Todos</option><option value="unlisted"{% if o.get("yt_priv") == "unlisted" %} selected{% endif %}>Solo con el enlace</option><option value="private"{% if o.get("yt_priv") == "private" %} selected{% endif %}>Privado</option></select></div>
-      <div class="so-cks">
-        <div data-so-net="instagram" data-so-kind="video">{{ marca("ig_nofeed", "En Instagram, solo en Reels y no en el perfil") }}</div>
-        <div data-so-net="youtube" data-so-kind="video">{{ marca("yt_kids", "Es para niños (YouTube)") }}</div>
-        <div data-so-net="youtube" data-so-kind="video">{{ marca("yt_callado", "No avisar a los suscriptores de YouTube") }}</div>
-        <div data-so-net="instagram facebook youtube" data-so-kind="video foto carrusel">{{ marca("ia", "Está hecho con IA") }}</div>
-        <div data-so-net="instagram youtube" data-so-kind="video foto carrusel">{{ marca("pago", "Es una colaboración pagada") }}</div>
+    <div class="np-co" data-so-drop>
+      <div class="np-m" data-so-media data-k="{{ post.kind if post else 'video' }}">
+        <div class="np-t"><div class="np-its" data-so-items></div>
+          <label class="np-el"><span class="np-elp"><i>{{ icon("plus") }}</i><b data-so-pick>Elegir vídeo</b><small data-so-hint></small></span><input type="file" accept="video/mp4,video/quicktime,image/jpeg,image/png,image/webp" multiple data-so-file{% if no == "almacen" %} disabled{% endif %}></label></div>
+        <div class="np-mi"><button type="button" class="np-po" data-open="np-portada" data-np-po hidden>{{ icon("image") }}Cambiar portada</button><small class="tnum" data-np-dat></small></div>
+        <p class="np-err" data-so-err role="alert" hidden></p>
       </div>
-      <div class="so-alts" data-so-alts></div>
+      <p class="np-hi" data-so-kind="historia" hidden>{{ icon("clock") }}<span>Las historias van sin texto y duran 24 horas.</span></p>
+      <div class="np-tx" data-so-text>
+        <div class="np-tabs" data-np-tabs role="group" aria-label="De qué red es el texto" hidden></div>
+        <label class="np-in" data-so-net="youtube" data-so-kind="video" hidden><i class="ps-k-youtube">{{ icon("youtube") }}</i><input id="so-ti" name="title" maxlength="100" value="{{ post.title if post else '' }}" placeholder="Título para YouTube" aria-label="Título para YouTube" autocomplete="off"></label>
+        <div class="np-ta" data-np-caja=""><div class="np-mir" aria-hidden="true"></div><textarea id="so-cap" name="caption" rows="3" maxlength="5000" aria-label="Texto" placeholder="Escribe el texto…" data-so-cap>{{ post.caption if post else "" }}</textarea></div>
+        {% for n in where %}<div class="np-ta" data-so-net="{{ n }}" data-so-own data-np-caja="{{ n }}" hidden><div class="np-mir" aria-hidden="true"></div><textarea id="so-t-{{ n }}" name="txt_{{ n }}" rows="3" maxlength="5000" aria-label="Texto para {{ NETS[n] }}" placeholder="Vacío: sale el texto de «Todas»">{{ own.get(n, "") }}</textarea></div>{% endfor %}
+        <label class="np-in" data-so-kind="texto" hidden><i class="np-gi">{{ icon("link") }}</i><input id="so-li" name="link" type="url" inputmode="url" maxlength="500" value="{{ post.link if post else '' }}" placeholder="Enlace (opcional)" aria-label="Enlace (opcional)" autocomplete="off"></label>
+        <div class="np-he">
+          <button type="button" class="np-ia" data-so-open="ia" aria-expanded="false" aria-label="Escribir con IA">{{ icon("bulb") }}<span><i>Escribir con </i>IA</span></button>
+          <span class="np-hs">{% for k, ic, n in [("tags", "hash", "Hashtags"), ("emoji", "smile", "Emojis"), ("utm", "link", "Enlace que se puede medir"), ("textos", "doc", "Textos guardados")] %}<button type="button" class="np-ib" data-so-open="{{ k }}" aria-expanded="false" aria-label="{{ n }}" title="{{ n }}">{{ icon(ic) }}</button>{% endfor %}</span>
+          <button type="button" class="np-des" data-so-undo hidden>Volver al texto de antes</button>
+          <span class="np-n tnum" data-so-n aria-live="polite"></span>
+          <div class="np-pp" data-so-pop="tags" data-src="{{ url_for('admin_post_tags') }}" hidden><b>Hashtags que usa</b><div class="pl-hts"></div></div>
+          <div class="np-pp" data-so-pop="emoji" hidden><div class="pl-emos"></div></div>
+          <div class="np-pp" data-so-pop="utm" hidden><b>Enlace que se puede medir</b><div class="pl-utm"><div class="field"><label for="pl-u-l">Enlace</label><input id="pl-u-l" type="text" inputmode="url" autocapitalize="none" autocomplete="off" placeholder="https://"></div>
+            <div class="field"><label for="pl-u-r">Dónde se pone</label><select id="pl-u-r" data-no-chips>{% for n in where %}<option value="{{ n }}">{{ NETS[n] }}</option>{% endfor %}</select></div><div class="field"><label for="pl-u-c">Campaña</label><input id="pl-u-c" maxlength="60" autocomplete="off" placeholder="navidad"></div></div>
+            <p class="np-err" data-pl-uerr role="alert"></p><p class="hint">Al enlace se le añade de dónde viene la visita. Se ve en las estadísticas de esa web.</p><button type="button" class="btn accent" data-pl-utm>Ponerlo en el texto</button></div>
+          <div class="np-pp np-ppia" data-so-pop="ia" hidden><b>Escribir con IA</b><textarea id="so-idea" rows="3" maxlength="900" data-so-idea aria-label="De qué va" placeholder="De qué va, en una frase. Si ya hay texto escrito, lo mejora."{% if not ia %} disabled{% endif %}></textarea>
+            <p class="hint" data-so-ojo role="status">{% if not ia %}Falta la clave de la IA.{% endif %}</p><span class="so-acts"><button type="button" class="btn accent" data-so-ia{% if not ia %} disabled{% endif %}>Escribir</button></span></div>
+          <div class="np-pp" data-so-pop="textos" hidden><b>Textos guardados</b><div data-so-textos></div><button type="button" class="btn soft" data-so-guarda>Guardar el texto de ahora</button></div>
+        </div>
+      </div>
     </div>
-  </details>
+
+    <div class="np-ops" data-np-ops>
+      <button type="button" class="np-op" data-open="np-com" data-so-net="instagram facebook youtube" data-so-kind="video foto carrusel texto">{{ es.casilla("chat", "Primer comentario", "com", "Se pone solo al publicar") }}{{ icon("chev") }}</button>
+      <label class="np-op" data-np-propio>{{ es.casilla("edit", "Texto distinto en cada red", "red", "Cada red con el suyo") }}{{ es.inter("porred", own, "data-so-porred") }}</label>
+      {% if musica %}<button type="button" class="np-op" data-open="{{ 'np-cancion' if o.get('ig_song') else 'pl-musica' }}" data-np-son data-so-net="instagram" data-so-kind="video">{{ es.casilla("music", "Canción", "son", o.get("ig_song_name") or "Ninguna") }}{{ icon("chev") }}</button>{% endif %}
+      <button type="button" class="np-op" data-open="np-mas">{{ es.casilla("sliders", "Más opciones", "mas", "Etiquetas del calendario") }}{{ icon("chev") }}</button>
+    </div>
+  </section>
+
+  <div class="np-dock{% if post %} np-ed{% endif %}" data-np-dock>
+    {% if pieza %}<input type="hidden" name="lista" value="{{ into.id }}"><div hidden>{{ po.cliente(groups, cli) }}<input type="date" name="dia" value=""><input type="time" name="hora" value=""><div data-so-best></div></div>
+    <span class="np-dl2">{{ icon("repeat") }}<span><b>{{ into.name }}</b><small>Sale sola cuando le toque, en las cuentas de la lista.</small></span></span><span class="np-sp"></span>
+    <button class="btn accent np-go" name="act" value="lista" data-so-go>{{ "Guardar" if post else "Guardar en la lista" }}</button>
+    {% else %}
+    <button type="button" class="np-dk" data-np-abre="cuando" aria-haspopup="dialog" aria-expanded="false">{{ icon("cal") }}<b data-np-dia>{{ day_txt }}</b></button>
+    <button type="button" class="np-dk" data-np-abre="cuando" aria-haspopup="dialog" aria-expanded="false">{{ icon("clock") }}<b class="tnum" data-np-hora>{{ hour }}</b><em class="np-mej" data-np-mej hidden>Mejor hora</em></button>
+    <span class="np-dk np-rep">{{ icon("repeat") }}<select name="repetir" aria-label="Repetir" data-so-rep data-no-chips>{% for k, n in every %}<option value="{{ k }}">{{ n if k else "No se repite" }}</option>{% endfor %}</select><label class="np-ve" data-so-veces hidden><input type="number" name="veces" min="2" max="30" value="4" inputmode="numeric" aria-label="Cuántas veces"><span>veces</span></label></span>
+    <label class="np-dk np-vb"><span>Visto bueno<i> del cliente</i></span>{{ es.inter("visto", post and post.ask) }}</label>
+    <span class="np-sp"></span>
+    <button class="np-bo" name="act" value="borrador" data-so-go>{{ "Dejar en borrador" if post and post.status == "programada" else "Guardar borrador" }}</button>
+    <span class="np-split"><button class="btn accent" name="act" value="programar" data-so-go>{{ "Guardar y programar" if post else "Programar" }}</button><button type="button" class="btn accent" data-np-abre="ya" aria-haspopup="true" aria-expanded="false" aria-label="Otras formas de publicar">{{ icon("chev") }}</button></span>
+    <div class="np-pop np-ya" data-np-pop="ya" hidden><button name="act" value="ya" data-so-go data-confirm="¿Publicar ahora mismo en las cuentas marcadas?">{{ icon("plane") }}<span><b>Publicar ya</b><small>Sale ahora mismo</small></span></button></div>
+    <button type="button" class="np-velo" data-np-cierra data-np-velo tabindex="-1" aria-hidden="true" hidden></button>
+    <div class="np-pop np-cu" data-np-pop="cuando" role="dialog" aria-label="Día y hora" hidden>
+      <div class="np-cuh"><b data-np-mes></b><span><button type="button" class="np-ib" data-np-sem="-1" aria-label="Semana anterior">{{ icon("chev") }}</button><button type="button" class="np-ib" data-np-sem="1" aria-label="Semana siguiente">{{ icon("chev") }}</button></span></div>
+      <div class="np-wk" data-np-wk data-hoy="{{ today }}"></div>
+      <div class="np-bh" data-np-bh hidden><span class="np-la">Sus mejores horas</span><div data-np-hs></div></div>
+      <div class="np-cuf"><div class="field"><label for="so-day">Otro día</label><input id="so-day" type="date" name="dia" value="{{ day }}" min="{{ today }}"></div><div class="field"><label for="so-hour">Hora de España</label><input id="so-hour" type="time" name="hora" value="{{ hour }}"></div></div>
+      <div class="np-cup"><span class="np-err" data-np-tarde role="status"></span><button type="button" class="btn accent" data-np-cierra>Listo</button></div>
+    </div>{% endif %}
   </div>
 
-  <div class="so-b">
-  <section class="v2-card so-sec">
-    {% if pieza %}<input type="hidden" name="lista" value="{{ into.id }}"><div hidden>{{ po.cliente(groups, cli) }}{{ po.cuentas(groups, cli, on, where) }}<input type="date" name="dia" value=""><input type="time" name="hora" value=""><div data-so-best></div></div>
-    <div class="field"><span class="label">Lista automática</span><p class="pl-pzl">{{ icon("repeat") }}<b>{{ into.name }}</b></p><p class="hint">Sale sola cuando le toque, en las cuentas de la lista.</p></div>
-    {{ chips() }}
-    <button class="btn accent" name="act" value="lista" data-so-go>{{ "Guardar" if post else "Guardar en la lista" }}</button>
-    {% else %}
-    <div class="field"><span class="label">Cliente</span>{{ po.cliente(groups, cli) }}</div>
-    <div class="field"><span class="label">Cuentas</span>{{ po.cuentas(groups, cli, on, where) }}</div>
-    <div class="so-when"><div class="field"><label for="so-day">Día</label><input id="so-day" type="date" name="dia" value="{{ day }}" min="{{ today }}"></div>
-      <div class="field"><label for="so-hour">Hora de España</label><input id="so-hour" type="time" name="hora" value="{{ hour }}"></div></div>
-    <div class="so-best" data-so-best hidden></div>
-    <div class="so-when"><div class="field"><label for="so-rep">Repetir</label><select id="so-rep" name="repetir" data-so-rep>{% for k, n in every %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
-      <div class="field" data-so-veces hidden><label for="so-ve">Cuántas veces</label><input id="so-ve" type="number" name="veces" min="2" max="30" value="4" inputmode="numeric"></div></div>
-    <label class="so-ck"><input type="checkbox" name="visto" value="1"{% if post and post.ask %} checked{% endif %}><span>Pedir antes el visto bueno del cliente</span></label>
-    {{ chips() }}
-    <button class="btn accent" name="act" value="programar" data-so-go>{{ "Guardar y programar" if post else "Programar" }}</button>
-    <div class="so-two"><button class="btn soft" name="act" value="borrador" data-so-go>{{ "Dejar en borrador" if post and post.status == "programada" else "Guardar borrador" }}</button>
-      <button class="btn soft" name="act" value="ya" data-so-go data-confirm="¿Publicar ahora mismo en las cuentas marcadas?">Publicar ya</button></div>
-    {% endif %}
-  </section>
-  <section class="v2-card so-sec so-pv" data-so-pv aria-label="Cómo queda">
-    <div class="so-pvn" data-so-pvn role="group" aria-label="Red"></div>
-    <div class="so-ph1"><div class="so-pvh"><i data-so-pvi></i><b data-so-pvu></b></div><div class="so-pvm" data-so-pvm></div><p class="so-pvt" data-so-pvt></p></div>
-  </section>
+  <aside class="np-st" data-so-pv aria-label="Cómo queda"><div class="np-sg np-red" data-so-pvn role="group" aria-label="Red"></div>{{ es.movil() }}</aside>
   </div>
+
+  {% set todas %}{% if not pieza %}<button type="button" class="np-tod" data-np-todas hidden>Marcar todas</button>{% endif %}{% endset %}
+  {% call es.ventana("np-cuentas", "Publicar en", "", todas) %}{{ es.cuentas(groups, cli, on, where) }}{% endcall %}
+  {% call es.ventana("np-portada", "Portada") %}<div class="np-cov" data-so-cov>
+      <div class="np-covi"><img alt="Portada elegida" data-so-img{% if post and post.cover_ok %} src="{{ url_for('post_cover', token=post.token) }}"{% else %} hidden{% endif %}><video playsinline muted preload="auto" hidden data-so-vid></video><span data-so-nocov{% if post and post.cover_ok %} hidden{% endif %}>{{ icon("image") }}</span></div>
+      <div class="np-covt"><div data-so-frame hidden><label for="so-at">Mueve la barra para elegir un momento del vídeo</label><input id="so-at" type="range" min="0" max="1000" value="0" data-so-at></div>
+        <span class="so-acts"><label class="btn soft np-upc">{{ icon("image") }}Subir una imagen<input type="file" name="cover" accept="image/jpeg,image/png,image/webp" data-so-cover></label><button type="button" class="btn soft" data-so-nc{% if not (post and post.cover_ok) %} hidden{% endif %}>Quitar la portada</button></span></div></div>{% endcall %}
+  {% call es.ventana("np-com", "Primer comentario") %}<div class="field"><textarea id="so-com" name="first_comment" rows="4" maxlength="2000" aria-label="Primer comentario" placeholder="Escribe el comentario…">{{ post.first_comment if post else "" }}</textarea><span class="hint">Se pone solo al publicarse. Fijarlo es a mano: el panel te lo recuerda.</span></div>{% endcall %}
+  {% if musica %}{% call es.ventana("np-cancion", "Canción") %}<input type="hidden" name="ig_song" value="{{ o.get('ig_song', '') }}"><input type="hidden" name="ig_song_name" value="{{ o.get('ig_song_name', '') }}">
+    <fieldset class="pl-son" data-pl-song{% if not o.get("ig_song") %} hidden disabled{% endif %}><div class="pl-mus"><span class="pl-mi">{{ icon("music") }}</span><span><b>{{ o.get("ig_song_name", "") }}</b><small>Solo en Instagram</small></span><button type="button" class="btn soft sm" data-open="pl-musica">Cambiar</button><button type="button" class="so-ib" data-pl-nosong aria-label="Quitar la canción">×</button></div>
+      <div class="pl-vol"><label><span class="label">Volumen de la canción</span><input type="range" name="ig_song_vol" min="1" max="100" value="{{ o.get('ig_song_vol') or 30 }}"></label><label><span class="label">Volumen del vídeo</span><input type="range" name="ig_video_vol" min="1" max="100" value="{{ o.get('ig_video_vol') or 100 }}"></label></div></fieldset>
+    <span class="so-acts" data-pl-sinson{% if o.get("ig_song") %} hidden{% endif %}><button type="button" class="btn soft" data-open="pl-musica">{{ icon("music") }}Elegir canción</button></span>{% endcall %}{% endif %}
+  {% call es.ventana("np-mas", "Más opciones", "np-dlm") %}
+    <div class="np-gr" data-np-gr><h3><i class="ps-k-instagram">{{ icon("instagram") }}</i>Instagram</h3><div class="np-fs">
+      <div class="field" data-so-net="instagram" data-np-op="Etiquetados"><label for="so-tags">Etiquetar</label><input id="so-tags" name="ig_tags" maxlength="400" value="{{ o.get('ig_tags', '') }}" placeholder="@cuenta, @otra" autocomplete="off"></div>
+      <div class="field" data-so-net="instagram" data-so-kind="video foto carrusel" data-np-op="Colaboradores"><label for="so-col">Colaboradores (hasta 3)</label><input id="so-col" name="ig_collab" maxlength="120" value="{{ o.get('ig_collab', '') }}" placeholder="@cuenta" autocomplete="off"></div>
+      <div class="field" data-so-net="instagram" data-so-kind="video foto carrusel" data-np-op="Encuesta"><label for="so-poll">Encuesta</label><textarea id="so-poll" name="ig_poll" rows="3" maxlength="110" placeholder="Una respuesta por línea, de 2 a 4">{{ o.get("ig_poll", "") }}</textarea></div>
+      <div class="field" data-so-net="instagram" data-so-kind="video" data-np-op="Nombre del audio"><label for="so-aud">Nombre del audio</label><input id="so-aud" name="ig_audio" maxlength="80" value="{{ o.get('ig_audio', '') }}" autocomplete="off" placeholder="Audio original"></div>
+      <div class="field np-to2" data-so-net="instagram" data-so-kind="video" data-np-op="Reel de prueba"><label for="so-tri">Reel de prueba</label><select id="so-tri" name="ig_trial"><option value="">No</option><option value="mano"{% if o.get("ig_trial") == "mano" %} selected{% endif %}>Sí, y yo decido si lo enseño a todos</option><option value="auto"{% if o.get("ig_trial") == "auto" %} selected{% endif %}>Sí, y si va bien se enseña solo</option></select></div>
+      <div class="field np-to2" data-so-net="instagram" data-so-kind="foto carrusel" data-np-op="Fotos recortadas"><label for="so-fit">Fotos que no caben</label><select id="so-fit" name="ig_fit"><option value="">Con bandas blancas</option><option value="recortar"{% if o.get("ig_fit") %} selected{% endif %}>Recortadas por el centro</option></select></div>
+      {{ marca("ig_nofeed", "Solo en Reels, sin salir en el perfil", "instagram", "video", "Solo en Reels") }}</div></div>
+    <div class="np-gr" data-np-gr><h3><i class="ps-k-youtube">{{ icon("youtube") }}</i>YouTube</h3><div class="np-fs">
+      <div class="field np-to2" data-so-net="youtube" data-so-kind="video" data-np-op="Etiquetas de YouTube"><label for="so-yt">Etiquetas</label><input id="so-yt" name="yt_tags" maxlength="400" value="{{ o.get('yt_tags', '') }}" placeholder="una, otra" autocomplete="off"></div>
+      <div class="field np-to2" data-so-net="youtube" data-so-kind="video" data-np-op="Quién lo ve"><label for="so-pr">Quién lo ve</label><select id="so-pr" name="yt_priv"><option value="">Todos</option><option value="unlisted"{% if o.get("yt_priv") == "unlisted" %} selected{% endif %}>Solo con el enlace</option><option value="private"{% if o.get("yt_priv") == "private" %} selected{% endif %}>Privado</option></select></div>
+      {{ marca("yt_kids", "Es para niños", "youtube", "video", "Para niños") }}{{ marca("yt_callado", "No avisar a los suscriptores", "youtube", "video", "Sin avisar") }}</div></div>
+    <div class="np-gr" data-np-gr><h3>Avisos que pone la red</h3><div class="np-fs">{{ marca("ia", "Está hecho con IA", "instagram facebook youtube", "video foto carrusel", "Hecho con IA") }}{{ marca("pago", "Es una colaboración pagada", "instagram youtube", "video foto carrusel", "Colaboración pagada") }}</div></div>
+    <div class="np-gr" data-np-alts hidden><h3>Descripción para quien no ve</h3><div class="np-fs np-al" data-so-alts></div></div>
+    {{ chips() }}{% endcall %}
 </form>
 <dialog class="wd-dialog pn-dlg pl-dlg" id="pl-musica" data-src="{{ url_for('admin_post_music') }}"><div class="pn-dlg-h"><h2>Canción</h2><button type="button" class="pn-dlg-x" data-close aria-label="Cerrar">×</button></div>
   <div class="pn-tg pl-mq" role="group" aria-label="Qué buscar"><button type="button" class="on" data-pl-que="musica" aria-pressed="true">Canciones</button><button type="button" data-pl-que="sonidos" aria-pressed="false">Sonidos de la gente</button></div>

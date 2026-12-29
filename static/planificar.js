@@ -139,23 +139,24 @@
 
   // ---------- crear una publicación: hashtags, emojis, enlace medido y música ----------
   var EMOJIS = "😀 😂 🤣 😊 😍 🥰 😎 🤩 🤔 😱 😅 😭 🙌 👏 👍 👇 👉 👆 🙏 💪 🤝 ✌️ 🫶 ❤️ 🧡 💛 💚 💙 💜 🖤 🔥 ✨ ⭐ 🌟 💥 ⚡ 🎉 🎁 🏆 🥇 💰 💸 💳 📈 📉 📊 💡 📌 📍 📅 ⏰ ⏳ ✅ ❌ ⚠️ ❗ ❓ 💬 📣 📢 🔔 📲 📱 💻 🎬 🎥 📸 🎙️ 🎵 🎧 🚀 ✈️ 🌍 🏠 🏢 🚗 ⚖️ 📄 📝 📚 🎓 🧠 👀 👶 👨‍👩‍👧 🐶 🍀 🌞 🌙 ❄️ ☕ 🍕 🍷 🎄 🇪🇸".split(" ");
+  function caja(f) { return q(".np-ta:not([hidden]) textarea", f) || q("[data-so-cap]", f); }   // el texto que se está viendo
   function mete(f, txt, junto) {
-    var c = q("[data-so-cap]", f), a = c.selectionStart, b = c.selectionEnd, v = c.value; if (a == null) a = b = v.length;
+    var c = caja(f), a = c.selectionStart, b = c.selectionEnd, v = c.value; if (a == null) a = b = v.length;
     var p = !junto && a && !/\s$/.test(v.slice(0, a)) ? " " : ""; c.value = v.slice(0, a) + p + txt + v.slice(b); a += p.length + txt.length; c.selectionStart = c.selectionEnd = a; c.dispatchEvent(new Event("input", { bubbles: true }));
   }
   function emojis(p) { var c = q(".pl-emos", p); if (c.children.length) return; EMOJIS.forEach(function (x) { var b = el("button", "", x); b.type = "button"; b.dataset.plEmo = x; c.appendChild(b); }); }
+  function puestos(f, c) { var ya = caja(f).value.toLowerCase().split(/\s+/); qa("[data-pl-ht]", c).forEach(function (b) { b.classList.toggle("on", ya.indexOf(b.dataset.plHt) >= 0); }); }
   function hashtags(f, p) {
-    var c = q(".pl-hts", p), id = q("[data-so-cli]", f).value; if (c.dataset.id === id) return; c.dataset.id = id; c.textContent = "";
+    var c = q(".pl-hts", p), id = q("[data-so-cli]").value; if (c.dataset.id === id) return puestos(f, c); c.dataset.id = id; c.textContent = "";
     fetch(p.dataset.src + "?did=" + id, { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (j) {
       if (!j.tags.length) return c.appendChild(el("p", "hint", "Aún no hay hashtags en los vídeos de este cliente."));
-      var ya = q("[data-so-cap]", f).value.toLowerCase();
-      j.tags.forEach(function (t) { var b = el("button", ya.split(/\s+/).indexOf(t.t) >= 0 ? "on" : "", t.t); b.type = "button"; b.title = t.n + " vídeos, " + t.v + " visitas de media"; b.dataset.plHt = t.t; b.appendChild(el("small", "tnum", t.v)); c.appendChild(b); });
+      j.tags.forEach(function (t) { var b = el("button", "", t.t); b.type = "button"; b.title = t.n + " vídeos, " + t.v + " visitas de media"; b.dataset.plHt = t.t; b.appendChild(el("small", "tnum", t.v)); c.appendChild(b); }); puestos(f, c);
     }).catch(function () { delete c.dataset.id; });
   }
   var suena = null, pide = 0;
   function calla() { if (suena) { suena.pause(); suena = null; } qa(".pl-play.on").forEach(function (b) { b.classList.remove("on"); }); }
   function canciones(d) {
-    var f = q("[data-so-form]"), n = ++pide, box = q(".pl-songs", d), u = d.dataset.src + "?did=" + q("[data-so-cli]", f).value + "&que=" + q("[data-pl-que].on", d).dataset.plQue + "&q=" + encodeURIComponent(q("input[type=search]", d).value.trim());
+    var f = q("[data-so-form]"), n = ++pide, box = q(".pl-songs", d), u = d.dataset.src + "?did=" + q("[data-so-cli]").value + "&que=" + q("[data-pl-que].on", d).dataset.plQue + "&q=" + encodeURIComponent(q("input[type=search]", d).value.trim());
     calla(); box.textContent = ""; box.appendChild(el("p", "hint", "Buscando…"));
     fetch(u, { credentials: "same-origin" }).then(function (r) { return r.json(); }).catch(function () { return { error: "No hay conexión." }; }).then(function (j) {
       if (n !== pide) return; box.textContent = "";
@@ -169,14 +170,14 @@
       });
     });
   }
-  function pon(f, id, name) { q("[name=ig_song]", f).value = id; q("[name=ig_song_name]", f).value = name; q("[data-pl-song]", f).hidden = q("[data-pl-song]", f).disabled = !id; q("[data-pl-sinson]", f).hidden = !!id; q("[data-pl-song] b", f).textContent = name; }
+  function pon(f, id, name) { var s = q("[name=ig_song]", f); s.value = id; q("[name=ig_song_name]", f).value = name; q("[data-pl-song]", f).hidden = q("[data-pl-song]", f).disabled = !id; q("[data-pl-sinson]", f).hidden = !!id; q("[data-pl-song] b", f).textContent = name; s.dispatchEvent(new Event("change", { bubbles: true })); }
   document.addEventListener("click", function (e) {
     var f = e.target.closest("[data-so-form]"), t = e.target.closest("button"), d; if (!t) return;
     if (f) {
       if (t.matches("[data-so-open=emoji]")) emojis(q("[data-so-pop=emoji]", f));
       else if (t.matches("[data-so-open=tags]")) hashtags(f, q("[data-so-pop=tags]", f));
       else if (t.matches("[data-pl-emo]")) mete(f, t.dataset.plEmo, true);
-      else if (t.matches("[data-pl-ht]")) { if (t.classList.toggle("on")) mete(f, t.dataset.plHt); else { var c = q("[data-so-cap]", f); c.value = c.value.replace(new RegExp("\\s?" + t.dataset.plHt.replace(/[^#\wáéíóúñü]/g, "") + "(?![\\wáéíóúñü])", "i"), ""); c.dispatchEvent(new Event("input", { bubbles: true })); } }
+      else if (t.matches("[data-pl-ht]")) { if (t.classList.toggle("on")) mete(f, t.dataset.plHt); else { var c = caja(f); c.value = c.value.replace(new RegExp("\\s?" + t.dataset.plHt.replace(/[^#\wáéíóúñü]/g, "") + "(?![\\wáéíóúñü])", "i"), ""); c.dispatchEvent(new Event("input", { bubbles: true })); } }
       else if (t.matches("[data-pl-utm]")) {
         var u = q("#pl-u-l", f), err = q("[data-pl-uerr]", f), x; err.textContent = "";
         try { x = new URL(/^https?:/.test(u.value.trim()) ? u.value.trim() : "https://" + u.value.trim()); if (x.hostname.indexOf(".") < 0) throw 0; } catch (z) { err.textContent = "Pon un enlace que funcione."; u.focus(); return; }

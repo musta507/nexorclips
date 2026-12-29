@@ -9688,6 +9688,70 @@ def test_posts_calendar_with_many_videos_a_day(monkeypatch, tmp_path):
     assert f"a las {max(now.hour - 1, 0)}:00, su mejor hora" in page and page.count("su mejor hora") == 6              # la de hoy ya ha pasado
 
 
+def test_posts_new_screen_keeps_every_field(monkeypatch, tmp_path):
+    """29 dic, Mustapha: «hagamos el 1». La pantalla de crear es otra por fuera, pero manda lo mismo que antes: ni un campo menos."""
+    cid, ids = _posts_plan(monkeypatch, tmp_path)
+    monkeypatch.setattr(A.official, "ig_via_fb", lambda: True)
+    c = client_for("admin@test.com", panel="nuevo")
+    U = f"/admin/publicaciones/nueva?cliente={cid}"
+    html = c.get(U + "&dia=2027-03-10&hora=11:30").get_data(as_text=True)
+    names = set(re.findall(r'\bname="([^"]+)"', html))
+    want = """did acc kind files caption porred txt_instagram txt_facebook txt_youtube txt_tiktok title link first_comment cover cover_shot cover_ms sin_portada dia hora repetir
+              veces visto ig_tags ig_collab ig_song ig_song_name ig_song_vol ig_video_vol ig_audio ig_trial ig_fit ig_poll yt_tags yt_priv ig_nofeed yt_kids yt_callado ia pago"""
+    assert not set(want.split()) - names
+    assert {f'value="{k}"' for k in ("borrador", "programar", "ya")} <= set(re.findall(r'<button[^>]*name="act" (value="\w+")', html))
+    assert "Mié 10 mar" in html and 'value="2027-03-10"' in html and 'value="11:30"' in html
+    assert "¿Publicar ahora mismo" in html and "publicar.css" in html                # publicar ya siempre pregunta
+    assert "Elige el día" in c.get(U + "&dia=2027-02-31").get_data(as_text=True)      # un día que no existe no la rompe
+    pid = _make_post(cid, ids, "Hola a todos", None, status="borrador")[0]
+    html = c.get(f"/admin/publicaciones/{pid}").get_data(as_text=True)
+    assert "Hola a todos</textarea>" in html and not set(want.split()) - {"visto"} - set(re.findall(r'\bname="([^"]+)"', html))
+
+
+def test_posts_list_piece_has_no_day(monkeypatch, tmp_path):
+    """Una pieza de una lista automática sale cuando le toca a la lista: la pantalla no pide día ni deja publicarla suelta."""
+    cid, ids = _posts_plan(monkeypatch, tmp_path)
+    c = client_for("admin@test.com", panel="nuevo")
+    post(c, "/admin/publicaciones/automaticas", did=cid, nombre="Consejos")
+    with A.app.app_context():
+        l = A.SocialList.query.filter_by(campaign_id=cid).one()
+        l.accs = [ids["facebook"]]
+        A.db.session.commit()
+        lid = l.id
+    html = c.get(f"/admin/publicaciones/nueva?lista={lid}").get_data(as_text=True)
+    assert "Guardar en la lista" in html and f'name="lista" value="{lid}"' in html
+    assert 'value="programar"' not in html and 'value="ya"' not in html and "Sus mejores horas" not in html
+    on = {int(re.search(r'value="(\d+)"', x)[1]) for x in re.findall(r'<input[^>]*name="acc"[^>]*>', html) if " checked" in x}
+    assert on & set(ids.values()) == {ids["facebook"]}
+
+
+def test_posts_accounts_go_together_by_brand():
+    """La misma marca en varias redes es una fila; dos de la misma red, nunca."""
+    import social_posts as P
+    from types import SimpleNamespace as S
+    acc = lambda i, net, handle, name="", photo=False: {"a": S(id=i, platform=net, handle=handle, display_name=name, avatar_ok=photo, avatar_url="")}
+    rows = [acc(1, "facebook", "1001", "Fixcal Asesoría"), acc(2, "instagram", "fixcalasesoria", photo=True), acc(3, "tiktok", "fixcal.asesoria"), acc(4, "instagram", "fixcal_asesoria"), acc(5, "youtube", "otra")]
+    b = {x["id"]: x for x in P.brands(rows)}
+    assert sorted(sorted(r["a"].id for r in x["accs"]) for x in b.values()) == [[1, 2, 3], [4], [5]]
+    assert b[1]["photo"] == 2 and [r["a"].platform for r in b[1]["accs"]] == ["instagram", "facebook", "tiktok"]
+    assert all(len({r["a"].platform for r in x["accs"]}) == len(x["accs"]) for x in b.values())
+
+
+def test_posts_days_with_something_are_marked(monkeypatch, tmp_path):
+    """Los puntos de los días: cuentan las programadas de ese cliente, no los borradores ni las de otro."""
+    import social_posts as P
+    cid, ids = _posts_plan(monkeypatch, tmp_path)
+    other, oids = _posts_plan(monkeypatch, tmp_path)
+    for hour in ("00:30", "23:30"):                                                   # el día es el de España, también de madrugada y de noche
+        _make_post(cid, ids, "Hola", 3, hour)
+    _make_post(cid, ids, "sin terminar", 3, status="borrador")
+    _make_post(other, oids, "de otro", 3)
+    with A.app.app_context():
+        assert P.busy_days([cid]) == {cid: {_when(3)["dia"]: 2}} and set(P.busy_days([cid, other])) == {cid, other} and P.busy_days([]) == {}
+    html = client_for("admin@test.com", panel="nuevo").get(f"/admin/publicaciones/nueva?cliente={cid}").get_data(as_text=True)
+    assert _when(3)["dia"] in html
+
+
 # ---------------------------------------------------------------- Claude conectado al panel (29 dic, Mustapha: «quiero que crees un conector con Claude»)
 CL_BACK = "https://claude.ai/api/mcp/auth_callback"
 CL_VER = "v" * 50

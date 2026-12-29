@@ -20,6 +20,7 @@ import re
 import secrets
 import shutil
 import tempfile
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from statistics import median
 from zoneinfo import ZoneInfo
@@ -507,6 +508,43 @@ def groups():
     return out
 
 
+def brands(rows):
+    """Las cuentas de un cliente juntas por nombre: la misma marca en varias redes es una sola fila. [{id, name, photo, accs}]"""
+    out = {}
+    for r in rows:
+        a, name = r["a"], who(r["a"])
+        key = re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", name).lower()) or str(a.id)
+        while any(x["a"].platform == a.platform for x in out.get(key, {"accs": ()})["accs"]):      # dos de la misma red con casi el mismo nombre: cada una en su fila
+            key += "+"
+        b = out.setdefault(key, {"id": a.id, "name": name, "photo": None, "accs": []})
+        b["accs"].append(r)
+        b["photo"] = b["photo"] or (a.id if a.avatar_ok or a.avatar_url else None)
+        if name.startswith("@") and not b["name"].startswith("@"):
+            b["name"] = name
+    for b in out.values():
+        b["accs"].sort(key=lambda r: NETS.index(r["a"].platform))
+    return list(out.values())
+
+
+def busy_days(ids):
+    """Los días que ya tienen algo puesto, para los puntos al elegir el día: {cliente: {"2026-12-30": 2}}."""
+    out = {}
+    for cid, at in db.session.query(SocialPost.campaign_id, SocialPost.publish_at).filter(
+            SocialPost.campaign_id.in_(ids or [0]), SocialPost.status.notin_(("borrador", "lista")), SocialPost.publish_at > datetime.utcnow() - timedelta(days=14)):
+        day = f"{A._local(at):%Y-%m-%d}"
+        out.setdefault(cid, {})[day] = out.get(cid, {}).get(day, 0) + 1
+    return out
+
+
+def day_text(iso):
+    """«2026-12-30» → «Mié 30 dic»."""
+    try:
+        d = datetime.strptime(iso, "%Y-%m-%d")
+    except ValueError:                                       # un día que no existe, escrito a mano en la dirección
+        return "Elige el día"
+    return f"{A.DIAS[d.weekday()][:3].capitalize()} {d.day} {A.MESES_ES[d.month - 1]}"
+
+
 def usual(groups_):
     """Las cuentas que salen marcadas al crear una: las de la última publicación de cada cliente o, si es la primera, las de las redes con una sola
     cuenta (con varias se elige a mano, para no publicar en la que no es). {cliente: {(red, cuenta)}}"""
@@ -563,11 +601,14 @@ def admin_post(pid=None):
     at, soon = A._local(post.publish_at) if post and post.publish_at else None, A._local(datetime.utcnow() + timedelta(hours=1))
     if post and post.status != "borrador" or at and not day:
         day = hour = ""
+    day = day or f"{at or soon:%Y-%m-%d}"
     lid = post.list_id if post else request.args.get("lista", type=int)
     into = db.session.get(SocialList, lid) if lid else None
     if into and not post:
         plan_or_404(into.campaign_id)
         cli = into.campaign_id
+    for g in gs:
+        g["brands"] = brands(g["accs"])
     texts, on = {}, usual(gs)
     if into:                                                 # las piezas de una lista salen en las cuentas de la lista
         on[cli] = {(a.platform, a.handle.lower()) for a in CampaignAccount.query.filter(CampaignAccount.id.in_(into.accs or [0]))}
@@ -578,7 +619,7 @@ def admin_post(pid=None):
     return render_template("admin/post.html", post=post, groups=gs, cli=cli, files=[shown(f) for f in files], locked=locked, kinds=SP.KINDS, where=SP.WHERE,
                            on=on, t_status=T_STATUS, status=STATUS, every=EVERY,
                            o=post.opts if post else {}, own=post.texts if post else {}, texts=texts, hours={g["plan"].id: best_hours(g["plan"].id) for g in gs},
-                           day=day or (f"{at:%Y-%m-%d}" if at else f"{soon:%Y-%m-%d}"), hour=hour or (f"{at:%H:%M}" if at else f"{soon:%H}:00"),
+                           busy=busy_days([g["plan"].id for g in gs]), day=day, day_txt=day_text(day), hour=hour or (f"{at:%H:%M}" if at else f"{soon:%H}:00"),
                            today=f"{A._local():%Y-%m-%d}", chunk=CHUNK, max_mb=MAX_MB, into=into, musica=social_publish_song(), tags=SocialLabel.query.order_by(SocialLabel.name).all(),
                            notes=notes_of(post), res=RESULTS([post]).get(post.id) if post and RESULTS else None,
                            no=_state(gs), limits=SP.CAPTION, ia=social_ia.ready(), series=SocialPost.query.filter_by(serie=post.serie).count() if post and post.serie else 0)

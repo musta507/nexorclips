@@ -1,0 +1,46 @@
+{# Crear una publicación, diseño «Estudio» (29 dic; Mustapha lo eligió entre cuatro imágenes: «hagamos el 1»).
+   Estilos en static/publicar.css; lo que se mueve, en static/publicar.js. «Varias a la vez» sigue con las piezas de _post.html #}
+{% from "_icons.html" import icon %}
+
+{# La foto de una cuenta o de un cliente; si no tiene o no carga, su inicial sobre un color que es siempre el mismo #}
+{% macro foto(id, name, src="") %}<span class="np-fo" style="--h:{{ (id * 67) % 360 }}"><em>{{ name|replace("@", "")|first|default("?", true)|upper }}</em>{% if src %}<img src="{{ src }}" alt="" data-hide-broken>{% endif %}</span>{% endmacro %}
+
+{# El cliente, arriba a la derecha con su logo. Va fuera del formulario, pero se manda con él #}
+{% macro cliente(groups, cli) %}<span class="np-cli">{% for g in groups %}<span class="np-lg" data-np-lg="{{ g.plan.id }}" data-n="{{ g.plan.artist }}"{% if g.plan.id != cli %} hidden{% endif %}>{{ foto(g.plan.id, g.plan.artist or "?", url_for("cover", cid=g.plan.id, v=g.plan.cover_version) if g.plan.cover_version else "") }}</span>{% endfor %}
+  <select name="did" form="np-form" aria-label="Cliente" data-so-cli data-no-chips>{% for g in groups %}<option value="{{ g.plan.id }}"{% if g.plan.id == cli %} selected{% endif %}>{{ g.plan.artist }}</option>{% endfor %}</select></span>{% endmacro %}
+
+{# Las cuentas de cada cliente, una fila por marca con sus redes. Solo se ven las del cliente elegido #}
+{% macro cuentas(groups, cli, on, where) %}{% for g in groups %}<div class="np-brs" data-so-accs="{{ g.plan.id }}"{% if g.plan.id != cli %} hidden{% endif %}>
+  {% for m in g.brands %}<div class="np-br" data-np-br>{{ foto(m.id, m.name, url_for("account_photo", aid=m.photo) if m.photo else "") }}<span class="np-brn"><b>{{ m.name }}</b><small data-np-why></small></span>
+    <span class="np-nts">{% for r in m.accs %}{% set a = r.a %}{% set name = a.display_name if a.handle.isdigit() and a.display_name else a.handle %}{% set t = ("A los borradores de la app" if a.platform == "tiktok" else "") if r.ok else r.why %}<label class="np-nt{% if not r.ok %} no{% endif %}" title="{{ NETS[a.platform] }}"><input type="checkbox" name="acc" value="{{ a.id }}" aria-label="{{ NETS[a.platform] }}: {{ name }}" data-net="{{ a.platform }}" data-kinds="{{ where[a.platform]|join(' ') }}" data-name="{{ name }}" data-dn="{{ a.display_name or '' }}" data-h="{{ (a.id * 67) % 360 }}" data-foto="{{ url_for('account_photo', aid=a.id) if a.avatar_ok or a.avatar_url else '' }}"{% if (a.platform, a.handle|lower) in on.get(g.plan.id, ()) %} checked{% endif %}{% if g.plan.id != cli %} disabled{% endif %}><i class="ps-k-{{ a.platform }}">{{ icon(a.platform) }}</i><small class="sr-only" data-t="{{ t }}">{{ t }}</small></label>{% endfor %}</span></div>
+  {% else %}<p class="muted">Este cliente todavía no tiene cuentas.</p>{% endfor %}</div>{% endfor %}{% endmacro %}
+
+{# Interruptor #}
+{% macro inter(name, on=False, extra="") %}<span class="np-sw"><input type="checkbox" name="{{ name }}" value="1"{% if on %} checked{% endif %} {{ extra }}><i></i></span>{% endmacro %}
+
+{# Una ventana de esta pantalla. Va dentro del formulario: lo que se pone en ella se manda con la publicación #}
+{% macro ventana(id, title, cls="", al_lado="") %}<dialog class="wd-dialog pn-dlg pl-dlg np-dl {{ cls }}" id="{{ id }}" aria-label="{{ title }}"><div class="pn-dlg-h"><h2>{{ title }}</h2>{{ al_lado }}<button type="button" class="pn-dlg-x" data-close aria-label="Cerrar">×</button></div>{{ caller() }}<div class="np-listo"><button type="button" class="btn accent" data-close>Listo</button></div></dialog>{% endmacro %}
+
+{# Una casilla de las opciones de abajo: icono, qué es y qué lleva puesto ahora #}
+{% macro casilla(ic, title, key, text) %}<span class="np-oi">{{ icon(ic) }}</span><span class="np-ot"><b>{{ title }}</b><small data-np-r="{{ key }}">{{ text }}</small></span>{% endmacro %}
+
+{# El móvil: cómo queda en cada red. data-piel: reel (a toda pantalla), muro (en el inicio) o historia. Lo rellena publicar.js #}
+{% macro movil() %}<div class="np-ph"><div class="np-sc" data-np-sc data-red="instagram" data-piel="reel">
+  <i class="np-isla"></i>
+  <div class="np-mt" data-np-app></div>
+  <div class="np-mc"><span data-np-foto></span><span class="np-mn"><b data-np-nom></b><small>Ahora{{ icon("globe") }}</small></span>{{ icon("dots") }}</div>
+  <p class="np-m1" data-np-cap="3"></p>
+  <div class="np-me"><div class="np-pi" data-so-pvm></div>
+    <div class="np-no" data-np-no><i>{{ icon("film") }}{{ icon("image") }}</i><span data-np-notxt></span></div>
+    <button type="button" class="np-play" data-np-play aria-label="Ver el vídeo" hidden>{{ icon("play") }}</button>
+    <span class="np-pts" data-np-pts hidden></span></div>
+  <span class="np-lk" data-np-lk hidden>{{ icon("link") }}<span></span></span>
+  <div class="np-ma">{{ icon("heart") }}{{ icon("thumb") }}<em>Me gusta</em>{{ icon("chat") }}<em>Comentar</em>{{ icon("plane") }}{{ icon("share") }}<em>Compartir</em>{{ icon("bookmark") }}</div>
+  <p class="np-m2" data-np-cap="2" data-np-con></p>
+  <div class="np-ov">
+    <div class="np-o1"><span class="np-bar"></span><b class="np-oig">Reels</b><b class="np-ott"><s>Siguiendo</s>Para ti</b><span class="np-ohi"><span data-np-foto></span><b data-np-nom></b><small>Ahora</small></span><span class="np-sp"></span>{{ icon("camera") }}{{ icon("search") }}{{ icon("dots") }}</div>
+    <div class="np-o2"><span data-np-foto></span>{{ icon("heart") }}{{ icon("thumb") }}{{ icon("chat") }}{{ icon("bookmark") }}{{ icon("plane") }}{{ icon("share") }}{{ icon("dots") }}</div>
+    <div class="np-o3"><div class="np-oq"><span data-np-foto></span><b data-np-nom></b><em data-np-seg>Seguir</em></div><b class="np-tit" data-np-tit></b><p data-np-cap="3"></p><span class="np-au">{{ icon("music") }}<span data-np-au></span></span></div>
+    <div class="np-o4"><em>Enviar mensaje</em>{{ icon("heart") }}{{ icon("plane") }}</div>
+  </div>
+</div></div>{% endmacro %}
