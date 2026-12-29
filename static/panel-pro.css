@@ -387,10 +387,11 @@
   & .pn-dd-b>svg:first-child{width:16px;height:16px;color:#6b7080}
   & .pn-dd-c{width:16px;height:16px;color:#8a8f99;transition:transform .15s}
   & .pn-dd[open] .pn-dd-c{transform:rotate(180deg)}
-  & .pn-dd-m{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:240px;max-height:320px;overflow:auto;padding:6px;background:#fff;border:1px solid #e6e9ef;border-radius:14px;box-shadow:0 12px 32px rgba(15,23,42,.12)}
-  & .pn-dd-m a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;color:inherit;text-decoration:none;font-size:14px}
-  & .pn-dd-m a:hover{background:#f4f5f7}
-  & .pn-dd-m a.on{background:#f4f7ff;color:#3566f0;font-weight:600}
+  & .pn-dd-m{position:absolute;right:0;top:calc(100% + 8px);z-index:40;min-width:240px;max-height:320px;overflow:auto;padding:8px;background:#fff;border:1px solid #e6e9ef;border-radius:14px;box-shadow:0 12px 32px rgba(15,23,42,.12)}
+  @media (max-width:900px){ & .pn-dd-m{right:auto;left:0} }
+  & .pn-dd-m a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;color:var(--muted);text-decoration:none;font-size:14px}
+  & .pn-dd-m a:is(:hover,.on){background:var(--soft);color:var(--ink)}
+  & .pn-dd-m a.on::after{content:"✓";margin-left:auto;color:var(--pn-blue)}
   & .pn-dd-av{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;flex:none;color:#fff;font-size:11px;font-weight:700;overflow:hidden}
   & .pn-dd-av img{width:100%;height:100%;object-fit:cover;background:#fff}
   & .pn-dd-all{background:#f1f2f5;color:#6b7080}
@@ -579,15 +580,24 @@
   & .pn-chip.on{background:#f0f4ff;color:#2f5be0;box-shadow:inset 0 0 0 1.5px #3566f0}
   & .pn-chip:focus-visible{outline:2px solid #3566f0;outline-offset:2px}
   & .pn-chip:disabled{opacity:.45;cursor:default}
-  & .dd-btn{height:40px;padding:0 12px;border-radius:12px;background:#fff;border:1px solid #e6e7ea;box-shadow:0 1px 2px rgba(15,23,42,.04);font:500 14px/1 var(--font)}
-  & .dd-btn:hover{background:#fff;border-color:#d4d6db}
-  & .dd-btn:focus-visible,& .dd.open .dd-btn{background:#fff;border-color:var(--pn-blue);box-shadow:0 0 0 3px rgba(53,102,240,.12)}
-  & .dd-btn::after{width:7px;height:7px;border-width:0 1.6px 1.6px 0;border-color:#8a8f99}
-  & .dd-list{padding:6px;background:#fff;border:1px solid #e6e9ef;border-radius:14px;box-shadow:0 12px 32px rgba(15,23,42,.12)}
-  & .dd-list li{padding:8px 10px;border-radius:9px;color:var(--ink)}
-  & .dd-list li.hi,& .dd-list li:hover{background:#f4f5f7}
-  & .dd-list li.on{background:#f4f7ff;color:var(--pn-blue);font-weight:600}
-  & .dd-list li.on::after{color:var(--pn-blue)}
+  /* Todos los desplegables, iguales que «Últimos 30 días» (.rg-btn y .rg-list; 29 dic, Mustapha: «cambia todas las barras de este tipo, no me gustan»):
+     sin borde azul al abrir, opciones en gris y la elegida en negro sobre gris, sin negrita y con el ✓. El anillo azul, solo al moverse con el teclado. */
+  & .dd-btn{height:40px;padding:0 12px 0 14px;gap:8px;border-radius:11px;background:#fff;border:0;box-shadow:var(--pn-ring);font:500 14px/1 var(--font)}
+  & .dd-btn:hover,& .dd.open .dd-btn{background:#f7f9fc;box-shadow:var(--pn-ring)}
+  & .dd-btn:focus-visible{box-shadow:0 0 0 1px var(--pn-blue),0 0 0 4px rgba(53,102,240,.14)}
+  & .dd-btn[data-ico]::before{content:"";width:15px;height:15px;flex:none;background:var(--ico) center/15px no-repeat}
+  & .dd-btn[data-ico] > span{flex:1;text-align:left}
+  & .dd-btn::after{width:14px;height:14px;border:0;transform:none;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%238a8b93%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%209l6%206%206-6%22/%3E%3C/svg%3E") center/14px no-repeat}
+  & .dd.open .dd-btn::after{transform:rotate(180deg)}
+  & .dd-list{top:calc(100% + 8px);min-width:max(100%,190px);padding:8px;background:#fff;border:1px solid #e6e9ef;border-radius:14px;box-shadow:0 12px 32px rgba(15,23,42,.12)}
+  & .dd.up .dd-list{top:auto;bottom:calc(100% + 8px)}
+  @media (min-width:761px){ & .pn-head-r .dd-list{left:auto;right:0} }      /* arriba a la derecha: con nombres cortos no se sale de la columna */
+  & .dd-list li{align-items:center;padding:9px 12px;border-radius:10px;color:var(--muted);font:14px var(--font)}
+  & .dd-list li:is(.hi,:hover,.on){background:var(--soft);color:var(--ink)}
+  & .dd-list li.on::after{content:"✓";width:auto;height:auto;background:none;color:var(--pn-blue)}
+  & .dd-btn[data-ico].dd-empty > span{color:var(--ink)}                                             /* en un filtro, «Todos» también es una elección */
+  @media (max-width:640px){ & .nt-filters > :is(.dd,.pn-selchips){grid-column:1 / -1} }            /* Avisos: el texto se cortaba */
+  @media (max-width:350px){ & .tf-new > .dd{grid-column:1 / -1} }                                  /* y en Tráfico, en los móviles más estrechos */
 }
 
 /* 20 dic (15): menos espacio entre el título de la página y lo de debajo (Mustapha) */
@@ -1422,10 +1432,11 @@
     & .pn-tg-m.msel-on{flex:1 1 0;width:auto!important;min-width:0}
 
     /* selectores (pestañas que no caben) con la misma forma que los campos */
-    & .msel .msel-b{display:flex;min-height:42px;margin:0;padding:0 12px 0 14px;border:1px solid #e3e4e8;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.04);font:500 14px/1.2 var(--font);color:var(--ink)}
-    & .msel .msel-m{min-width:176px;border:0;border-radius:14px;box-shadow:0 0 0 1px #e9eaee,0 12px 32px -8px rgba(16,24,40,.22)}
-    & .msel .msel-i{display:flex;min-height:44px;margin:0;padding:0 12px;border:0;border-radius:10px;background:none;box-shadow:none;font:500 14.5px/1.2 var(--font);color:#4b5060;text-align:left}
-    & .msel .msel-i.on{background:#f0f4ff;color:#2450c4;font-weight:600}
+    & .msel .msel-b{display:flex;min-height:42px;margin:0;padding:0 12px 0 14px;border:0;border-radius:11px;background:#fff;box-shadow:var(--pn-ring);font:500 14px/1.2 var(--font);color:var(--ink)}
+    & .msel .msel-m{top:calc(100% + 8px);min-width:190px;padding:8px;border:1px solid #e6e9ef;border-radius:14px;box-shadow:0 12px 32px rgba(15,23,42,.12)}
+    & .msel .msel-i{display:flex;min-height:44px;margin:0;padding:0 12px;border:0;border-radius:10px;background:none;box-shadow:none;font:400 14.5px/1.2 var(--font);color:var(--muted);text-align:left}
+    & .msel .msel-i.on{background:var(--soft);color:var(--ink);font-weight:400}
+    & .msel .msel-i.on::after{content:"✓";margin-left:auto;color:var(--pn-blue)} & .msel .msel-i.on:has(> :is(b,.seg-n,.cn-n):last-child)::after{margin-left:0}
 
     /* --- Filas de las listas: el texto se lee entero y sin huecos vacíos a los lados --- */
     & table.rt.m-line tbody tr:not(.mc-more):not([hidden]):not(.f-out):not(:has(> td.m-a)),& table.rt.m-line tbody tr:not(.mc-more):not([hidden]):not(.f-out):not(:has(> td.m-v)){grid-template-columns:minmax(0,1fr) auto}

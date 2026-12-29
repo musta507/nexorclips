@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 14:50 · Claude Code
+- **Todos los desplegables del panel, como el de «Últimos 30 días»** (Mustapha: «cambia todas las barras de este tipo, no me gustan»). Fuera el borde azul al abrir y la opción en azul y negrita: ahora las opciones van en gris y la elegida en negro sobre gris con el ✓. Son los de cliente (Mensajes, «Hablar con el agente» y Cuentas), Ajustes, Tráfico, Avisos, las ventanas y los menús de pestañas del móvil. Los de cliente llevan icono, como el del calendario.
+- De paso: en Avisos (móvil) ya no se corta el texto de los filtros, y el menú de clientes de Cuentas queda alineado con su botón en el móvil.
+
 ### 29 dic 2026, 14:20 · Claude Code
 - **El agente ya no busca nada del cliente por su cuenta** (Mustapha: «quita lo de información que has buscado del cliente, eso a ti no te importa hasta que te lo digan»). Nace en blanco: solo sabe lo que se le cuenta en el chat, y su web y sus vídeos los lee solo si se le pide ahí. Sin eso, no gasta IA.
 - Quitados los botones «¿Qué sabes del cliente?» y «¿Qué te falta saber?».

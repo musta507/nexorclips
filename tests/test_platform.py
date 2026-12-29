@@ -7967,6 +7967,22 @@ def test_agent_reads_the_web_and_never_the_inside(monkeypatch):
     assert asked == ["https://malo.com/", "https://malo2.com/"]
 
 
+def test_dropdowns_of_the_panel_look_like_the_date_one(monkeypatch, tmp_path):
+    """Todos como «Últimos 30 días»: mismo botón, y la opción elegida en negro sobre gris, nunca en azul ni en negrita."""
+    css = open(os.path.join(os.path.dirname(A.__file__), "static", "panel-pro.css"), encoding="utf-8").read()
+    rule = lambda sel: css.split("& " + sel + "{", 1)[1].split("}", 1)[0]
+    for x in ("height:40px", "padding:0 12px 0 14px", "border-radius:11px", "box-shadow:var(--pn-ring)", "border:0"):
+        assert x in rule(".dd-btn") and x in rule(".rg-btn,& .pn-dd-b"), x
+    for sel in (".dd-list li:is(.hi,:hover,.on)", ".pn-dd-m a:is(:hover,.on)", ".msel .msel-i.on"):
+        assert "background:var(--soft)" in rule(sel) and "color:var(--ink)" in rule(sel) and "600" not in rule(sel), sel
+    cid, ids = _social_plan(monkeypatch, tmp_path)
+    _ai(monkeypatch)
+    make_campaign(status=A.DIST_STATUS, song="Plan", artist="Otro cliente")
+    c = client_for("admin@test.com", panel="nuevo")
+    for u in ("/admin/respuestas", "/admin/respuestas/ia"):
+        assert '<select name="cliente" aria-label="Cliente" data-ico="users"' in c.get(u).get_data(as_text=True)
+
+
 def test_agent_starts_blank_and_reads_only_if_told(monkeypatch, tmp_path):
     """Nadie lo crea: cada cliente tiene el suyo, en blanco. No busca nada del cliente hasta que se lo dicen en el chat. Su página es solo el chat."""
     cid, ids = _social_plan(monkeypatch, tmp_path)

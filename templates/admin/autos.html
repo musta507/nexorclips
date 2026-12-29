@@ -9,7 +9,7 @@
    Se tiene que sentir vivo (29 dic, Mustapha: «súper premium, con animación de escribiendo»): lo mueve social.js, que añade cada mensaje sin volver a pintar los demás.
    data-agt-s: lo que dice sin que se guarde; data-agt-new: al abrir la página, lo escribe delante de ti. #}
 {# La flecha de volver va en la línea del título, y el chat ocupa todo el ancho y sin barra de desplazamiento (29 dic, Mustapha, sobre una captura). #}
-<div class="adm-head pn-head"><div class="agt-tit"><a href="{{ url_for('admin_autos', cliente=cli) }}" aria-label="Volver a Mensajes" title="Volver a Mensajes">{{ icon("back") }}</a><h1>Hablar con el agente</h1></div><div class="pn-head-r adm-actions">{% if plans|length > 1 %}<form method="get" class="so-cli ib-cli"><select name="cliente" aria-label="Cliente" data-go data-no-chips>
+<div class="adm-head pn-head"><div class="agt-tit"><a href="{{ url_for('admin_autos', cliente=cli) }}" aria-label="Volver a Mensajes" title="Volver a Mensajes">{{ icon("back") }}</a><h1>Hablar con el agente</h1></div><div class="pn-head-r adm-actions">{% if plans|length > 1 %}<form method="get" class="so-cli ib-cli"><select name="cliente" aria-label="Cliente" data-ico="users" data-go data-no-chips>
   {% for p in plans %}<option value="{{ p.id }}"{% if cli == p.id %} selected{% endif %}>{{ p.artist }}</option>{% endfor %}</select></form>{% endif %}</div></div>
 
 {% if not camp %}
