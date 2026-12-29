@@ -1213,6 +1213,30 @@ class SocialShare(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
+class ClaudeLink(db.Model):
+    """Un Claude conectado al panel por una persona (claude_mcp.py). De los permisos solo se guarda la huella."""
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    client = db.Column(db.String(10), default="claude")          # claude (web, escritorio y móvil) · code (Claude Code)
+    can = db.Column(db.String(10), default="mirar")              # mirar · preparar · programar
+    client_id = db.Column(db.String(200), default="")
+    redirect = db.Column(db.String(200), default="")
+    code = db.Column(db.String(64), nullable=True, index=True)   # el código de un solo uso, hasta que se cambia por el permiso
+    code_until = db.Column(db.DateTime, nullable=True)
+    challenge = db.Column(db.String(64), default="")
+    access = db.Column(db.String(64), nullable=True, index=True) # vale una hora
+    access_until = db.Column(db.DateTime, nullable=True)
+    refresh = db.Column(db.String(64), nullable=True, index=True)        # para renovarlo: 90 días sin usarse y caduca
+    refresh_until = db.Column(db.DateTime, nullable=True)
+    old_access = db.Column(db.String(64), nullable=True, index=True)     # los de antes de renovar: valen unos minutos más
+    old_refresh = db.Column(db.String(64), nullable=True, index=True)
+    turned_at = db.Column(db.DateTime, nullable=True)
+    uses = db.Column(db.Integer, default=0)
+    last_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    user = db.relationship("User")
+
+
 class AgentMsg(db.Model):
     """La conversación del equipo con el agente de un cliente."""
     id = db.Column(db.Integer, primary_key=True)
@@ -1477,9 +1501,10 @@ TEAM_PERMS = {
     "reservas": ("Reservas", "Las llamadas reservadas y el horario", {"admin_leads", "admin_lead_whatsapp", "admin_book_hours"}),
     "trafico": ("Tráfico de la landing", "Visitas y conversión de la web", {"admin_traffic"}),
     "anuncios": ("Anuncios", "Las campañas de Meta Ads", {"admin_ag_ads", "admin_ag_ad"}),   # conectar Meta Ads: solo el técnico
+    "claude": ("Claude", "Conectar su Claude al panel: ahí puede lo mismo que aquí", {"admin_claude"}),
 }
 TEAM_HOME = {"resumen": "admin_home", "clientes": "admin_dists", "cuentas": "admin_ag_accounts", "informes": "admin_ag_reports",
-             "reservas": "admin_leads", "trafico": "admin_traffic", "anuncios": "admin_ag_ads", "respuestas": "admin_autos", "publicaciones": "admin_posts"}
+             "reservas": "admin_leads", "trafico": "admin_traffic", "anuncios": "admin_ag_ads", "respuestas": "admin_autos", "publicaciones": "admin_posts", "claude": "admin_claude"}
 
 
 def team_keys(user=None):
@@ -4645,7 +4670,8 @@ def csrf_token():
     return session["_csrf"]
 
 
-CSRF_EXEMPT = {"auto_booked", "meta_data_deletion", "landing_lead", "book_call", "browser_error", "mail_unsubscribe", "traffic_event", "ghl_hook"}     # Meta (firmada) y el formulario de la landing de clipprofit.es (otra web)
+CSRF_EXEMPT = {"auto_booked", "meta_data_deletion", "landing_lead", "book_call", "browser_error", "mail_unsubscribe", "traffic_event", "ghl_hook",
+               "mcp", "claude_join", "claude_token"}     # Meta (firmada) y el formulario de la landing de clipprofit.es (otra web)
 
 
 @app.before_request
@@ -4754,7 +4780,7 @@ ONBOARDING_FREE = {"onboarding", "logout", "static", "terms", "privacy", "legal_
 _BOOT = time.time()                                       # cuándo arrancó este proceso (Panel técnico → Salud)
 STAT_SKIP = {"static", "health", "notices", "support_poll", "browser_error", "clip_cover", "account_photo", "cover",
              "avatar", "landing_cover", "report_photo", "report_videos_list", "ghl_hook", "admin_inbox_photo",
-             "admin_post_mini", "admin_post_video", "post_cover", "post_photo", "post_ok_video", "admin_post_upload"}   # archivos y consultas automáticas: no cuentan como páginas
+             "admin_post_mini", "admin_post_video", "post_cover", "post_photo", "post_ok_video", "admin_post_upload", "mcp", "claude_upload"}   # archivos y consultas automáticas: no cuentan como páginas
 _stat, _stat_lock = {"hour": None, "flushed": 0.0, "n": {}}, threading.Lock()
 
 
@@ -14228,6 +14254,7 @@ def admin_wipe():
     if keep_campaigns:      # las campañas se quedan como nuevas: sin nada repartido
         for c in Campaign.query.all():
             c.spent = 0.0
+    ClaudeLink.query.filter(~ClaudeLink.user_id.in_(admin_ids)).delete(synchronize_session=False)
     User.query.filter(~User.id.in_(admin_ids)).delete(synchronize_session=False)
     for u in User.query.all():   # los admins se quedan, pero sin cuentas ni datos de cobro de prueba
         u.payout_method = u.payout_details = u.whop_user_id = u.whop_username = ""
@@ -14419,7 +14446,7 @@ def delete_user_account(user):
         ViewSnapshot.query.filter(ViewSnapshot.submission_id.in_(sub_ids)).delete(synchronize_session=False)
         AudienceStat.query.filter(AudienceStat.submission_id.in_(sub_ids)).delete(synchronize_session=False)
     for model in (Submission, Payout, CampaignAccount, CampaignMember, CampaignWaitlist, Message, Notice, PushSub, LessonProgress,
-                  PostComment, PostLike, CampaignMod, CampMessage, IgnoredClip, ApiToken):
+                  PostComment, PostLike, CampaignMod, CampMessage, IgnoredClip, ApiToken, ClaudeLink):
         model.query.filter_by(user_id=user.id).delete(synchronize_session=False)
     CampMessage.query.filter_by(sender_id=user.id).update({"sender_id": None}, synchronize_session=False)
     Post.query.filter_by(author_id=user.id).update({"author_id": None}, synchronize_session=False)
@@ -17396,6 +17423,7 @@ import social_faces  # noqa: E402 — las fotos de perfil de quien escribe
 import social_inbox  # noqa: E402,F401 — «Mensajes»: todos los comentarios y privados, y contestar a mano o con IA
 import social_posts  # noqa: E402,F401 — «Publicaciones»: crear publicaciones y lo que las publica a su hora
 import social_plan  # noqa: E402,F401 — «Publicaciones»: el calendario, las ideas, las listas automáticas, el perfil y el calendario del cliente
+import claude_mcp  # noqa: E402,F401 — el conector con Claude: conectarse, lo que puede hacer y su pantalla
 
 
 if __name__ == "__main__":

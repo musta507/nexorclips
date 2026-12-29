@@ -9686,3 +9686,266 @@ def test_posts_calendar_with_many_videos_a_day(monkeypatch, tmp_path):
     monkeypatch.setattr(L, "heat", lambda ids, net="": {"grid": [[1] * 24] * 7, "best": dict.fromkeys(range(7), max(now.hour - 1, 0)), "top": [(0, old[0])], "own": True})
     page = _plan_page(c, f"?cliente={cid}")
     assert f"a las {max(now.hour - 1, 0)}:00, su mejor hora" in page and page.count("su mejor hora") == 6              # la de hoy ya ha pasado
+
+
+# ---------------------------------------------------------------- Claude conectado al panel (29 dic, Mustapha: «quiero que crees un conector con Claude»)
+CL_BACK = "https://claude.ai/api/mcp/auth_callback"
+CL_VER = "v" * 50
+
+
+def _cl_ask(**kw):
+    import base64
+    import hashlib
+    ch = base64.urlsafe_b64encode(hashlib.sha256(CL_VER.encode()).digest()).decode().rstrip("=")
+    return "/claude/permiso?" + A.urlencode({"client_id": "https://claude.ai/oauth/mcp-oauth-client-metadata", "redirect_uri": CL_BACK, "response_type": "code", "code_challenge": ch,
+                                             "code_challenge_method": "S256", "state": "abc&1", "resource": _cl_meta()["resource"], **kw})
+
+
+def _cl_meta():
+    return A.app.test_client().get("/.well-known/oauth-protected-resource/mcp").get_json()
+
+
+def _cl_allow(c, can="programar", act="si", **kw):
+    """Pulsa «Permitir» (o «Cancelar») y devuelve lo que se le manda a Claude en la dirección de vuelta."""
+    import html
+    page = c.get(_cl_ask(**kw)).get_data(as_text=True)
+    r = post(c, "/claude/permiso", id=re.search(r'name="id" value="(\w+)"', page)[1], puede=can, act=act)
+    to = html.unescape(re.search(r'http-equiv="refresh" content="0;url=([^"]+)"', r.get_data(as_text=True))[1])
+    assert r.headers["Cache-Control"] == "no-store" and r.headers["Referrer-Policy"] == "no-referrer" and to.startswith(kw.get("redirect_uri", CL_BACK) + "?")
+    return {k: v[0] for k, v in __import__("urllib.parse").parse.parse_qs(A.urlparse(to).query).items()}
+
+
+def _cl_token(**kw):
+    return A.app.test_client().post("/claude/token", data={"client_id": "https://claude.ai/oauth/mcp-oauth-client-metadata", "resource": _cl_meta()["resource"], **kw})
+
+
+def _cl_swap(code, **kw):
+    return _cl_token(grant_type="authorization_code", code=code, redirect_uri=CL_BACK, code_verifier=CL_VER, **kw)
+
+
+def _cl_key(email="admin@test.com", can="programar"):
+    return _cl_swap(_cl_allow(client_for(email, panel="nuevo"), can)["code"]).get_json()["access_token"]
+
+
+def _mcp(tok, method, params=None, rid=1, **headers):
+    h = {"Accept": "application/json, text/event-stream", **({"Authorization": "Bearer " + tok} if tok else {}), **headers}
+    return A.app.test_client().post("/mcp", json={"jsonrpc": "2.0", "method": method, **({} if rid is None else {"id": rid}), **({"params": params} if params else {})}, headers=h)
+
+
+def _tool(tok, name, **args):
+    r = _mcp(tok, "tools/call", {"name": name, "arguments": args}).get_json()["result"]
+    text = r["content"][0]["text"]
+    try:
+        return r["isError"], json.loads(text)
+    except ValueError:
+        return r["isError"], text
+
+
+def test_claude_connects_with_the_account():
+    anon = A.app.test_client()
+    r = anon.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"})
+    meta = _cl_meta()
+    assert r.status_code == 401 and "/.well-known/oauth-protected-resource/mcp" in r.headers["WWW-Authenticate"] and meta["resource"].endswith("/mcp")
+    srv = anon.get("/.well-known/oauth-authorization-server").get_json()
+    assert srv["issuer"] == meta["authorization_servers"][0] and srv["code_challenge_methods_supported"] == ["S256"] and srv["token_endpoint"].endswith("/claude/token")
+    # apuntarse: solo Claude
+    join = lambda *u: anon.post("/claude/registro", json={"redirect_uris": list(u), "client_name": "Claude"})
+    cid = join(CL_BACK).get_json()["client_id"]
+    assert join("http://localhost:4567/callback").status_code == 201
+    for bad in ("https://malo.com/cb", "https://claude.ai.malo.com/api/mcp/auth_callback", CL_BACK + "x", "http://localhost.malo.com/callback", "javascript:alert(1)"):
+        assert join(bad).status_code == 400 and join(CL_BACK, bad).status_code == 400
+        r = anon.get(_cl_ask(client_id=cid, redirect_uri=bad))
+        assert r.status_code == 400 and "Location" not in r.headers and "malo.com" not in r.get_data(as_text=True)
+    assert anon.get(_cl_ask(client_id="otro")).status_code == 400
+    # lo que pide mal, vuelve a Claude con el motivo
+    assert "error=invalid_request" in anon.get(_cl_ask(client_id=cid, code_challenge_method="plain")).headers["Location"]
+    assert "error=invalid_target" in anon.get(_cl_ask(client_id=cid, resource="https://otra.com/mcp")).headers["Location"]
+    # sin entrar, primero a iniciar sesión; al volver sigue donde estaba
+    r = anon.get(_cl_ask(client_id=cid))
+    assert r.status_code == 302 and "/login" in r.headers["Location"] and "claude" in r.headers["Location"]
+    # una clipper no puede; el jefe sí, y puede cancelar
+    r = client_for("ana@test.com").get(_cl_ask())
+    assert r.status_code == 403 and "no puede conectar Claude" in r.get_data(as_text=True)
+    c = client_for("admin@test.com", panel="nuevo")
+    page = c.get(_cl_ask()).get_data(as_text=True)
+    assert "admin@test.com" in page and "Permitir" in page and "no podrá borrar nada" in page
+    assert _cl_allow(c, act="no") == {"error": "access_denied", "state": "abc&1", "iss": srv["issuer"]}
+    back = _cl_allow(c, can="mirar")
+    assert back["state"] == "abc&1" and back["iss"] == srv["issuer"]
+    assert post(c, "/claude/permiso", id="x", act="si").status_code == 400                    # cada permiso se pide una vez
+    # el código: con su comprobante, una sola vez, y uno que no cuadra se tira
+    ok = _cl_swap(back["code"])
+    t = ok.get_json()
+    assert ok.headers["Cache-Control"] == "no-store" and t["token_type"] == "Bearer" and t["expires_in"] == 3600
+    assert _mcp(t["access_token"], "ping").status_code == 200 and _cl_swap(back["code"]).status_code == 400
+    code = _cl_allow(c)["code"]
+    assert _cl_token(grant_type="authorization_code", code=code, redirect_uri=CL_BACK, code_verifier="otro").status_code == 400 and _cl_swap(code).status_code == 400
+    with A.app.app_context():                                                                # solo se guarda la huella
+        rows = [str(getattr(l, k.name)) for l in A.ClaudeLink.query for k in A.ClaudeLink.__table__.columns]
+        assert not {t["access_token"], t["refresh_token"], back["code"]} & set(rows)
+
+
+def test_claude_renews_and_is_cut_off():
+    c = client_for("admin@test.com", panel="nuevo")
+    t = _cl_swap(_cl_allow(c)["code"]).get_json()
+    renew = lambda x: _cl_token(grant_type="refresh_token", refresh_token=x)
+    n = renew(t["refresh_token"]).get_json()
+    assert n["refresh_token"] != t["refresh_token"] and n["access_token"] != t["access_token"]
+    assert renew(t["refresh_token"]).get_json()["refresh_token"] == n["refresh_token"]        # si se pierde la respuesta, repetir da lo mismo
+    assert _mcp(t["access_token"], "ping").status_code == 200 and _mcp(n["access_token"], "ping").status_code == 200
+    with A.app.app_context():
+        l = A.ClaudeLink.query.filter_by(access=A.hashlib.sha256(n["access_token"].encode()).hexdigest()).one()
+        lid, l.turned_at = l.id, A.datetime.utcnow() - timedelta(minutes=20)
+        A.db.session.commit()
+    assert _mcp(t["access_token"], "ping").status_code == 401                                 # el viejo ya no entra
+    assert renew(t["refresh_token"]).get_json()["error"] == "invalid_grant"                   # y si alguien lo usa, se corta todo
+    assert _mcp(n["access_token"], "ping").status_code == 401 and renew(n["refresh_token"]).status_code == 400
+    # caduca a la hora y se renueva
+    t = _cl_swap(_cl_allow(c)["code"]).get_json()
+    with A.app.app_context():
+        l = A.ClaudeLink.query.order_by(A.ClaudeLink.id.desc()).first()
+        lid, l.access_until = l.id, A.datetime.utcnow() - timedelta(seconds=1)
+        A.db.session.commit()
+    assert _mcp(t["access_token"], "ping").status_code == 401 and _mcp(renew(t["refresh_token"]).get_json()["access_token"], "ping").status_code == 200
+    # la pantalla: cambiar lo que puede y quitarlo
+    page = c.get("/admin/claude").get_data(as_text=True)
+    assert "/mcp" in page and "Conectados" in page and f'value="{lid}"' in page
+    tok = _cl_key()
+    with A.app.app_context():
+        lid = A.ClaudeLink.query.order_by(A.ClaudeLink.id.desc()).first().id
+    post(c, "/admin/claude", act="puede", id=lid, puede="mirar")
+    assert "programar" not in {x["name"] for x in _mcp(tok, "tools/list").get_json()["result"]["tools"]}
+    post(c, "/admin/claude", act="quitar", id=lid)
+    assert _mcp(tok, "ping").status_code == 401
+
+
+def test_claude_protocol():
+    tok = _cl_key()
+    c = client_for("admin@test.com", panel="nuevo")
+    assert c.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}).status_code == 401      # la sesión del navegador no vale
+    assert _mcp("cpa_" + "x" * 43, "ping").status_code == 401
+    assert _mcp(tok, "ping", Origin="https://malo.com").status_code == 403 and _mcp(tok, "ping", Origin="https://claude.ai").status_code == 200
+    assert A.app.test_client().get("/mcp").status_code == 405
+    for v, back in (("2025-06-18", "2025-06-18"), ("2025-11-25", "2025-11-25"), ("1999-01-01", "2025-11-25")):
+        i = _mcp(tok, "initialize", {"protocolVersion": v, "capabilities": {}}).get_json()["result"]
+        assert i["protocolVersion"] == back and i["capabilities"] == {"tools": {}} and i["serverInfo"]["name"] == "clipprofit"
+    n = _mcp(tok, "notifications/initialized", rid=None)
+    assert n.status_code == 202 and not n.data
+    tools = {t["name"]: t for t in _mcp(tok, "tools/list").get_json()["result"]["tools"]}
+    assert {"clientes", "calendario", "crear_publicacion", "programar"} <= set(tools)
+    for t in tools.values():
+        assert t["title"] and len(t["name"]) <= 64 and set(t["inputSchema"]["required"]) <= set(t["inputSchema"]["properties"])
+    assert tools["clientes"]["annotations"]["readOnlyHint"] and tools["programar"]["annotations"]["destructiveHint"] and not tools["crear_idea"]["annotations"]["readOnlyHint"]
+    assert not any(x in n for n in tools for x in ("borrar", "encender", "publicar_ya", "mensaje"))     # lo que nunca puede hacer
+    assert _mcp(tok, "nada").get_json()["error"]["code"] == -32601
+    assert _tool(tok, "videos")[1].startswith("Falta: cliente") and "No existe: raro" in _tool(tok, "clientes", raro=1)[1]
+    V = {"MCP-Protocol-Version": "2026-07-28"}                                                           # la versión de julio de 2026
+    d = _mcp(tok, "server/discover", **V, **{"Mcp-Method": "server/discover"}).get_json()["result"]
+    assert d["resultType"] == "complete" and "2026-07-28" in d["supportedVersions"] and d["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "clipprofit"
+    assert _mcp(tok, "tools/list", **V, **{"Mcp-Method": "ping"}).get_json()["error"]["code"] == -32020
+    assert _mcp(tok, "nada", **V).status_code == 404 and _mcp(tok, "ping", **{"MCP-Protocol-Version": "2030-01-01"}).get_json()["error"]["code"] == -32022
+
+
+def test_claude_reads_the_panel(monkeypatch, tmp_path):
+    cid, ids = _posts_plan(monkeypatch, tmp_path)
+    tok = _cl_key(can="mirar")
+    with A.app.app_context():
+        name = A.db.session.get(A.Campaign, cid).artist
+        A.db.session.add(A.CampaignLead(name="Pepe Privado", email="secreto@x.com", brand="Marca Secreta", phone="+34611222333", meet_at=A.datetime.utcnow()))
+        A.db.session.commit()
+    assert any(x["id"] == cid and x["cliente"] == name for x in _tool(tok, "clientes")[1])
+    assert {a["id"]: a["deja_publicar"] for a in _tool(tok, "cuentas", cliente=str(cid))[1]}[ids["instagram"]] is True
+    err, out = _tool(tok, "resumen_cliente", cliente="no existe")
+    assert err and "Clientes:" in out and _tool(tok, "resumen_cliente", cliente=str(cid))[1]["cliente"] == name
+    leads = json.dumps(_tool(tok, "reservas")[1])
+    assert "Pepe" in leads and not any(x in leads for x in ("Privado", "secreto@x.com", "Marca Secreta", "611222333"))      # solo el nombre de pila
+    for n, a in (("videos", {"cliente": str(cid), "orden": "fecha"}), ("calendario", {}), ("ideas", {}), ("mejores_horas", {"cliente": str(cid)}), ("pendientes", {}), ("visitas_de_la_web", {})):
+        err, out = _tool(tok, n, **a)
+        assert not err, (n, out)
+    assert _tool(tok, "calendario", desde="2026-01-01", hasta="2027-01-01")[0] and _tool(tok, "publicacion", id=999999)[0]
+    assert _tool(tok, "crear_idea", cliente=str(cid), idea="x")[0]                                       # «mirar» es solo mirar
+
+
+def test_claude_prepares_and_schedules(monkeypatch, tmp_path):
+    import claude_mcp as M
+    import social_posts as P
+    cid, ids = _posts_plan(monkeypatch, tmp_path, nets=("instagram", "facebook"))
+    prep, tok = _cl_key(can="preparar"), _cl_key()
+    err, idea = _tool(prep, "crear_idea", cliente=str(cid), idea="Tres errores al comprar")
+    assert not err and any(x["id"] == idea["id"] for x in _tool(prep, "ideas", cliente=str(cid))[1]["Ideas"])
+    day = (A._local() + timedelta(days=2)).strftime("%Y-%m-%d")
+    # un enlace: los de dentro no valen y los de Drive se convierten
+    assert M.direct_link("https://drive.google.com/file/d/1AbcDefGhIjK_lm/view?usp=sharing").startswith("https://drive.usercontent.google.com/download?id=1AbcDefGhIjK_lm&")
+    with A.app.app_context():
+        before = A.SocialPost.query.count()
+    for bad in ("http://x.com/a.mp4", "https://127.0.0.1/a.mp4", "https://nexorclips.railway.internal/a.mp4"):
+        err, out = _tool(prep, "crear_publicacion", cliente=str(cid), texto="Hola", archivos=[bad])
+        assert err and "no vale" in out
+    with A.app.app_context():
+        assert A.SocialPost.query.count() == before                                                      # si falla, no queda nada a medias
+    raw = _mp4()
+
+    class Down:
+        status_code, headers = 200, {"Content-Type": "video/mp4"}
+        __enter__ = lambda s: s
+        __exit__ = lambda s, *a: None
+        close = lambda s: None
+        iter_content = lambda s, n: iter([raw])
+    monkeypatch.setattr(M.requests, "get", lambda url, **k: Down())
+    monkeypatch.setattr(A, "public_host", lambda u: True)
+    err, p = _tool(prep, "crear_publicacion", cliente=str(cid), texto="Hola #uno", primer_comentario="Mi web", archivos=["https://cdn.x.com/clip.mp4"], cuentas=[str(ids["instagram"]), "facebook"], dia=day, hora="19:30")
+    assert not err and p["estado"] == P.STATUS["borrador"][0] and p["cuando"] == f"{day} 19:30" and len(p["cuentas"]) == 2 and p["falta_para_programarla"] == [], p
+    assert any(x.get("id") == p["id"] for x in _tool(prep, "calendario", cliente=str(cid))[1]["publicaciones"])
+    err, p = _tool(prep, "cambiar_publicacion", id=p["id"], texto="Hola otra vez")
+    assert not err and p["texto"] == "Hola otra vez" and p["primer_comentario"] == "Mi web" and len(p["archivos"]) == 1
+    assert not _tool(prep, "anotar", nota="Ojo con el logo", id=p["id"])[0] and _tool(prep, "publicacion", id=p["id"])[1]["notas_del_equipo"] == ["Ojo con el logo"]
+    # programar pide su propio permiso, y no vale cualquier hora
+    err, out = _tool(prep, "programar", id=p["id"], dia=day, hora="19:30")
+    assert err and "no tiene permiso" in out
+    assert _tool(tok, "programar", id=p["id"], dia="2020-01-01", hora="10:00")[0] and _tool(tok, "programar", id=idea["id"], dia=day, hora="10:00")[0]
+    err, out = _tool(tok, "programar", id=p["id"], dia=day, hora="20:15", pedir_visto_bueno=True)
+    assert not err and out["estado"] == P.STATUS["programada"][0] and out["cuando"] == f"{day} 20:15" and "/visto-bueno/" in out["enlace_para_el_cliente"], out
+    assert _tool(tok, "cambiar_publicacion", id=p["id"], texto="Tarde")[0]                              # ya programada no se cambia sin quitarla
+    err, out = _tool(tok, "quitar_programacion", id=p["id"])
+    assert not err and out["estado"] == P.STATUS["borrador"][0] and "visto_bueno" not in out
+    # subir un archivo del ordenador con un enlace de una hora
+    up = A.urlparse(_tool(prep, "enlace_para_subir")[1]["enlace"]).path
+    f = A.app.test_client().put(up + "clip.mp4", data=raw).get_json()
+    assert f["tipo"] == "vídeo" and not _tool(prep, "crear_publicacion", cliente=str(cid), archivos=[str(f["archivo"])])[0]
+    assert A.app.test_client().put(up + "malo.mp4", data=b"no es un video").status_code == 400 and A.app.test_client().put("/claude/subir/xx/a.mp4", data=raw).status_code == 403
+    page = client_for("admin@test.com", panel="nuevo").get("/admin/claude").get_data(as_text=True)
+    assert "Lo último que ha hecho" in page and "Idea apuntada" in page and "Quitada de la programación" in page
+    c = client_for("admin@test.com", panel="nuevo")                                                      # quitado el conector, el enlace de subir tampoco vale
+    with A.app.app_context():
+        links = [l.id for l in A.ClaudeLink.query]
+    for l in links:
+        post(c, "/admin/claude", act="quitar", id=l)
+    assert A.app.test_client().put(up + "clip.mp4", data=raw).status_code == 403
+
+
+def test_claude_can_do_what_its_owner_can(monkeypatch, tmp_path):
+    cid, ids = _posts_plan(monkeypatch, tmp_path, nets=("instagram",))
+    client_for("ana@test.com")
+    perms = lambda p: A.User.query.filter_by(email="ana@test.com").update({"team_perms": p}) and A.db.session.commit()
+    with A.app.app_context():
+        perms("claude,publicaciones")
+    mine = _cl_key("ana@test.com")
+    try:
+        names = {t["name"] for t in _mcp(mine, "tools/list").get_json()["result"]["tools"]}
+        assert {"calendario", "crear_publicacion", "programar"} <= names and not {"clientes", "videos", "reservas", "visitas_de_la_web"} & names
+        assert _tool(mine, "reservas")[0]
+        boss = _cl_key()
+        with A.app.app_context():                                        # un plan «solo lo veo yo» del jefe no existe para ella
+            A.db.session.get(A.Campaign, cid).private_to = A.User.query.filter_by(email="admin@test.com").one().id
+            lid = A.ClaudeLink.query.filter_by(access=A.hashlib.sha256(boss.encode()).hexdigest()).one().id
+            A.db.session.commit()
+        err, out = _tool(mine, "crear_idea", cliente=str(cid), idea="Hola")
+        assert err and "No hay ningún cliente" in out
+        ana = client_for("ana@test.com", panel="nuevo")
+        assert post(ana, "/admin/claude", act="quitar", id=lid).status_code == 404 and _mcp(boss, "ping").status_code == 200      # la conexión de otro no se toca
+        with A.app.app_context():
+            perms("publicaciones")                                       # se le quita la sección: su Claude deja de entrar en el acto
+        assert _mcp(mine, "ping").status_code == 401
+    finally:
+        with A.app.app_context():
+            perms("")

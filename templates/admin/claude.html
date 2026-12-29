@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% import "admin/_ui.html" as ui %}
+{% from "_icons.html" import icon %}
+{% block title %}Claude · Admin{% endblock %}
+{# El conector con Claude (29 dic, Mustapha): la dirección que se pega en Claude, quién está conectado, qué pedirle y lo que ha hecho #}
+{% block content %}
+<div class="cl">
+{{ ui.head("Claude") }}
+<div class="cl-grid">
+  <section class="v2-card cl-hero">
+    {% include "admin/_claude_par.html" %}
+    <h2>{{ "Conecta otro Claude" if links else "Conecta tu Claude" }}</h2>
+    <div class="cl-url"><code>{{ url }}</code><button type="button" class="btn accent" data-copy-text="{{ url }}" data-copy-ok="Copiada">Copiar</button></div>
+    <ol class="cl-steps">
+      <li><span>Copia la dirección.</span></li>
+      <li><span>En Claude, entra en <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer">Conectores {{ icon("ext") }}</a>, pulsa «+» y «Añadir conector personalizado» (Add custom connector), y pégala.</span></li>
+      <li><span>Pulsa «Conectar» y, en la página que se abre, «Permitir».</span></li>
+    </ol>
+    <details class="cl-code"><summary>Lo uso en la terminal, con Claude Code {{ icon("chev") }}</summary>
+      <div class="cl-url"><code>claude mcp add --transport http clipprofit {{ url }}</code><button type="button" class="btn soft" data-copy-text="claude mcp add --transport http clipprofit {{ url }}" data-copy-ok="Copiado">Copiar</button></div>
+      <p>Después, dentro de Claude Code, escribe <code>/mcp</code>, elige «clipprofit» y permite la conexión.</p>
+    </details>
+  </section>
+
+  <section class="v2-card cl-say">
+    <h2>Pídele</h2>
+    {% for t in examples %}<button type="button" data-copy-text="{{ t }}" data-copy-ok="Copiado"><span>{{ t }}</span></button>{% endfor %}
+  </section>
+</div>
+
+{% if links %}
+<section class="v2-card cl-list">
+  <h2>Conectados</h2>
+  {% for l in links %}{% set mine = l.user_id == current_user.id %}
+  <div class="cl-row"><i class="cl-cl">{{ icon("claude") }}</i>
+    <span class="so-tx"><b>{{ clients[l.client] }}{% if not mine %} · {{ l.user.name }}{% endif %}</b><small>{% if l.last_at %}Última vez {{ l.last_at|ago }}{% else %}Sin usar todavía{% endif %}{% if l.uses %} · {{ l.uses|num }} {{ "consulta" if l.uses == 1 else "consultas" }}{% endif %}</small></span>
+    <span class="cl-acts">{% if mine %}<form method="post" data-autosubmit><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="puede"><input type="hidden" name="id" value="{{ l.id }}"><select name="puede" aria-label="Qué puede hacer">{% for k, (name, _) in options.items() %}<option value="{{ k }}"{% if k == l.can %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></form>{% else %}<span class="muted">{{ options[l.can][0] }}</span>{% endif %}
+    <form method="post" data-confirm="¿Quitar este Claude? Dejará de entrar en el panel."><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="quitar"><input type="hidden" name="id" value="{{ l.id }}"><button class="btn soft">Quitar</button></form></span></div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if done %}
+<section class="v2-card cl-list">
+  <h2>Lo último que ha hecho</h2>
+  {% for d in done %}
+  <div class="cl-row"><i>{{ icon(did[d.action][1]) }}</i><span class="so-tx"><b>{{ did[d.action][0] }}</b><small>{{ d.detail }}</small></span><time datetime="{{ d.created_at|iso }}">{% if who.get(d.admin_id) and d.admin_id != current_user.id %}{{ who[d.admin_id] }} · {% endif %}{{ d.created_at|cuando }}</time></div>
+  {% endfor %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

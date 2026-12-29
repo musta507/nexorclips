@@ -1,0 +1,38 @@
+{% extends "_plain.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Conectar Claude · {{ APP_NAME }}{% endblock %}
+{% block extra_head %}<meta name="robots" content="noindex">{% if mode == "vuelta" %}<meta http-equiv="refresh" content="0;url={{ to }}">{% endif %}{% endblock %}
+{% block content %}
+{# Lo que sale al conectar Claude: quién entra, qué podrá hacer y «Permitir» (29 dic) #}
+<div class="cl-ask">
+  {% include "admin/_claude_par.html" %}
+  {% if mode == "pide" %}
+  <h1>{{ client }} quiere entrar en tu panel</h1>
+  <form method="post" action="{{ url_for('claude_ask') }}" data-turbo="false" class="card">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ ask.id }}">
+    <div class="cl-me"><span class="tm-av">{% if current_user.avatar_url %}<img src="{{ current_user.avatar_url }}" alt="" width="36" height="36" referrerpolicy="no-referrer">{% else %}{{ (current_user.name or current_user.email)[:1]|upper }}{% endif %}</span>
+      <span><b>{{ current_user.name }}</b><small>{{ current_user.email }}</small></span></div>
+    <fieldset class="cl-can"><legend>Qué podrá hacer</legend>
+      {% for k, (name, text) in options.items() %}<label><input type="radio" name="puede" value="{{ k }}"{% if k == "preparar" %} checked{% endif %}><span><b>{{ name }}</b><small>{{ text }}</small></span></label>{% endfor %}
+    </fieldset>
+    <p class="cl-no">{{ icon("ok") }} No verá correos, teléfonos ni mensajes privados, y no podrá borrar nada.</p>
+    <div class="cl-go"><button class="btn soft" name="act" value="no">Cancelar</button><button class="btn accent" name="act" value="si">Permitir</button></div>
+  </form>
+  <p class="cl-ojo">Permítelo solo si acabas de añadir tú el conector en Claude.</p>
+  {% elif mode == "vuelta" %}
+  <h1>{{ "Conectado" if ok else "No se ha conectado" }}</h1>
+  <p class="muted">Volviendo a {{ client }}…</p>
+  <a class="btn accent block" href="{{ to }}" rel="noreferrer" data-turbo="false">Volver a {{ client }}</a>
+  {% elif mode == "sin" %}
+  <h1>Tu cuenta no puede conectar Claude</h1>
+  <p class="muted">Has entrado como {{ current_user.email }}. Pide que te den la sección «Claude» en Equipo o entra con otra cuenta.</p>
+  <a class="btn soft block" href="{{ url_for('logout') }}" data-turbo="false">Cerrar sesión</a>
+  {% elif mode == "tarde" %}
+  <h1>Vuelve a pulsar «Conectar» en Claude</h1>
+  <p class="muted">Ha pasado demasiado tiempo y esta página ya no vale.</p>
+  {% else %}
+  <h1>Este enlace no vale</h1>
+  <p class="muted">Solo se puede conectar Claude, y empezando desde Claude.</p>
+  {% endif %}
+</div>
+{% endblock %}

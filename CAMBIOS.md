@@ -15,6 +15,15 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 17:24 · Claude Code
+- **Conector con Claude** (Mustapha: «quiero que crees un conector con Claude»; es lo que pidió Felipe: darle órdenes al panel hablando con Claude). Pantalla nueva «Claude», en «Sistema». Se copia la dirección `https://app.clipprofit.es/mcp`, se pega en Claude (Conectores → «+» → Añadir conector personalizado) y se pulsa «Permitir». Sin claves. Vale en la web, el móvil y el ordenador, y en Claude Code.
+- **Al permitirlo se elige qué podrá hacer:** «Solo mirar», «Mirar y preparar» (la marcada) o «Mirar, preparar y programar». Se cambia o se quita después en la pantalla.
+- **Mirar:** clientes y sus cifras, cuentas, vídeos, calendario, ideas, mejores horas, pendientes, reservas y visitas de la web. **Preparar:** ideas, notas y borradores, con vídeo por enlace (Drive, Dropbox o cualquier https) o subido desde la terminal. **Programar:** poner en hora, cambiar la hora y quitarla.
+- **Lo que nunca puede:** publicar al momento, borrar, encender agentes o listas, cambiar ajustes, leer privados, ni ver correos, teléfonos o apellidos de las reservas.
+- Cada persona conecta el suyo y puede lo mismo que ella en el panel. En Equipo hay una sección nueva, «Claude», apagada para todos los que no son administradores. Lo que hace queda en la actividad y en «Lo último que ha hecho».
+- Código en `claude_mcp.py`, tabla `claude_link` (solo huellas de los permisos). Política de privacidad: apartados 2.5 y 4.1.
+- Comprobado: 6 pruebas nuevas y la conexión completa con el programa oficial de conectores, en local, con las dos versiones del protocolo. **Sin comprobar:** conectarlo desde una cuenta de Claude de verdad (tiene que pulsar «Permitir» la persona).
+
 ### 29 dic 2026, 17:07 · Claude Code
 - Publicaciones con muchos vídeos al día (Fixcal sube 20 o 40): en el mes salen tres portadas por casilla y ya no se montan sobre el día de al lado; en la semana, lo publicado por fuera se junta por horas en una ficha («8 vídeos»); en la lista salen los cinco con más visitas y un botón para ver el resto del día (la página pesaba 1,8 MB con todos los clientes).
 - La hora naranja de hoy ya no sale si esa hora ha pasado.
