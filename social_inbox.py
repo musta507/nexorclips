@@ -6,9 +6,9 @@ función para responder a mano pero también con IA»): todos los comentarios y 
 
 - Se guarda una fila por conversación (SocialTalk en app.py): un comentario con sus respuestas, o lo hablado por privado con una persona.
 - Se lee de las redes de fondo cada diez minutos y, con la página abierta, cada minuto (sync). Leer no manda nada ni marca nada como leído.
-- Lo normal es que conteste la IA (Mustapha: «que se pueda escribir a mano, pero posiblemente nunca se use; no le des tanta importancia»).
-  Contesta sola la de social_auto.py, si está encendida; en un mensaje suelto, «Contestar con IA» deja el texto (draft) y alguien lo manda.
-- Escribir a mano existe, en pequeño. Si el equipo contesta antes, la IA ya no escribe a esa persona.
+- Contesta la IA. No hay botón para escribir a mano: se quitó (29 dic, Mustapha: el diseño 4, «pero sin lo de contestar a mano»).
+  Contesta sola la de social_auto.py, si está encendida; en un mensaje suelto, «Contestar» deja el texto de la IA (draft) y alguien lo lee,
+  lo retoca si quiere y lo manda. Si el equipo contesta antes, la IA ya no escribe a esa persona.
 """
 import json
 from concurrent.futures import ThreadPoolExecutor
@@ -510,7 +510,7 @@ def admin_inbox_done(tid):
 @admin_required
 @test_panel_only
 def admin_inbox_draft(tid):
-    """«Contestar con IA»: un borrador para que el equipo lo lea y lo mande. No sale nada."""
+    """«Contestar»: un borrador de la IA para que el equipo lo lea y lo mande. No sale nada."""
     t, _acc, camp = talk_or_404(tid)
     dm, hint = t.kind == "privado" or request.form.get("act") == "privado", (request.form.get("texto") or "").strip()[:900]
     why = social_ia.blocked() or ("" if A._traffic_allowed(f"borrador:{current_user.id}", 150) else "Has pedido muchos seguidos. Espera un poco.")
@@ -519,7 +519,7 @@ def admin_inbox_draft(tid):
     SG.ensure()
     ag = AutoAgent.query.filter_by(campaign_id=camp.id).one()
     if not ag.orders:
-        return jsonify(ok=False, error=SG.NO_ORDERS)
+        return jsonify(ok=False, error="Le faltan las instrucciones. Dáselas en «Hablar con el agente».")
     name, urls = AU._name(t), [x["u"] for x in ag.links]
     ask = dict(kind="privado" if dm else "comentario", platform=t.platform, handle=t.handle, client=camp.artist, know=AU.know(ag), hint=hint, private=t.kind == "privado",
                talk=[{"mine": m["m"], "text": m["t"].replace(name, "{nombre}") if name else m["t"]} for m in t.msgs[-12:]],
@@ -531,4 +531,4 @@ def admin_inbox_draft(tid):
         db.session.rollback()
         return jsonify(ok=False, error=str(e))
     text = AU.re.sub(r"\{enlace(\d*)\}", lambda m: urls[int(m[1] or 1) - 1] if dm and 1 <= int(m[1] or 1) <= len(urls) else "", got["text"])
-    return jsonify(ok=bool(text), text=AU.fill(text, t), note=got["why"], error="" if text else got["why"] or "La IA no ha querido contestar a esto. Escríbelo tú.")
+    return jsonify(ok=bool(text), text=AU.fill(text, t), note=got["why"], error="" if text else got["why"] or "La IA no sabe qué contestar a esto. Díselo en «Hablar con el agente».")

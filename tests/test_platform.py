@@ -8152,7 +8152,7 @@ def test_agent_obeys_when_you_talk_to_it(monkeypatch, tmp_path):
 
 
 def test_agent_is_silent_without_instructions(monkeypatch, tmp_path):
-    """Nace sin instrucciones y sin ellas no contesta a nadie, ni solo ni con «Contestar con IA». Solo se le dan en el chat."""
+    """Nace sin instrucciones y sin ellas no contesta a nadie, ni solo ni con «Contestar». Solo se le dan en el chat."""
     cid, ids = _social_plan(monkeypatch, tmp_path, nets=("instagram",))
     AU, out = _auto_net(monkeypatch, [_comment(1)])
     says, now = {}, A.datetime.utcnow()
@@ -8179,7 +8179,7 @@ def test_agent_is_silent_without_instructions(monkeypatch, tmp_path):
         assert not A.db.session.get(A.AutoAgent, aid).on
         tid = A.SocialTalk.query.filter_by(campaign_id=cid).first().id
     j = post(c, f"/admin/respuestas/{tid}/borrador").get_json()
-    assert not j["ok"] and "Todavía no tiene instrucciones" in j["error"] and not asked      # y no gasta
+    assert not j["ok"] and "Le faltan las instrucciones" in j["error"] and not asked      # y no gasta
 
     def tell(text, *changes):
         says[text] = ("Vale.", changes)
@@ -8268,7 +8268,7 @@ def test_inbox_shows_everything_by_network(monkeypatch, tmp_path):
     t = page()
     assert "¿cuánto cuesta?" in t and "¿Atendéis hoy?" in t and "&lt;b&gt;hola" in t and "<b>hola</b>" not in t and "TikTok" not in t
     assert "muy viejo" not in t and "respuesta suelta" not in t and t.count("data-ib-c>") == 5      # de entrada, las dos redes juntas
-    assert "En «Los gastos del autónomo»" in t and t.count("Contestar con IA") == t.count("Escribir a mano") == 3
+    assert "En «Los gastos del autónomo»" in t and t.count(">Contestar</button>") == t.count(">Sin contestar</span>") == 3 and "a mano" not in t
     ig, fb = page("&red=instagram"), page("&red=facebook")
     assert "desde Facebook" in fb and "¿cuánto cuesta?" not in fb and "Ana Ruiz" in fb and "desde Facebook" not in ig and "¿cuánto cuesta?" in ig
     assert "La IA está apagada" in t and '<b class="tnum">3</b><small>sin contestar' in t      # manda la IA: si no contesta nadie, se dice arriba
@@ -8486,6 +8486,7 @@ def test_inbox_shows_what_the_ai_answered(monkeypatch, tmp_path):
     assert ana.count('<span class="ib-ia">IA</span>') == 2 and "Te escribo por privado" in ana and "<small>Por privado</small>Son 49 €" in ana and ana.count("Interesado") == 1
     assert "Contestar con IA" not in ana and "Ver conversación" not in ana       # ya está todo a la vista
     assert "Le contesta en un rato." in row("leo") and "Contestar con IA" not in row("leo")
+    assert '<span class="ib-s">Dado por contestado.' not in row("eva") and "Sin contestar" not in row("eva") + row("sol")      # en vez de eso, el porqué
     assert "La IA no contesta a esto. Solo es una risa." in row("eva") and "No salió. Instagram no ha contestado." in row("sol")
     assert '<span class="ib-ia">IA</span><p>Sí, el lunes' in row("teo")
     assert "La IA te lo pasa a ti. Dice que le han cobrado dos veces." in row("caso") and "Ver conversación" in row("caso") and "Se lo paso al equipo" in row("caso")

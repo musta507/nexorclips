@@ -118,7 +118,7 @@
     var act = document.activeElement, en = act && act.matches && act.matches("[data-ib-form] textarea") ? act : null, i = en && en.selectionStart, j = en && en.selectionEnd;
     qa("[data-part]").forEach(function (old) {
       var n = q('[data-part="' + old.dataset.part + '"]', now); if (!n || n.innerHTML === old.innerHTML) return;
-      var vivas = qa("[data-ib-form][data-open]", old).map(function (f) { return f.closest("[data-ib-c]"); }).filter(function (c) { return c.id !== hecha; });
+      var vivas = qa("[data-ib-form][data-open],[data-ib-form][data-wait]", old).map(function (f) { return f.closest("[data-ib-c]"); }).filter(function (c) { return c.id !== hecha; });
       if (!vivas.every(function (c) { return q("#" + c.id, n); })) return;      // se está contestando a alguien que ya no sale ahí: en la próxima
       qa("details[id][open]", old).forEach(function (d) { var m = q("#" + d.id, n); if (m) m.open = true; });
       vivas.forEach(function (c) { q("#" + c.id, n).replaceWith(c); });
@@ -168,19 +168,22 @@
     } catch (e) { a.removeAttribute("aria-busy"); a.classList.remove("busy"); toast("No ha llegado. Prueba otra vez.", "error"); }
   }
 
-  // ---------- «Contestar con IA»: deja el texto en el recuadro para leerlo; no manda nada ----------
+  // ---------- «Contestar»: la IA escribe el texto y lo deja en el recuadro para leerlo; no manda nada ----------
   function boton(t) { var b = q("[data-ib-ia] span", t.form); if (b && !t.form.dataset.busy) b.textContent = t.value.trim() ? "Mejorar con IA" : "Escribir con IA"; }
   function editar(f) { f.dataset.open = ""; boton(q("textarea", f)); return q("textarea", f); }
   function decir(f, texto, mal) { var o = q("[data-ib-ojo]", f); o.textContent = texto; o.classList.toggle("bad", !!mal); o.hidden = !texto; }
   async function borrador(b) {
-    var f = b.form, j, body = new FormData(f), t, hueco;
+    var f = b.form, j, body = new FormData(f), t = q("textarea", f), s = q("[data-ib-s]", f), cerrada = f.dataset.open === undefined, hueco = t.placeholder;
     if (f.dataset.busy) return;
-    t = editar(f); b = q(".ib-b [data-ib-ia]", f); hueco = t.placeholder; t.placeholder = "La IA está escribiendo…";
-    f.dataset.busy = 1; b.disabled = true; t.readOnly = true; decir(f, ""); q("span", b).textContent = "Escribiendo…";
+    b = q(".ib-b [data-ib-ia]", f); f.dataset.busy = 1;
+    if (cerrada) f.dataset.wait = "";                              // en la fila: la marca de la IA se llena y salen los puntos
+    else { t.placeholder = "La IA está escribiendo…"; b.disabled = true; t.readOnly = true; decir(f, ""); q("span", b).textContent = "Escribiendo…"; }
     try {
       j = await (await fetch(f.dataset.draft, { method: "POST", body: body, credentials: "same-origin", headers: { "Accept": "application/json" } })).json();
     } catch (e) { j = { ok: false, error: "No ha llegado. Prueba otra vez." }; }
-    delete f.dataset.busy; b.disabled = false; t.readOnly = false; t.placeholder = hueco;
+    delete f.dataset.busy; delete f.dataset.wait; b.disabled = false; t.readOnly = false; t.placeholder = hueco;
+    if (cerrada && !j.ok) { s.textContent = j.error; return; }       // no ha podido: se dice en la fila y no se abre nada
+    if (cerrada) editar(f);
     if (j.ok) { t.value = j.text; grow(t); if (!document.activeElement || document.activeElement === document.body || f.contains(document.activeElement)) t.focus({ preventScroll: true }); }
     decir(f, j.ok ? (j.note ? "Ojo: " + j.note : "Léelo antes de enviarlo.") : j.error, !j.ok); boton(t);
   }
@@ -200,9 +203,8 @@
     if (mal) { grow(mal); boton(mal); } else toast(ya ? "Quitado de los pendientes." : "Enviado.", "ok");
   }
   document.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-ib-ia],[data-ib-mano],[data-ib-ver],[data-ib-mas]"); if (!b) return;
+    var b = e.target.closest("[data-ib-ia],[data-ib-ver],[data-ib-mas]"); if (!b) return;
     if (b.matches("[data-ib-ia]")) borrador(b);
-    else if (b.matches("[data-ib-mano]")) editar(b.form).focus();
     else if (b.matches("[data-ib-ver]")) ver(b.dataset.ibVer);
     else if (!e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); if (!b.classList.contains("busy")) mas(b); }
   });

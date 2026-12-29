@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 12:38 · Claude Code
+- **«Mensajes», diseño 4** (lo eligió Mustapha entre cuatro, «pero sin lo de contestar a mano»): lo que falta por contestar va en una sola línea, con la marca «IA» vacía, «Sin contestar» y el botón negro «Contestar» a la derecha. Igual en el móvil.
+- Se quita «Escribir a mano». Al pulsar «Contestar» salen los puntos de escribiendo y luego el texto de la IA, que se lee, se retoca si hace falta y se manda. Nada sale solo.
+- Si la IA no puede escribirlo, el motivo sale en la misma línea.
+
 ### 29 dic 2026, 12:33 · Claude Code
 - **Fotos de quien escribe por privado en Facebook**: se piden como manda Messenger; de la otra manera no las daba. Si no salen, se vuelve a probar cada día.
 - Visto con Fixcal: de quien comenta en Instagram casi nadie tiene cuenta profesional, así que la API oficial da muy pocas fotos. Y en Facebook, a muchos la red ni les pone nombre.

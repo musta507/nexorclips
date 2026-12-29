@@ -6,7 +6,7 @@ El motor que contesta está en social_auto.py y lo que se le pide a la IA, en so
   vez, sin que nadie lo pida, en cuanto hay una cuenta donde contestar. Antes no: cuesta dinero y no serviría de nada.
 - Aprende (learn): lee la web del cliente, sus perfiles y los textos de sus vídeos. No hay formulario que rellenar ni
   se enseña lo que ha encontrado (29 dic, Mustapha: «quita examen y todo; simplemente se tiene que dejar aprender y ya»): quien quiera verlo, se lo pregunta.
-- Instrucciones (orders): nace sin ninguna y sin ellas no contesta a nadie, ni solo ni con «Contestar con IA» (29 dic, Mustapha: «quédate sin instrucciones, y no
+- Instrucciones (orders): nace sin ninguna y sin ellas no contesta a nadie, ni solo ni con «Contestar» (29 dic, Mustapha: «quédate sin instrucciones, y no
   puedes responder sin instrucciones hasta que te las den en el agente»). Solo entran por el chat; ni las escribe el programa ni las saca de la web.
 - Se le habla (say): la IA entiende la orden, pero los cambios los aplica apply(), con sus límites. El último se puede deshacer.
 """
