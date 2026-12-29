@@ -5881,16 +5881,20 @@ table.rt tbody tr.cd-row.mc-more > td{padding:14px!important;cursor:default}
 .page:has(>.agt-chat){height:calc(100dvh - 50px);min-height:420px;padding-bottom:0}
 .agt-chat{display:flex;flex-direction:column;flex:1;min-height:0}
 .agt-chat{--agt-sale:cubic-bezier(.23,1,.32,1)}
-.agt-log{position:relative;display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;margin:0 -4px;padding:22px 4px 8px;-webkit-mask-image:linear-gradient(transparent,#000 22px);mask-image:linear-gradient(transparent,#000 22px)}
-.agt-hilo,.agt-in-f{width:100%;max-width:760px;margin-inline:auto}
+.agt-log{position:relative;display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;margin:0 -4px;padding:22px 4px 8px;-webkit-mask-image:linear-gradient(transparent,#000 22px);mask-image:linear-gradient(transparent,#000 22px)}
+.agt-log::-webkit-scrollbar{display:none}
+.agt-tit{display:flex;align-items:center;gap:4px;min-width:0}
+.agt-tit a{display:grid;place-items:center;flex:none;width:40px;height:40px;margin-left:-10px;border-radius:12px;color:var(--ink)}
+.agt-tit svg{width:22px;height:22px}
+@media (hover:hover){.agt-tit a:hover{background:rgba(15,23,42,.07)}}
 .agt-hilo{display:flex;flex-direction:column;gap:5px;margin-top:auto}      /* lo último, siempre junto a donde se escribe */
 .agt-b{max-width:min(88%,640px);padding:10px 14px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 .agt-b p{margin:0;max-width:none;color:inherit;white-space:pre-line}
 .agt-b.el{align-self:flex-start;margin:0;border-radius:4px 16px 16px 16px;background:var(--bg);color:var(--ink)}
 .agt-b.yo{align-self:flex-end;border-radius:16px 16px 4px 16px;background:#3566f0;color:#fff}
 .agt-log .agt-b{position:relative;box-sizing:border-box;padding:11px 16px;font-size:15px}
-.agt-log .agt-b.el{max-width:calc(100% - 42px);margin-left:42px;border-radius:20px;background:#f1f3f7}
-.agt-log .agt-b.yo{max-width:82%;border-radius:20px 20px 6px 20px;background:linear-gradient(180deg,#4d7bf8,#3566f0);box-shadow:0 6px 16px -8px rgba(53,102,240,.55)}
+.agt-log .agt-b.el{max-width:min(100% - 42px,860px);margin-left:42px;border-radius:20px;background:#f1f3f7}
+.agt-log .agt-b.yo{max-width:min(82%,720px);border-radius:20px 20px 6px 20px;background:linear-gradient(180deg,#4d7bf8,#3566f0);box-shadow:0 6px 16px -8px rgba(53,102,240,.55)}
 .agt-log :is(.yo+.el,.el+.yo){margin-top:13px}
 /* su cara: una esfera que gira y late mientras piensa */
 .agt-log .el::before,.agt-esc::after,.agt-lee::after{content:"";position:absolute;left:-42px;top:7px;width:30px;height:30px;border-radius:50%}

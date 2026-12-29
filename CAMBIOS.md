@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 12:40 · Claude Code
+- **«Hablar con el agente», los márgenes** (Mustapha, sobre una captura): la flecha de volver va pegada al título, sin la línea «← Mensajes» encima, y así sobra menos hueco arriba.
+- El chat ocupa todo el ancho de la tarjeta: el agente pegado a la izquierda, lo tuyo pegado a la derecha y la casilla de escribir de lado a lado.
+- Fuera la barra de desplazamiento. Se sigue subiendo con la rueda o con el dedo.
+
 ### 29 dic 2026, 12:38 · Claude Code
 - **«Mensajes», diseño 4** (lo eligió Mustapha entre cuatro, «pero sin lo de contestar a mano»): lo que falta por contestar va en una sola línea, con la marca «IA» vacía, «Sin contestar» y el botón negro «Contestar» a la derecha. Igual en el móvil.
 - Se quita «Escribir a mano». Al pulsar «Contestar» salen los puntos de escribiendo y luego el texto de la IA, que se lee, se retoca si hace falta y se manda. Nada sale solo.

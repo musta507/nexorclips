@@ -7980,6 +7980,7 @@ def test_agent_learns_alone_and_is_switched_on(monkeypatch, tmp_path):
     c = client_for("admin@test.com", panel="nuevo")
     page = lambda i=cid: c.get(f"/admin/respuestas/ia?cliente={i}").get_data(as_text=True).split("<main", 1)[1]
     inbox = lambda: c.get(f"/admin/respuestas?cliente={cid}").get_data(as_text=True)
+    assert 'aria-label="Volver a Mensajes"' in page() and 'class="back"' not in page()        # la flecha, en la línea del título
     assert "Empiezo a aprender" in page() and "data-agt-busy" in page() and "Todavía no tiene instrucciones" in inbox()
     with A.app.app_context():
         SG.wake()

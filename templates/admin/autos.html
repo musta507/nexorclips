@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% import "admin/_ui.html" as ui %}
 {% from "_icons.html" import icon %}
 {% block title %}Agente IA · Admin{% endblock %}
 {% macro csrf() %}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% endmacro %}
@@ -8,9 +7,9 @@
    No añadir aquí tarjetas, números ni lo que sabe: se le pregunta. El interruptor y los avisos están en «Mensajes» (bandeja.html).
    Se tiene que sentir vivo (29 dic, Mustapha: «súper premium, con animación de escribiendo»): lo mueve social.js, que añade cada mensaje sin volver a pintar los demás.
    data-agt-s: lo que dice sin que se guarde; data-agt-new: al abrir la página, lo escribe delante de ti. #}
-<a class="back" href="{{ url_for('admin_autos', cliente=cli) }}">← Mensajes</a>
-{% call ui.head("Hablar con el agente") %}{% if plans|length > 1 %}<form method="get" class="so-cli ib-cli"><select name="cliente" aria-label="Cliente" data-go data-no-chips>
-  {% for p in plans %}<option value="{{ p.id }}"{% if cli == p.id %} selected{% endif %}>{{ p.artist }}</option>{% endfor %}</select></form>{% endif %}{% endcall %}
+{# La flecha de volver va en la línea del título, y el chat ocupa todo el ancho y sin barra de desplazamiento (29 dic, Mustapha, sobre una captura). #}
+<div class="adm-head pn-head"><div class="agt-tit"><a href="{{ url_for('admin_autos', cliente=cli) }}" aria-label="Volver a Mensajes" title="Volver a Mensajes">{{ icon("back") }}</a><h1>Hablar con el agente</h1></div><div class="pn-head-r adm-actions">{% if plans|length > 1 %}<form method="get" class="so-cli ib-cli"><select name="cliente" aria-label="Cliente" data-go data-no-chips>
+  {% for p in plans %}<option value="{{ p.id }}"{% if cli == p.id %} selected{% endif %}>{{ p.artist }}</option>{% endfor %}</select></form>{% endif %}</div></div>
 
 {% if not camp %}
 <section class="v2-card"><p class="muted">Todavía no hay ningún cliente.</p></section>
