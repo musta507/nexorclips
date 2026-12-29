@@ -8344,7 +8344,7 @@ def test_inbox_shows_everything_by_network(monkeypatch, tmp_path):
     page = lambda q="": c.get(f"/admin/respuestas?cliente={cid}{q}").get_data(as_text=True)
     assert "Leyendo los mensajes" in page() and not calls
     read = lambda: post(c, "/admin/respuestas/leer", cliente=cid).get_json()
-    assert read() == {"ok": True, "n": 5} and sorted(calls) == [("facebook", "c"), ("facebook", "p"), ("instagram", "c"), ("instagram", "p")]     # TikTok no deja
+    assert read()["n"] == 5 and sorted(calls) == [("facebook", "c"), ("facebook", "p"), ("instagram", "c"), ("instagram", "p")]     # TikTok no deja
     assert read()["n"] == 0 and len(calls) == 4                                  # recién leídas: no se vuelve a llamar
     t = page()
     assert "¿cuánto cuesta?" in t and "¿Atendéis hoy?" in t and "&lt;b&gt;hola" in t and "<b>hola</b>" not in t and "TikTok" not in t
@@ -8404,7 +8404,7 @@ def test_inbox_shows_who_writes_with_their_photo(monkeypatch, tmp_path):
     monkeypatch.setattr(AU.social_api, "face", lambda p, a, person, who, dm: asked.append((person, who, dm)) or gives.get(person, ""))
     monkeypatch.setattr(A, "fetch_image", lambda url: None if "rota" in url else (raw.getvalue(), "image/jpeg"))
     c = client_for("admin@test.com", panel="nuevo")
-    assert post(c, "/admin/respuestas/leer", cliente=cid).get_json() == {"ok": True, "n": 7}         # cinco mensajes y dos fotos: la página se repasa
+    assert post(c, "/admin/respuestas/leer", cliente=cid).get_json()["n"] == 7         # cinco mensajes y dos fotos: la página se repasa
     assert sorted(asked) == [("77", "luis", True), ("p-eva", "eva", False), ("p-lia", "lia", False), ("p-pepe", "pepe", False)]
     page = c.get(f"/admin/respuestas?cliente={cid}").get_data(as_text=True)
     pics = re.findall(r'<img src="(/admin/respuestas/foto/\d+\?v=\d+)"', page)
@@ -10225,3 +10225,141 @@ def test_el_acabado_respeta_a_quien_pide_menos_movimiento():
     assert "transition" not in antes and "animation" not in antes
     assert "transition:all" not in css.replace(" ", "") and "!important" not in css.split("@media (prefers-reduced-motion")[1]
 
+
+# ---------------------------------------------------------------- todo al instante (29 dic, auditoría de rendimiento)
+HTML = {"Accept": "text/html"}
+
+
+def test_lo_que_se_pide_por_adelantado_no_toca_la_sesion():
+    """Las páginas que el navegador pide por detrás no gastan el «Guardado» ni pisan la sesión, y una foto o un aviso tampoco la reescriben."""
+    c = client_for("admin@test.com", panel="nuevo")
+    c.post("/admin/ajustes/datos", data={"_csrf": "t", "act": "pulido", "on": "1"})                        # deja un aviso pendiente
+    for h in ({"X-Precarga": "1"}, {"X-Sec-Purpose": "prefetch"}):
+        r = c.get("/admin/distribucion", headers={**HTML, **h})
+        assert r.status_code == 200 and "Acabado nuevo puesto" not in r.get_data(as_text=True) and "Set-Cookie" not in r.headers
+    assert "Acabado nuevo puesto" in c.get("/admin/ajustes", headers=HTML).get_data(as_text=True)          # quien abre la página sí lo ve
+    assert "Acabado nuevo puesto" not in c.get("/admin/ajustes", headers=HTML).get_data(as_text=True)
+    assert "session=" not in " ".join(c.get("/avisos").headers.getlist("Set-Cookie"))
+    assert "session=" in " ".join(c.get("/admin", headers=HTML).headers.getlist("Set-Cookie"))             # abrir una página alarga la sesión
+
+
+def test_el_codigo_de_los_formularios_esta_desde_la_primera_pagina():
+    """Si faltaba, dos páginas a la vez inventaban dos códigos distintos y el primer botón daba error."""
+    c = client_for("admin@test.com", panel="nuevo")
+    with c.session_transaction() as s:
+        s.pop("_csrf", None)
+    c.get("/admin", headers=HTML)
+    with c.session_transaction() as s:
+        assert len(s["_csrf"]) == 32
+
+
+def test_instante_solo_en_el_panel_nuevo():
+    c = client_for("admin@test.com", panel="nuevo")
+    assert "instante.js" in c.get("/admin").get_data(as_text=True)
+    assert "instante.js" not in client_for("clipper-inst@test.com").get("/campanas").get_data(as_text=True)
+    assert "instante.js" not in A.app.test_client().get("/login").get_data(as_text=True)
+    js = open(os.path.join(A.app.static_folder, "instante.js"), encoding="utf-8").read()
+    assert "localStorage" not in js and "sessionStorage" not in js and "caches." not in js                 # las copias, solo en la memoria de la pestaña
+
+
+def _sql(c, url):
+    r = c.get(url, headers=HTML)
+    assert r.status_code == 200, url
+    return int(re.search(r'db;dur=\d+;desc="(\d+)"', r.headers["Server-Timing"])[1])
+
+
+def test_las_pantallas_no_preguntan_mas_por_tener_mas_clientes(monkeypatch, tmp_path):
+    """Cada ajuste, cada conexión y cada reserva se preguntaban de uno en uno: con más clientes, más esperas."""
+    _social_plan(monkeypatch, tmp_path)
+    c = client_for("admin@test.com", panel="nuevo")
+    urls = ("/admin/publicaciones/nueva", "/admin/distribucion", "/admin/solicitudes")
+    [c.get(u) for u in urls]
+    before = {u: _sql(c, u) for u in urls}
+    for _ in range(3):
+        _social_plan(monkeypatch, tmp_path)
+    with A.app.app_context():
+        for i in range(6):
+            A.db.session.add(A.CampaignLead(name=f"Reserva {i}", brand="Marca", email=f"r{i}@test.com", meet_at=A.datetime.utcnow() + timedelta(days=i + 1)))
+        A.db.session.commit()
+    c = client_for("admin@test.com", panel="nuevo")
+    [c.get(u) for u in urls]
+    after = {u: _sql(c, u) for u in urls}
+    assert after["/admin/publicaciones/nueva"] <= before["/admin/publicaciones/nueva"] + 3, (before, after)      # una por cliente: lo último que publicó
+    assert after["/admin/solicitudes"] <= before["/admin/solicitudes"] + 2, (before, after)
+    assert after["/admin/distribucion"] <= before["/admin/distribucion"] + 3 * 8, (before, after)          # las visitas de cada cliente, que luego quedan guardadas
+
+
+def test_un_ajuste_cambiado_se_ve_en_la_misma_pagina():
+    with A.app.test_request_context("/"):
+        A.set_setting("prueba_inst", "uno")
+        assert A.get_setting("prueba_inst") == "uno" and A.get_setting("no_existe", "x") == "x"
+        A.set_setting("prueba_inst", "dos")
+        assert A.get_setting("prueba_inst") == "dos"
+        A.set_setting("prueba_inst", "z" * 9000)                                                           # los largos se leen aparte
+        assert len(A.get_setting("prueba_inst")) == 9000
+        A.db.session.delete(A.db.session.get(A.Setting, "prueba_inst")); A.db.session.commit()
+        assert A.get_setting("prueba_inst") == ""
+
+
+def test_las_cifras_caducadas_se_ensenan_y_se_recalculan_por_detras(monkeypatch):
+    monkeypatch.setattr(A.app, "testing", False)
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    jobs = []
+    monkeypatch.setattr(A, "_ttl_pool", type("P", (), {"submit": lambda self, f: jobs.append(f)})())
+    A._ttl.pop("prueba", None)
+    try:
+        assert A.ttl_cache("prueba", 60, lambda: 1, later=lambda: 2) == 1 and not jobs                     # la primera vez no hay nada que enseñar
+        A._ttl["prueba"] = (A.time.time() - 5, 1)
+        assert [A.ttl_cache("prueba", 60, lambda: 9, later=lambda: 2) for _ in range(3)] == [1, 1, 1] and len(jobs) == 1      # nadie espera y se pide una vez
+        jobs.pop()()
+        assert A.ttl_cache("prueba", 60, lambda: 9, later=lambda: 3) == 2 and not jobs
+        A._ttl["prueba"] = (A.time.time() - 5, 2)
+        A.ttl_cache("prueba", 60, lambda: 9, later=lambda: 7)
+        A._ttl.pop("prueba")                                                                               # se cambia algo mientras se calculaba: no vale
+        jobs.pop()()
+        assert "prueba" not in A._ttl
+        A._ttl["prueba"] = (A.time.time() - A.TTL_STALE - 5, 2)
+        assert A.ttl_cache("prueba", 60, lambda: 9, later=lambda: 7) == 9                                   # demasiado antiguo: se calcula
+    finally:
+        A._ttl.pop("prueba", None)
+
+
+def test_mensajes_se_leen_por_detras_y_todos_se_enteran(monkeypatch, tmp_path):
+    """Preguntar a las redes tarda segundos: nadie se queda esperando, no se lee dos veces a la vez y la página sabe cuándo hay algo nuevo."""
+    import social_inbox as IN
+    cid, _ids = _social_plan(monkeypatch, tmp_path, nets=("instagram",))
+    _auto_net(monkeypatch, [_comment(1, "¿Precio?", who="pepe")])
+    c = client_for("admin@test.com", panel="nuevo")
+    jobs = []
+    monkeypatch.setattr(IN, "_readers", type("P", (), {"submit": lambda self, f: jobs.append(f)})())
+    seal = lambda: re.search(r'data-ib-v="(\w+)"', c.get(f"/admin/respuestas?cliente={cid}").get_data(as_text=True))[1]
+    old = seal()
+    with A.app.app_context():
+        accs = IN.client_ready(cid)
+        assert IN.read_behind(cid, accs) and IN.read_behind(cid, accs) and len(jobs) == 1
+        jobs.pop()()
+        A.db.session.expire_all()
+        assert cid not in IN._reading and not IN.read_behind(cid, IN.client_ready(cid)) and not jobs        # recién leída: no se repite
+    new = seal()
+    assert new != old and seal() == new
+    assert post(c, "/admin/respuestas/leer", cliente=cid).get_json()["v"] == new
+    monkeypatch.setattr(IN, "sync", lambda *a: 1 / 0)                                                      # si falla, no se queda «leyendo» para siempre
+    with A.app.app_context():
+        A.CampaignAccount.query.filter_by(campaign_id=cid).update({"msgs_at": None}); A.db.session.commit()
+        assert IN.read_behind(cid, IN.client_ready(cid))
+        jobs.pop()()
+    assert cid not in IN._reading
+
+
+def test_las_portadas_se_guardan_en_el_navegador():
+    c = client_for("admin@test.com", panel="nuevo")
+    cid = make_campaign(status=A.DIST_STATUS, song="Plan", artist="Portadas")
+    with A.app.app_context():
+        uid = A.User.query.filter_by(email="admin@test.com").one().id
+        s = A.Submission(user_id=uid, campaign_id=cid, platform="tiktok", url="https://www.tiktok.com/@a/video/77001", video_key="tiktok:77001", author="a", status="aprobado",
+                         thumb_ok=True, thumb_data=b"\xff\xd8foto")
+        A.db.session.add(s); A.db.session.commit(); sid = s.id
+    r = c.get(f"/clip/{sid}/portada")
+    assert r.status_code == 200 and r.data == b"\xff\xd8foto" and "max-age=2592000" in r.headers["Cache-Control"] and "private" in r.headers["Cache-Control"]
+    with A.app.app_context():
+        A.db.session.delete(A.db.session.get(A.Submission, sid)); A.db.session.commit()

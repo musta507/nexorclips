@@ -40,10 +40,11 @@ def connect_extra(platform, camp):
 
 def account_state(acc, what):
     """(¿se puede?, por qué no) de una cuenta para contestar comentarios («comment»), escribir por privado («message») o publicar («publish»)."""
-    seen, key = g.setdefault("_social_tok", {}) if has_request_context() else {}, (acc.platform, (acc.handle or "").lower())      # una pantalla pregunta muchas veces por la misma cuenta
-    if key not in seen:
-        seen[key] = ApiToken.query.filter(ApiToken.platform == key[0], db.func.lower(ApiToken.handle) == key[1]).first()
-    tok = seen[key]
+    key = (acc.platform, (acc.handle or "").lower())
+    if has_request_context():                          # una pantalla pregunta muchas veces: se leen todas las conexiones de una vez
+        tok = next(iter(A.page_tokens().get(key, ())), None)
+    else:
+        tok = ApiToken.query.filter(ApiToken.platform == key[0], db.func.lower(ApiToken.handle) == key[1]).first()
     if not tok:
         return False, "Sin conectar"
     if tok.status != "ok":

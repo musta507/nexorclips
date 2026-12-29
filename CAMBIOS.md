@@ -15,6 +15,14 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 22:06 · Claude Code
+- **Auditoría de rendimiento del panel y todo al instante** (Mustapha: «hay botones que tengo que pulsar 2 veces o pulso y tengo que esperar… quiero todo al instante; somos 5 personas en el equipo»). Qué pasaba: la web atiende 8 cosas a la vez para todo el equipo; un calendario pedía 50 portadas de golpe y cada página de Mensajes abierta ocupaba un hueco de 4 a 7 segundos por minuto, así que los clics hacían cola. Y al pulsar un cliente no cambiaba nada en pantalla hasta que llegaba la página: parecía que no había funcionado, y pulsar otra vez la empezaba de nuevo.
+- **Al pulsar, sale al momento** (`static/instante.js`, nuevo, solo en el panel nuevo): las secciones y pestañas se piden por detrás y se guardan en la memoria de la pestaña; al pulsar salen en unas centésimas y, si algo ha cambiado, se pone al día sin saltos. Al guardar cualquier cosa se tiran las copias. Pulsar dos veces ya no empieza de nuevo y lo pulsado se atenúa si hay que esperar.
+- **Mensajes** lee las redes por detrás: ya no ocupa la web, y todos los que la tienen abierta ven a la vez lo nuevo y lo que contesta otro.
+- **Botones que daban error a la primera:** una foto o un aviso que llegaba tarde podía dejar la sesión de antes, y el siguiente botón fallaba o se perdía el «Guardado». Ahora la sesión solo la escribe quien la cambia.
+- **Menos trabajo por página:** los ajustes, las conexiones y las reservas se leen de una vez (Reservas: de 74 preguntas a la base de datos a 13; Nueva publicación: de 82 a 24); la ficha de un cliente ya no carga enteros todos sus vídeos; las cifras de cada cliente se preparan por detrás; las portadas se guardan un mes en el navegador.
+- `Server-Timing` dice ahora cuánto tarda la base de datos en cada página y cuántas preguntas lleva. No se ha cambiado nada en Railway (sigue con 1 proceso y 8 hilos).
+
 ### 29 dic 2026, 21:34 · Claude Code
 - **Publicaciones se abre en la semana de hoy** (Mustapha: «pon predefinido semana»). Mes y Lista siguen al lado. Al programar, se abre la semana donde ha quedado. Un enlace con «?mes=» abre ese mes; de una semana de otro mes se pasa a ese mes.
 - **Sin animación propia al entrar** (Mustapha: «solo la tiene esa sección»): entra como las demás. Solo se desliza al pasar de un mes o de una semana a otra. También en el calendario que ve el cliente.
@@ -30,7 +38,7 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 - **Pendiente:** ninguna de las dos conexiones se ha probado todavía desde un Claude de verdad, solo con uno simulado; el código de la web, solo en una web de mentira.
 - Archivos: `web_cliente.py`, `claude_cliente.py`, `static/cp-web.js`, `templates/admin/_web_cliente.html`, `templates/admin/_claude_cliente.html` (nuevos), `claude_mcp.py`, `social_posts.py` (`client_says`), `app.py` (`WebVisit`, `ClaudeCode`, columnas `web_*` y `claude_link.campaign_id`), `static/planificar.js`, `templates/legal_privacy.html`.
 
-### 29 dic 2026, 22:05 · Claude Code
+### 29 dic 2026, 22:06 · Claude Code
 - **Calendario de Publicaciones:** las portadas del mes son mucho más pequeñas, centradas y sin tapar el número (Mustapha: «se ven demasiado grandes, que se ve feo»). La casilla es un poco más baja. Las que no tienen imagen llevan el dibujo de lo que son.
 - **Quitadas «Automáticas» y «Perfil»** (Mustapha: «elimina eso», «quita Perfil»), con su motor y sus pantallas. No había ninguna lista creada. En la base de datos quedan la tabla `social_list` y las columnas `list_id` y `pos`, vacías y sin usar.
 - **La pastilla blanca se desliza en todo el panel** (Mustapha: «todo de este tipo que se deslice»): Mes | Semana | Lista, Instagram | Facebook encima del móvil, En público | Por privado, y la raya de Calendario | Ideas. Las que ya lo hacían siguen igual.

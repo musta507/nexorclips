@@ -1632,3 +1632,9 @@
   @media (prefers-reduced-motion:reduce){ & .pn-sws.pn-swd [data-pn-spon]{animation:none} }
 }
 @keyframes pn-sp-in{from{opacity:.25}}
+
+/* Todo al instante (29 dic, static/instante.js): lo pulsado se atenúa si hay que esperar, y al poner al día una página que ya se ve
+   solo cambian los datos, sin repetir las entradas. Una ventana que se está cerrando no tapa lo de debajo. */
+[data-va]{opacity:.5!important;transition:opacity .12s ease-out!important}
+html.cp-fijo #contenido,html.cp-fijo #contenido *{animation:none!important;transition:none!important}
+dialog:not([open]),dialog:not([open])::backdrop{pointer-events:none}

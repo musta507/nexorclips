@@ -23,6 +23,7 @@
   <script src="{{ static_url('turbo.js') }}" defer data-turbo-track="reload"></script>
   <script src="{{ static_url('app.js') }}" defer data-turbo-track="reload"></script>
   {% if current_user.is_authenticated and panel_nuevo() %}<link rel="stylesheet" href="{{ static_url('publicar.css') }}" data-turbo-track="reload">
+  <script src="{{ static_url('instante.js') }}" defer data-turbo-track="reload"></script>
   <script src="{{ static_url('social.js') }}" defer data-turbo-track="reload"></script>
   <script src="{{ static_url('publicar.js') }}" defer data-turbo-track="reload"></script>
   <script src="{{ static_url('planificar.js') }}" defer data-turbo-track="reload"></script>{% endif %}

@@ -115,7 +115,7 @@
     document.addEventListener("turbo:before-cache", function () { if (e.isConnected) e.replaceWith(n); }, { once: true });
   }
   // ---------- mensajes: se cambia solo lo que ha cambiado; lo que está abierto para contestar no se toca ----------
-  var leyendo = false;
+  var leyendo = false, otra;
   function leida(texto) { var d = new DOMParser().parseFromString(texto, "text/html"); return q(".ibx", d) ? d : null; }
   function poner(now, hecha) {
     var act = document.activeElement, en = act && act.matches && act.matches("[data-ib-form] textarea") ? act : null, i = en && en.selectionStart, j = en && en.selectionEnd;
@@ -131,7 +131,9 @@
   }
   async function repasar() {
     var aqui = location.href, r = await fetch(aqui, { credentials: "same-origin", headers: { "Accept": "text/html" } }), now = r.ok && leida(await r.text());
-    if (!now || location.href !== aqui || !q("[data-ib]")) return;
+    var b0 = q("[data-ib]"), n0 = now && q("[data-ib]", now);
+    if (!now || location.href !== aqui || !b0) return;
+    if (n0) b0.dataset.ibV = n0.dataset.ibV;
     var s = q('.ib-cli select'), ns = q('.ib-cli select', now);   // cuántos esperan en cada cliente
     if (s && ns) {
       qa("option", s).forEach(function (o, i) { if (ns.options[i]) o.textContent = ns.options[i].textContent; });
@@ -139,19 +141,21 @@
     }
     poner(now);
   }
-  async function leer() {
+  // el servidor lee las redes por detrás y contesta al momento: mientras lee, se le vuelve a preguntar enseguida
+  async function leer(veces) {
     var box = q("[data-ib]"); if (!box || leyendo || document.hidden) return;
-    leyendo = true;
+    leyendo = true; clearTimeout(otra); veces = veces || 0;
     try {
       var f = new FormData(); f.set("cliente", box.dataset.cliente); f.set("_csrf", box.dataset.token);
       var j = await (await fetch(box.dataset.ib, { method: "POST", body: f, credentials: "same-origin", headers: { "Accept": "application/json" } })).json();
-      if (j.ok && (j.n || q("[data-ib-0],[data-ib-ap]"))) await repasar();
+      if (j.ok && !(j.leyendo && q("[data-ib-0]")) && (j.v !== box.dataset.ibV || q("[data-ib-0],[data-ib-ap]"))) await repasar();
+      if (j.leyendo && veces < 12) otra = setTimeout(function () { leer(veces + 1); }, 1500);
     } catch (e) { /* sin conexión: se prueba en la próxima */ } finally { leyendo = false; }
   }
   function abrir() {
     var c = q("[data-ib-aqui]"); if (c) { c.removeAttribute("data-ib-aqui"); c.scrollIntoView({ block: "center" }); }
     qa("[data-ib-form] textarea").forEach(function (t) { if (t.value) { grow(t); boton(t); } });
-    setTimeout(leer, 300); timer = setInterval(leer, 60000);
+    setTimeout(leer, 300); timer = setInterval(function () { leer(); }, 60000);
   }
   // la barra: comentarios o privados. Las dos partes ya están en la página, así que cambia al momento
   function ver(cual) {

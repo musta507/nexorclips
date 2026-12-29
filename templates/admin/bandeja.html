@@ -33,7 +33,7 @@
 {% block content %}
 {# Los mensajes de las cuentas (29 dic, Mustapha eligió el diseño 1, «Pregunta y respuesta», y pidió pasar de los comentarios a los privados «con una barra, no agregando más»).
    Arriba, si la IA contesta. La barra cambia la página entera. Primero a quien no ha sabido contestar; debajo, lo que escriben y, al lado, lo que contesta la IA. #}
-<div class="ibx"{% if ready %} data-ib="{{ url_for('admin_inbox_read') }}" data-cliente="{{ cli }}" data-token="{{ csrf_token() }}"{% endif %}>
+<div class="ibx"{% if ready %} data-ib="{{ url_for('admin_inbox_read') }}" data-ib-v="{{ seal }}" data-cliente="{{ cli }}" data-token="{{ csrf_token() }}"{% endif %}>
 {% call ui.head("Mensajes") %}{% if plans|length > 1 %}<form method="get" class="so-cli ib-cli"><input type="hidden" name="ver" value="{{ view }}"><select name="cliente" aria-label="Cliente" data-ico="users" data-go data-no-chips>
   {% for p in plans %}<option value="{{ p.id }}"{% if cli == p.id %} selected{% endif %}>{{ p.artist }}{% if by_client[p.id] %} ({{ by_client[p.id] }}){% endif %}</option>{% endfor %}</select></form>{% endif %}{% endcall %}
 

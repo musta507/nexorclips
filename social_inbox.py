@@ -10,7 +10,9 @@ función para responder a mano pero también con IA»): todos los comentarios y 
   Contesta sola la de social_auto.py, si está encendida; en un mensaje suelto, «Contestar» deja el texto de la IA (draft) y alguien lo lee,
   lo retoca si quiere y lo manda. Si el equipo contesta antes, la IA ya no escribe a esa persona.
 """
+import hashlib
 import json
+import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
@@ -181,6 +183,41 @@ def back_sync(now=None):
     return sync(accs, BACK, now)
 
 
+_reading, _readers = set(), ThreadPoolExecutor(2, thread_name_prefix="bandeja")
+
+
+def read_behind(cid, accs, now=None):
+    """Lee las cuentas de un cliente por detrás, sin que nadie espere: preguntar a las redes tarda de 4 a 7 segundos, y mientras tanto ocupaba
+    uno de los huecos de la web y los clics de todo el equipo hacían cola (29 dic, auditoría de rendimiento). Devuelve si se está leyendo."""
+    now = now or datetime.utcnow()
+    if cid in _reading or not any(not a.msgs_at or a.msgs_at <= now - OPEN for a in accs):
+        return cid in _reading
+    _reading.add(cid)
+
+    def work():
+        try:
+            with app.app_context():
+                sync(client_ready(cid), OPEN)
+        except Exception:  # noqa: BLE001
+            log.exception("Bandeja: no se pudo leer el cliente %s", cid)
+        finally:
+            _reading.discard(cid)
+    _readers.submit(work)
+    return True
+
+
+def mark(cid, accs):
+    """Cómo está la bandeja de un cliente, resumido: si cambia, lo que hay en pantalla ya no vale. Así todos los que la tienen abierta se enteran
+    a la vez, también de lo que ha contestado otra persona del equipo."""
+    f, T, E = db.func, SocialTalk, AutoEvent
+    talks = db.session.query(f.count(T.id), f.max(T.said_at), f.sum(f.length(T.msgs_js)), f.count(T.done_at), f.sum(db.case((T.waiting.is_(True), 1), else_=0))).filter(_of(accs)).one()
+    evs = db.session.query(f.count(E.id), f.max(E.reply_at), f.max(E.dm_at), f.max(E.team_at), f.max(E.team_done), f.max(E.said_at), f.count(E.booked_at), f.sum(f.length(E.note)),
+                           f.sum(E.clicks)).filter(E.campaign_id == cid).one()
+    faces = db.session.query(f.count(SocialFace.id)).filter(SocialFace.ok.is_(True), db.or_(False, *(db.and_(SocialFace.platform == a.platform, SocialFace.handle == a.handle) for a in accs))).scalar()
+    ag = db.session.query(AutoAgent.on, AutoAgent.busy, AutoAgent.stop_until, AutoAgent.note).filter(AutoAgent.campaign_id == cid).first()
+    return hashlib.sha1(repr((tuple(talks), tuple(evs), faces, ag and tuple(ag), [(a.msgs_err or "", bool(a.msgs_at)) for a in accs])).encode()).hexdigest()[:12]
+
+
 # ---------------------------------------------------------------- qué hay en la bandeja
 def _of(accs):
     """Las conversaciones de estas cuentas."""
@@ -337,12 +374,13 @@ def admin_autos():
     if not camp:
         return render_template("admin/bandeja.html", plans=plans, camp=None, cli=None)
     accs, ready, cases = {(a.platform, a.handle): a for a in AU.client_accounts(cli)}, client_ready(cli), case_talks(ids)
+    seal = mark(cli, ready)                                     # antes de mirar nada: lo que cambie mientras se pinta también se verá
     nets = [n for n in AU.NETS if any(p == n for p, _h in accs)]
     net = arg.get("red") if arg.get("red") in nets else ""
     here = [a for a in accs.values() if not net or a.platform == net]
     t = t if t and (t.platform, t.handle) in accs and net in ("", t.platform) else None
     view = arg.get("ver") if arg.get("ver") in dict(KINDS) else t.kind + "s" if t else KINDS[0][0]
-    first_time = bool(ready) and not any(a.msgs_at for a in ready)
+    first_time = bool(ready) and (not any(a.msgs_at for a in ready) or cli in _reading and not SocialTalk.query.filter(_of(ready)).first())
     page = min(max(arg.get("mas", type=int) or 0, 0), MORE // FIRST - 1)
     ag = AutoAgent.query.filter_by(campaign_id=cli).one()
     SG.unstick(ag)
@@ -365,7 +403,7 @@ def admin_autos():
         now_ = {"cliente": cli, "red": net, "ver": view if view != KINDS[0][0] else None, "mas": page}
         return url_for("admin_autos", **{a: b for a, b in {**now_, **k}.items() if b})
     return render_template(
-        "admin/bandeja.html", plans=plans, camp=camp, cli=cli, go=go, ready=ready, nets=nets, net=net, view=view, page=page, panes=panes, kept=kept, here=t.id if t else 0,
+        "admin/bandeja.html", seal=seal, plans=plans, camp=camp, cli=cli, go=go, ready=ready, nets=nets, net=net, view=view, page=page, panes=panes, kept=kept, here=t.id if t else 0,
         s=_status(ag, None if first_time else SocialTalk.query.filter(_of(accs.values()), SocialTalk.waiting.is_(True)).count(), cli), ag=ag,
         by_client={i: sum(e.campaign_id == i for e in cases.values()) for i in ids},      # en rojo, solo a quien la IA no ha sabido contestar
         first_time=first_time,
@@ -377,9 +415,14 @@ def admin_autos():
 @admin_required
 @test_panel_only
 def admin_inbox_read():
-    """Con la página abierta: lee lo nuevo de las cuentas del cliente. No manda nada."""
+    """Con la página abierta: pone a leer lo nuevo de las cuentas del cliente y contesta al momento cómo está la bandeja. No manda nada."""
     camp = social.plan_or_404(request.form.get("cliente", type=int))
-    return jsonify(ok=True, n=sync(client_ready(camp.id), OPEN))
+    accs, n = client_ready(camp.id), 0
+    if app.testing or os.environ.get("PYTEST_CURRENT_TEST"):     # en las pruebas, sin esperas: lee aquí mismo
+        n, busy = sync(accs, OPEN), False
+    else:
+        busy = read_behind(camp.id, accs)
+    return jsonify(ok=True, n=n, leyendo=busy, v=mark(camp.id, client_ready(camp.id)))
 
 
 @app.route("/admin/respuestas/foto/<int:fid>")

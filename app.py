@@ -36,10 +36,12 @@ import clipdata
 import ghl
 from flask import (Flask, Response, abort, flash as _flask_flash, has_request_context, jsonify, redirect, render_template,
                    g, request, send_from_directory, session, url_for)
+from flask import get_flashed_messages as _flashed
+from flask.sessions import SecureCookieSessionInterface
 from flask_login import (LoginManager, UserMixin, current_user, login_required,
                          login_user, logout_user)
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import inspect as sa_inspect, text
+from sqlalchemy import event, inspect as sa_inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload, selectinload
 from werkzeug.exceptions import HTTPException
@@ -102,6 +104,26 @@ if SENTRY_DSN:                                    # aviso automático de errores
                         environment="produccion" if PRODUCTION else "pruebas")
     except Exception:  # noqa: BLE001  (si falta la librería o la clave está mal, la web arranca igual)
         SENTRY_DSN = ""
+def preloading():
+    """¿Es una página que el navegador pide por adelantado (static/instante.js, o al pasar el ratón por un enlace)? Nadie la está mirando
+    todavía: no puede gastar los avisos pendientes («Guardado») ni pisar la sesión de lo que esa persona esté haciendo a la vez."""
+    return bool(has_request_context() and request.method == "GET" and "_csrf" in session
+                and (request.headers.get("X-Precarga") or request.headers.get("X-Sec-Purpose") == "prefetch"))
+
+
+class _Sessions(SecureCookieSessionInterface):
+    """La sesión va en una cookie, y cada respuesta la volvía a escribir aunque no la hubiera tocado: una foto o un aviso que tardaba un poco
+    más dejaba la de antes, y el siguiente botón fallaba o se perdía el «Guardado». Ahora solo la escribe quien la cambia, y las páginas
+    que alguien abre (para que dure 30 días más)."""
+    def should_set_cookie(self, app, session):
+        if preloading() or not session.modified and "text/html" not in request.headers.get("Accept", ""):
+            return False
+        return super().should_set_cookie(app, session)
+
+
+app.session_interface = _Sessions()
+app.jinja_env.globals["get_flashed_messages"] = lambda *a, **k: [] if preloading() else _flashed(*a, **k)
+
 from flask_compress import Compress
 Compress(app)                                     # envía las páginas comprimidas: cargan mucho antes con datos móviles
 db_url = (os.environ.get("DATABASE_URL") or os.environ.get("DATABASE_PRIVATE_URL")
@@ -2111,8 +2133,53 @@ def set_setting(key, value):
 
 
 def get_setting(key, default=""):
+    """Un ajuste. Si una página pregunta por más de dos, se leen todos de una vez: hay pantallas que preguntan por 10 o 30, y cada
+    pregunta era un viaje a la base de datos (29 dic, auditoría de rendimiento)."""
+    if has_request_context():
+        memo = g.setdefault("_memo", {})
+        memo["settings_n"] = memo.get("settings_n", 0) + 1
+        if memo["settings_n"] > 2:
+            have = _per_request("settings", _settings_load)
+            if key not in have:
+                return default
+            if have[key] is not None:
+                return have[key]
     row = db.session.get(Setting, key)
     return row.value if row else default
+
+
+def _settings_load():
+    """{ajuste: valor}. Los muy largos van con None: se leen solo si se piden."""
+    size = db.func.length(Setting.value)
+    return {k: v if n is None or n < 4000 else None for k, n, v in
+            db.session.query(Setting.key, size, db.case((size < 4000, Setting.value), else_=None))}
+
+
+def _memo_drop(_session, _ctx=None):
+    """Los ajustes y las conexiones que se guardan durante una página se tiran en cuanto en ella se guarda algo."""
+    memo = g.get("_memo") if has_request_context() else None
+    if memo:
+        memo.pop("settings", None)
+        memo.pop("tokens", None)
+
+
+for _ev in ("after_flush", "after_commit", "after_rollback"):
+    event.listen(db.session, _ev, _memo_drop)
+
+
+def _sql_start(_conn, _cur, _sql, _params, ctx, _many):
+    ctx._t0 = time.perf_counter()
+
+
+def _sql_end(_conn, _cur, _sql, _params, ctx, _many):
+    if has_request_context():                         # cuántas preguntas a la base de datos lleva esta página y cuánto han tardado
+        n, sec = g.get("_sql", (0, 0.0))
+        g._sql = (n + 1, sec + time.perf_counter() - ctx._t0)
+
+
+with app.app_context():
+    event.listen(db.engine, "before_cursor_execute", _sql_start)
+    event.listen(db.engine, "after_cursor_execute", _sql_end)
 
 
 with app.app_context():
@@ -3005,6 +3072,7 @@ def refresh_views(only=None):
             msg += " Errores: " + " | ".join(errors)
         log.info(msg)
         _ttl.clear()                                   # cifras nuevas: fuera lo guardado (ranking, totales de campaña…)
+        plans_warm()
         set_setting("last_refresh", datetime.utcnow().strftime("%d/%m/%Y %H:%M") + " UTC · " + msg)
         set_setting("last_refresh_at", datetime.utcnow().isoformat())   # el reloj interno cuenta desde aquí
         return msg
@@ -3326,8 +3394,20 @@ def dec(text_):
 def api_token_for(platform, handle):
     """Token que funciona para esa cuenta (o None)."""
     h = viewcounter.clean_handle(handle)
+    if has_request_context() and request.method == "GET":
+        return next((t for t in page_tokens().get((platform, h), ()) if t.status == "ok"), None) if h else None
     return (ApiToken.query.filter(ApiToken.platform == platform, db.func.lower(ApiToken.handle) == h,
                                   ApiToken.status == "ok").first() if h else None)
+
+
+def page_tokens():
+    """{(red, cuenta): [conexiones]}, de una vez para toda la página: Publicar preguntaba 25 veces, una por cuenta."""
+    def load():
+        out = {}
+        for t in ApiToken.query.order_by(ApiToken.id):
+            out.setdefault((t.platform, (t.handle or "").lower()), []).append(t)
+        return out
+    return _per_request("tokens", load)
 
 
 def api_access(tok):
@@ -3494,6 +3574,12 @@ def audience_real(subs):
         else:
             by[k] = {**{x: overall[x] for x in ("country", "age", "gender") if overall.get(x)}, "clips": 0, "demo": False, "est": True}
     return overall, by
+
+
+def plan_subs(cid):
+    """Los vídeos de un cliente para sumar y contar: solo las columnas que hacen falta (con miles, la ficha tardaba más de un segundo)."""
+    x = Submission
+    return db.session.query(x.id, x.platform, x.author, x.status, x.views, x.likes, x.comments, x.shares, x.posted_at, x.created_at).filter(x.campaign_id == cid).all()
 
 
 def plan_net_extra(camp, subs):
@@ -4600,7 +4686,13 @@ _leader_lock = GlobalLock(731900)       # quién lleva el reloj interno cuando h
 
 def _auto_refresh_loop():
     """Reloj interno: cada 10 minutos mira si toca la lectura diaria (o la de cada REFRESH_HOURS horas)."""
-    time.sleep(90)                          # deja arrancar la web primero
+    time.sleep(10)
+    try:
+        with app.app_context():
+            plans_warm()
+    except Exception:  # noqa: BLE001
+        log.exception("No se pudieron preparar las cifras de los clientes")
+    time.sleep(80)                          # deja arrancar la web primero
     leader = False
     while True:
         try:
@@ -4751,6 +4843,8 @@ def before():
             stat_add(csrf=1)
             abort(400, description="csrf")
     if current_user.is_authenticated:
+        if request.method == "GET" and "text/html" in request.headers.get("Accept", ""):
+            csrf_token()                                         # desde la primera página: dos a la vez no pueden inventar dos códigos distintos
         now = datetime.utcnow()
         if (current_user.is_admin and (request.endpoint or "").startswith("admin_")
                 and (not current_user.admin_seen_at or (now - current_user.admin_seen_at).total_seconds() > 300)):
@@ -4901,7 +4995,8 @@ def security_headers(resp):
         resp.status_code = 422
     if getattr(g, "_t0", None):     # cuánto tarda el servidor en preparar la página (sin contar internet)
         ms = (time.perf_counter() - g._t0) * 1000
-        resp.headers["Server-Timing"] = f"app;dur={ms:.0f}"
+        n, sql = g.get("_sql", (0, 0))
+        resp.headers["Server-Timing"] = f"app;dur={ms:.0f}, db;dur={sql * 1000:.0f};desc=\"{n}\""
         if ms >= SLOW_MS and request.endpoint not in SLOW_SKIP:
             note_slow(request.endpoint or request.path, ms)
         if request.endpoint not in STAT_SKIP and not request.path.startswith("/static/"):
@@ -5444,7 +5539,7 @@ def sign_in(email, name, avatar="", sub=None, password_user=None):
         user.is_admin, user.admin_role = True, role_for(email)
     db.session.commit()
     give_my_demo(user)
-    session.pop("_csrf", None)            # código de seguridad nuevo en cada inicio de sesión
+    session["_csrf"] = secrets.token_hex(16)      # código de seguridad nuevo en cada inicio de sesión
     session.permanent = True
     login_user(user, remember=True)
     return user
@@ -5963,6 +6058,7 @@ def google_callback():
         old = [k for (k,) in db.session.query(Setting.key).filter(Setting.key.like("gcode:%")).limit(500).all()]
         if len(old) > 200:
             Setting.query.filter(Setting.key.in_(old[:-50])).delete(synchronize_session=False)
+            g.get("_memo", {}).pop("settings", None)
             db.session.commit()
     except Exception:
         db.session.rollback()
@@ -7355,19 +7451,51 @@ def _per_request(key, fn):
 
 
 _ttl, _ttl_lock = {}, threading.Lock()
+_ttl_busy, _ttl_pool = set(), ThreadPoolExecutor(1, thread_name_prefix="al-dia")      # de uno en uno: que no le quite sitio a las páginas
+TTL_STALE = 6 * 3600                                  # hasta cuándo vale lo de antes mientras se recalcula
 
 
-def ttl_cache(key, seconds, fn):
+def ttl_cache(key, seconds, fn, later=None):
     """Guarda un cálculo caro unos segundos (cifras iguales para todos: rankings, totales de campaña…).
     Con miles de usuarios, cada página deja de repetir las mismas sumas. Solo valores sencillos (nunca filas de la base
-    de datos). En las pruebas no se guarda nada."""
+    de datos). En las pruebas no se guarda nada.
+    `later`: el mismo cálculo sin nada de esta petición (ni la sesión de la base de datos ni quién mira). Con él nadie espera:
+    al caducar se enseña lo de antes y se recalcula por detrás (29 dic, Mustapha: «quiero todo al instante»)."""
     if app.testing or os.environ.get("PYTEST_CURRENT_TEST"):
         return _per_request(key, fn)
     now = time.time()
     hit = _ttl.get(key)
     if hit and hit[0] > now:
         return hit[1]
-    val = fn()
+    if hit and later and hit[0] + TTL_STALE > now:
+        _ttl_refresh(key, seconds, later)
+        return hit[1]
+    return _ttl_put(key, seconds, fn())
+
+
+def _ttl_refresh(key, seconds, later):
+    """Recalcula por detrás algo que ya ha caducado. Si ya se está haciendo, no se repite."""
+    with _ttl_lock:
+        if key in _ttl_busy:
+            return
+        _ttl_busy.add(key)
+        was = _ttl.get(key)
+
+    def work():
+        try:
+            with app.app_context():
+                val = later()
+            if _ttl.get(key) is was:                  # si mientras tanto se ha tirado o ha cambiado, esto ya no vale
+                _ttl_put(key, seconds, val)
+        except Exception:  # noqa: BLE001
+            log.exception("No se pudo poner al día %s", key)
+        finally:
+            _ttl_busy.discard(key)
+    _ttl_pool.submit(work)
+
+
+def _ttl_put(key, seconds, val):
+    now = time.time()
     with _ttl_lock:
         _ttl[key] = (now + seconds, val)
         if len(_ttl) > 500:                           # limpieza de lo caducado
@@ -8194,8 +8322,10 @@ def dist_scan_accounts(ids, days=DIST_NEW_DAYS):
 
 def dist_summary(camp, days=30):
     since = datetime.utcnow() - timedelta(days=days)
-    subs = list(camp.submissions)
-    recent = [s for s in subs if (s.posted_at or s.created_at) >= since]
+    subs = (db.session.query(Submission.platform, Submission.author, Submission.views, Submission.posted_at, Submission.created_at)
+            .filter(Submission.campaign_id == camp.id).all())         # solo lo que se suma: con miles de vídeos se nota
+    new = lambda s: (s.posted_at or s.created_at) >= since  # noqa: E731
+    recent = [s for s in subs if new(s)]
     accs = CampaignAccount.query.filter_by(campaign_id=camp.id).order_by(CampaignAccount.platform, CampaignAccount.handle).all()
     per = {}
     for s in subs:
@@ -8203,7 +8333,7 @@ def dist_summary(camp, days=30):
         r["views"] += s.views or 0
         r["clips"] += 1
         r["best"] = max(r["best"], s.views or 0)
-        if s in recent:
+        if new(s):
             r["recent"] += 1
     rows = [{"a": a_, **per.get((a_.platform, a_.handle.lower()), {"views": 0, "clips": 0, "recent": 0, "best": 0}),
              # Facebook solo se lee con la página conectada por la API oficial (no hay lectura con Apify ni yt-dlp)
@@ -8339,11 +8469,10 @@ def admin_dists():
             return redirect(url_for("api_connect", platform=nets[0], cid=camp.id, next=rest))
         flash(f"Plan creado con {n} {'cuenta' if n == 1 else 'cuentas'}. Sus vídeos se leerán solos en la próxima lectura diaria.", "ok")
         return redirect(url_for("admin_dist", did=camp.id))
-    plans = (dist_plans_q().options(selectinload(Campaign.submissions))
-             .order_by(Campaign.created_at.desc()).all())
+    plans = dist_plans_q().order_by(Campaign.created_at.desc()).all()
     # 20 dic, Mustapha eligió la lista (opción B): una fila por cliente con redes, cifras, cambio y mini gráfica
     rows = ag_client_rows(ag_account_rows(plans)) if panel_nuevo() else []
-    return render_template("admin/dists.html", plans=[(p, dist_summary(p)) for p in plans], backfills=DIST_BACKFILL,
+    return render_template("admin/dists.html", plans=[(p, None if panel_nuevo() else dist_summary(p)) for p in plans], backfills=DIST_BACKFILL,
                            rows=rows, spark=ag_plan_sparks(plans) if panel_nuevo() else {})
 
 
@@ -8436,14 +8565,25 @@ def dist_create_new():
 def plan_gained(camp):
     """Visitas ganadas cada día por un cliente y por cada una de sus cuentas, sacadas de la misma serie que su ficha y su
     informe (22 dic, Mustapha: la lista decía 7,4 M y la ficha 7,8 M). `vids`: día en que se publicó cada vídeo."""
-    def calc():
-        an = campaign_analytics(camp, split=True)
-        subs = (db.session.query(Submission.platform, Submission.author, Submission.posted_at, Submission.created_at)
-                .filter(Submission.campaign_id == camp.id, Submission.status == "aprobado"))
-        return {"first": datetime.fromisoformat(an["series"]["labels"][0]).date(), "views": an["series"]["daily"]["views"],
-                "accs": {k: v[0] for k, v in (an.get("acc_daily") or {}).items()},
-                "vids": [((p, (a or "").lower()), _local(posted or created).date()) for p, a, posted, created in subs]}
-    return ttl_cache(f"plan_gained:{camp.id}", 120, calc)
+    cid = camp.id
+    return ttl_cache(f"plan_gained:{cid}", 120, lambda: _plan_gained(camp), later=lambda: _plan_gained(db.session.get(Campaign, cid)))
+
+
+def _plan_gained(camp):
+    an = campaign_analytics(camp, split=True)
+    subs = (db.session.query(Submission.platform, Submission.author, Submission.posted_at, Submission.created_at)
+            .filter(Submission.campaign_id == camp.id, Submission.status == "aprobado"))
+    return {"first": datetime.fromisoformat(an["series"]["labels"][0]).date(), "views": an["series"]["daily"]["views"],
+            "accs": {k: v[0] for k, v in (an.get("acc_daily") or {}).items()},
+            "vids": [((p, (a or "").lower()), _local(posted or created).date()) for p, a, posted, created in subs]}
+
+
+def plans_warm():
+    """Deja hechas por detrás las cuentas de cada cliente (al arrancar y después de cada lectura), para que nadie sea el primero en esperar."""
+    if app.testing or os.environ.get("PYTEST_CURRENT_TEST"):
+        return
+    for (cid,) in db.session.query(Campaign.id).filter_by(status=DIST_STATUS).all():
+        _ttl_refresh(f"plan_gained:{cid}", 120, lambda cid=cid: _plan_gained(db.session.get(Campaign, cid)))
 
 
 def gained_sum(first, vals, start, end):
@@ -8596,6 +8736,8 @@ def admin_dist(did):
         else:
             abort(400)
         db.session.commit()
+        _ttl.pop(f"plan_gained:{did}", None)
+        _ttl.pop(f"plan_an:{did}", None)
         if act in ("go_code", "destino"):            # vuelve a la tarjeta de enlaces, en la red que estaba abierta
             red = request.form.get("red", "")
             return redirect(url_for("admin_dist", did=did, **({"red": red} if red in PLATFORMS else {}), _anchor="enlaces"))
@@ -8604,14 +8746,15 @@ def admin_dist(did):
         camp.report_token = secrets.token_urlsafe(18)
         db.session.commit()
     report_url = (BASE_URL or request.host_url.rstrip("/")) + url_for("report", token=camp.report_token)
-    clips = sorted(camp.submissions, key=lambda s: s.posted_at or s.created_at, reverse=True)[:60]
-    subs = list(camp.submissions)
+    # 29 dic (auditoría de rendimiento): enteros solo los 60 que se enseñan; del resto, lo que se suma
+    clips = Submission.query.filter_by(campaign_id=did).order_by(db.func.coalesce(Submission.posted_at, Submission.created_at).desc(), Submission.id).limit(60).all()
+    subs = plan_subs(did)
     # 20 dic, Mustapha: en el panel de prueba, la audiencia también por red (sexo, edad y país de cada una)
     aud_by, net_x = {}, {}
     if panel_nuevo():                             # 21 dic: solo datos reales de las APIs, con media para las redes sin datos
         aud_real, aud_by = audience_real(subs)
         net_x = plan_net_extra(camp, subs)
-    an = campaign_analytics(camp)
+    an = ttl_cache(f"plan_an:{did}", 120, lambda: campaign_analytics(camp), later=lambda: campaign_analytics(db.session.get(Campaign, did)))
     per = dist_period(an, subs) if panel_nuevo() else None
     links, link_groups = [], []
     if per:                                       # 20 dic: el enlace neutro de cada cuenta y sus clics, por red
@@ -10245,6 +10388,7 @@ def api_pick_drop():
     key = session.pop("api_pick", None)
     if key:
         Setting.query.filter_by(key=f"api_pick:{key}").delete()
+        g.get("_memo", {}).pop("settings", None)
         db.session.commit()
 
 
@@ -13450,7 +13594,7 @@ def ag_settings():
     plans = Campaign.query.filter_by(status=DIST_STATUS).order_by(Campaign.artist).all()
     auds = {}
     for c in plans:
-        a = plan_audience(c, audience_for(list(c.submissions))) or {}
+        a = plan_audience(c, audience_for(plan_subs(c.id))) or {}
         auds[c.id] = {"gender": a.get("gender") or {}, "age": a.get("age") or {}, "country": a.get("country") or {},
                       "fixed": bool(get_setting(f"aud_fix:{c.id}", ""))}
     # 20 dic, Mustapha: Ajustes como una sola lista larga de cosas útiles, sin secciones
@@ -14862,7 +15006,7 @@ def my_available():
 
 def pop_undo():
     """«Deshacer» del último borrado (canales): solo se enseña una vez, en el aviso flotante."""
-    return session.pop("undo", None) if has_request_context() else None
+    return session.pop("undo", None) if has_request_context() and not preloading() else None
 
 
 def public_clip_cover(s):
@@ -14905,6 +15049,8 @@ def tiktok_cover(url):
     if hit and hit[0] > now:
         return hit[1]
     thumb = ""
+    if has_request_context() and not _outside.acquire(blocking=False):      # ya hay dos preguntando fuera: en la próxima visita
+        return ""
     try:
         r = requests.get("https://www.tiktok.com/oembed", params={"url": url}, timeout=6,
                          headers={"User-Agent": BROWSER_UA, "Accept": "application/json"})
@@ -14916,6 +15062,9 @@ def tiktok_cover(url):
                 COVER_DIAG["oembed_msg"] = str(j.get("status_msg") or j.get("message") or j.get("code") or "")[:80]
     except Exception as e:  # noqa: BLE001
         COVER_DIAG["oembed"] = type(e).__name__
+    finally:
+        if has_request_context():
+            _outside.release()
     with _cover_lock:
         _tt_cover_cache[url] = (now + (6 * 3600 if thumb else 900), thumb)
         if len(_tt_cover_cache) > 4000:
@@ -15034,12 +15183,13 @@ def fetch_image_guarded(url):
         _outside.release()
 
 
-def image_response(data):
+def image_response(data, days=0.25):
+    """Una imagen servida desde aquí. `days`: cuánto la guarda el navegador de quien la ve."""
     body, ct = data
     if ct not in ("image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"):
         ct = "application/octet-stream"                      # un SVG de fuera no se sirve como imagen desde esta web
     resp = Response(body, mimetype=ct)
-    resp.headers["Cache-Control"] = "private, max-age=21600"
+    resp.headers["Cache-Control"] = f"private, max-age={int(days * 86400)}"
     return resp
 
 
@@ -15107,9 +15257,11 @@ def landing_cover(sid):
 @login_required
 def clip_cover(sid):
     """Portada del clip servida desde la web: la fresca de TikTok y, si no, la que dio Apify. Si no hay, 404 (sale la de la campaña)."""
+    # Un calendario pide decenas a la vez: solo se lee la foto, y el navegador la guarda un mes (la portada de un vídeo no cambia)
+    row = db.session.query(Submission.thumb_ok, Submission.thumb_data).filter(Submission.id == sid).first() or abort(404)
+    if row.thumb_ok and row.thumb_data:
+        return image_response((row.thumb_data, "image/jpeg"), days=30)
     s = db.session.get(Submission, sid) or abort(404)
-    if s.thumb_ok and s.thumb_data:
-        return image_response((s.thumb_data, "image/jpeg"))
     for u in ((tiktok_cover(s.url) if s.platform == "tiktok" else ""), s.thumb_url):
         data = fetch_image_guarded(u)
         if data:
@@ -15128,7 +15280,7 @@ def account_photo(aid):
     """Foto de perfil de una cuenta de red, servida desde la web (las de TikTok e Instagram no se dejan enlazar y caducan)."""
     acc = db.session.get(CampaignAccount, aid) or abort(404)
     if acc.avatar_ok and acc.avatar_data:
-        return image_response((acc.avatar_data, "image/jpeg"))
+        return image_response((acc.avatar_data, "image/jpeg"), days=1)
     data = fetch_image_guarded(acc.avatar_url)
     if not data:
         abort(404)

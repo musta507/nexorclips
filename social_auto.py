@@ -21,7 +21,7 @@ import time
 from datetime import datetime, timedelta
 
 import requests
-from flask import Response, redirect, request
+from flask import Response, has_request_context, redirect, request
 
 import app as A
 import official
@@ -579,7 +579,12 @@ def booked(code, lead_id=None):
 
 def lead_origin(lead):
     """De qué vídeo vino una reserva del panel, si llegó por un mensaje del agente."""
-    return AutoEvent.query.filter_by(lead_id=lead.id).first() if lead else None
+    if not lead:
+        return None
+    if not has_request_context():
+        return AutoEvent.query.filter_by(lead_id=lead.id).first()
+    # Reservas pregunta por todas: se leen de una vez
+    return A._per_request("lead_origins", lambda: {e.lead_id: e for e in AutoEvent.query.filter(AutoEvent.lead_id.isnot(None)).order_by(AutoEvent.id.desc())}).get(lead.id)
 
 
 @app.route("/api/reserva", methods=["POST", "OPTIONS"])
