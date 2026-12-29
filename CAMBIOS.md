@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 15:55 · Claude Code
+- **Publicar encendido en Instagram y Facebook** (Mustapha dijo que sí): marcadas en Ajustes → «Publicar desde el panel». TikTok y YouTube siguen apagados.
+- **Cuentas de Fixcal Asesores reconectadas** con Adrian Mollina: los 4 Instagram y las 4 páginas de Facebook ya tienen el permiso de publicar. No se ha publicado nada: falta una publicación de prueba con el sí de Mustapha.
+- **Nueva publicación:** la primera vez se marcaba sola una cuenta por red, y en Fixcal eran de marcas distintas. Ahora, si hay varias cuentas en una red, no se marca ninguna; con una sola, sí. Desde la segunda salen las de la última publicación. Con prueba.
+
 ### 29 dic 2026, 15:40 · Claude Code
 - **App de Meta «ClipProfit Hispano» en vivo** (Mustapha dijo que sí). Añadidos los permisos `instagram_content_publish` y `pages_manage_posts`, y la app ha pasado de «En desarrollo» a «Publicada». No ha hecho falta revisión ni verificar el negocio. Se puede volver atrás en Meta → Publicar → «Anular publicación».
 - Sigue valiendo solo para cuentas que lleva alguien con rol en la app (Adrian Mollina).

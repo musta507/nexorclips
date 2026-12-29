@@ -507,12 +507,13 @@ def groups():
 
 
 def usual(groups_):
-    """Las cuentas que salen marcadas al crear una: las de la última publicación de cada cliente o, si es la primera, una por red. {cliente: {(red, cuenta)}}"""
+    """Las cuentas que salen marcadas al crear una: las de la última publicación de cada cliente o, si es la primera, las de las redes con una sola
+    cuenta (con varias se elige a mano, para no publicar en la que no es). {cliente: {(red, cuenta)}}"""
     out = {}
     for g in groups_:
         ready = [(r["a"].platform, r["a"].handle.lower()) for r in g["accs"] if r["ok"]]
         last = SocialPost.query.filter(SocialPost.campaign_id == g["plan"].id, SocialPost.status != "borrador", SocialPost.targets.any()).order_by(SocialPost.id.desc()).first() if ready else None
-        out[g["plan"].id] = {k for k in ready if k in {(t.platform, t.handle.lower()) for t in last.targets}} if last else {p: (p, h) for p, h in reversed(ready)}.values()
+        out[g["plan"].id] = {k for k in ready if k in {(t.platform, t.handle.lower()) for t in last.targets}} if last else {k for k in ready if sum(p == k[0] for p, _ in ready) == 1}
     return out
 
 

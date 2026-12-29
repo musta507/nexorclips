@@ -9126,6 +9126,27 @@ def test_posts_repeat_move_copy_and_daily_limit(monkeypatch, tmp_path):
         assert not A.SocialPost.query.filter_by(campaign_id=cid, status="programada").count()
 
 
+def test_posts_first_time_never_guesses_between_accounts(monkeypatch, tmp_path):
+    """29 dic: con varias cuentas en una red no se marca ninguna sola; con una, sí; y después, las de la última publicación."""
+    import re
+    cid, ids = _posts_plan(monkeypatch, tmp_path, nets=("instagram", "facebook"))
+    with A.app.app_context():
+        a = A.db.session.get(A.CampaignAccount, ids["instagram"])
+        t = A.api_token_for("instagram", a.handle)
+        A.db.session.add(A.CampaignAccount(user_id=a.user_id, campaign_id=cid, platform="instagram", handle="otramarca", status="aceptada"))
+        A.db.session.add(A.ApiToken(user_id=t.user_id, platform="instagram", ext_id="ig-otra", handle="otramarca", access_enc=t.access_enc, scopes=t.scopes, status="ok"))
+        A.db.session.commit()
+        other = A.CampaignAccount.query.filter_by(campaign_id=cid, handle="otramarca").one().id
+    c = client_for("admin@test.com", panel="nuevo")
+
+    def marked(path):
+        html = c.get(f"{path}?cliente={cid}").get_data(as_text=True)
+        return {int(re.search(r'value="(\d+)"', x).group(1)) for x in re.findall(r'<input[^>]*name="acc"[^>]*>', html) if " checked" in x} & {*ids.values(), other}
+    assert marked("/admin/publicaciones/nueva") == marked("/admin/publicaciones/varias") == {ids["facebook"]}
+    post(c, "/admin/publicaciones/nueva", did=cid, acc=str(other), kind="foto", files=str(_fid(c, _jpg(), "a.jpg")), caption="Hola", act="programar", **_when())
+    assert marked("/admin/publicaciones/nueva") == {other}
+
+
 def test_posts_many_at_once_share_out_the_days(monkeypatch, tmp_path):
     cid, ids = _posts_plan(monkeypatch, tmp_path, nets=("instagram", "youtube"))
     c = client_for("admin@test.com", panel="nuevo")
