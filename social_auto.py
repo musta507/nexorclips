@@ -106,10 +106,10 @@ def accounts(ag, what=""):
 
 
 def live(now=None):
-    """Los agentes que están trabajando ahora."""
+    """Los agentes que están trabajando ahora. Sin instrucciones no se contesta a nadie (29 dic, Mustapha)."""
     now = now or datetime.utcnow()
     return [a for a in AutoAgent.query.filter_by(on=True).order_by(AutoAgent.id)
-            if not (a.stop_until and a.stop_until > now) and a.campaign and a.campaign.status == DIST_STATUS]
+            if not (a.stop_until and a.stop_until > now) and a.campaign and a.campaign.status == DIST_STATUS and a.orders]
 
 
 def know(ag):

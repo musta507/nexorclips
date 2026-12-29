@@ -285,11 +285,11 @@ def _row(t, acc, evs, case=None, on=False, now=None):
 def _status(ag, waiting, cid):
     """La tarjeta de arriba: si la IA contesta, por qué no, y a cuánta gente ha contestado y ha llevado a la web."""
     now, st = datetime.utcnow(), SG.state(ag)
-    rest, lack = bool(ag.on and ag.stop_until and ag.stop_until > now), "" if ag.on or ag.busy else SG.missing(ag)
+    rest, lack = bool(ag.on and ag.stop_until and ag.stop_until > now), "" if ag.busy or ag.on and ag.orders else SG.missing(ag)
     accs = AU.accounts(ag)
     where = " y ".join(official.LABELS[n] for n in AU.NETS if any(a.platform == n for a in accs)) + f" · {len(accs)} " + ("cuenta" if len(accs) == 1 else "cuentas")
     works = ag.on and not rest and st[0] == "ok"
-    return {"on": ag.on and not rest, "act": "seguir" if rest else "parar" if ag.on else "encender", "can": (ag.on or not ag.busy) and not lack, "n": len(accs),
+    return {"on": ag.on and not rest, "act": "seguir" if rest else "parar" if ag.on else "encender", "can": ag.on or not ag.busy and not lack, "n": len(accs),
             "title": "La IA está contestando" if works else "La IA está aprendiendo" if ag.busy and not ag.on else "La IA está en pausa" if ag.on else "La IA está apagada",
             "sub": where if works else "Cuando termine, la podrás encender." if ag.busy and not ag.on else st[1] + "." if rest else social_ia.blocked() or lack or "Nadie está contestando estos mensajes.",
             "reach": AU.reach([cid]) if ag.on else None, "waiting": waiting, "soon": bool(ag.busy) or SG.pending(ag)}
@@ -503,6 +503,8 @@ def admin_inbox_draft(tid):
         return jsonify(ok=False, error=why)
     SG.ensure()
     ag = AutoAgent.query.filter_by(campaign_id=camp.id).one()
+    if not ag.orders:
+        return jsonify(ok=False, error=SG.NO_ORDERS)
     name, urls = AU._name(t), [x["u"] for x in ag.links]
     ask = dict(kind="privado" if dm else "comentario", platform=t.platform, handle=t.handle, client=camp.artist, know=AU.know(ag), hint=hint, private=t.kind == "privado",
                talk=[{"mine": m["m"], "text": m["t"].replace(name, "{nombre}") if name else m["t"]} for m in t.msgs[-12:]],

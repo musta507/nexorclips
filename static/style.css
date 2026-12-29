@@ -5749,7 +5749,7 @@ table.rt tbody tr.cd-row.mc-more > td{padding:14px!important;cursor:default}
 .ib-n small{display:block;font-size:13px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
 .ib-st .ib-n b{font-size:18px;letter-spacing:-.01em}
 .ib-st .ib-n small{font-size:14px}
-.ib-st .ib-n .link{display:inline-block;margin-top:4px;font-size:14px}
+.ib-st .ib-n .btn{margin-top:10px}
 .ib-num{display:grid;flex:none;gap:2px 24px;text-align:right}
 .ib-num:has(em){grid-template-columns:repeat(3,auto)}
 .ib-num:empty{display:none}

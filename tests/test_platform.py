@@ -7593,13 +7593,16 @@ def _social_plan(monkeypatch, tmp_path, nets=("instagram", "facebook", "youtube"
 
 FACTS = ["Marta es asesora fiscal para autónomos.", "La primera consulta cuesta 49 € y dura 30 minutos.", "Se reserva desde el enlace."]
 KNOW = {"facts": FACTS, "orders": [], "tone": "", "links": ["reservar"]}
+ORDER = "Invita a reservar a quien le interese."                              # sin instrucciones el agente no contesta a nadie
 
 
 def _agent(cid, **kw):
-    """Un agente ya encendido desde hace una hora y a cualquier hora del día."""
+    """Un agente con sus instrucciones, ya encendido desde hace una hora y a cualquier hora del día."""
+    orders = kw.pop("orders", [ORDER])
     a = A.AutoAgent(**{**dict(campaign_id=cid, on=True, on_at=A.datetime.utcnow() - timedelta(hours=1), learned_at=A.datetime.utcnow(), hour_from=0, hour_to=24), **kw})
     a.knows = [{"t": t, "by": "web"} for t in FACTS]
     a.links = [{"n": "reservar", "u": "https://cliente.com/cita?x=1"}]
+    a.orders = orders
     A.db.session.add(a)
     A.db.session.commit()
     return a.id
@@ -7966,7 +7969,7 @@ def test_agent_learns_alone_and_is_switched_on(monkeypatch, tmp_path):
     """Nadie lo crea: cada cliente tiene el suyo. Busca su web y aprende una vez, sin mandar nada y sin contar lo que ha encontrado. Su página es solo el chat."""
     cid, ids = _social_plan(monkeypatch, tmp_path)
     AU, out = _auto_net(monkeypatch, [_comment(1, "¿Cuánto cuesta la consulta?")])
-    says = {"lee otra vez su web": ("La leo.", [{"que": "leer"}])}
+    says = {"lee otra vez su web": ("La leo.", [{"que": "leer"}]), "llévalos a la web": ("Hecho.", [{"que": "orden", "valor": "Llévalos a la web."}])}
     IA, asked = _ai(monkeypatch, talk=lambda t: says[t],
                     learn={"datos": ["Marta ayuda a autónomos.", "La primera consulta cuesta 49 €.", "Hay un curso por 999 €."], "tono": "De tú, cercana",
                            "enlaces": [{"numero": 2, "para": "reservar la consulta"}, {"numero": 99, "para": "nada"}], "faltan": ["¿Atiende los sábados?"]})
@@ -7976,7 +7979,7 @@ def test_agent_learns_alone_and_is_switched_on(monkeypatch, tmp_path):
     c = client_for("admin@test.com", panel="nuevo")
     page = lambda i=cid: c.get(f"/admin/respuestas/ia?cliente={i}").get_data(as_text=True).split("<main", 1)[1]
     inbox = lambda: c.get(f"/admin/respuestas?cliente={cid}").get_data(as_text=True)
-    assert "Empiezo a aprender" in page() and "data-agt-busy" in page() and "a punto de empezar a aprender" in inbox()
+    assert "Empiezo a aprender" in page() and "data-agt-busy" in page() and "Todavía no tiene instrucciones" in inbox()
     with A.app.app_context():
         SG.wake()
         assert A.AutoAgent.query.filter_by(campaign_id=empty).one().tries == 0     # tiene el suyo, pero no se gasta IA en él
@@ -7990,12 +7993,15 @@ def test_agent_learns_alone_and_is_switched_on(monkeypatch, tmp_path):
         assert A.AgentMsg.query.filter_by(agent_id=aid).count() == 0             # aprende y ya: no cuenta lo que ha encontrado
         A.db.session.add(A.AgentMsg(agent_id=aid, mine=False, text="He leído 1 página de su web. Me quedo con 15 datos de Marta.\nMe falta saber:\n· ¿Precio?")); A.db.session.commit()
     t = page()
-    assert "data-agt-talk" in t and "Dime qué quieres cambiar" in t and "data-agt-busy" not in t
+    assert "data-agt-talk" in t and "Todavía no tengo instrucciones" in t and "Escribe las instrucciones" in t and "data-agt-busy" not in t
     for x in ("xamen", "49 €", "sábados", "calendly", "Lo que sabe", "He leído", "Encender", "conseguido", "reserva.js", "Trabajando"):
         assert x not in t, x                                                     # solo el chat; lo de antes tampoco se enseña
     none = page(empty)
     assert "Todavía no tengo ninguna cuenta donde contestar" in none and "data-agt-busy" not in none
     act = lambda a, **k: post(c, f"/admin/respuestas/agente/{aid}/accion", act=a, volver="mensajes", **k)
+    t = act("encender").get_data(as_text=True)
+    assert "La IA está apagada" in t and "Todavía no tiene instrucciones" in t      # aprender no basta
+    assert post(c, f"/admin/respuestas/agente/{aid}/hablar", texto="llévalos a la web").get_json()["ok"]
     assert "La IA está contestando" in act("encender").get_data(as_text=True)
     with A.app.app_context():
         assert A.db.session.get(A.AutoAgent, aid).on and AU.scan(A.datetime.utcnow(), force=True) == 0      # lo de antes de encenderlo no se contesta
@@ -8026,12 +8032,12 @@ def test_agent_without_web_or_videos_asks_the_team(monkeypatch, tmp_path):
         SG.wake(now); SG.wake(now + timedelta(days=1))
         ag = A.AutoAgent.query.filter_by(campaign_id=cid).one()
         assert not asked and ag.tries == 1 and A.AgentMsg.query.filter_by(agent_id=ag.id).count() == 1      # no se paga por leer nada ni se repite
-        assert "Todavía no sabe nada" in SG.missing(ag)
+        assert "Todavía no tiene instrucciones" in SG.missing(ag)
     c = client_for("admin@test.com", panel="nuevo")
     assert "Cuéntame por aquí qué ofrece" in c.get(f"/admin/respuestas/ia?cliente={cid}").get_data(as_text=True)
     with A.app.app_context():                                                    # con lo que le cuentan ya se puede encender
         ag = A.AutoAgent.query.filter_by(campaign_id=cid).one()
-        ag.knows = [{"t": "Marta es asesora.", "by": "equipo"}]; A.db.session.commit()
+        ag.knows, ag.orders = [{"t": "Marta es asesora.", "by": "equipo"}], [ORDER]; A.db.session.commit()
         assert not SG.missing(ag)
         ag.learned_at, ag.tries = None, 0                                         # si le están hablando cuando le toca aprender, espera a que terminen
         A.db.session.add(A.AgentMsg(agent_id=ag.id, mine=True, text="es asesora", created_at=now)); A.db.session.commit()
@@ -8086,16 +8092,16 @@ def test_agent_obeys_when_you_talk_to_it(monkeypatch, tmp_path):
             return {"orders": ag.orders, "facts": [f["t"] for f in ag.knows], "links": ag.links, "on": ag.on, "until": ag.stop_until, "every": ag.every_min,
                     "max": ag.max_day, "hours": (ag.hour_from, ag.hour_to), "n": len(AU.accounts(ag)), "asks": ag.asks, "text": m.text, "done": m.done, "live": bool(AU.live())}
     r = tell("no digas precios", "Hecho.", {"que": "orden", "valor": "No digas precios."})
-    assert r["orders"] == ["No digas precios."] and "Orden: No digas precios." in r["done"]
+    assert r["orders"] == [ORDER, "No digas precios."] and "Orden: No digas precios." in r["done"]
     assert r["asks"] == ["¿Atiende los sábados?", "¿Tiene oficina?"]
     r = tell("ahora cuesta 59", "Hecho.", {"que": "dato", "valor": "La primera consulta cuesta 59 €.", "numero": 2}, {"que": "quitar_dato", "numero": 1}, {"que": "sabido", "numero": 1})
-    assert r["asks"] == ["¿Tiene oficina?"] and "1. No digas precios." in asked[-1][1]
+    assert r["asks"] == ["¿Tiene oficina?"] and "2. No digas precios." in asked[-1][1]
     assert r["facts"] == ["La primera consulta cuesta 59 €.", FACTS[2]]
     with A.app.app_context():
         assert A.db.session.get(A.AutoAgent, aid).knows[0]["by"] == "equipo"     # esto ya no lo borra al volver a leer la web
     post(c, f"/admin/respuestas/agente/{aid}/accion", act="deshacer")
     with A.app.app_context():
-        assert [f["t"] for f in A.db.session.get(A.AutoAgent, aid).knows] == FACTS and A.db.session.get(A.AutoAgent, aid).orders == ["No digas precios."]
+        assert [f["t"] for f in A.db.session.get(A.AutoAgent, aid).knows] == FACTS and A.db.session.get(A.AutoAgent, aid).orders == [ORDER, "No digas precios."]
     # un enlace solo vale si lo ha escrito el equipo: la IA no puede colar otro
     r = tell("pon otro enlace", "Hecho.", {"que": "enlace", "valor": "https://estafa.com/x", "numero": 1})
     assert "estafa" not in str(r["links"]) and "Pégame aquí" in r["text"] and not r["done"]
@@ -8138,6 +8144,63 @@ def test_agent_obeys_when_you_talk_to_it(monkeypatch, tmp_path):
     for path, d in ((f"agente/{aid}/hablar", {"texto": "hola"}), (f"agente/{aid}/accion", {"act": "encender"}), ("crear", {"did": cid})):
         assert post(other, "/admin/respuestas/" + path, **d).status_code in (302, 403, 404)
     assert other.get("/admin/respuestas").status_code in (302, 403, 404)
+
+
+def test_agent_is_silent_without_instructions(monkeypatch, tmp_path):
+    """Nace sin instrucciones y sin ellas no contesta a nadie, ni solo ni con «Contestar con IA». Solo se le dan en el chat."""
+    cid, ids = _social_plan(monkeypatch, tmp_path, nets=("instagram",))
+    AU, out = _auto_net(monkeypatch, [_comment(1)])
+    says, now = {}, A.datetime.utcnow()
+    IA, asked = _ai(monkeypatch, {"reserva": ("contestar", "Desde el enlace", "", True)}, talk=lambda t: says[t])
+    import social_agent as SG
+    c = client_for("admin@test.com", panel="nuevo")
+    with A.app.app_context():
+        aid = _agent(cid, orders=[])
+        assert not AU.live() and AU.scan(now, force=True) == 0 and not asked       # encendido y todo, sin instrucciones ni mira
+        assert A.AutoEvent.query.filter_by(campaign_id=cid).count() == 0
+        assert "Marta" not in IA.system("comentario", "instagram", "x", "Pepe", {**KNOW, "facts": []}) and "Estás para" not in IA.system("privado", "instagram", "x", "Pepe", KNOW)
+    page = lambda: c.get(f"/admin/respuestas/ia?cliente={cid}").get_data(as_text=True)
+    inbox = lambda: c.get(f"/admin/respuestas?cliente={cid}").get_data(as_text=True)
+    sw = lambda h: h.split('class="ib-sw"')[1].split(">")[0]
+    post(c, "/admin/respuestas/leer", cliente=cid)
+    t = inbox()
+    assert "La IA está en pausa" in t and "Todavía no tiene instrucciones" in t and " disabled" not in sw(t)      # pararla siempre se puede
+    assert "Todavía no tengo instrucciones" in page() and "Escribe las instrucciones" in page()
+    act = lambda a: post(c, f"/admin/respuestas/agente/{aid}/accion", act=a, volver="mensajes").get_data(as_text=True)
+    act("parar")
+    t = act("encender")
+    assert " disabled" in sw(t) and "Todavía no tiene instrucciones" in t
+    with A.app.app_context():
+        assert not A.db.session.get(A.AutoAgent, aid).on
+        tid = A.SocialTalk.query.filter_by(campaign_id=cid).first().id
+    j = post(c, f"/admin/respuestas/{tid}/borrador").get_json()
+    assert not j["ok"] and "Todavía no tiene instrucciones" in j["error"] and not asked      # y no gasta
+
+    def tell(text, *changes):
+        says[text] = ("Vale.", changes)
+        assert post(c, f"/admin/respuestas/agente/{aid}/hablar", texto=text).get_json()["ok"]
+        with A.app.app_context():
+            m = A.AgentMsg.query.filter_by(agent_id=aid).order_by(A.AgentMsg.id.desc()).first()
+            ag = A.db.session.get(A.AutoAgent, aid)
+            return m.text, m.done, ag.on, ag.orders
+    r = tell("¿qué dirías a esto?", {"que": "probar", "valor": "¿Cómo se reserva?"})
+    assert "necesito antes las instrucciones" in r[0] and len(asked) == 1 and "ordenes" in asked[0][1]
+    assert "Todavía no tengo instrucciones" not in page() and "Escribe las instrucciones" in page()      # en mitad de la conversación no lo repite
+    r = tell("sigue", {"que": "seguir"})
+    assert not r[2] and "Antes necesito las instrucciones" in r[0]
+    long = "Instrucciones." + " Contesta con educación." * 200                   # caben unas instrucciones largas pegadas de una vez
+    r = tell(long, *[{"que": "orden", "valor": f"Regla {i}."} for i in range(30)], {"que": "seguir"})
+    assert r[2] and len(r[3]) == 30 and "Trabajando" in r[1] and long in asked[-1][1]      # las da y lo enciende en el mismo mensaje
+    with A.app.app_context():
+        assert len(AU.live()) == 1
+    assert "instrucciones" not in post(c, f"/admin/respuestas/{tid}/borrador").get_json()["error"] and "Todavía no tiene" not in inbox() and "Escríbele…" in page()
+    # si se las quitan todas, se apaga solo; al deshacer vuelve como estaba
+    r = tell("olvida todo", *[{"que": "quitar_orden", "numero": i} for i in range(1, 31)])
+    assert not r[2] and not r[3] and "sin instrucciones" in r[1]
+    post(c, f"/admin/respuestas/agente/{aid}/accion", act="deshacer")
+    with A.app.app_context():
+        ag = A.db.session.get(A.AutoAgent, aid)
+        assert ag.on and len(ag.orders) == 30 and out == {"reply": [], "dm": []}
 
 
 def test_ai_settings_card(monkeypatch):
@@ -8370,7 +8433,7 @@ def test_inbox_switch_turns_the_ai_on_and_off(monkeypatch, tmp_path):
     page = lambda: c.get(f"/admin/respuestas?cliente={cid}").get_data(as_text=True)
     sw = lambda h: h.split('class="ib-sw"')[1].split(">")[0]
     t = page()
-    assert 'aria-checked="false"' in sw(t) and " disabled" in sw(t) and "a punto de empezar a aprender" in t
+    assert 'aria-checked="false"' in sw(t) and " disabled" in sw(t) and "Todavía no tiene instrucciones" in t
     with A.app.app_context():
         A.AutoAgent.query.filter_by(campaign_id=cid).delete(); A.db.session.commit()
         aid = _agent(cid, on=False)

@@ -15,6 +15,14 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 12:04 · Claude Code
+- **La IA se queda sin instrucciones y sin ellas no contesta a nadie** (Mustapha). Solo se le dan en «Hablar con el agente». Hasta entonces no se puede encender, «Contestar con IA» lo avisa sin gastar y «¿qué dirías si…?» también. Escribir a mano sigue funcionando.
+- Quitado el encargo que se le había escrito en la entrada de abajo (conversar y mandar a la web): eso lo dirá quien ponga las instrucciones.
+- Si se le quitan todas las instrucciones estando encendida, se apaga sola y lo dice en el chat. «Deshacer» la deja como estaba.
+- En el chat caben unas instrucciones largas pegadas de una vez (hasta 8.000 letras y 60 instrucciones).
+- «Hablar con el agente», en «Mensajes», es ahora un botón y no un enlace subrayado (Mustapha: «se ve feo»).
+- No probado con la IA de verdad. **Sigue todo apagado** y no se ha enviado nada a nadie.
+
 ### 29 dic 2026, 11:38 · Claude Code
 - **Los números de arriba en «Mensajes» dicen para qué está la IA** (Mustapha: «redirigir a la página web» e «interactuar con la audiencia»): personas contestadas, con enlace a la web y han entrado en la web, de los últimos 30 días. Cada persona cuenta una vez. Antes: contestados hoy, interesados hoy y te necesitan.
 - A quién le hace falta una persona sigue saliendo en «Te necesitan» y con el número rojo de la barra. Con la IA apagada sigue saliendo cuántos hay sin contestar.

@@ -6,6 +6,8 @@ El motor que contesta está en social_auto.py y lo que se le pide a la IA, en so
   vez, sin que nadie lo pida, en cuanto hay una cuenta donde contestar. Antes no: cuesta dinero y no serviría de nada.
 - Aprende (learn): lee la web del cliente, sus perfiles y los textos de sus vídeos. No hay formulario que rellenar ni
   se enseña lo que ha encontrado (29 dic, Mustapha: «quita examen y todo; simplemente se tiene que dejar aprender y ya»): quien quiera verlo, se lo pregunta.
+- Instrucciones (orders): nace sin ninguna y sin ellas no contesta a nadie, ni solo ni con «Contestar con IA» (29 dic, Mustapha: «quédate sin instrucciones, y no
+  puedes responder sin instrucciones hasta que te las den en el agente»). Solo entran por el chat; ni las escribe el programa ni las saca de la web.
 - Se le habla (say): la IA entiende la orden, pero los cambios los aplica apply(), con sus límites. El último se puede deshacer.
 """
 import json
@@ -29,7 +31,8 @@ from app import AgentMsg, AutoAgent, AutoEvent, Campaign, admin_required, app, a
 
 PAGES, WEB_SECONDS = 7, 45                                    # páginas de su web que lee y lo que puede tardar
 VIDEOS = 60                                                   # textos de vídeos que lee
-MAX_FACTS, MAX_ORDERS, MAX_LINKS = 80, 40, 6
+MAX_FACTS, MAX_ORDERS, MAX_LINKS, MAX_SAID = 80, 60, 6, 8000              # MAX_SAID: caben unas instrucciones largas pegadas de una vez
+NO_ORDERS = "Todavía no tiene instrucciones, y sin ellas no contesta a nadie. Se le dan en «Hablar con el agente»."
 BUSY_MAX = timedelta(minutes=10)
 TRIES, RETRY, QUIET = 3, timedelta(minutes=15), timedelta(minutes=5)      # veces que lo intenta solo, espera tras un fallo y rato sin hablarle antes de ponerse
 ASK_MANY = "Has hablado mucho rato seguido con él. Espera un poco."
@@ -288,6 +291,8 @@ def state(ag, now=None):
         return "", "Parado" if ag.on_at else "Apagado"
     if ag.stop_until and ag.stop_until > now:
         return "warn", "Parado hasta " + when_es(ag.stop_until)
+    if not ag.orders:
+        return "warn", "Sin instrucciones"
     if social_ia.blocked(now):
         return "warn", "En pausa"
     return "ok", "Trabajando"
@@ -306,8 +311,10 @@ def missing(ag):
     """Lo que falta para poder encenderlo."""
     if not AU.accounts(ag):
         return "Falta conectar su Instagram o su Facebook con permiso para contestar."
-    if not ag.knows:
-        return social_ia.blocked() or ("Está a punto de empezar a aprender." if pending(ag) else "Todavía no sabe nada del cliente. Cuéntaselo en el chat.")
+    if not ag.orders:
+        return NO_ORDERS
+    if not ag.knows and pending(ag):
+        return social_ia.blocked() or "Está a punto de empezar a aprender."
     return "" if social_ia.ready() else "Falta la clave de la IA. La pone el técnico."
 
 
@@ -318,7 +325,7 @@ def doing(ag):
     if not AU.accounts(ag):
         return "Todavía no tengo ninguna cuenta donde contestar. Cuando esté conectado su Instagram o su Facebook, aprendo solo.", False
     if not pending(ag):
-        return "", False
+        return "" if ag.orders else "Todavía no tengo instrucciones, y sin ellas no contesto a nadie. Dime para qué estoy, cómo quieres que conteste y qué no puedo decir.", False
     if social_ia.blocked():
         return social_ia.blocked(), False
     return ("No he podido terminar de aprender. Lo vuelvo a intentar solo en unos minutos." if ag.note else "Empiezo a aprender en menos de un minuto."), not ag.note
@@ -331,6 +338,14 @@ def switch_on(ag):
 def switch_off(ag):
     ag.on = False
     AU.drop_waiting(ag, "Lo pararon antes de que saliera.")
+
+
+def silenced(ag):
+    """Si se queda sin instrucciones, se apaga: lo que escriban hasta que vuelva a tenerlas no se contesta después de golpe."""
+    if ag.on and not ag.orders:
+        switch_off(ag)
+        return True
+    return False
 
 
 # ---------------------------------------------------------------- hablar con él
@@ -381,7 +396,7 @@ def _clean_url(s):
 def apply(ag, changes, said, now=None):
     """Aplica lo que ha entendido la IA, con sus límites: (lo cambiado, lo que no se ha podido, ¿hay que volver a aprender?, [lo que hay que probar]).
     said: lo que ha escrito el equipo; una dirección solo vale si está ahí, no si la IA la saca de otro sitio."""
-    now, done, bad, read, tries = now or datetime.utcnow(), [], [], False, []
+    now, done, bad, read, tries, go = now or datetime.utcnow(), [], [], False, [], False
     facts, orders, links = ag.knows, ag.orders, ag.links
     one = lambda s, n=300: " ".join(str(s or "").split())[:n]
     drop = {"datos": set(), "ordenes": set(), "enlaces": set(), "faltan": set()}                 # se quitan al final: los números son los de antes de cambiar nada
@@ -441,16 +456,9 @@ def apply(ag, changes, said, now=None):
             else:
                 switch_off(ag)
                 done.append("Parado")
+            go = False
         elif what == "seguir":
-            why = missing(ag) if ag.on_at else "La primera vez me tienes que encender tú, con el interruptor de «Mensajes»."
-            if why:
-                bad.append(why)
-                continue
-            if ag.on:
-                ag.stop_until = None
-            else:
-                switch_on(ag)
-            done.append("Trabajando")
+            go = True                                                                            # al final: las instrucciones pueden venir en el mismo mensaje
         elif what == "horario":
             m = re.fullmatch(r"(\d{1,2})(?::00)?\s*[-a]\s*(\d{1,2})(?::00)?", val)
             if not m or int(m[1]) > 23 or not 1 <= int(m[2]) <= 24 or m[1] == m[2]:
@@ -487,6 +495,18 @@ def apply(ag, changes, said, now=None):
     ag.orders = [x for i, x in enumerate(orders) if i not in drop["ordenes"]]
     ag.links = [x for i, x in enumerate(links) if i not in drop["enlaces"]]
     ag.asks = [x for i, x in enumerate(ag.asks) if i not in drop["faltan"]]
+    if go:
+        why = ("Antes necesito las instrucciones." if not ag.orders else missing(ag)) if ag.on_at or not ag.orders else "La primera vez me tienes que encender tú, con el interruptor de «Mensajes»."
+        if why:
+            bad.append(why)
+        else:
+            if ag.on:
+                ag.stop_until = None
+            else:
+                switch_on(ag)
+            done.append("Trabajando")
+    if silenced(ag):
+        done.append("Parado: me he quedado sin instrucciones")
     return done, list(dict.fromkeys(bad)), read, tries[:3]
 
 
@@ -537,7 +557,7 @@ def say(ag, text, now=None):
     mid = msg.id
     if tries:
         try:
-            shown = "\n".join(attempt(ag, t, k) for t, k in tries)
+            shown = "\n".join(attempt(ag, t, k) for t, k in tries) if ag.orders else "Para enseñarte qué contestaría necesito antes las instrucciones."
         except social_ia.IAError as e:
             shown = str(e)
         msg = db.session.get(AgentMsg, mid)
@@ -559,6 +579,7 @@ def undo(ag):
     for k, v in json.loads(msg.before).items():
         if k in KEEP:
             setattr(ag, k, datetime.fromisoformat(v) if k == "stop_until" and v else v)
+    ag.on = bool(ag.on and ag.orders)
     if ag.on and not was_on:
         ag.on_at = datetime.utcnow()                                                      # lo de mientras estaba parado no se contesta
     elif was_on and not ag.on:
@@ -606,6 +627,8 @@ def admin_agent():
         return render_template("admin/autos.html", **base)
     msgs = chat(ag, 40)
     text, going = doing(ag)
+    if not going and msgs and msgs[-1].created_at > datetime.utcnow() - timedelta(minutes=10):      # en mitad de la conversación no se repite
+        text = ""
     return render_template("admin/autos.html", **base, msgs=msgs, doing=text, going=going, last_change=next((m.id for m in reversed(msgs) if m.before), None))
 
 
@@ -613,7 +636,7 @@ def admin_agent():
 @admin_required
 @test_panel_only
 def admin_agent_talk(aid):
-    ag, text = agent_or_404(aid), (request.form.get("texto") or "").strip()[:1500]
+    ag, text = agent_or_404(aid), (request.form.get("texto") or "").strip()[:MAX_SAID]
     why = ("Escríbele algo." if not text else "Está aprendiendo. Espera a que termine." if ag.busy else social_ia.blocked()
            or ("" if A._traffic_allowed(f"agente:{current_user.id}", 80) else ASK_MANY))
     if not why:

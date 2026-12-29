@@ -17,13 +17,13 @@
   <div class="agt-log" data-agt-log aria-live="polite">
     {% for m in msgs %}<div class="agt-b {{ 'yo' if m.mine else 'el' }}"><p>{{ m.text }}</p>{% if m.done %}<ul>{% for d in m.done.split("\n") %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}
       {% if m.id == last_change %}<form method="post" action="{{ url_for('admin_agent_act', aid=ag.id) }}">{{ csrf() }}<button class="btn soft sm" name="act" value="deshacer">Deshacer</button></form>{% endif %}</div>{% endfor %}
-    {% if doing and (going or not msgs) %}<div class="agt-b el"><p{% if going %} class="agt-wait"><i></i{% endif %}>{{ doing }}</p></div>
-    {% elif not msgs %}<div class="agt-b el"><p>{{ "Dime qué quieres cambiar o pregúntame lo que quieras." if ag.knows else "Todavía no sé nada del cliente. Cuéntame qué ofrece, cuánto cuesta y cómo se reserva." }}</p></div>{% endif %}
+    {% if doing %}<div class="agt-b el"><p{% if going %} class="agt-wait"><i></i{% endif %}>{{ doing }}</p></div>
+    {% elif not msgs %}<div class="agt-b el"><p>Dime qué quieres cambiar o pregúntame lo que quieras.</p></div>{% endif %}
   </div>
   <form class="agt-in-f" method="post" action="{{ url_for('admin_agent_talk', aid=ag.id) }}" data-agt-talk data-turbo="false">{{ csrf() }}
-    {% if not msgs and ag.knows %}<div class="agt-tips">{% for t in ("¿Qué sabes del cliente?", "¿Qué te falta saber?", "¿Qué dirías si preguntan el precio?") %}<button type="button" class="btn soft sm" data-agt-tip>{{ t }}</button>{% endfor %}</div>{% endif %}
+    {% if not msgs and ag.knows %}<div class="agt-tips">{% for t in ("¿Qué sabes del cliente?", "¿Qué te falta saber?") %}<button type="button" class="btn soft sm" data-agt-tip>{{ t }}</button>{% endfor %}</div>{% endif %}
     <p class="au-bad" data-agt-err role="alert" hidden></p>
-    <div class="agt-w"><textarea name="texto" id="agt-tx" rows="1" maxlength="1500" required aria-label="Mensaje para el agente" placeholder="Escríbele…"></textarea>
+    <div class="agt-w"><textarea name="texto" id="agt-tx" rows="1" maxlength="8000" required aria-label="Mensaje para el agente" placeholder="{{ 'Escríbele…' if ag.orders else 'Escribe las instrucciones…' }}"></textarea>
       <button class="btn accent" aria-label="Enviar">{{ icon("send") }}</button></div></form>
 </section>
 {% endif %}
