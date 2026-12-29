@@ -3,26 +3,26 @@
 {% set WD = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"] %}
 {% set ME = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"] %}
 {% set KI = {"video": "film", "foto": "image", "carrusel": "stack", "historia": "clock", "texto": "doc"} %}
-{% macro tabs(cur, cli) %}<nav class="pl-tabs" aria-label="Partes de Publicaciones">{% for k, ep, n in [("cal", "admin_posts", "Calendario"), ("ideas", "admin_posts_ideas", "Ideas"), ("auto", "admin_posts_lists", "Automáticas"), ("perfil", "admin_posts_feed", "Perfil")] %}<a href="{{ url_for(ep, cliente=cli) }}"{% if k == cur %} class="on" aria-current="page"{% endif %}>{{ n }}</a>{% endfor %}</nav>{% endmacro %}
+{% macro tabs(cur, cli) %}<nav class="pl-tabs" aria-label="Partes de Publicaciones">{% for k, ep, n in [("cal", "admin_posts", "Calendario"), ("ideas", "admin_posts_ideas", "Ideas")] %}<a href="{{ url_for(ep, cliente=cli) }}"{% if k == cur %} class="on" aria-current="page"{% endif %}>{{ n }}</a>{% endfor %}</nav>{% endmacro %}
 
 {% macro cliente(plans, cli, todos=True, extra=()) %}{% if plans|length > 1 %}<form method="get" class="so-cli ib-cli">{% for k, v in extra %}{% if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
   <select name="cliente" aria-label="Cliente" data-ico="users" data-go data-no-chips>{% if todos %}<option value="">Todos los clientes</option>{% endif %}{% for p in plans %}<option value="{{ p.id }}"{% if cli == p.id %} selected{% endif %}>{{ p.artist }}</option>{% endfor %}</select></form>{% endif %}{% endmacro %}
 
-{# La cara de una publicación: su imagen y, si no tiene, su texto sobre un color que es siempre el mismo para cada cliente #}
-{% macro cara(x) %}<span class="pl-face" style="--h:{{ (x.cid * 67) % 360 }}" aria-hidden="true"><em>{{ x.text|truncate(70, true, "…") }}</em>{% if x.img %}<img src="{{ x.img }}" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer">{% endif %}</span>{% endmacro %}
+{# La cara de una publicación: su imagen y, si no tiene, su texto (en las del mes, tan pequeñas, el dibujo de lo que es) sobre un color que es siempre el mismo para cada cliente #}
+{% macro cara(x, mini=False) %}<span class="pl-face" style="--h:{{ (x.cid * 67) % 360 }}" aria-hidden="true">{% if mini %}{{ icon(KI[x.kind]) }}{% else %}<em>{{ x.text|truncate(70, true, "…") }}</em>{% endif %}{% if x.img %}<img src="{{ x.img }}" alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer">{% endif %}</span>{% endmacro %}
 
 {% macro redes(nets) %}<span class="pl-nets">{% for n in nets %}<i class="ps-k-{{ n }}" title="{{ NETS[n] }}">{{ icon(n) }}</i>{% endfor %}</span>{% endmacro %}
 
 {% macro etiquetas(ids, tag, nombre=False) %}{% for i in ids if i in tag %}<span class="pl-tag{% if not nombre %} pl-tag-p{% endif %}" data-c="{{ tag[i].color }}" title="{{ tag[i].name }}">{% if nombre %}{{ tag[i].name }}{% endif %}</span>{% endfor %}{% endmacro %}
 
 {# En qué punto está: [clase, texto] #}
-{% macro estado(x, status) %}{% if x.st == "auto" %}<span class="pl-st auto">Automática</span>{% elif x.ask == "cambios" %}<span class="pl-st mal">Pide cambios</span>{% elif x.ask == "pedido" %}<span class="pl-st ojo">Falta su visto bueno</span>{% elif x.st in ("error", "parcial") %}<span class="pl-st mal">{{ status[x.st][0] }}</span>{% elif x.st == "publicando" %}<span class="pl-st ojo">Publicando</span>{% elif x.st == "borrador" %}<span class="pl-st">Borrador</span>{% elif x.st == "publicada" and x.views %}<span class="pl-st vis">{{ icon("eye") }}{{ x.views|short }}</span>{% elif x.st == "publicada" %}<span class="pl-st bien">Publicada</span>{% endif %}{% endmacro %}
+{% macro estado(x, status) %}{% if x.ask == "cambios" %}<span class="pl-st mal">Pide cambios</span>{% elif x.ask == "pedido" %}<span class="pl-st ojo">Falta su visto bueno</span>{% elif x.st in ("error", "parcial") %}<span class="pl-st mal">{{ status[x.st][0] }}</span>{% elif x.st == "publicando" %}<span class="pl-st ojo">Publicando</span>{% elif x.st == "borrador" %}<span class="pl-st">Borrador</span>{% elif x.st == "publicada" and x.views %}<span class="pl-st vis">{{ icon("eye") }}{{ x.views|short }}</span>{% elif x.st == "publicada" %}<span class="pl-st bien">Publicada</span>{% endif %}{% endmacro %}
 
 {# Una publicación en una fila: la usan el día abierto y la lista #}
 {% macro fila(x, tag, status, many=True, sel=False) %}<div class="pl-row pl-{{ x.st }}">
   {% if sel %}{% if x.what == "post" %}<label class="pl-sel"><input type="checkbox" value="{{ x.id }}" data-pl-sel aria-label="Elegir «{{ x.text|truncate(40, true, '…') }}»"></label>{% else %}<span class="pl-sel"></span>{% endif %}{% endif %}
   <a class="pl-rl" href="{{ x.url }}"{% if x.what == "clip" %} target="_blank" rel="noopener"{% endif %}>{{ cara(x) }}
-    <span class="pl-rt"><small class="tnum">{{ x.at.strftime("%H:%M") if x.at else "Sin día" }}{% if many %} · {{ x.camp }}{% endif %}{% if x.what == "auto" %} · {{ x.list }}{% endif %}</small><b>{{ x.text|truncate(120, true, "…") }}</b>
+    <span class="pl-rt"><small class="tnum">{{ x.at.strftime("%H:%M") if x.at else "Sin día" }}{% if many %} · {{ x.camp }}{% endif %}</small><b>{{ x.text|truncate(120, true, "…") }}</b>
       <span class="pl-rb">{{ redes(x.nets) }}{{ estado(x, status) }}{% if x.likes or x.comments %}<span class="pl-mt tnum">{{ icon("heart") }}{{ x.likes|short }}</span><span class="pl-mt tnum">{{ icon("chat") }}{{ x.comments|short }}</span>{% endif %}{{ etiquetas(x.labels, tag, True) }}{% if x.notes %}<span class="pl-mt" title="Tiene notas del equipo">{{ icon("doc") }}{{ x.notes }}</span>{% endif %}</span></span></a>
   {% if x.links|length > 1 %}<span class="pl-lk">{% for n, u, v in x.links %}{% if u %}<a href="{{ u }}" target="_blank" rel="noopener" title="{{ NETS[n] }}{% if v %}: {{ v|num }} visitas{% endif %}"><i class="ps-k-{{ n }}">{{ icon(n) }}</i>{% if v %}<small class="tnum">{{ v|short }}</small>{% endif %}</a>{% endif %}{% endfor %}</span>{% endif %}
 </div>{% endmacro %}

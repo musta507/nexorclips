@@ -3345,25 +3345,59 @@ document.addEventListener("click", function (e) {
         nav.pnObs.observe(nav, { subtree: true, attributes: true, attributeFilter: ["class"] });
       }
     });
-    document.querySelectorAll(".pn-tg").forEach(function (g) {
-      var th = g.querySelector(":scope > .pn-tg-th");
-      if (!th) { th = document.createElement("span"); th.className = "pn-tg-th"; th.setAttribute("aria-hidden", "true"); g.insertBefore(th, g.firstChild); }
-      mover(g, ":scope > button.on", th, false);
-    });
+    document.querySelectorAll(GRUPOS).forEach(grupo);
   }
+  // Elegir uno entre varios (Mes | Semana | Lista, Diario | Acumulado, Instagram | Facebook…): el fondo blanco se desliza a lo elegido en
+  // todos (29 dic, Mustapha: «todo de este tipo que se deslice»). Uno nuevo solo tiene que estar en GRUPOS.
+  var GRUPOS = ".pn-tg,.np-red,.ib-how,.pl-tabs", viaja = {};
+  function elegido(g) {
+    var b = g.querySelector(":scope > .pn-go") || g.querySelector(":scope > .on") || g.querySelector(":scope > [aria-pressed=true]") || g.querySelector(":scope > label > input:checked");
+    return b && b.tagName === "INPUT" ? b.nextElementSibling : b;
+  }
+  function llave(g) { return (g.getAttribute("aria-label") || g.className) + g.querySelectorAll(":scope > a").length; }
+  // Con offset y no con getBoundingClientRect: una ventana que se abre creciendo daría las medidas de cuando aún es más pequeña
+  function donde(g, el) { var x = 0, y = 0, n = el; while (n && n !== g) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; } return [x, y, el.offsetWidth, el.offsetHeight]; }
+  function pon(th, p, anim) {
+    if (!anim) th.style.transition = "none";
+    th.style.transform = "translate(" + p[0] + "px," + p[1] + "px)"; th.style.width = p[2] + "px"; th.style.height = p[3] + "px"; th._en = p.join();
+    if (!anim) { void th.offsetWidth; th.style.transition = ""; }
+  }
+  function colocar(g, anim) {
+    var th = g.pnTh, el = elegido(g), p;
+    if (!el || g.classList.contains("msel-on") || !(p = donde(g, el))[2]) { if (th) th.remove(); if (g.classList.contains("pn-th")) g.classList.remove("pn-th"); return; }
+    if (th.parentNode !== g) { var antes = th._p; g.insertBefore(th, g.firstChild); if (antes && anim) pon(th, antes, false); else anim = false; }
+    if (!g.classList.contains("pn-th")) g.classList.add("pn-th");      // «add» avisa aunque ya esté: sin mirar antes, daría vueltas sin fin
+    th._p = p;
+    if (th._en === p.join()) return;
+    if (anim) th._t = Date.now();
+    pon(th, p, anim && !calma);
+  }
+  function grupo(g) {
+    g.querySelectorAll(":scope > .pn-tg-th").forEach(function (x) { if (x !== g.pnTh) x.remove(); });
+    var nuevo = !g.pnTh, th = g.pnTh, v;
+    if (nuevo) { th = g.pnTh = document.createElement("span"); th.className = "pn-tg-th"; th.setAttribute("aria-hidden", "true"); }
+    colocar(g, false);
+    if (!nuevo) return;
+    v = viaja[llave(g)];                                    // venía deslizándose de la página de antes: sigue desde donde iba
+    if (v && Date.now() - v.t < 1500 && th.parentNode && !calma) { var fin = th._p; pon(th, v.p, false); th._t = Date.now(); pon(th, fin, true); }
+    delete viaja[llave(g)];
+    new MutationObserver(function () { colocar(g, true); }).observe(g, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "aria-pressed"] });
+    g.addEventListener("change", function () { colocar(g, true); });
+    if (window.ResizeObserver) new ResizeObserver(function () { if (g.isConnected) colocar(g, Date.now() - (g.pnTh._t || 0) < 400); }).observe(g);
+  }
+  document.addEventListener("turbo:before-render", function () {
+    document.querySelectorAll(".pn-th > .pn-go").forEach(function (a) { var g = a.parentNode, r = g.getBoundingClientRect(), h = g.pnTh.getBoundingClientRect(); viaja[llave(g)] = { p: [h.left - r.left, h.top - r.top, h.width, h.height], t: Date.now() }; });
+  });
   // al pulsar una pestaña que cambia de página, la raya ya se desliza mientras carga la siguiente
   document.addEventListener("click", function (e) {
-    var a = e.target.closest("main .pn-has-ink > a, main .pn-has-ink > .rg > a");
+    var a = e.target.closest("main .pn-th > a");
+    if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey) { a.parentNode.querySelectorAll(":scope > a").forEach(function (x) { x.classList.toggle("pn-go", x === a); }); return; }
+    a = e.target.closest("main .pn-has-ink > a, main .pn-has-ink > .rg > a");
     if (!a || a.hasAttribute("data-pn-range-open")) return;
     var nav = a.closest(".pn-has-ink"), ink = nav.querySelector(":scope > .pn-ink");
     if (!calma) { ink.style.width = a.offsetWidth + "px"; ink.style.transform = "translateX(" + izq(nav, a) + "px)"; }
     nav.querySelectorAll(":scope > a, :scope > .rg > a").forEach(function (x) { x.classList.toggle("pn-go", x === a); });
   }, true);
-  document.addEventListener("click", function (e) {
-    var b = e.target.closest(".pn-tg > button");
-    if (!b) return;
-    requestAnimationFrame(function () { var g = b.parentNode; mover(g, ":scope > button.on", g.querySelector(".pn-tg-th"), !calma); });
-  });
   // línea y punto que siguen al ratón en las gráficas de línea
   document.addEventListener("mouseover", function (e) {
     var wk = e.target.closest(".pn-lc .v2-wk");
@@ -3386,6 +3420,7 @@ document.addEventListener("click", function (e) {
     if (plot && !plot.contains(e.relatedTarget)) plot.classList.remove("pn-hov");
   });
   document.addEventListener("turbo:load", preparar);
+  document.addEventListener("turbo:render", preparar);
   document.addEventListener("turbo:frame-load", preparar);          // el desplegable de cada clip llega después de la página
   document.addEventListener("DOMContentLoaded", preparar);
   var rz; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(preparar, 150); });

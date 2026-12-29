@@ -64,10 +64,8 @@
     if (t.closest("[data-pl-nada]")) { elegidas().forEach(function (i) { i.checked = false; }); barra(); return; }
     if ((b = t.closest("[data-pl-mv]"))) { var f = b.form; b.name = "act"; b.value = "mover"; q("[name=dias]", f).value = b.dataset.plMv; return; }
     if ((b = t.closest("[data-pl-et]"))) { q("[name=etiqueta]", b.form).value = b.dataset.plEt; return; }
-    if ((b = t.closest("[data-pl-li]"))) { q("[name=lista]", b.form).value = b.dataset.plLi; return; }
     if ((b = t.closest("[data-pl-kc]"))) { qa("[data-pl-kc]").forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); }); qa(".pl-kc").forEach(function (x, i) { x.classList.toggle("on", i === +b.dataset.plKc); }); return; }
     if ((b = t.closest("[data-pl-a]"))) { lleva(b.closest(".pl-kd"), b.dataset.plA); b.closest("details").removeAttribute("open"); return; }
-    if ((b = t.closest("[data-pl-sube]"))) { sube(b.closest(".pl-pz"), +b.dataset.plSube); return; }
     // notas
     if ((b = t.closest("[data-pl-ndel]"))) { var n = b.closest(".pl-nt1"), s = b.closest("[data-pl-notas]"); manda(s.dataset.plNotas, { act: "borrar", id: n.dataset.id }).then(function (j) { if (j.ok) { n.remove(); marca(); } }); return; }
     // etiquetas
@@ -76,9 +74,6 @@
     // el enlace del cliente
     if ((b = t.closest("[data-pl-shact]"))) { comparte(b.closest("dialog"), b.dataset.plShact); return; }
     if ((b = t.closest("[data-pl-shcopy]"))) { var i = q("input", b.parentNode), ok = function () { b.textContent = "Copiado"; setTimeout(function () { b.textContent = "Copiar"; }, 1600); }; i.select(); if (navigator.clipboard) navigator.clipboard.writeText(i.value).then(ok, function () { document.execCommand("copy"); ok(); }); else { document.execCommand("copy"); ok(); } return; }
-    // horas de una lista automática
-    if ((b = t.closest("[data-pl-hx]"))) { b.parentNode.remove(); return; }
-    if ((b = t.closest("[data-pl-hmas],[data-pl-hpon]"))) { var z = q("[data-pl-horas]"), v = b.dataset.plHpon || "12:00"; if (qa("input", z).some(function (k) { return k.value === v; })) return; var w = el("span"), y = el("input"), r = el("button", "so-ib", "×"); y.type = "time"; y.name = "horas"; y.value = v; y.setAttribute("aria-label", "Hora"); r.type = "button"; r.dataset.plHx = ""; r.setAttribute("aria-label", "Quitar esta hora"); w.appendChild(y); w.appendChild(r); z.insertBefore(w, q("[data-pl-hmas]", z)); }
   });
   document.addEventListener("change", function (e) {
     var t = e.target;
@@ -113,7 +108,7 @@
   function enlace(d, url) { q("[data-pl-shu] input", d).value = url; q("[data-pl-shu]", d).hidden = q("[data-pl-shx]", d).hidden = !url; q("[data-pl-shact=crear]", d).hidden = !!url; }
   function comparte(d, act) { manda(d.dataset.plShare, { act: act, did: q("#pl-sh-c", d).value }).then(function (j) { if (!j.ok) return; enlace(d, j.url); if (act !== "crear") aviso(act === "quitar" ? "El enlace ya no funciona." : "Enlace nuevo. El de antes ya no funciona.", "ok"); }); }
 
-  // ---------- arrastrar: ideas entre columnas, el orden de una lista y dos del perfil ----------
+  // ---------- arrastrar: ideas entre columnas ----------
   var cojo = null;
   function cuentas() { qa(".pl-kc").forEach(function (c, i) { var n = c.querySelectorAll(".pl-kd").length; q("header b", c).textContent = n; var b = q('[data-pl-kc="' + i + '"] b'); if (b) b.textContent = n; }); }
   function lleva(k, col) {
@@ -121,20 +116,16 @@
     k.style.setProperty("--i", 0); z.prepend(k); cuentas();
     manda(q("[data-pl-kan]").dataset.plKan, { act: "mover", pid: k.dataset.id, col: col }).then(function (j) { if (!j.ok) { a.prepend(k); cuentas(); } });
   }
-  function orden(c) { manda(c.dataset.plCola, { act: "orden", ids: qa(".pl-pz", c).map(function (p) { return p.dataset.id; }).join(",") }).then(repinta); }
-  function sube(p, d) { var o = d < 0 ? p.previousElementSibling : p.nextElementSibling; if (!o) return; p.parentNode.insertBefore(d < 0 ? p : o, d < 0 ? o : p); orden(p.parentNode); }
   document.addEventListener("dragstart", function (e) {
-    var a = e.target.closest && e.target.closest(".pl-kd,.pl-pz,[data-pl-swap]"); if (e.target.closest && e.target.closest("[data-so-drag]")) setTimeout(function () { raiz.classList.add("pl-llevo"); }, 0);
+    var a = e.target.closest && e.target.closest(".pl-kd"); if (e.target.closest && e.target.closest("[data-so-drag]")) setTimeout(function () { raiz.classList.add("pl-llevo"); }, 0);
     if (!a) return; cojo = a; e.dataTransfer.effectAllowed = "move"; setTimeout(function () { a.classList.add("so-mov"); }, 0);
   });
   document.addEventListener("dragend", function () { raiz.classList.remove("pl-llevo"); if (cojo) cojo.classList.remove("so-mov"); cojo = null; });
-  function zona(e) { return !cojo || !e.target.closest ? null : e.target.closest(cojo.matches(".pl-kd") ? ".pl-kc" : cojo.matches(".pl-pz") ? ".pl-pz" : "[data-pl-swap]"); }
+  function zona(e) { return !cojo || !e.target.closest ? null : e.target.closest(".pl-kc"); }
   document.addEventListener("dragover", function (e) { if (!cojo) return; var z = zona(e); qa(".so-aqui").forEach(function (x) { if (x !== z) x.classList.remove("so-aqui"); }); if (z && z !== cojo) { e.preventDefault(); z.classList.add("so-aqui"); } });
   document.addEventListener("drop", function (e) {
     var z = zona(e), a = cojo; if (!z || z === a) return; e.preventDefault(); z.classList.remove("so-aqui");
-    if (a.matches(".pl-kd")) lleva(a, z.dataset.col);
-    else if (a.matches(".pl-pz")) { var l = qa(".pl-pz", a.parentNode); a.parentNode.insertBefore(a, l.indexOf(a) < l.indexOf(z) ? z.nextSibling : z); orden(a.parentNode); }
-    else manda(a.dataset.plSwap, { act: "cambiar", con: z.dataset.id }).then(function (j) { if (j.ok) { aviso("Han cambiado el día y la hora entre ellas.", "ok"); repinta(); } });
+    lleva(a, z.dataset.col);
   });
 
   // ---------- crear una publicación: hashtags, emojis, enlace medido y música ----------

@@ -1,12 +1,11 @@
 """Publicaciones: el calendario y todo lo de alrededor (29 dic, Mustapha: «un calendario súper recto, muy feo, muy estático; investiga todas las funciones
 que tenga Metricool, mira si encajan con la web y mételas»).
 
-Aquí van el calendario (mes, semana y lista), el día abierto, las ideas, el perfil, las listas automáticas, las etiquetas, las notas del equipo, los cambios de
-varias a la vez, el calendario que ve el cliente y la música de Instagram. Crear una publicación y publicarla a su hora está en social_posts.py.
+Aquí van el calendario (mes, semana y lista), el día abierto, las ideas, las etiquetas, las notas del equipo, los cambios de varias a la vez, el calendario que
+ve el cliente y la música de Instagram. Crear una publicación y publicarla a su hora está en social_posts.py.
 
 - Lo que ya ha salido por fuera del panel también se ve en el calendario: son los vídeos que la web lee de las cuentas (Submission), no se piden a nadie.
 - Las mejores horas salen de los vídeos del cliente, cada uno comparado con los de su misma cuenta; si aún hay pocos, de los de todos los clientes, y se dice.
-- Una lista automática nace apagada. Guarda sus piezas (SocialPost en estado «lista») y a su hora hace una copia y la programa.
 """
 import csv
 import io
@@ -30,7 +29,7 @@ import official
 import social
 import social_posts as P
 import social_publish as SP
-from app import (Campaign, CampaignAccount, SocialFile, SocialLabel, SocialList, SocialNote, SocialPost, SocialShare, SocialTarget, Submission, admin_required,
+from app import (Campaign, CampaignAccount, SocialFile, SocialLabel, SocialNote, SocialPost, SocialShare, SocialTarget, Submission, admin_required,
                  app, audit, db, log, test_panel_only)
 from social import NETS, account_state, plan_or_404
 
@@ -235,8 +234,8 @@ def posts_q(ids):
 
 
 def gather(ids, a, b, net="", kind="", state="", label=0, clips_too=True):
-    """Todo lo que hay entre dos momentos, por orden de hora: publicaciones, copias que harán las listas automáticas y vídeos que ya salieron por su cuenta."""
-    q = posts_q(ids).filter(SocialPost.publish_at >= a, SocialPost.publish_at < b, SocialPost.status != "lista")
+    """Todo lo que hay entre dos momentos, por orden de hora: publicaciones y vídeos que ya salieron por su cuenta."""
+    q = posts_q(ids).filter(SocialPost.publish_at >= a, SocialPost.publish_at < b)
     if net:
         q = q.filter(SocialPost.targets.any(SocialTarget.platform == net))
     if kind:
@@ -250,12 +249,6 @@ def gather(ids, a, b, net="", kind="", state="", label=0, clips_too=True):
         notes[pid] = notes.get(pid, 0) + 1
     minis = covers(posts)
     out = [as_item(p, minis, res, notes) for p in posts]
-    if not label and state in ("", "programada"):
-        for l in SocialList.query.filter(SocialList.campaign_id.in_(ids or [0]), SocialList.active.is_(True)):
-            nets = _list_nets(l)
-            got = [(at, p) for at, p in coming(l, a, b) if (not kind or p.kind == kind) and (not net or net in nets)]
-            pics = covers({p.id: p for _at, p in got}.values())
-            out += [{**as_item(p, pics, at=at), "what": "auto", "st": "auto", "nets": nets, "drag": False, "url": url_for("admin_posts_list", lid=l.id), "list": l.name} for at, p in got]
     if clips_too and not label and state in ("", "publicada") and kind in ("", "video"):
         near = SocialTarget.query.join(SocialPost).filter(SocialPost.campaign_id.in_(ids or [0]), SocialTarget.url != "", SocialTarget.done_at >= a - timedelta(days=2), SocialTarget.done_at < b + timedelta(days=2))
         out += clips(ids, a, b, net, skip={_key(t) for t in near})
@@ -349,9 +342,9 @@ def admin_posts():
         days = {d: pack(x) for d, x in days.items()}
         low = min([8] + [x["at"].hour for x in items])
     inside = [x for x in items if first <= x["at"].date() < nxt]
-    stats = {"wait": sum(x["st"] in ("programada", "publicando", "auto") for x in inside), "done": sum(x["st"] in ("publicada", "parcial") for x in inside), "views": sum(x["views"] for x in inside)}
+    stats = {"wait": sum(x["st"] in ("programada", "publicando") for x in inside), "done": sum(x["st"] in ("publicada", "parcial") for x in inside), "views": sum(x["views"] for x in inside)}
     # «Lo próximo» y los siete días que vienen no dependen de los filtros
-    soon = [x for x in gather(ids, now, _utc(today + timedelta(days=7)), clips_too=False) if x["st"] in ("programada", "publicando", "auto")]
+    soon = [x for x in gather(ids, now, _utc(today + timedelta(days=7)), clips_too=False) if x["st"] in ("programada", "publicando")]
     ahead = soon[0] if soon else None
     if not ahead:
         p = posts_q(ids).filter(SocialPost.status == "programada", SocialPost.publish_at > now).order_by(SocialPost.publish_at).first()
@@ -375,7 +368,7 @@ def admin_posts():
                            state=state, states=STATES, label=label, tags=tags, tag={t.id: t for t in tags}, out=out_, filters=sum(map(bool, (net, kind, state, label))) + (not out_),
                            first=first, last=nxt - timedelta(days=1), today=today, now=A._local(), name=name, go=go, back=move(prev), fwd=move(nxt),
                            grid=[start + timedelta(days=i) for i in range((end - start).days)], days=days, count=len(inside), stats=stats, ahead=ahead, strip=strip, best_of=best, hot=hot, low=low,
-                           dates=specials(start, end), notes=day_notes(ids, start, end), todo=P.todo_items(ids), status=P.STATUS, wd=WEEK, share=share_url(cli), lists=_lists(ids),
+                           dates=specials(start, end), notes=day_notes(ids, start, end), todo=P.todo_items(ids), status=P.STATUS, wd=WEEK, share=share_url(cli),
                            no="almacen" if not P.storage_ok() else "apagado" if not on else "cuentas" if not ready else "")
 
 
@@ -547,12 +540,6 @@ def admin_posts_bulk():
         if not camps:
             bad.append("Elige a qué cliente.")
         msg = f"{n} copias hechas, en borrador. Las tienes en Ideas." if n != 1 else "Copia hecha, en borrador. La tienes en Ideas."
-    elif act == "lista":
-        l = list_or_404(form.get("lista", type=int))
-        for p in posts:
-            to_list(P.clone(p), l)
-            n += 1
-        msg = f"{n} añadidas a «{l.name}»." if n != 1 else f"Añadida a «{l.name}»."
     else:
         abort(400)
     if act in ("borrar", "copiar", "mover"):
@@ -575,242 +562,10 @@ def admin_posts_csv():
     w = csv.writer(out, delimiter=";")
     w.writerow(["Día", "Hora", "Cliente", "Tipo", "Redes", "Estado", "Texto", "Etiquetas", "Visitas", "Enlace"])
     for x in gather(ids, _utc(first), _utc((first + timedelta(days=32)).replace(day=1))):
-        st = "La pone una lista automática" if x["what"] == "auto" else P.STATUS[x["st"]][0]
+        st = P.STATUS[x["st"]][0]
         w.writerow([A.csv_safe(v) for v in (f"{x['at']:%d/%m/%Y}", f"{x['at']:%H:%M}", x["camp"], SP.KINDS[x["kind"]], ", ".join(official.LABELS[n] for n in x["nets"]), st, x["text"],
                                             ", ".join(tag[i] for i in x["labels"] if i in tag), x["views"] or "", " ".join(u for _n, u, _v in x["links"]))])
     return Response("\ufeff" + out.getvalue(), mimetype="text/csv", headers={"Content-Disposition": f"attachment; filename=publicaciones-{first:%Y-%m}.csv"})
-
-
-# ---------------------------------------------------------------- cómo queda el perfil
-@app.route("/admin/publicaciones/perfil")
-@admin_required
-@test_panel_only
-def admin_posts_feed():
-    """El perfil de una cuenta como se verá: arriba lo programado y debajo lo que ya tiene publicado."""
-    plans, cli, _ids = _plans()
-    accs = {}
-    for a in CampaignAccount.query.filter(CampaignAccount.campaign_id.in_([p.id for p in plans] or [0]), CampaignAccount.platform.in_(NETS)).order_by(CampaignAccount.id):
-        accs.setdefault(a.campaign_id, []).append(a)
-    want = request.args.get("cuenta", type=int)
-    acc = next((a for l in accs.values() for a in l if a.id == want and cli in (None, a.campaign_id)), None)
-    cli = acc.campaign_id if acc else cli or next((p.id for p in plans if p.id in accs), None)
-    mine = sorted(accs.get(cli, []), key=lambda a: NETS.index(a.platform))
-    acc = acc or (mine[0] if mine else None)
-    ahead, past = [], []
-    if acc:
-        now = datetime.utcnow()
-        rows = posts_q([cli]).filter(SocialPost.targets.any(db.and_(SocialTarget.platform == acc.platform, db.func.lower(SocialTarget.handle) == acc.handle.lower())),
-                                     SocialPost.publish_at.isnot(None), SocialPost.kind.notin_(("historia", "texto")), SocialPost.status.in_(("programada", "publicando", "borrador", "publicada", "parcial")))
-        rows = rows.order_by(SocialPost.publish_at.desc()).limit(60).all()
-        done = [p for p in rows if p.status in ("publicada", "parcial")]
-        minis, res = covers(rows), results(done)
-        ahead = [as_item(p, minis) for p in rows if p.status not in ("publicada", "parcial") and p.publish_at > now]
-        past = [as_item(p, minis, res) for p in done] + clips([cli], now - timedelta(days=400), now, acc=acc, skip={_key(t) for p in done for t in p.targets})
-        past = sorted(past, key=lambda x: x["at"], reverse=True)[:max(6, 30 - len(ahead))]
-    return render_template("admin/posts_perfil.html", plans=[p for p in plans if p.id in accs], cli=cli, accs=mine, acc=acc, ahead=ahead, past=past, status=P.STATUS)
-
-
-# ---------------------------------------------------------------- listas automáticas
-def list_or_404(lid):
-    l = db.session.get(SocialList, lid or 0) or abort(404)
-    plan_or_404(l.campaign_id)
-    return l
-
-
-def list_items(l):
-    return SocialPost.query.filter_by(list_id=l.id, status="lista").order_by(SocialPost.pos, SocialPost.id).all()
-
-
-def list_accounts(l):
-    return CampaignAccount.query.filter(CampaignAccount.id.in_(l.accs or [0]), CampaignAccount.campaign_id == l.campaign_id).all()
-
-
-def _list_nets(l):
-    return list(dict.fromkeys(a.platform for a in list_accounts(l)))
-
-
-def _lists(ids):
-    return SocialList.query.filter(SocialList.campaign_id.in_(ids or [0])).order_by(SocialList.name).all()
-
-
-def slots(l, a, b, n=400):
-    """Los momentos en que sale algo de la lista, después de «a» y antes de «b»."""
-    out, d, days, hours = [], A._local(a).date(), l.days or list(range(7)), sorted(l.hours)
-    while hours and len(out) < n and _utc(d) < b:
-        out += [at for h in hours if d.weekday() in days for at in [P.when_utc(d.isoformat(), h)] if at and a < at < b]
-        d += timedelta(days=1)
-    return out[:n]
-
-
-def coming(l, a, b, now=None):
-    """Lo que irá sacando la lista entre dos momentos: [(cuándo, pieza)]."""
-    now, items = now or datetime.utcnow(), list_items(l)
-    out = []
-    for i, at in enumerate(slots(l, now, b)) if l.active and items else ():
-        k = l.turn + i
-        if k >= len(items) and not l.loops:
-            break
-        if at >= a:
-            out.append((at, items[k % len(items)]))
-    return out
-
-
-def to_list(p, l):
-    """Una publicación pasa a ser una pieza de la lista, la última."""
-    top = db.session.query(db.func.max(SocialPost.pos)).filter(SocialPost.list_id == l.id).scalar()
-    p.status, p.list_id, p.publish_at, p.ask, p.serie, p.pos = "lista", l.id, None, "", "", (top or 0) + 1
-    p.campaign_id = l.campaign_id
-    return p
-
-
-def list_problems(l):
-    """Lo que falta para poder encenderla."""
-    items, accs = list_items(l), list_accounts(l)
-    out = [] if items else ["Mete al menos una publicación."]
-    out += [] if l.hours else ["Pon a qué hora salen."]
-    out += [] if accs else ["Elige en qué cuentas salen."]
-    for p in items if accs else ():
-        mine = [a for a in accs if p.kind in SP.WHERE.get(a.platform, ())]
-        name = " ".join((p.caption or p.title or NO_TEXT[p.kind]).split())[:30].strip()
-        out += [f"«{name}»: {x[0].lower() + x[1:]}" for x in (P.check_post(p, mine) if mine else ["No sale en ninguna de esas redes."])]
-    return list(dict.fromkeys(out))
-
-
-def run_lists(now=None):
-    """Una pasada: a cada lista que le toca, copia su siguiente pieza y la programa para ya. La llama el proceso del reloj antes de publicar."""
-    now, n = now or datetime.utcnow(), 0
-    for (lid,) in db.session.query(SocialList.id).filter(SocialList.active.is_(True), SocialList.next_at <= now).all():
-        try:
-            n += run_list(db.session.get(SocialList, lid), now)
-            db.session.commit()
-        except Exception:  # noqa: BLE001 — una lista que falla no para a las demás ni a lo programado
-            db.session.rollback()
-            log.exception("Fallo en la lista automática %s", lid)
-    return n
-
-
-def run_list(l, now):
-    items, at = list_items(l), l.next_at
-    k = l.turn % len(items) if items and l.loops else l.turn
-    p = items[k] if k < len(items) else None
-    accs = [a for a in list_accounts(l) if p and p.kind in SP.WHERE.get(a.platform, ())]
-    if not accs:                                             # no queda nada que sacar, o le han quitado las cuentas
-        l.active, l.next_at = False, None
-        return 0
-    late = now - at > P.LATE                                 # la web estaba parada: esa hora se salta y la pieza espera a la siguiente
-    if not late:
-        c = P.clone(p)
-        c.targets = []
-        P.set_targets(c, accs)
-        P.schedule(c, at)
-        l.turn = (k + 1) % len(items) if l.loops else k + 1
-        l.active = l.loops or l.turn < len(items)
-    l.next_at = next(iter(slots(l, now, now + timedelta(days=15), 1)), None) if l.active else None
-    return 0 if late else 1
-
-
-@app.route("/admin/publicaciones/automaticas", methods=["GET", "POST"])
-@admin_required
-@test_panel_only
-def admin_posts_lists():
-    if request.method == "POST":
-        camp, name = plan_or_404(request.form.get("did", type=int)), " ".join(request.form.get("nombre", "").split())[:80]
-        l = SocialList(campaign_id=camp.id, name=name or "Lista", created_by=current_user.id)
-        want = P.usual([g for g in P.groups() if g["plan"].id == camp.id]).get(camp.id, set())
-        l.accs, l.days = [a.id for a in CampaignAccount.query.filter_by(campaign_id=camp.id) if (a.platform, a.handle.lower()) in want], [0, 2, 4]
-        hot = heat([camp.id])
-        l.hours = [f"{hot['top'][0][1]:02d}:00" if hot and hot["top"] else "19:00"]
-        db.session.add(l)
-        db.session.commit()
-        return redirect(url_for("admin_posts_list", lid=l.id))
-    plans, cli, ids = _plans()
-    names, rows = {p.id: p.artist for p in plans}, []
-    for l in _lists(ids):
-        its = list_items(l)
-        rows.append({"l": l, "camp": names.get(l.campaign_id, ""), "n": len(its), "minis": list(covers(its[:12]).values())[:5], "nets": _list_nets(l), "when": when_text(l)})
-    return render_template("admin/posts_auto.html", plans=plans, cli=cli, rows=rows)
-
-
-def when_text(l):
-    """«Lunes, miércoles y viernes a las 19:00»."""
-    def y(xs):
-        return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " y " + xs[-1]
-    days = sorted(set(l.days))
-    d = "Todos los días" if len(days) in (0, 7) else "De lunes a viernes" if days == [0, 1, 2, 3, 4] else y([WEEK[i].lower() for i in days]).capitalize()
-    return f"{d} a las {y(sorted(l.hours))}" if l.hours else f"{d}, sin hora"
-
-
-@app.route("/admin/publicaciones/automaticas/<int:lid>", methods=["GET", "POST"])
-@admin_required
-@test_panel_only
-def admin_posts_list(lid):
-    l, form, now = list_or_404(lid), request.form, datetime.utcnow()
-    if request.method == "POST":
-        act = form.get("act")
-        if act == "orden":
-            ids = [int(x) for x in form.get("ids", "").split(",") if x.isdigit()]
-            for p in list_items(l):
-                p.pos = ids.index(p.id) + 1 if p.id in ids else len(ids) + 1
-            db.session.commit()
-            return jsonify(ok=True)
-        if act == "borrar":
-            for p in list_items(l):
-                SocialNote.query.filter_by(post_id=p.id).delete(synchronize_session=False)
-                db.session.delete(p)
-            db.session.delete(l)
-            db.session.commit()
-            flash("Lista borrada. Lo que ya estaba programado sigue en el calendario.", "ok")
-            return redirect(url_for("admin_posts_lists", cliente=l.campaign_id))
-        if act == "encender":
-            bad = list_problems(l)
-            if bad:
-                flash(" ".join(bad[:4]), "error")
-            else:
-                if l.turn >= len(list_items(l)):
-                    l.turn = 0
-                l.active, l.next_at = True, next(iter(slots(l, now, now + timedelta(days=15), 1)), None)
-                audit("lista_encendida", f"{l.name} · {l.campaign_id}")
-                flash("Lista encendida.", "ok")
-        elif act == "apagar":
-            l.active, l.next_at = False, None
-            flash("Lista apagada: no saldrá nada más de ella.", "ok")
-        elif act == "ideas":
-            got = [P.post_or_404(int(x)) for x in form.getlist("pid") if x.isdigit()]
-            for p in got:
-                if p.status == "borrador" and p.campaign_id == l.campaign_id:
-                    to_list(p, l)
-                    db.session.flush()
-        elif act == "sacar":
-            p = P.post_or_404(form.get("pid", type=int))
-            if p.list_id == l.id and p.status == "lista":
-                p.status, p.list_id = "borrador", None
-                flash("Sacada de la lista. La tienes en Ideas.", "ok")
-        elif act == "guardar":
-            l.name = " ".join(form.get("nombre", "").split())[:80] or l.name
-            l.accs = [a.id for a in P._accounts(plan_or_404(l.campaign_id), form)]
-            l.days = sorted({int(x) for x in form.getlist("dias") if x in "0123456" and x})
-            l.hours = sorted(set(re.findall(r"\b(?:[01]\d|2[0-3]):[0-5]\d\b", " ".join(form.getlist("horas")))))[:12]
-            l.loops = bool(form.get("repetir"))
-            bad = list_problems(l) if l.active else []
-            if bad:
-                l.active, l.next_at = False, None
-                flash("Guardada, pero se ha apagado. " + " ".join(bad[:3]), "error")
-            else:
-                l.next_at = next(iter(slots(l, now, now + timedelta(days=15), 1)), None) if l.active else None
-                flash("Guardada.", "ok")
-        else:
-            abort(400)
-        db.session.commit()
-        return redirect(url_for("admin_posts_list", lid=l.id))
-    its, camp = list_items(l), db.session.get(Campaign, l.campaign_id)
-    drafts = posts_q([l.campaign_id]).filter(SocialPost.status == "borrador").order_by(SocialPost.id.desc()).limit(60).all()
-    when = {}
-    for at, p in coming(l, now, now + timedelta(days=60)):
-        when.setdefault(p.id, A._local(at))
-    gs = [g for g in P.groups() if g["plan"].id == l.campaign_id]
-    on = {l.campaign_id: {(a.platform, a.handle.lower()) for a in list_accounts(l)}}
-    return render_template("admin/posts_auto_una.html", l=l, camp=camp, its=[as_item(p, covers(its)) for p in its] if its else [], drafts=[as_item(p, covers(drafts)) for p in drafts] if drafts else [],
-                           when=when, groups=gs, on=on, where=SP.WHERE, text=when_text(l), wd=WEEK, hot=heat([l.campaign_id]))
 
 
 # ---------------------------------------------------------------- el calendario que ve el cliente
@@ -925,4 +680,4 @@ app.jinja_env.globals.update(POST_COLORS=COLORS)
 
 
 if A.PRODUCTION and not os.environ.get("PYTEST_CURRENT_TEST"):
-    threading.Thread(target=social._loop, args=("publicar", 731950, 20, run_lists, P.run_posts, P._daily_clean), daemon=True, name="publicar").start()
+    threading.Thread(target=social._loop, args=("publicar", 731950, 20, P.run_posts, P._daily_clean), daemon=True, name="publicar").start()

@@ -554,11 +554,13 @@
   & .seg.pn-has-ink:has(a.pn-go) a.on:not(.pn-go){color:inherit}
   & .pn-ink{position:absolute;left:0;bottom:-1px;height:2px;width:0;border-radius:2px;background:var(--pn-blue);pointer-events:none;
     transition:transform .32s cubic-bezier(.22,1,.36,1),width .32s cubic-bezier(.22,1,.36,1)}
-  & .pn-tg{position:relative}
-  & .pn-tg button{position:relative;z-index:1;transition:color .2s}
-  & .pn-tg button.on{background:none;box-shadow:none}
-  & .pn-tg-th{position:absolute;left:0;top:3px;bottom:3px;width:0;border-radius:8px;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.12),0 1px 1px rgba(15,23,42,.04);
-    transition:transform .3s cubic-bezier(.22,1,.36,1),width .3s cubic-bezier(.22,1,.36,1)}
+  /* elegir uno entre varios: el fondo blanco lo pone una sola pieza que se desliza (app.js, GRUPOS) */
+  & :is(.pn-tg,.np-red,.ib-how){position:relative}
+  & :is(.pn-tg,.np-red,.ib-how) > :is(a,button,label){position:relative;z-index:1;transition:color .2s}
+  & .pn-th > :is(a,button).on,& .pn-th > button[aria-pressed=true],& .pn-th > label > input:checked + span{background:none;box-shadow:none}
+  & .pn-tg.pn-th > a.pn-go{color:var(--ink)} & .pn-tg.pn-th:has(> a.pn-go) > a.on:not(.pn-go){color:var(--muted)}
+  & .pn-tg-th{position:absolute;left:0;top:0;width:0;height:0;border-radius:8px;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.12),0 1px 1px rgba(15,23,42,.04);pointer-events:none;
+    transition:transform .3s cubic-bezier(.22,1,.36,1),width .3s cubic-bezier(.22,1,.36,1),height .3s cubic-bezier(.22,1,.36,1)}
   & .pn-lc .v2-wk.is-h::before{display:none}
   & .pn-lc .ovc-dot.is-h{opacity:0}
   & .pn-cross{position:absolute;left:0;top:0;bottom:22px;width:0;border-left:1px dashed #b9bdc5;pointer-events:none;opacity:0;
@@ -595,6 +597,9 @@
   & .dd-list li{align-items:center;padding:9px 12px;border-radius:10px;color:var(--muted);font:14px var(--font)}
   & .dd-list li:is(.hi,:hover,.on){background:var(--soft);color:var(--ink)}
   & .dd-list li.on::after{content:"✓";width:auto;height:auto;background:none;color:var(--pn-blue)}
+  /* Entre una opción y la siguiente, un hueco: la elegida y la que señalas no se tocan (29 dic, Mustapha: «no me gusta que se una») */
+  & :is(.dd-list li + li,.pn-dd-m a + a,.msel .msel-i + .msel-i){margin-top:4px}
+  & :is(.rg-list,.rowmenu-list){gap:4px}
   & .dd-btn[data-ico].dd-empty > span{color:var(--ink)}                                             /* en un filtro, «Todos» también es una elección */
   @media (max-width:640px){ & .nt-filters > :is(.dd,.pn-selchips){grid-column:1 / -1} }            /* Avisos: el texto se cortaba */
   @media (max-width:350px){ & .tf-new > .dd{grid-column:1 / -1} }                                  /* y en Tráfico, en los móviles más estrechos */
@@ -1160,7 +1165,7 @@
   & .v2-card.ib-tb{padding:0}
   & .ib-ver{display:inline-grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:14px;background:#e1e6ee}      /* la barra de Mensajes: comentarios o privados */
   & .ib-ver button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:158px;min-height:40px;padding:0 16px;border-radius:10px;font-size:15px;font-weight:600;color:#565c67}
-  & .ib-ver .pn-tg-th{top:4px;bottom:4px;border-radius:10px}
+  & .ib-ver .pn-tg-th{border-radius:10px}
   @media (max-width:640px){ & .ib-ver button{min-width:0;padding:0 8px} }
   & .rs-l section > h2{margin:0;padding:16px 22px 9px;font-size:13px;font-weight:600;color:var(--muted)}
   & .rs-r{display:grid;grid-template-columns:86px minmax(0,1fr) auto 118px;gap:14px;align-items:center;width:100%;padding:12px 22px;border:0;border-top:1px solid var(--line);background:none;text-align:left;font:400 14px/1.4 var(--font);color:var(--ink);cursor:pointer}

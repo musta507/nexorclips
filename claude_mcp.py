@@ -175,9 +175,8 @@ def t_calendar(a):
     if (last - first).days > 61:
         raise ToolError("Pide dos meses como mucho cada vez.")
     its = L.gather(ids, L._utc(first), L._utc(last + timedelta(days=1)), clips_too=not a.get("solo_del_panel"))
-    label = {"auto": "La sacará una lista automática"}
     rows = [{**({"id": x["id"]} if x["what"] == "post" else {}), "cuando": x["at"].strftime("%Y-%m-%d %H:%M"), "cliente": x["camp"], "tipo": SP.KINDS.get(x["kind"], x["kind"]), "redes": x["nets"],
-             "estado": label.get(x["st"]) or P.STATUS[x["st"]][0], "texto": x["text"][:160], **({"visitas": x["views"]} if x["st"] in ("publicada", "parcial") else {}),
+             "estado": P.STATUS[x["st"]][0], "texto": x["text"][:160], **({"visitas": x["views"]} if x["st"] in ("publicada", "parcial") else {}),
              **({"visto_bueno": {"pedido": "falta", "cambios": "pide cambios", "ok": "dado"}[x["ask"]]} if x["ask"] else {})} for x in its[:250]]
     notes = [{"dia": str(d), "nota": n.text} for d, ns in sorted(L.day_notes(ids, first, last).items()) for n in ns]
     dates = [{"dia": str(d), "fecha": s} for d, ss in sorted(L.specials(first, last).items()) for _e, s in ss]

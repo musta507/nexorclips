@@ -15,6 +15,13 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 22:05 · Claude Code
+- **Calendario de Publicaciones:** las portadas del mes son mucho más pequeñas, centradas y sin tapar el número (Mustapha: «se ven demasiado grandes, que se ve feo»). La casilla es un poco más baja. Las que no tienen imagen llevan el dibujo de lo que son.
+- **Quitadas «Automáticas» y «Perfil»** (Mustapha: «elimina eso», «quita Perfil»), con su motor y sus pantallas. No había ninguna lista creada. En la base de datos quedan la tabla `social_list` y las columnas `list_id` y `pos`, vacías y sin usar.
+- **La pastilla blanca se desliza en todo el panel** (Mustapha: «todo de este tipo que se deslice»): Mes | Semana | Lista, Instagram | Facebook encima del móvil, En público | Por privado, y la raya de Calendario | Ideas. Las que ya lo hacían siguen igual.
+- **Desplegables:** hueco entre una opción y otra, para que la elegida y la que señalas no se junten. En Mensajes, «Lo que escriben» va centrado.
+- Archivos: `static/planificar.css`, `static/planificar.js`, `static/app.js` (`GRUPOS`), `static/panel-pro.css`, `social_plan.py`, `social_posts.py`, `app.py`.
+
 ### 29 dic 2026, 19:24 · Claude Code
 - **«Nueva publicación» rehecha con el diseño «Estudio»** (Mustapha: «esto es muy cutre, no se ve nada premium» → cuatro diseños → «hagamos el 1»). A la izquierda se escribe, a la derecha un móvil enseña cómo queda en cada red, y abajo una barra con el día, la hora, repetir, el visto bueno y «Programar». Es la misma pantalla para editar una ya hecha y para las piezas de las listas automáticas.
 - **Cuentas:** salen como fichas con su foto y su red. «Añadir» abre una ventana con una fila por marca y sus redes al lado; si una no se puede usar, dice por qué. «Marcar todas» y «Quitar todas».

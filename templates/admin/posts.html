@@ -12,7 +12,7 @@
 {# Una imagen del mes: en el ordenador se abre y se arrastra; en el móvil manda el día entero #}
 {% macro carta(x, i, n) %}<a class="pl-c pl-{{ x.st }}{% if x.ask in ('pedido', 'cambios') %} pl-esp{% endif %}" style="--k:{{ i }};--n:{{ n }}" href="{{ x.url }}"{% if x.what == "clip" %} data-pl-day="{{ x.at.date().isoformat() }}"{% endif %}{{ lleva(x) }}
   aria-label="{{ x.at.strftime('%H:%M') }}{% if not cli %}, {{ x.camp }}{% endif %}: {{ x.text|truncate(80, true, '…') }}" title="{{ x.at.strftime('%H:%M') }}{% if not cli %} · {{ x.camp }}{% endif %}
-{{ x.text|truncate(120, true, '…') }}">{{ pl.cara(x) }}</a>{% endmacro %}
+{{ x.text|truncate(120, true, '…') }}">{{ pl.cara(x, True) }}</a>{% endmacro %}
 {% block content %}
 {# El calendario (29 dic, Mustapha: «un calendario súper recto… muy feo, muy estático»): cada día es una foto de lo que sale. #}
 <div class="ibx so-page pl" data-token="{{ csrf_token() }}">
@@ -120,7 +120,6 @@
   <details class="pl-pop up"><summary class="btn soft sm">{{ icon("cal") }}<span>Cambiar de día</span></summary><div class="pl-popb"><div class="pl-dias">{% for n, t in [(-7, "Una semana antes"), (-1, "Un día antes"), (1, "Un día después"), (7, "Una semana después")] %}<button class="btn soft sm" name="mv" value="{{ n }}" data-pl-mv="{{ n }}">{{ t }}</button>{% endfor %}</div><input type="hidden" name="dias" value="0"></div></details>
   {% if tags %}<details class="pl-pop up"><summary class="btn soft sm">{{ icon("tag") }}<span>Etiqueta</span></summary><div class="pl-popb pl-tgl">{% for t in tags %}<button name="act" value="etiqueta" data-pl-et="{{ t.id }}" class="pl-tag" data-c="{{ t.color }}">{{ t.name }}</button>{% endfor %}<input type="hidden" name="etiqueta"></div></details>{% endif %}
   {% if plans|length > 1 %}<details class="pl-pop up"><summary class="btn soft sm">{{ icon("users") }}<span>Copiar a otro cliente</span></summary><div class="pl-popb"><div class="pl-cls">{% for p in plans %}<label class="so-ck"><input type="checkbox" name="clientes" value="{{ p.id }}"><span>{{ p.artist }}</span></label>{% endfor %}</div><button class="btn accent sm" name="act" value="copiar">Copiar</button></div></details>{% endif %}
-  {% if lists %}<details class="pl-pop up"><summary class="btn soft sm">{{ icon("repeat") }}<span>A una lista</span></summary><div class="pl-popb pl-tgl">{% for l in lists %}<button name="act" value="lista" data-pl-li="{{ l.id }}" class="btn soft sm">{{ l.name }}</button>{% endfor %}<input type="hidden" name="lista"></div></details>{% endif %}
   <button class="btn soft sm" name="act" value="borrador" data-confirm="¿Pasarlas a borrador? Las programadas dejarán de publicarse.">{{ icon("pause") }}<span>No publicar</span></button>
   <button class="btn soft sm red" name="act" value="borrar" data-confirm="¿Borrar las elegidas? No se puede deshacer.">{{ icon("trash") }}<span>Borrar</span></button>
   <button type="button" class="so-ib" data-pl-nada aria-label="No elegir ninguna">×</button></form>

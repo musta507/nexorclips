@@ -1130,8 +1130,6 @@ class SocialPost(db.Model):
     serie = db.Column(db.String(16), default="", index=True)     # las que se crearon juntas al repetir
     labels_js = db.Column(db.Text, default="")                   # números de SocialLabel
     board = db.Column(db.String(10), default="")                 # un borrador, en qué columna de «Ideas» está: "" (idea) · haciendo · lista
-    list_id = db.Column(db.Integer, nullable=True, index=True)   # es una pieza de una lista automática (estado «lista»): de ella salen copias
-    pos = db.Column(db.Integer, default=0)                       # su orden en esa lista
     created_by = db.Column(db.Integer, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     campaign = db.relationship("Campaign")
@@ -1186,23 +1184,6 @@ class SocialNote(db.Model):
     text = db.Column(db.String(1000), default="")
     user_id = db.Column(db.Integer, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
-
-
-class SocialList(db.Model):
-    """Una lista automática: publicaciones en fila que van saliendo solas los días y horas que se le digan. Nace apagada."""
-    id = db.Column(db.Integer, primary_key=True)
-    campaign_id = db.Column(db.Integer, db.ForeignKey("campaign.id"), nullable=False, index=True)
-    name = db.Column(db.String(80), default="")
-    accs_js = db.Column(db.Text, default="")                     # números de CampaignAccount
-    days_js = db.Column(db.Text, default="")                     # 0 lunes … 6 domingo
-    hours_js = db.Column(db.Text, default="")                    # «19:00»
-    loops = db.Column(db.Boolean, default=False)                 # al acabar vuelve a empezar
-    active = db.Column(db.Boolean, default=False)
-    turn = db.Column(db.Integer, default=0)                      # a qué pieza le toca
-    next_at = db.Column(db.DateTime, nullable=True, index=True)
-    created_by = db.Column(db.Integer, nullable=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    accs, days, hours = _json_list("accs_js"), _json_list("days_js"), _json_list("hours_js")
 
 
 class SocialShare(db.Model):
@@ -1496,7 +1477,7 @@ TEAM_PERMS = {
                    {"admin_autos", "admin_inbox_read", "admin_inbox_send", "admin_inbox_done", "admin_inbox_draft", "admin_inbox_photo", "admin_agent", "admin_agent_talk", "admin_agent_act"}),
     "publicaciones": ("Publicaciones", "Programar y publicar en las cuentas de los clientes",
                       {"admin_posts", "admin_post", "admin_post_act", "admin_posts_many", "admin_post_upload", "admin_post_mini", "admin_post_video", "admin_post_write", "admin_post_texts",
-                       "admin_posts_day", "admin_posts_ideas", "admin_posts_feed", "admin_posts_lists", "admin_posts_list", "admin_posts_note", "admin_posts_label", "admin_posts_bulk",
+                       "admin_posts_day", "admin_posts_ideas", "admin_posts_note", "admin_posts_label", "admin_posts_bulk",
                        "admin_posts_share", "admin_posts_csv", "admin_post_music", "admin_post_tags"}),
     "reservas": ("Reservas", "Las llamadas reservadas y el horario", {"admin_leads", "admin_lead_whatsapp", "admin_book_hours"}),
     "trafico": ("Tráfico de la landing", "Visitas y conversión de la web", {"admin_traffic"}),
@@ -8033,7 +8014,7 @@ def drop_social(camp_ids):
     posts = [p.id for p in SocialPost.query.filter(SocialPost.campaign_id.in_(camp_ids or [0]))]
     SocialTarget.query.filter(SocialTarget.post_id.in_(posts or [0])).delete(synchronize_session=False)
     SocialPost.query.filter(SocialPost.id.in_(posts or [0])).delete(synchronize_session=False)      # sus archivos los borra clean_files
-    for m in (SocialText, SocialNote, SocialList, SocialShare):
+    for m in (SocialText, SocialNote, SocialShare):
         m.query.filter(m.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
     AutoEvent.query.filter(AutoEvent.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
     SocialTalk.query.filter(SocialTalk.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)

@@ -37,7 +37,7 @@ import social_api
 import social_auto
 import social_ia
 import social_publish as SP
-from app import (AutoAgent, CampaignAccount, SocialFile, SocialLabel, SocialList, SocialNote, SocialPost, SocialTarget, SocialText, Submission, admin_required, app, audit, db,
+from app import (AutoAgent, CampaignAccount, SocialFile, SocialLabel, SocialNote, SocialPost, SocialTarget, SocialText, Submission, admin_required, app, audit, db,
                  get_setting, log, set_setting, test_panel_only)
 from social import NETS, account_state, nice_error, plan_or_404
 
@@ -50,7 +50,7 @@ TRIES = 3
 STUCK = timedelta(hours=3)      # más tiempo procesando en la red: se da por fallida
 LATE = timedelta(hours=2)       # con más retraso que esto ya no se publica sola
 STATUS = {"borrador": ("Borrador", ""), "programada": ("Programada", "warn"), "publicando": ("Publicando", "warn"),
-          "publicada": ("Publicada", "ok"), "parcial": ("Falta alguna red", "bad"), "error": ("No ha salido", "bad"), "lista": ("En una lista automática", "")}
+          "publicada": ("Publicada", "ok"), "parcial": ("Falta alguna red", "bad"), "error": ("No ha salido", "bad")}
 T_STATUS = {"pendiente": "Esperando su hora", "publicando": "Subiendo", "publicada": "Publicada", "en_app": "En la app de TikTok", "error": "No ha salido"}
 EVERY = ((0, "No repetir"), (1, "Cada día"), (7, "Cada semana"), (14, "Cada dos semanas"), (28, "Cada cuatro semanas"))
 TEXTS = {"ig_collab": 120, "ig_tags": 400, "ig_poll": 120, "ig_audio": 80, "yt_tags": 400,       # opciones que son texto, con su largo
@@ -530,7 +530,7 @@ def busy_days(ids):
     """Los días que ya tienen algo puesto, para los puntos al elegir el día: {cliente: {"2026-12-30": 2}}."""
     out = {}
     for cid, at in db.session.query(SocialPost.campaign_id, SocialPost.publish_at).filter(
-            SocialPost.campaign_id.in_(ids or [0]), SocialPost.status.notin_(("borrador", "lista")), SocialPost.publish_at > datetime.utcnow() - timedelta(days=14)):
+            SocialPost.campaign_id.in_(ids or [0]), SocialPost.status != "borrador", SocialPost.publish_at > datetime.utcnow() - timedelta(days=14)):
         day = f"{A._local(at):%Y-%m-%d}"
         out.setdefault(cid, {})[day] = out.get(cid, {}).get(day, 0) + 1
     return out
@@ -551,7 +551,7 @@ def usual(groups_):
     out = {}
     for g in groups_:
         ready = [(r["a"].platform, r["a"].handle.lower()) for r in g["accs"] if r["ok"]]
-        last = SocialPost.query.filter(SocialPost.campaign_id == g["plan"].id, SocialPost.status.notin_(("borrador", "lista")), SocialPost.targets.any()).order_by(SocialPost.id.desc()).first() if ready else None
+        last = SocialPost.query.filter(SocialPost.campaign_id == g["plan"].id, SocialPost.status != "borrador", SocialPost.targets.any()).order_by(SocialPost.id.desc()).first() if ready else None
         out[g["plan"].id] = {k for k in ready if k in {(t.platform, t.handle.lower()) for t in last.targets}} if last else {k for k in ready if sum(p == k[0] for p, _ in ready) == 1}
     return out
 
@@ -602,17 +602,10 @@ def admin_post(pid=None):
     if post and post.status != "borrador" or at and not day:
         day = hour = ""
     day = day or f"{at or soon:%Y-%m-%d}"
-    lid = post.list_id if post else request.args.get("lista", type=int)
-    into = db.session.get(SocialList, lid) if lid else None
-    if into and not post:
-        plan_or_404(into.campaign_id)
-        cli = into.campaign_id
     for g in gs:
         g["brands"] = brands(g["accs"])
     texts, on = {}, usual(gs)
-    if into:                                                 # las piezas de una lista salen en las cuentas de la lista
-        on[cli] = {(a.platform, a.handle.lower()) for a in CampaignAccount.query.filter(CampaignAccount.id.in_(into.accs or [0]))}
-    elif post:
+    if post:
         on[post.campaign_id] = {(t.platform, t.handle.lower()) for t in post.targets}
     for t in SocialText.query.filter(SocialText.campaign_id.in_([g["plan"].id for g in gs] or [0])).order_by(SocialText.name):
         texts.setdefault(t.campaign_id, []).append({"id": t.id, "name": t.name, "text": t.text})
@@ -620,7 +613,7 @@ def admin_post(pid=None):
                            on=on, t_status=T_STATUS, status=STATUS, every=EVERY,
                            o=post.opts if post else {}, own=post.texts if post else {}, texts=texts, hours={g["plan"].id: best_hours(g["plan"].id) for g in gs},
                            busy=busy_days([g["plan"].id for g in gs]), day=day, day_txt=day_text(day), hour=hour or (f"{at:%H:%M}" if at else f"{soon:%H}:00"),
-                           today=f"{A._local():%Y-%m-%d}", chunk=CHUNK, max_mb=MAX_MB, into=into, musica=social_publish_song(), tags=SocialLabel.query.order_by(SocialLabel.name).all(),
+                           today=f"{A._local():%Y-%m-%d}", chunk=CHUNK, max_mb=MAX_MB, musica=social_publish_song(), tags=SocialLabel.query.order_by(SocialLabel.name).all(),
                            notes=notes_of(post), res=RESULTS([post]).get(post.id) if post and RESULTS else None,
                            no=_state(gs), limits=SP.CAPTION, ia=social_ia.ready(), series=SocialPost.query.filter_by(serie=post.serie).count() if post and post.serie else 0)
 
@@ -664,15 +657,6 @@ def save_post(post):
     probs = []
     if act in ("ya", "programar"):
         probs = ["Pon el día y la hora."] if not at else ["Esa hora ya ha pasado."] if at < now - timedelta(minutes=2) else check_post(post, accs, at)
-    into = db.session.get(SocialList, post.list_id or form.get("lista", type=int) or 0) if act == "lista" else None
-    if into and into.campaign_id == camp.id:                 # una pieza de una lista automática: sale cuando le toque
-        if post.status != "lista":
-            post.pos = (db.session.query(db.func.max(SocialPost.pos)).filter(SocialPost.list_id == into.id).scalar() or 0) + 1
-        post.status, post.list_id, post.publish_at, post.ask, post.serie = "lista", into.id, None, "", ""
-        db.session.commit()
-        flash("Guardada en la lista.", "ok")
-        return redirect(url_for("admin_posts_list", lid=into.id))
-    post.list_id = None
     if probs or act not in ("ya", "programar"):
         post.status, post.publish_at, post.ask = "borrador", at if act != "ya" else None, ""
         db.session.commit()
@@ -768,18 +752,6 @@ def admin_post_act(pid):
         audit("publicacion_movida", f"{post.campaign.artist} · {post.id}")
         db.session.commit()
         return jsonify(ok=True)
-    if act == "cambiar":                                     # en «Perfil»: dos programadas se cambian el día y la hora entre ellas
-        other = post_or_404(form.get("con", type=int))
-        if post.status != "programada" or other.status != "programada":
-            return jsonify(ok=False, error="Solo se pueden cambiar entre sí dos que estén programadas."), 400
-        a, b = post.publish_at, other.publish_at
-        if min(a, b) < datetime.utcnow():
-            return jsonify(ok=False, error="Una de las dos ya está saliendo."), 400
-        schedule(post, b)
-        schedule(other, a)
-        audit("publicacion_movida", f"{post.campaign.artist} · {post.id} y {other.id}")
-        db.session.commit()
-        return jsonify(ok=True)
     if act in ("borrar", "borrar_serie"):
         if any(x.status == "publicando" for x in post.targets):
             flash("Se está publicando ahora mismo. Espera a que termine.", "error")
@@ -793,8 +765,6 @@ def admin_post_act(pid):
         SocialNote.query.filter(SocialNote.post_id.in_([p.id for p in gone])).delete(synchronize_session=False)
         db.session.commit()
         flash("Quitada del panel. En las redes sigue publicada." if out else f"{len(gone)} publicaciones borradas." if len(gone) > 1 else "Publicación borrada.", "ok")
-        if post.list_id and post.status == "lista":
-            return redirect(url_for("admin_posts_list", lid=post.list_id))
         return redirect(url_for("admin_posts_ideas" if form.get("volver") == "ideas" else "admin_posts"))
     if act == "duplicar":
         n = clone(post)
@@ -1092,7 +1062,7 @@ def clean_files(now=None):
     old = SocialFile.query.filter(SocialFile.gone_at.is_(None), SocialFile.created_at < now - timedelta(days=ORPHAN_DAYS)).all()
     keep = set()
     for p in SocialPost.query.options(selectinload(SocialPost.targets)) if old else ():
-        if p.status in ("borrador", "programada", "publicando", "lista") or any((t.done_at or p.created_at) > now - timedelta(days=KEEP_DAYS) for t in p.targets):
+        if p.status in ("borrador", "programada", "publicando") or any((t.done_at or p.created_at) > now - timedelta(days=KEEP_DAYS) for t in p.targets):
             keep.update(p.files)
     for f in old:
         if f.id not in keep and file_del(f.key):

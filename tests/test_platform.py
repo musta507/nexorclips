@@ -9501,76 +9501,30 @@ def test_posts_many_at_once_from_the_list(monkeypatch, tmp_path):
         assert not A.SocialPost.query.filter_by(campaign_id=cid).count()
 
 
-def test_posts_automatic_lists_publish_in_turn(monkeypatch, tmp_path):
-    """Una lista automática nace apagada; encendida, copia su siguiente pieza a su hora, da la vuelta si se le dice y se salta la hora si la web estaba parada."""
-    import social_plan as L
-    import social_posts as P
+def test_posts_calendar_has_two_parts_and_small_covers(monkeypatch, tmp_path):
+    """Solo «Calendario» e «Ideas» (Mustapha quitó «Automáticas» y «Perfil»); en el mes, la portada va en pequeño y sin texto encima."""
     cid, ids = _posts_plan(monkeypatch, tmp_path)
     c = client_for("admin@test.com", panel="nuevo")
-    U = "/admin/publicaciones/automaticas"
-    post(c, U, did=cid, nombre="Consejos")
-    with A.app.app_context():
-        l = A.SocialList.query.filter_by(campaign_id=cid).one()
-        lid = l.id
-        assert not l.active and l.hours and l.days == [0, 2, 4]
-    V = f"{U}/{lid}"
-    assert "Mete al menos una publicación" in post(c, V, act="encender").get_data(as_text=True)
-    a, b = _make_post(cid, ids, "Primera", None, status="borrador")[0], _make_post(cid, ids, "Segunda", None, status="borrador")[0]
-    post(c, V, act="ideas", pid=[str(a), str(b)])
-    post(c, V, act="guardar", nombre="Consejos", acc=str(ids["facebook"]), dias=["0", "1", "2", "3", "4", "5", "6"], horas=["10:00", "18:00", "25:00"], repetir="1")
-    page = c.get(V).get_data(as_text=True)
-    assert "Primera" in page and "Segunda" in page and "Primera" not in c.get(f"/admin/publicaciones/ideas?cliente={cid}").get_data(as_text=True)
-    assert c.post(V, data={"_csrf": "t", "act": "orden", "ids": f"{b},{a}"}).get_json()["ok"]
-    assert "Lista encendida" in post(c, V, act="encender").get_data(as_text=True)
-    with A.app.app_context():
-        l = A.db.session.get(A.SocialList, lid)
-        t = l.next_at
-        assert l.active and l.loops and l.hours == ["10:00", "18:00"] and A._local(t).strftime("%H:%M") in ("10:00", "18:00") and [p.caption for p in L.list_items(l)] == ["Segunda", "Primera"]
-        assert [p.caption for _t, p in L.coming(l, t - timedelta(minutes=1), t + timedelta(days=2))][:3] == ["Segunda", "Primera", "Segunda"]
-        assert L.run_lists(t - timedelta(minutes=1)) == 0
-        want = []
-        for i in range(3):
-            now = A.db.session.get(A.SocialList, lid).next_at + timedelta(seconds=20)
-            assert L.run_lists(now) == 1 and L.run_lists(now) == 0          # ni una de más
-            want.append(A.SocialPost.query.filter_by(campaign_id=cid, status="programada").order_by(A.SocialPost.id.desc()).first())
-        assert [p.caption for p in want] == ["Segunda", "Primera", "Segunda"] and [x.platform for x in want[0].targets] == ["facebook"] and want[0].publish_at == t
-        l = A.db.session.get(A.SocialList, lid)
-        turn, late = l.turn, l.next_at + P.LATE + timedelta(minutes=5)
-        assert L.run_lists(late) == 0 and l.turn == turn and l.active and l.next_at > late                                       # la web estuvo parada
-        l.loops, l.turn = False, 1
-        A.db.session.commit()
-        assert L.run_lists(l.next_at + timedelta(seconds=5)) == 1 and not l.active and l.next_at is None                        # sin vuelta, al acabar se apaga
-        n = A.SocialPost.query.filter_by(campaign_id=cid, status="programada").count()
-    post(c, V, act="encender")
-    post(c, V, act="apagar")
-    with A.app.app_context():
-        assert not A.db.session.get(A.SocialList, lid).active
-    post(c, V, act="sacar", pid=a)
-    with A.app.app_context():
-        assert A.db.session.get(A.SocialPost, a).status == "borrador"
-    post(c, V, act="borrar")
-    with A.app.app_context():
-        assert not A.db.session.get(A.SocialList, lid) and not A.db.session.get(A.SocialPost, b) and A.SocialPost.query.filter_by(campaign_id=cid, status="programada").count() == n
+    _make_post(cid, ids, "Una sin imagen", 1)
+    html = c.get(f"/admin/publicaciones?cliente={cid}").get_data(as_text=True)
+    tabs = re.search(r'<nav class="pl-tabs".*?</nav>', html, re.S)[0]
+    assert re.findall(r">([^<>]+)</a>", tabs) == ["Calendario", "Ideas"] and "A una lista" not in html
+    card = re.search(r'<a class="pl-c .*?</a>', html, re.S)[0]
+    assert "<svg" in card and "<em>" not in card
+    for u in ("perfil", "automaticas", "automaticas/1"):
+        assert c.get("/admin/publicaciones/" + u).status_code == 404
 
 
-def test_posts_profile_swaps_two_and_moves_hours(monkeypatch, tmp_path):
-    """En «Perfil» se ve la cuenta como quedará y dos programadas se cambian el día; en la semana se arrastra a otra hora."""
+def test_posts_move_to_another_hour(monkeypatch, tmp_path):
+    """En la semana, una programada se arrastra a otra hora; a una que ya ha pasado, no."""
     cid, ids = _posts_plan(monkeypatch, tmp_path)
     c = client_for("admin@test.com", panel="nuevo")
-    (a, ta), (b, tb) = _make_post(cid, ids, "Uno", 2, kind="foto", nets=("instagram",)), _make_post(cid, ids, "Dos", 4, "19:00", kind="foto", nets=("instagram",))
-    page = c.get(f"/admin/publicaciones/perfil?cliente={cid}").get_data(as_text=True)
-    assert page.index(f'data-id="{b}"') < page.index(f'data-id="{a}"') and page.count("data-pl-swap") == 2      # la última que sale, arriba
+    a = _make_post(cid, ids, "Uno", 2, kind="foto", nets=("instagram",))[0]
     act = lambda pid, **f: c.post(f"/admin/publicaciones/{pid}/accion", data={"_csrf": "t", **f})
-    assert act(a, act="cambiar", con=b).get_json()["ok"]
-    with A.app.app_context():
-        x, y = A.db.session.get(A.SocialPost, a), A.db.session.get(A.SocialPost, b)
-        assert (x.publish_at, y.publish_at) == (tb, ta)
     assert act(a, act="mover", dia=_when(6)["dia"], hora="15:00").get_json()["ok"]
     with A.app.app_context():
         assert A._local(A.db.session.get(A.SocialPost, a).publish_at).strftime("%Y-%m-%d %H:%M") == _when(6)["dia"] + " 15:00"
     assert act(a, act="mover", dia=_when(-2)["dia"], hora="15:00").status_code == 400
-    d = _make_post(cid, ids, "Borrador", None, status="borrador")[0]
-    assert act(a, act="cambiar", con=d).status_code == 400
 
 
 def test_posts_client_calendar_is_private(monkeypatch, tmp_path):
@@ -9598,12 +9552,9 @@ def test_posts_client_calendar_is_private(monkeypatch, tmp_path):
     for x in ("x", "a" * 32, "A" * 32, "../admin"):
         assert fuera.get("/calendario/" + x).status_code == 404
     with A.app.app_context():
-        l = A.SocialList(campaign_id=cid, name="L")
-        A.db.session.add(l)
-        A.db.session.commit()
         A.drop_social([cid])
         A.db.session.commit()
-        for M in (A.SocialPost, A.SocialNote, A.SocialList, A.SocialShare):
+        for M in (A.SocialPost, A.SocialNote, A.SocialShare):
             assert not M.query.filter_by(campaign_id=cid).count(), M
 
 
@@ -9655,7 +9606,7 @@ def test_posts_plan_screens_need_the_permission(monkeypatch, tmp_path):
     cid, ids = _posts_plan(monkeypatch, tmp_path)
     import social_plan as L
     news = [r for r in A.app.url_map.iter_rules() if r.rule.startswith("/admin/publicaciones") and A.app.view_functions[r.endpoint].__module__ == L.__name__]
-    assert len(news) >= 12 and {r.endpoint for r in news} <= set(A.TEAM_PERMS["publicaciones"][-1])
+    assert len(news) >= 10 and {r.endpoint for r in news} <= set(A.TEAM_PERMS["publicaciones"][-1])
     out = A.app.test_client()
     for r in news:
         if "GET" in r.methods:
@@ -9706,23 +9657,6 @@ def test_posts_new_screen_keeps_every_field(monkeypatch, tmp_path):
     pid = _make_post(cid, ids, "Hola a todos", None, status="borrador")[0]
     html = c.get(f"/admin/publicaciones/{pid}").get_data(as_text=True)
     assert "Hola a todos</textarea>" in html and not set(want.split()) - {"visto"} - set(re.findall(r'\bname="([^"]+)"', html))
-
-
-def test_posts_list_piece_has_no_day(monkeypatch, tmp_path):
-    """Una pieza de una lista automática sale cuando le toca a la lista: la pantalla no pide día ni deja publicarla suelta."""
-    cid, ids = _posts_plan(monkeypatch, tmp_path)
-    c = client_for("admin@test.com", panel="nuevo")
-    post(c, "/admin/publicaciones/automaticas", did=cid, nombre="Consejos")
-    with A.app.app_context():
-        l = A.SocialList.query.filter_by(campaign_id=cid).one()
-        l.accs = [ids["facebook"]]
-        A.db.session.commit()
-        lid = l.id
-    html = c.get(f"/admin/publicaciones/nueva?lista={lid}").get_data(as_text=True)
-    assert "Guardar en la lista" in html and f'name="lista" value="{lid}"' in html
-    assert 'value="programar"' not in html and 'value="ya"' not in html and "Sus mejores horas" not in html
-    on = {int(re.search(r'value="(\d+)"', x)[1]) for x in re.findall(r'<input[^>]*name="acc"[^>]*>', html) if " checked" in x}
-    assert on & set(ids.values()) == {ids["facebook"]}
 
 
 def test_posts_accounts_go_together_by_brand():
