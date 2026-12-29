@@ -8388,6 +8388,10 @@ def test_face_asks_each_network_its_way(monkeypatch):
         SA.face("instagram", ig, "77", "luis", True)
     says["otra"] = Resp({"data": {"url": "https://x/c.jpg", "is_silhouette": False}})
     assert SA.face("facebook", "tok", "55") == "https://x/c.jpg" and SA.face("facebook", "tok", "") == ""
+    says["perfil"] = Resp({"profile_pic": "https://x/dm.jpg"})
+    assert SA.face("facebook", "tok", "55", "Ana", True) == "https://x/dm.jpg"               # por privado, la de su perfil de Messenger
+    says["perfil"] = no
+    assert SA.face("facebook", "tok", "55", "Ana", True) == "https://x/c.jpg"
     says["otra"] = Resp({"data": {"url": "https://x/gris.jpg", "is_silhouette": True}})
     assert SA.face("facebook", "tok", "55") == ""
 

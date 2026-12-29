@@ -111,25 +111,26 @@ def profile(platform, access, account):
 
 def face(platform, access, person, who="", wrote=False):
     """El enlace a la foto de perfil de quien escribe; vacío si la red no la da. Solo lee.
-    Instagram la da de quien ha escrito por privado (wrote) y de las cuentas profesionales; Facebook, de quien dice quién es."""
-    if platform == "facebook":
-        if not person.isdigit():
-            return ""
-        d = _talk(requests.get(f"{FB_GRAPH}/{person}/picture", timeout=TIMEOUT, params={"redirect": "false", "width": 160, "access_token": access}), "Facebook")
-        d = d.get("data") or {}
-        return "" if d.get("is_silhouette") else d.get("url") or ""
-    if platform != "instagram":
+    Las dos la dan de quien ha escrito por privado (wrote); Instagram, además, de las cuentas profesionales, y Facebook, de quien dice quién es."""
+    if platform not in ("facebook", "instagram"):
         return ""
-    base, node, token = _ig(access)
+    base, node, token = _ig(access) if platform == "instagram" else (FB_GRAPH, "", access)
     if wrote and person.isdigit():
         try:
-            pic = _talk(requests.get(f"{base}/{person}", timeout=TIMEOUT, params={"fields": "profile_pic", "access_token": token}), "Instagram").get("profile_pic")
+            pic = _talk(requests.get(f"{base}/{person}", timeout=TIMEOUT, params={"fields": "profile_pic", "access_token": token}),
+                        official.LABELS[platform]).get("profile_pic")
         except SocialError as e:
             if trouble(e) in ("spam", "ritmo"):
                 raise
             pic = ""
         if pic:
             return pic
+    if platform == "facebook":
+        if not person.isdigit():
+            return ""
+        d = _talk(requests.get(f"{FB_GRAPH}/{person}/picture", timeout=TIMEOUT, params={"redirect": "false", "width": 160, "access_token": access}), "Facebook")
+        d = d.get("data") or {}
+        return "" if d.get("is_silhouette") else d.get("url") or ""
     if not access.startswith(official.IG_VIA_FB) or not re.fullmatch(r"[A-Za-z0-9._]{1,30}", who or ""):
         return ""
     d = _talk(requests.get(f"{base}/{node}", timeout=TIMEOUT, params={

@@ -1159,7 +1159,6 @@ class SocialFace(db.Model):
     person = db.Column(db.String(120), nullable=False, index=True)
     data = db.deferred(db.Column(db.LargeBinary, nullable=True))
     ok = db.Column(db.Boolean, default=False)                    # hay foto
-    dm = db.Column(db.Boolean, default=False)                    # cuando se miró, ¿había escrito por privado?
     next_at = db.Column(db.DateTime, nullable=False)             # cuándo se vuelve a mirar
 
 

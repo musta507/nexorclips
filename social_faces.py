@@ -19,12 +19,17 @@ import social_auto as AU
 from app import SocialFace, SocialTalk, db, log
 
 GO = 30                                                                      # fotos que se piden de cada cuenta en una vuelta
-NEXT = {"ok": timedelta(days=30), "no": timedelta(days=14), "fallo": timedelta(days=1)}      # cuándo se vuelve a mirar la de una persona
+DAY = timedelta(days=1)
 
 
 def key(person, who=""):
     """Con qué se reconoce a una persona en una cuenta: su número o, si la red no lo da, su nombre."""
     return ("" if (person or "").startswith("?") else person or who or "")[:120]
+
+
+def wait(ok, dm):
+    """Lo que se tarda en volver a mirar la de una persona. A quien ha escrito por privado, cada día: la red sí la puede dar."""
+    return DAY * (30 if ok else 1 if dm else 14)
 
 
 def wanted(acc, now):
@@ -37,7 +42,7 @@ def wanted(acc, now):
         if k:
             name, dm = seen.get(k, ("", False))
             seen[k] = (name or who or "", dm or kind == "privado")
-    due = lambda f, dm: f is None or f.next_at <= now or dm and not f.dm and not f.ok      # ahora ha escrito por privado: ya la puede dar
+    due = lambda f, dm: f is None or not now < f.next_at <= now + wait(f.ok, dm)      # le toca, o ha escrito por privado después de mirarla
     return [(k, who, dm) for k, (who, dm) in seen.items() if due(have.get(k), dm)][:GO]
 
 
@@ -82,7 +87,7 @@ def fill(accs, now=None):
             if f is None:
                 f = SocialFace(platform=acc.platform, handle=acc.handle, person=person, ok=False)
                 db.session.add(f)
-            f.dm, f.next_at = dm, now + NEXT.get(state, NEXT["fallo"])
+            f.next_at = now + (wait(state == "ok", dm) if state in ("ok", "no") else DAY)
             if state == "ok" or state == "no" and f.ok:                      # tiene foto, o la ha quitado
                 f.data, f.ok, n = small, state == "ok", n + 1
         try:

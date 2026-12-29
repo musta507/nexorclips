@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 29 dic 2026, 12:33 · Claude Code
+- **Fotos de quien escribe por privado en Facebook**: se piden como manda Messenger; de la otra manera no las daba. Si no salen, se vuelve a probar cada día.
+- Visto con Fixcal: de quien comenta en Instagram casi nadie tiene cuenta profesional, así que la API oficial da muy pocas fotos. Y en Facebook, a muchos la red ni les pone nombre.
+
 ### 29 dic 2026, 12:30 · Claude Code
 - **Fotos de perfil en «Mensajes»** (Mustapha): en vez de la letra sale la foto de quien escribe, con el logo de la red. Se piden solas al leer los mensajes, con las APIs oficiales y sin coste.
 - Las hay de quien ha escrito por privado, de quien comenta en Facebook si la red dice quién es y de quien comenta en Instagram con cuenta profesional. De una cuenta personal que solo comenta, Instagram no la da: se queda la letra.
