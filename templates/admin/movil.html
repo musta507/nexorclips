@@ -5,7 +5,7 @@
 {% block content %}
 {{ ui.head("Móvil") }}
 <div id="mv" class="mv" data-token="{{ csrf_token() }}" data-url="{{ url_for('admin_movil') }}" data-ia-url="{{ url_for('admin_movil_ia') }}"
-     data-motor="{{ static_url('movil/scrcpy-server-3.3.1.bin') }}" data-ia="{{ ia|tojson|forceescape }}"></div>
+     data-motor="{{ static_url('movil/scrcpy-server-3.3.1.bin') }}" data-ia="{{ ia|tojson|forceescape }}" data-cerebro="{{ cerebro|tojson|forceescape }}"></div>
 <noscript><p class="v2-card">Esta página necesita JavaScript.</p></noscript>
 <script src="{{ static_url('movil.js') }}"></script>
 {% endblock %}

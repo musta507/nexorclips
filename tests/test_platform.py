@@ -10497,7 +10497,7 @@ def _paso(c, talk):
 
 
 def test_movil_only_exists_for_the_tech(monkeypatch):
-    _movil(monkeypatch)
+    MW, IA = _movil(monkeypatch)
     c = client_for("admin@test.com", panel="nuevo")
     page = c.get("/admin/movil")
     html = page.get_data(as_text=True)
@@ -10505,6 +10505,11 @@ def test_movil_only_exists_for_the_tech(monkeypatch):
     assert "blob:" not in page.headers["Content-Security-Policy"] and "unsafe-eval" not in page.headers["Content-Security-Policy"]
     home = c.get("/admin").get_data(as_text=True)
     assert 'href="/admin/movil"' in home and "movil.css" not in home
+    # «Mi Claude» (el programa de su PC): solo esta página puede hablarle, y por eso se carga entera (con Turbo se quedaría el permiso de la anterior)
+    assert f"connect-src 'self' {MW.BRIDGE} " in page.headers["Content-Security-Policy"] and MW.BRIDGE.startswith("ws://127.0.0.1:")
+    assert "127.0.0.1" not in c.get("/admin").headers["Content-Security-Policy"] and "turbo-visit-control" in html and "turbo-visit-control" not in home
+    brain = json.loads(re.search(r'data-cerebro="([^"]+)"', html)[1].replace("&#34;", '"').replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"))
+    assert brain == MW.brain() and set(brain["modelos"]) == set(IA.MODELS)
     # otro dueño (Felipe) y la gente del equipo con todos los permisos: ni en el menú ni con el enlace
     boss, team = client_for("felipe@test.com", panel="nuevo"), client_for("equipo@test.com", panel="nuevo")
     with A.app.app_context():

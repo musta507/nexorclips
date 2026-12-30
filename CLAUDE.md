@@ -161,7 +161,7 @@ TEST_DATABASE_URL=postgresql://... python -m pytest tests -q   # los mismos en P
 - Ajustes (`/cuenta`) en lista, sin índice lateral y sin iconos (opción A): foto y nombre arriba con «Cambiar foto», luego grupos Perfil, Cobros (Whop también en filas: usuario en la fila y botón Conectar) y Cuenta con filas (`.lst`, `.lr`) y «Cerrar sesión» en rojo al final.
 - El ranking del inicio y el destacado de campañas, recién hechos a su gusto.
 
-- «Móvil» (`/admin/movil`, 30 dic, Mustapha: «solo disponible para mí que soy el técnico»): va en `ONLY_TECH`, que no abre a nadie más aunque sea dueño y se cierra si `TECH_EMAILS` está vacío. No abrirla a Felipe ni al equipo sin que Mustapha lo diga. Los frenos de `static/movil.js` (pedir el sí para publicar, enviar, comprar, borrar o aceptar; nada de crear cuentas, contraseñas ni tarjetas; tope de «me gusta») no se quitan. No meter nada para esconder a las apps que se maneja por USB.
+- «Móvil» (`/admin/movil`, 30 dic, Mustapha: «solo disponible para mí que soy el técnico»): va en `ONLY_TECH`, que no abre a nadie más aunque sea dueño y se cierra si `TECH_EMAILS` está vacío. No abrirla a Felipe ni al equipo sin que Mustapha lo diga. Los frenos de `static/movil.js` (pedir el sí para publicar, enviar, comprar, borrar o aceptar; nada de crear cuentas, contraseñas ni tarjetas; tope de «me gusta») no se quitan. De serie piensa el Claude de Mustapha, desde su PC («Mi Claude», `ws://127.0.0.1:8786`, permitido solo en la CSP de esa página); la de pago, apagada. No meter nada para esconder a las apps que se maneja por USB.
 
 ## Skills de diseño (en `.claude/skills/`, sirven en Claude Code y en el chat)
 

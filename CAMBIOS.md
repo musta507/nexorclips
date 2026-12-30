@@ -15,6 +15,13 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 30 dic 2026, 14:44 · Claude Code
+- **«Móvil»: el chat piensa con el Claude de Mustapha, sin gastar créditos** (Mustapha: «quiero conectarlo y manejarlo desde la web, como la versión que hicimos»). La página habla con «Mi Claude», un programa pequeño de su PC (`proyectos/control-moviles/puente.py`, fuera de este repositorio, puerto 8786) que abre su Claude Code. Al abrirlo, la página se conecta sola; el navegador pregunta una vez y se pulsa «Permitir».
+- La IA de pago sigue ahí, apagada, dentro de «O usar la IA de pago».
+- Los frenos son los mismos en las dos: están en la página. Ese Claude no tiene más manos que las del móvil, y el programa solo contesta a app.clipprofit.es.
+- Solo en `/admin/movil` la CSP deja conectar con `ws://127.0.0.1:8786`; por eso esa página se carga entera (`turbo-visit-control`).
+- Probado con el móvil simulado y con su Claude de verdad. Sigue pendiente un móvil de verdad.
+
 ### 30 dic 2026, 14:09 · Claude Code
 - **«Móvil» (Sistema), solo para el técnico y de prueba.** Se enchufa un Android por USB al PC y se ve y se maneja desde la web, a mano o pidiéndoselo a una IA. No se instala nada en el PC: el navegador habla con el móvil por WebUSB (solo Chrome y Edge de ordenador, con «Depuración USB» encendida). Felipe y el equipo no la ven: les da 404 y no sale en su menú. Si `TECH_EMAILS` está vacío no la abre nadie.
 - La IA nace apagada y tiene su propio tope (1 $ al día), aparte del de los agentes que contestan. Cada encargo gasta dinero de la clave de Claude. A Claude le llegan fotos de la pantalla del móvil; en ClipProfit no se guardan.

@@ -7,13 +7,15 @@ el botón antes de pulsarlo, diga lo que diga la IA.
 
 Reglas (no quitarlas):
 - Solo existe para quien esté en TECH_EMAILS. Para los demás, 404. Si la lista está vacía, no existe para nadie.
-- La IA nace apagada, con su propio tope al día (aparte del de los agentes que contestan).
+- De serie piensa el Claude del dueño (su plan, sin créditos): la página habla con un programa de su PC (30 dic, Mustapha: «manejarlo desde
+  la web, como la versión que hicimos»). Aquí no llega nada de eso, y ese Claude no tiene más manos que las del móvil.
+- La IA de pago nace apagada, con su propio tope al día (aparte del de los agentes que contestan).
 - Las fotos de la pantalla no se guardan en la web: van a Claude y vuelven. La conversación vive en la pestaña.
 """
 import json
 from functools import wraps
 
-from flask import abort, jsonify, render_template, request
+from flask import abort, jsonify, make_response, render_template, request
 from flask_login import login_required
 
 import app as A
@@ -22,6 +24,7 @@ from app import admin_can, app, audit, get_setting, set_setting, test_panel_only
 
 CAP, CAP_MAX = 1.0, 20.0             # dólares al día
 MODEL = "sonnet"
+BRIDGE = "ws://127.0.0.1:8786"         # «Mi Claude para la web» (proyectos/control-moviles/puente.py, en el PC de Mustapha)
 
 SYSTEM = """Manejas un móvil Android de verdad, el de tu dueño, y haces en él lo que te pide. Hablas en español sencillo y corto, sin palabras técnicas.
 
@@ -110,6 +113,11 @@ def _add(m, usage):
     A.db.session.commit()
 
 
+def brain():
+    """Lo que necesita «Mi Claude» (el programa del PC del dueño) para pensar igual que la de pago: las instrucciones y las manos salen de aquí."""
+    return {"sistema": SYSTEM, "manos": TOOLS, "modelos": {k: m["id"] for k, m in IA.MODELS.items()}}
+
+
 def info():
     days = _spent()[1]
     return {"clave": IA.ready(), "encendida": get_setting("movil_ia", "") == "1", "modelo": model_key(), "tope": cap(),
@@ -123,7 +131,10 @@ def info():
 @test_panel_only
 def admin_movil():
     if request.method == "GET":
-        return render_template("admin/movil.html", ia=info())
+        r = make_response(render_template("admin/movil.html", ia=info(), cerebro=brain()))
+        # Solo esta página puede hablar con «Mi Claude», que escucha en el propio PC de quien la abre
+        r.headers["Content-Security-Policy"] = A.CSP.replace("connect-src 'self'", "connect-src 'self' " + BRIDGE)
+        return r
     act = request.form.get("act")
     if act == "ia":
         on = request.form.get("on") == "1"

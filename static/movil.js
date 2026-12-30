@@ -491,10 +491,10 @@
   }
 
   // ================================================================ 4) la IA
-  const TOPE_PASOS = 40, TOPE_FOTOS = 25, ESPERA_SI = 600000;
+  const ESPERA_SI = 600000, TOPES = { api: [40, 25], mio: [90, 45] };                                                       // pasos por encargo y fotos por conversación
   class Parado extends Error {}
   class Agente {
-    constructor(movil, casa) { Object.assign(this, { movil, casa, estado: "libre", charla: [], fotos: 0, permiso: null, dichos: [], oido: "" }); }
+    constructor(movil, casa) { Object.assign(this, { movil, casa, estado: "libre", charla: [], nueva: true, fotos: 0, permiso: null, dichos: [], oido: "" }); }
     di(rol, texto) { this.casa.di(rol, texto); }
     paso(t) { this.di("paso", t); }
     sigue() { if (this.parado) throw new Parado(); }
@@ -507,10 +507,14 @@
       this.casa.pinta();
       try {
         if (!(await this.movil.despierta())) throw new Fallo("El móvil está bloqueado. Desbloquéalo y vuelve a pedírmelo.");
-        if (this.fotos > TOPE_FOTOS) this.olvida();
-        const antes = this.charla.length ? "" : `El móvil es un ${this.movil.nombre} con Android ${this.movil.android}.\n` + this.casa.resumen(texto);
-        this.charla.push({ role: "user", content: `${antes}[${new Date().toLocaleString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}]\n${texto}` });
-        for (let otra = true; otra;) {
+        const mio = this.casa.mio(); this.topes = TOPES[mio ? "mio" : "api"];
+        if (this.fotos > this.topes[1] || (mio && mio.modelo !== mio.toca())) this.olvida();
+        const antes = !this.nueva ? "" : `El móvil es un ${this.movil.nombre} con Android ${this.movil.android}.\n` + this.casa.resumen(texto);
+        const encargo = `${antes}[${new Date().toLocaleString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}]\n${texto}`;
+        this.nueva = false;
+        if (mio) for (let t = encargo; t; t = this.dichos.length ? this.oye() : "") await mio.encarga(t, this);
+        else this.charla.push({ role: "user", content: encargo });
+        for (let otra = !mio; otra;) {
           this.sigue();
           const r = await this.casa.pregunta(this.charla, this.corta.signal);
           this.sigue();
@@ -531,14 +535,14 @@
       this.permiso = null; this.estado = "libre"; this.dichos = [];
       this.casa.pinta();
     }
-    olvida() { this.charla = []; this.fotos = 0; }
+    olvida() { this.charla = []; this.nueva = true; this.fotos = 0; this.casa.olvida(); }
     oye() { const t = "Tu dueño te acaba de decir por el chat: " + this.dichos.join("\n") + "\nHazle caso antes de seguir."; this.dichos = []; return t; }
     para() { if (this.estado === "libre") return; this.parado = true; this.contesta(null, true); this.corta.abort(); }
     async usa(b) {
       let r;
       try {
         this.sigue();
-        if (++this.pasos > TOPE_PASOS) r = "Llevas demasiados pasos. Para aquí y cuenta en una frase dónde te has quedado.";
+        if (++this.pasos > this.topes[0]) r = "Llevas demasiados pasos. Para aquí y cuenta en una frase dónde te has quedado.";
         else {
           const f = Object.hasOwn(MANOS, b.name) && MANOS[b.name];
           r = f ? await f.call(this, b.input && typeof b.input === "object" ? b.input : {}) : "Esa herramienta no existe.";
@@ -658,7 +662,71 @@
   };
   Agente.prototype.enviaIntro = (campo) => !/busca|search|url|direccion/.test(campo ? plano(`${campo.id} ${campo.pista} ${campo.texto}`.replaceAll("_", " ")) : "");
 
-  // ================================================================ 5) lo que se ve
+  // ================================================================ 5) «Mi Claude»: el programa del PC del dueño que presta su Claude (su plan, sin créditos)
+  const PUERTA = "ws://127.0.0.1:8786/claude";
+  async function permisoRed() {                                                 // el navegador pregunta antes de dejar que una web hable con un programa del PC
+    for (const name of ["loopback-network", "local-network-access"]) try { return (await navigator.permissions.query({ name })).state; } catch { /* este navegador no lo llama así */ }
+    return "granted";
+  }
+  class Puente {
+    constructor(cerebro, cambia) { Object.assign(this, { cerebro, cambia, estado: "buscando", ws: null, fuera: false, turno: null, modelo: "", cola: Promise.resolve() }); this.busca(); }
+    pon(e) { if (this.estado !== e) { this.estado = e; this.cambia(); } }
+    async busca() {                                                             // hasta que el dueño lo abra: cada 3 segundos, y con más calma si tarda
+      for (let i = 0; !this.fuera; i++) {
+        const p = await permisoRed(); if (this.fuera) return;
+        if (p === "denied") this.pon("bloqueado");
+        else {
+          // si no hay nadie detrás falla al momento y no pregunta; si tarda, es que la pregunta está en la pantalla
+          let preguntado = false; const t = setTimeout(() => { if (p === "prompt" && !this.fuera) { preguntado = true; this.pon("pregunta"); } }, 900);
+          const ya = await this.llama(); clearTimeout(t);
+          if (ya || this.fuera) return;
+          const q = await permisoRed(); if (this.fuera) return;
+          if (preguntado && q === "prompt") return this.pon("pulsa");                                                             // la ha cerrado: no se le insiste
+          this.pon(q === "denied" ? "bloqueado" : "no");
+        }
+        do await espera(i < 40 ? 3000 : 10000); while (document.hidden && !this.fuera);
+      }
+    }
+    llama() {
+      return new Promise((si) => {
+        let ws; try { ws = new WebSocket(PUERTA); } catch { return si(false); }
+        this.ws = ws;
+        ws.onopen = () => ws.send(JSON.stringify({ t: "hola", sistema: this.cerebro.sistema, manos: this.cerebro.manos }));
+        ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.t === "listo") { this.pon(m.claude ? "listo" : "falta"); si(true); } else this.oye(m); };
+        ws.onclose = () => { const estaba = this.estado === "listo" || this.estado === "falta"; if (this.ws === ws) this.ws = null; this.acaba(new Fallo("«Mi Claude» se ha cerrado en tu PC. Ábrelo otra vez y pídemelo de nuevo.")); si(false); if (estaba && !this.fuera) { this.modelo = ""; this.pon("no"); this.busca(); } };
+      });
+    }
+    toca() { return this.cerebro.modelos[ia.modelo]; }
+    encarga(texto, ag) {
+      return new Promise((si, no) => {
+        if (this.estado !== "listo") return no(new Fallo("Abre «Mi Claude» en tu PC y pídemelo otra vez."));
+        this.turno = { ag, si, no }; this.modelo = this.toca();
+        ag.corta.signal.addEventListener("abort", () => this.acaba(new Parado()), { once: true });
+        this.ws.send(JSON.stringify({ t: "encargo", texto, modelo: this.modelo }));
+      }).finally(() => this.cola);                                              // si se para, que la mano a medias termine de soltarse antes de otro encargo
+    }
+    acaba(e) {
+      const t = this.turno; this.turno = null; if (!t) return;
+      if (!e) return t.si();
+      t.ag.parado = true; t.ag.contesta(null, true); t.no(e);                   // lo que estuviera haciendo o preguntando se suelta sin pulsar nada
+    }
+    oye(m) {
+      const t = this.turno;
+      if (m.t === "olvidado") { if (agente) agente.olvida(); return; }
+      if (!t) return;
+      if (m.t === "texto") t.ag.di("ia", m.texto);
+      // las manos, de una en una y en orden
+      this.cola = this.cola.then(async () => {
+        if (this.turno !== t) return;
+        if (m.t === "usa") { const r = await t.ag.usa({ id: m.id, name: m.nombre, input: m.datos }); if (this.turno === t && this.ws) this.ws.send(JSON.stringify({ t: "hecho", id: m.id, content: r.content })); }
+        if (m.t === "fin") this.acaba(m.fallo ? new Fallo(m.fallo) : null);
+      }).catch((e) => this.acaba(e));
+    }
+    olvida() { this.modelo = ""; if (this.ws && this.ws.readyState === 1) this.ws.send('{"t":"olvida"}'); }
+    cierra() { this.fuera = true; if (this.ws) this.ws.close(); this.acaba(new Parado()); }
+  }
+
+  // ================================================================ 6) lo que se ve
   const TRAZO = { atras: "M15 5l-7 7 7 7", inicio: "M12 6a6 6 0 1 0 0 12a6 6 0 0 0 0-12", recientes: "M7 7h10v10H7z", manda: "M12 19V6M6 11l6-6 6 6", para: "M8 8h8v8H8z", mas: "M9 6l6 6-6 6" };
   function icono(n) {
     const N = "http://www.w3.org/2000/svg", s = document.createElementNS(N, "svg"), p = document.createElementNS(N, "path");
@@ -672,8 +740,11 @@
     e.append(...hijos.flat().filter((x) => x != null && x !== false)); return e;
   }
 
-  let raiz = null, movil = null, agente = null, charla = [], ia = {}, estado = "suelto", aviso = "", motor = null, piezas = {}, vez = 0, cerrando = Promise.resolve();
+  let raiz = null, movil = null, agente = null, charla = [], ia = {}, estado = "suelto", aviso = "", motor = null, puente = null, piezas = {}, vez = 0, cerrando = Promise.resolve();
+  const depago = () => !!(ia.encendida && ia.clave), lista = () => depago() || !!(puente && puente.estado === "listo");             // la de pago solo si la enciende: de serie, su Claude
   const casa = {
+    mio() { if (depago()) return null; if (!puente) throw new Fallo("Abre «Mi Claude» en tu PC y pídemelo otra vez."); return puente; },
+    olvida() { if (puente) puente.olvida(); },
     di(rol, texto) { charla.push({ rol, texto }); pintaCharla(); },
     pinta() { pintaCharla(); },
     llama(t) { if (document.hidden) { const a = document.title; document.title = "● " + t; document.addEventListener("visibilitychange", () => { document.title = a; }, { once: true }); } },
@@ -698,7 +769,8 @@
   async function ajusta(datos) {
     const f = new FormData(); f.append("_csrf", raiz.dataset.token); for (const [k, v] of Object.entries(datos)) f.append(k, v);
     try { ia = await manda(raiz.dataset.url, f); } catch (e) { casa.di("aviso", e.message); }
-    pintaIA(); pintaCharla();
+    if (datos.act === "ia" && agente) { agente.para(); agente.olvida(); }        // cambia de cabeza: se empieza otra conversación con lo hablado
+    llamaPuente(); pintaIA(); pintaCharla();
   }
 
   // ---------------------------------------------------------------- conectar
@@ -718,14 +790,18 @@
       await nuevo.abre(() => { if (movil === nuevo) { if (!nuevo.directo.vivo && nuevo.cable.vivo) return suelta("La pantalla del móvil se ha cortado. Conéctalo otra vez."); pintaMovil(); } }).catch(async (e) => { await nuevo.cierra(); throw e; });
       if (yo !== vez) return nuevo.cierra();
       movil = nuevo; agente = new Agente(movil, casa); estado = "puesto"; charla = [];
-      manos(movil); pintaTodo();
+      llamaPuente(); manos(movil); pintaTodo();
       reloj();
     } catch (e) { if (yo === vez) { if (!(e instanceof Fallo)) console.error(e); suelta(e instanceof Fallo ? e.message : "No se ha podido conectar. Quita el cable, vuelve a ponerlo y prueba otra vez."); } }
+  }
+  function llamaPuente() {                                                      // con la de pago encendida no hace falta, y así el navegador no pregunta por él
+    if (movil && !depago()) { if (!puente) { const p = (puente = new Puente(JSON.parse(raiz.dataset.cerebro), () => { if (puente === p) { pintaIA(); pintaCharla(); } })); } }
+    else if (puente) { const p = puente; puente = null; p.cierra(); }
   }
   function suelta(porque = "") {
     vez++; const m = movil;
     if (agente) agente.para();
-    movil = agente = null; estado = "suelto"; aviso = porque;
+    movil = agente = null; estado = "suelto"; aviso = porque; llamaPuente();
     if (m) cerrando = m.cierra().catch(() => {});
     if (raiz) pintaTodo();
   }
@@ -826,28 +902,40 @@
     const t = movil.directo.aviso === "toques" ? "Se ve, pero no se puede tocar. Activa «Depuración USB (ajustes de seguridad)» en las Opciones de desarrollador y conéctalo otra vez." : movil.bloqueado ? "El móvil está bloqueado. Pon tu PIN en el móvil o aquí, en la pantalla." : "";
     if (p.aviso.textContent !== t) p.aviso.replaceChildren(...(t ? [h("p.mv-aviso", { role: "status" }, t)] : []));
   }
+  const FALTA = {
+    buscando: ["Buscando tu Claude…", "Un momento."],
+    no: ["Abre «Mi Claude» en tu PC", "Así el chat usa tu plan de Claude y no gasta créditos. En cuanto lo abras, se conecta solo."],
+    pregunta: ["Pulsa «Permitir» en el navegador", "Pregunta si esta página puede hablar con un programa de tu PC: es tu Claude."],
+    pulsa: ["Falta tu permiso", "Pulsa el botón y, cuando el navegador pregunte, elige «Permitir»."],
+    bloqueado: ["El navegador no deja hablar con tu Claude", "Pulsa el icono que hay a la izquierda de la dirección de la web y permite el acceso a la red local o a las apps del dispositivo. Luego recarga la página."],
+    falta: ["No encuentro Claude en este PC", "Instala Claude Code, entra con tu cuenta y abre otra vez «Mi Claude»."],
+  };
   const dinero = (n) => (n > 0 && n < .01 ? "menos de 0,01" : n.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + " $";
   function pintaIA() {
     const p = piezas; if (!p.ia) return;
     const modelo = h("select", { "aria-label": "Modelo de la IA", onchange: (e) => ajusta({ act: "modelo", modelo: e.target.value }) }, (ia.modelos || []).map((m) => h("option", { value: m.k, selected: m.k === ia.modelo }, `${m.n} · ${m.q}`)));
     const tope = h("input", { type: "text", inputmode: "decimal", value: String(ia.tope).replace(".", ","), "aria-label": "Tope de gasto al día, en dólares", onchange: (e) => { e.target.blur(); ajusta({ act: "tope", tope: e.target.value }); } });
-    if (!ia.encendida || !ia.clave) {
+    if (!lista()) {
+      const [t, x] = FALTA[puente ? puente.estado : "no"] || FALTA.no, abierto = p.pie.querySelector("details[open]");
       p.ia.replaceChildren();
-      p.pie.replaceChildren(!ia.clave ? h("p.mv-nota", {}, "Falta la clave de la IA. A mano funciona igual.") : h("div.mv-off", {}, h("b", {}, "La IA está apagada"),
-        h("p", {}, "Cada encargo gasta dinero de tu cuenta de la IA: unos céntimos, según lo largo que sea. Al llegar al tope del día, se para sola."),
-        h("label", {}, h("span", {}, "Modelo"), modelo), h("label", {}, h("span", {}, "Tope al día"), h("span.mv-din", {}, tope, "$")),
-        h("button.btn.accent", { type: "button", onclick: (e) => { e.currentTarget.disabled = true; ajusta({ act: "ia", on: "1" }); } }, "Encender la IA")));
+      p.pie.replaceChildren(h("div.mv-off", {}, h("div", { role: "status" }, h("b", {}, t), h("p", {}, x)),
+        puente && puente.estado === "pulsa" && h("button.btn.accent", { type: "button", onclick: () => puente && puente.busca() }, "Conectar mi Claude"),
+        ia.clave && h("details", { open: !!abierto }, h("summary", {}, "O usar la IA de pago"), h("div", {},
+          h("p", {}, "Cada encargo gasta créditos: unos céntimos, según lo largo que sea. Al llegar al tope del día, se para sola."),
+          h("label", {}, h("span", {}, "Modelo"), modelo), h("label", {}, h("span", {}, "Tope al día"), h("span.mv-din", {}, tope, "$")),
+          h("button.btn.soft", { type: "button", onclick: (e) => { e.currentTarget.disabled = true; ajusta({ act: "ia", on: "1" }); } }, "Encender la IA de pago")))));
       return;
     }
     if (document.activeElement && p.ia.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;            // está escribiendo el tope
-    p.ia.replaceChildren(modelo, h("span.mv-gasto", {}, `Hoy ${dinero(ia.hoy)} de `, tope, " $"), h("button.mv-apaga", { type: "button", onclick: () => { if (agente) agente.para(); ajusta({ act: "ia", on: "" }); } }, "Apagar"));
+    if (!depago()) p.ia.replaceChildren(modelo, h("span.mv-gasto", {}, "Con tu Claude, sin créditos"));
+    else p.ia.replaceChildren(modelo, h("span.mv-gasto", {}, `Hoy ${dinero(ia.hoy)} de `, tope, " $"), h("button.mv-apaga", { type: "button", onclick: () => ajusta({ act: "ia", on: "" }) }, "Apagar"));
     if (!p.pie.contains(p.barra)) { p.pie.replaceChildren(p.barra); botonManda(); }
   }
   function pintaCharla() {
     const p = piezas; if (!p.hilo || !agente) return;
     const abajo = p.hilo.scrollHeight - p.hilo.scrollTop - p.hilo.clientHeight < 80, filas = [];
     for (const m of charla) filas.push(m.rol === "paso" ? h("p.mv-paso", {}, m.texto) : m.rol === "aviso" ? h("p.mv-dice", {}, m.texto) : h("p.mv-b" + (m.rol === "tu" ? ".mia" : ""), {}, m.texto));
-    if (!charla.length && ia.encendida && ia.clave) filas.push(h("div.mv-ideas", {}, ["¿Qué hay en la pantalla?", "Abre TikTok y dime en qué cuenta estoy", "Mira cuánta batería y espacio le queda"].map((t) => h("button", { type: "button", onclick: () => { piezas.texto.value = t; envia(); } }, t))));
+    if (!charla.length && lista()) filas.push(h("div.mv-ideas", {}, ["¿Qué hay en la pantalla?", "Abre TikTok y dime en qué cuenta estoy", "Mira cuánta batería y espacio le queda"].map((t) => h("button", { type: "button", onclick: () => { piezas.texto.value = t; envia(); } }, t))));
     if (agente.estado === "trabajando") filas.push(h("p.mv-piensa", {}, h("i"), h("i"), h("i"), h("span.sr-only", {}, "La IA está trabajando")));
     const q = agente.permiso;
     if (q) filas.push(h("div.mv-pide", { role: "alertdialog", "aria-label": "La IA pide permiso" }, h("img", { src: q.foto, alt: "Cómo está la pantalla" }), h("div", {},
