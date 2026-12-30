@@ -132,6 +132,15 @@
   & .mv-cop-f b,& .mv-cop-f small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   & .mv-cop-f b{font-weight:600}
   & .mv-cop-f small{margin-top:2px;font-size:13px;color:var(--muted)}
+  & .mv-cop-p{display:grid;gap:14px;padding:6px 10px 8px;
+    & .field{margin:0}
+    & input{width:100%;-webkit-text-security:disc;font-size:16px}
+    & p{margin:0}
+    & .btn{justify-self:start}
+  }
+  & .mv-cop-ojo{color:var(--muted)}
+  & .mv-cop-no{color:#b42318}
+  & .mv-cop-no:empty{display:none}
   & .mv-cop-0{margin:0;padding:22px 12px 26px;color:var(--muted);text-align:center}
   & .mv-cop .mv-hilo{flex:none;overflow:visible;padding:8px 6px 4px;-webkit-mask-image:none;mask-image:none}
 }

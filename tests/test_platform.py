@@ -10582,63 +10582,89 @@ def test_movil_team_only_when_the_tech_opens_it(monkeypatch):
 
 
 def test_movil_private_copy_only_for_who_wrote_it(monkeypatch):
-    """30 dic, Mustapha: «que no lo pueda ver nadie del equipo, pero que se guarde una copia mía que solo puedo ver yo»."""
+    """30 dic, Mustapha: «que no lo pueda ver nadie del equipo, pero que se guarde una copia mía que solo puedo ver yo» y «que sea imposible que lo vean
+    los demás, bajo ningún concepto ni por error»: a la web llegan sobres cerrados, y sin su contraseña no sale ni el sobre."""
+    import base64
+    from cryptography.hazmat.primitives import serialization as S
+    from cryptography.hazmat.primitives.asymmetric import rsa
     E, tech, boss = _movil_team(monkeypatch)
     url, chat = "/admin/movil/copia", "a1b2c3d4e5f6a7b8c9d0e1f2"
+    b64 = lambda b: base64.b64encode(b).decode()
+    der = lambda bits: b64(rsa.generate_private_key(65537, bits).public_key().public_bytes(S.Encoding.DER, S.PublicFormat.SubjectPublicKeyInfo))
+    key = {"pub": der(3072), "sal": b64(b"s" * 16), "caja": b64(b"c" * 1800), "prueba": b64(b"p" * 32)}
+    seal = lambda t: "1." + "A" * 512 + "." + b64(t.encode().ljust(60, b"."))
 
-    def save(c, *many, url=url):
-        return c.post(url, data={"_csrf": "t", "d": (io.BytesIO(json.dumps({"lista": list(many)}).encode()), "d.json")}, content_type="multipart/form-data")
-
-    def said(n=1, rev=1, **d):
-        return {"chat": chat, "movil": "POCO F7", "n": n, "rev": rev, "texto": "Contesta a Marta", "dice": "", "pasos": [], "nota": "", "hecho": False, **d}
+    def ask(c, **d):
+        return c.post(url, data={"_csrf": "t", "d": (io.BytesIO(json.dumps(d).encode()), "d.json")}, content_type="multipart/form-data")
+    said = lambda n=1, rev=1, t="uno", **d: {"chat": chat, "n": n, "rev": rev, "sobre": seal(t), **d}
+    save = lambda c, *many: ask(c, lista=list(many))
+    opens = lambda c, **d: ask(c, prueba=key["prueba"], **d)
+    button = lambda c: "mv-copia" in (h := c.get("/admin/movil").get_data(as_text=True)) or "data-copia" in h
     with A.app.app_context():
         A.MovilCopy.query.delete()
+        A.MovilLock.query.delete()
+        me = A.User.query.filter_by(email="admin@test.com").one().id
+        A.db.session.add(A.MovilCopy(user_id=me, chat="deantes0001", n=1, data=A.enc(json.dumps({"rev": 4, "movil": "POCO F7", "texto": "Contesta a Marta", "dice": "", "nota": "", "pasos": [], "hecho": True}))))
         A.db.session.commit()
-    logs = lambda: [x.detail for x in A.AuditLog.query.all()]
-    assert tech.get(url).get_json() == {"chats": [], "mas": 0}
-    assert save(tech, said()).status_code == 200
-    assert save(tech, said(rev=3, pasos=["Abre WhatsApp"], dice="Le he dicho que sí con sk-ant-abcdefghijklmnop1234.", hecho=True), said(2, texto="Ahora mira la batería")).status_code == 200
-    save(tech, said(rev=2, dice="viejo"))                            # llega tarde: no pisa lo nuevo
-    got = tech.get(url)
-    assert got.headers["Cache-Control"] == "no-store" and [(x["movil"], x["texto"]) for x in got.get_json()["chats"]] == [("POCO F7", "Contesta a Marta")]
-    a, b = tech.get(f"{url}?chat={chat}").get_json()["hablado"]
-    assert a["dice"] == "Le he dicho que sí con [oculto]." and a["pasos"] == ["Abre WhatsApp"] and a["nota"] == "" and b["texto"] == "Ahora mira la batería" and b["nota"] == ""
+    A._login_fails.clear()
+    # antes de poner la contraseña no se guarda ni se abre nada
+    assert save(tech, said()).status_code == 400 and opens(tech).status_code == 400 and button(tech)
+    for bad in ({"pub": der(2048)}, {"pub": "hola"}, {"sal": ""}, {"caja": "corta"}, {"prueba": b64(b"p" * 31)}, {"prueba": None}):
+        assert ask(tech, crea={**key, **bad}).status_code == 400
+    assert ask(tech, crea=key).status_code == 200 and ask(tech, crea=key).status_code == 409                               # nadie la cambia después, ni con su cuenta abierta
+    # lo que no es un sobre no entra: ni texto suelto ni con prisa
+    for bad in ({"chat": "../x"}, {"n": 0}, {"n": "1"}, {"rev": None}, {"sobre": "Contesta a Marta"}, {"sobre": None}, {"sobre": seal("x") + " Marta"}, {"sobre": "", "texto": "Contesta a Marta"}):
+        assert save(tech, {**said(), **bad}).status_code == 400
+    assert tech.post(url, data={"_csrf": "mal"}).status_code == 400 and tech.get(url).status_code == 405
+    # lo guardado antes de la contraseña: sale una vez, para que su navegador lo cierre
+    got = opens(tech, caja=True)
+    assert got.headers["Cache-Control"] == "no-store" and got.get_json()["caja"] == key["caja"] and got.get_json()["viejas"][0]["texto"] == "Contesta a Marta"
+    assert save(tech, said(rev=5, chat="deantes0001")).status_code == 200 and opens(tech, caja=True).get_json()["viejas"] == []
+    assert save(tech, said(rev=3, t="tres"), said(2, t="dos")).status_code == 200
+    save(tech, said(rev=2, t="viejo"))                               # llega tarde: no pisa lo nuevo
+    assert [x["sobre"] for x in opens(tech, chat=chat).get_json()["hablado"]] == [seal("tres"), seal("dos")]
+    assert [x["chat"] for x in opens(tech).get_json()["chats"]] == [chat, "deantes0001"]
     with A.app.app_context():
-        rows = A.MovilCopy.query.order_by(A.MovilCopy.n).all()
-        assert len(rows) == 2 and not any(w in r.data for r in rows for w in ("Marta", "WhatsApp", "POCO"))              # en la base de datos y en las copias de seguridad, cifrado
-        assert not any("Marta" in (x or "") for x in logs())
-        rows[1].at = A.datetime.utcnow() - A.timedelta(hours=1)
+        lock = A.db.session.get(A.MovilLock, 1)
+        assert not any("Marta" in r.data or "Marta" in A.dec(r.data.split("|")[1]) for r in A.MovilCopy.query) and key["prueba"] not in (lock.prueba + lock.caja) and key["caja"] not in lock.caja
+        assert not any("copia" in (x.action or "") for x in A.AuditLog.query)                                               # ni rastro en el registro que ve el equipo
+        A.MovilCopy.query.filter_by(n=2).one().at = A.datetime.utcnow() - A.timedelta(hours=1)
         A.db.session.commit()
-    assert tech.get(f"{url}?chat={chat}").get_json()["hablado"][1]["nota"] == "Se quedó a medias."                       # cerró la página a mitad
-    # nadie más: ni el otro dueño, ni el equipo con el permiso, ni un clipper, con «Móviles» abierto a todos
+    assert [x["viva"] for x in opens(tech, chat=chat).get_json()["hablado"]] == [True, False]
+    # nadie más: ni otro dueño, ni el equipo con el permiso, ni un clipper, con «Móviles» abierto a todos y hasta sabiendo la contraseña
     team = client_for("equipo@test.com", panel="nuevo")
     with A.app.app_context():
         A.User.query.filter_by(email="equipo@test.com").one().team_perms = "movil"
         A.db.session.commit()
     assert team.get("/admin/movil").status_code == 200
-    for who in (boss, team, client_for("clip@test.com")):
-        assert who.get(url).status_code == 404 and who.get(f"{url}?chat={chat}").status_code == 404 and save(who, said()).status_code == 404
-        assert "Mis chats" not in who.get("/admin/movil").get_data(as_text=True)
-    assert "Mis chats" in tech.get("/admin/movil").get_data(as_text=True)
-    assert "Marta" not in json.dumps(_tab(boss).get_json()) and "Marta" not in _tool(_cl_key("felipe@test.com", can="moviles"), "movil_historial")[1]
-    assert "Marta" not in _tool(_cl_key(can="moviles"), "movil_historial")[1]                                           # tampoco sale por el conector de Claude
-    # si un día hay otro técnico, cada uno ve solo lo suyo
-    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com", "felipe@test.com"})
-    assert boss.get(url).get_json()["chats"] == [] and boss.get(f"{url}?chat={chat}").get_json()["hablado"] == []
-    assert save(boss, said(texto="Lo mío")).status_code == 200
-    assert boss.get(f"{url}?chat={chat}").get_json()["hablado"][0]["texto"] == "Lo mío" and tech.get(f"{url}?chat={chat}").get_json()["hablado"][0]["texto"] == "Contesta a Marta"
-    # lo que no tiene sentido no entra, y sin la ficha de la página tampoco
-    for bad in ({"chat": "../x"}, {"n": 0}, {"n": "1"}, {"rev": None}):
-        assert save(tech, {**said(), **bad}).status_code == 400
-    assert tech.post(url, data={"_csrf": "mal"}).status_code == 400
+
+    def nothing(*who):
+        for c in who:
+            assert {r.status_code for r in (opens(c), opens(c, caja=True), opens(c, chat=chat), save(c, said()), ask(c, crea=key), ask(c))} == {404} and not button(c)
+    nothing(boss, team, client_for("clip@test.com"))
+    assert button(tech) and not any(w in json.dumps(_tab(boss).get_json()) for w in ("sobre", chat))
+    for who in ("felipe@test.com", "admin@test.com"):
+        assert chat not in _tool(_cl_key(who, can="moviles"), "movil_historial")[1]                                        # tampoco sale por el conector de Claude
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com", "felipe@test.com"})                                            # ni poniéndolo de técnico
+    nothing(boss)
+    monkeypatch.setattr(A, "TECH_EMAILS", set())                                                                            # ni si se borra la lista por error: entonces, nadie
+    nothing(boss, tech, team)
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    # con su cuenta abierta pero sin la contraseña, nada; y a la décima se cierra un rato
+    for bad in (None, "", key["sal"], [key["prueba"]]) + ("x",) * 6:
+        assert ask(tech, prueba=bad, caja=True).get_json() == {"mal": True}
+    assert opens(tech, caja=True).get_json() == {"espera": True}
+    A._login_fails.clear()
     # de 40 en 40, y un año
-    save(tech, *[said(texto=f"Chat {i}") | {"chat": f"chat{i:08d}"} for i in range(40)])
-    save(tech, said(texto="El último") | {"chat": "ultimo00001"})
-    p1 = tech.get(url).get_json()
-    p2 = tech.get(f"{url}?antes={p1['mas']}").get_json()
-    assert p1["chats"][0]["texto"] == "El último" and len(p1["chats"]) == 40 and [x["texto"] for x in p2["chats"]] == ["Chat 0", "Contesta a Marta"] and not p2["mas"]
+    save(tech, *[said(chat=f"chat{i:08d}") for i in range(40)])
+    save(tech, said(chat="ultimo00001"))
+    p1 = opens(tech).get_json()
+    p2 = opens(tech, antes=p1["mas"]).get_json()
+    assert p1["chats"][0]["chat"] == "ultimo00001" and len(p1["chats"]) == 40 and [x["chat"] for x in p2["chats"]] == ["chat00000000", chat, "deantes0001"] and not p2["mas"]
     with A.app.app_context():
-        assert E.forget(A.datetime.utcnow() + A.timedelta(days=300)) == 0 and E.forget(A.datetime.utcnow() + A.timedelta(days=370)) >= 43 and not A.MovilCopy.query.count()
+        assert E.forget(A.datetime.utcnow() + A.timedelta(days=300)) == 0 and E.forget(A.datetime.utcnow() + A.timedelta(days=370)) >= 44 and not A.MovilCopy.query.count()
+        A.MovilLock.query.delete()
+        A.db.session.commit()
 
 
 def test_movil_shared_with_each_ones_claude(monkeypatch):

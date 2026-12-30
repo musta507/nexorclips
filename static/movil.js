@@ -823,47 +823,130 @@
   }
 
   // ---------------------------------------------------------------- «Mis chats» (movil_web.py)
-  // Lo que el técnico habla con un móvil sin compartir se va de la pantalla al desconectar. Aparte queda una copia cifrada que solo abre su cuenta (30 dic, Mustapha)
-  const copia = {
-    sucias: new Map(), va: false, url: "", token: "", ve: null,
-    entra(r) { this.url = r.dataset.copiaUrl || ""; this.token = r.dataset.token; const b = document.getElementById("mv-copia"); if (b) b.onclick = () => this.abre(b); },
-    apunta(p) { const t = p.charla[p.charla.length - 1]; if (!this.url || !t) return; t.rev = (t.rev || 0) + 1; this.sucias.set(p.sesion + "." + t.id, { p, t }); this.gira(); },
-    cuerpo(l) {
-      const f = new FormData(); f.append("_csrf", this.token);
-      f.append("d", new Blob([JSON.stringify({ lista: l.map(([, { p, t }]) => ({ chat: p.sesion, movil: p.nombre, n: t.id, rev: t.rev, texto: t.texto, dice: t.dice, pasos: t.pasos, nota: t.nota, hecho: t.estado !== "abierto" })) })], { type: "application/json" }), "d.json");
-      return f;
+  // Lo que el técnico habla con un móvil sin compartir se va de la pantalla al desconectar. Aparte queda una copia que solo abre él (30 dic, Mustapha: «que sea
+  // imposible que lo vean los demás»). Se cierra aquí, antes de salir: a la web solo llegan sobres. Cerrar no pide nada (llave pública); abrir pide su
+  // contraseña, que no sale de esta página, no se guarda en ningún sitio y se olvida al cerrar la ventana
+  const cofre = {
+    RSA: { name: "RSA-OAEP", hash: "SHA-256" }, pega: (b) => btoa(Array.from(new Uint8Array(b), (x) => String.fromCharCode(x)).join("")), saca: (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)),
+    azar: (n) => crypto.getRandomValues(new Uint8Array(n)), publica(t) { return crypto.subtle.importKey("spki", this.saca(t), this.RSA, false, ["encrypt"]); },
+    async clave(frase, sal) {                                                   // de la contraseña salen dos cosas: lo que abre la caja (se queda aquí) y la prueba de que se sabe
+      const b = await crypto.subtle.importKey("raw", letras.encode(frase.normalize("NFKC")), "PBKDF2", false, ["deriveBits"]);
+      const s = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-512", salt: this.saca(sal), iterations: 600000 }, b, 512));
+      return { caja: await crypto.subtle.importKey("raw", s.slice(0, 32), "AES-GCM", false, ["wrapKey", "unwrapKey"]), prueba: this.pega(s.slice(32)) };
     },
+    async nueva(frase) {
+      const sal = this.pega(this.azar(16)), c = await this.clave(frase, sal), iv = this.azar(12);
+      const par = await crypto.subtle.generateKey({ ...this.RSA, modulusLength: 3072, publicExponent: new Uint8Array([1, 0, 1]) }, true, ["encrypt", "decrypt"]);
+      const caja = await crypto.subtle.wrapKey("pkcs8", par.privateKey, c.caja, { name: "AES-GCM", iv });
+      return { sal, pub: this.pega(await crypto.subtle.exportKey("spki", par.publicKey)), caja: this.pega(une(iv, new Uint8Array(caja))), prueba: c.prueba };
+    },
+    abre(caja, c) { const b = this.saca(caja); return crypto.subtle.unwrapKey("pkcs8", b.slice(12), c.caja, { name: "AES-GCM", iv: b.slice(0, 12) }, this.RSA, false, ["decrypt"]); },
+    async cierra(pub, donde, x) {                                               // «donde» va atado al sobre: uno no se puede hacer pasar por otro
+      const k = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt"]), iv = this.azar(12);
+      const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: letras.encode(donde) }, k, letras.encode(JSON.stringify(x)));
+      return "1." + this.pega(await crypto.subtle.encrypt(this.RSA, pub, await crypto.subtle.exportKey("raw", k))) + "." + this.pega(une(iv, new Uint8Array(c)));
+    },
+    async lee(llave, donde, t) {
+      const [, k, c] = t.split("."), b = this.saca(c), aes = await crypto.subtle.importKey("raw", await crypto.subtle.decrypt(this.RSA, llave, this.saca(k)), "AES-GCM", false, ["decrypt"]);
+      return JSON.parse(lee8(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12), additionalData: letras.encode(donde) }, aes, b.slice(12))));
+    },
+  };
+  const CLAVES = /\b(?:sk-[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|AKIA\w{16}|AIza[\w-]{30,}|xox[abpr]-[\w-]{10,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{5,})/g;
+  const copia = {
+    sucias: new Map(), sin: new Map(), va: false, url: "", token: "", pub: null, sal: "", ve: null, RATO: 300000,
+    entra(r) {
+      this.deja(); this.url = r.dataset.copiaUrl || ""; this.token = r.dataset.token; this.pone(JSON.parse(r.dataset.copia || "{}"));
+      const b = document.getElementById("mv-copia"); if (b) b.onclick = () => this.abre(b);
+    },
+    pone(x) { this.sal = x.sal || ""; this.pub = x.pub ? cofre.publica(x.pub) : null; },
+    async apunta(p, t = p.charla[p.charla.length - 1]) {
+      if (!this.url || !t) return;
+      const k = p.sesion + "." + t.id, rev = (t.rev = (t.rev || 0) + 1);
+      if (!this.pub) return void this.sin.set(k, [p, t]);                       // aún no hay contraseña: espera aquí, sin salir de la página
+      const l = (v, n) => String(v || "").slice(0, n).replace(CLAVES, "[oculto]");
+      await this.mete(p.sesion, t.id, rev, { movil: l(p.nombre, 80), texto: l(t.texto, 20000), dice: l(t.dice, 40000), pasos: t.pasos.slice(0, 300).map((x) => l(x, 300)), nota: l(t.nota, 400), hecho: t.estado !== "abierto" });
+      this.gira();
+    },
+    async mete(chat, n, rev, x) {
+      const k = chat + "." + n, sobre = await cofre.cierra(await this.pub, chat + "/" + n, x), ya = this.sucias.get(k);
+      if (!ya || ya.rev < rev) this.sucias.set(k, { chat, n, rev, sobre });
+    },
+    cuerpo(d) { const f = new FormData(); f.append("_csrf", this.token); f.append("d", new Blob([JSON.stringify(d)], { type: "application/json" }), "d.json"); return f; },
     async lleva() {
-      const l = [...this.sucias].slice(0, 20), va = l.map(([, { t }]) => t.rev); if (!l.length) return;
-      await manda(this.url, this.cuerpo(l)); l.forEach(([k, { t }], i) => { if (t.rev === va[i]) this.sucias.delete(k); });
+      const l = []; let largo = 0;
+      for (const v of this.sucias) { largo += v[1].sobre.length; if (l.length && (l.length === 20 || largo > 3e6)) break; l.push(v); }
+      if (!l.length) return;
+      await manda(this.url, this.cuerpo({ lista: l.map(([, v]) => v) })); for (const [k, v] of l) if (this.sucias.get(k) === v) this.sucias.delete(k);
     },
     async gira() {                                                              // junta lo de cada momento; si no hay internet, lo intenta otra vez
       if (this.va) return; this.va = true;
       for (let mal = 0; this.sucias.size && mal < 9;) { await espera(mal ? Math.min(30000, 1000 * 2 ** mal) : 700); try { await this.lleva(); mal = 0; } catch { mal++; } }
       this.va = false;
     },
-    adios() { if (this.url && this.sucias.size) navigator.sendBeacon(this.url, this.cuerpo([...this.sucias].slice(-3))); },
-    async pide(que) { const r = await fetch(this.url + que, { headers: { "X-Requested-With": "fetch" } }); if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) throw new Fallo(""); return r.json(); },
+    adios() {
+      const l = []; let largo = 0; for (const v of [...this.sucias.values()].reverse()) { largo += v.sobre.length; if (largo > 60000) break; l.push(v); }
+      if (this.url && l.length) navigator.sendBeacon(this.url, this.cuerpo({ lista: l }));
+    },
+    pide(d) { return manda(this.url, this.cuerpo({ prueba: this.ve && this.ve.prueba, ...d })); },
     abre(boton) {
-      if (this.ve) { if (this.ve.d.open) return; this.ve.d.remove(); }             // con la página en segundo plano, el navegador no avisa de que se cerró
+      if (this.ve) { if (this.ve.d.open) return; this.deja(); }                    // con la página en segundo plano, el navegador no avisa de que se cerró
       const x = (this.ve = { tit: h("h2"), caja: h("div.mv-cop-c", { tabindex: "-1" }), atras: h("button.mv-cop-a", { type: "button", "aria-label": "Volver a la lista", onclick: () => this.lista() }, icono("atras")) });
-      x.d = h("dialog.wd-dialog.pn-dlg.mv-cop", { "aria-label": "Mis chats", onclose: () => { x.d.remove(); if (this.ve === x) { this.ve = null; boton.focus(); } } }, h("div.pn-dlg-h", {}, x.atras, x.tit, h("button.pn-dlg-x", { type: "button", "data-close": "", "aria-label": "Cerrar" }, "×")), x.caja);
-      raiz.append(x.d); this.lista(); x.d.showModal();
+      const vive = () => { clearTimeout(x.fin); x.fin = setTimeout(() => { if (this.ve === x) { x.d.close(); this.deja(); } }, this.RATO); };             // si se queda abierta y sin tocar, se cierra sola
+      x.d = h("dialog.wd-dialog.pn-dlg.mv-cop", { "aria-label": "Mis chats", onpointerdown: vive, onkeydown: vive, onwheel: vive, onclose: () => { if (this.ve === x) this.deja(); boton.focus(); } }, h("div.pn-dlg-h", {}, x.atras, x.tit, h("button.pn-dlg-x", { type: "button", "data-close": "", "aria-label": "Cerrar" }, "×")), x.caja);
+      raiz.append(x.d); this.puerta(); x.d.showModal(); vive();
+    },
+    deja() { const x = this.ve; if (!x) return; this.ve = null; clearTimeout(x.fin); x.llave = x.prueba = null; x.caja.replaceChildren(); x.d.remove(); },             // sin la ventana no queda nada abierto en la página
+    puerta() {
+      const x = this.ve, nueva = !this.pub, no = h("p.mv-cop-no", { role: "alert" }), b = h("button.btn.accent", {}, nueva ? "Crear contraseña" : "Abrir");
+      const campo = (t, id) => { const i = h("input", { id, type: "text", autocomplete: "off", autocapitalize: "none", autocorrect: "off", spellcheck: "false", maxlength: "200", required: true, autofocus: id === "mv-k1", "data-1p-ignore": "", "data-lpignore": "true" }); return [h("div.field", {}, h("label", { for: id }, t), i), i]; };
+      const [c1, i1] = campo(nueva ? "Contraseña nueva" : "Contraseña", "mv-k1"), [c2, i2] = campo("Repítela", "mv-k2");
+      x.tit.textContent = "Mis chats"; x.atras.hidden = true;
+      x.caja.replaceChildren(h("form.mv-cop-p", { novalidate: true, "data-chat-form": "", onsubmit: async (e) => {
+        e.preventDefault(); if (b.disabled) return;
+        const pon = (t) => { b.textContent = t; }, di = (t, i = i1) => { no.textContent = t; b.disabled = false; pon(nueva ? "Crear contraseña" : "Abrir"); i.focus(); i.select(); }, f = i1.value;
+        if (nueva && f.length < 10) return di("Pon al menos 10 letras o números.");
+        if (nueva && f !== i2.value) return di("No son iguales.", i2);
+        if (!f) return di("Escribe tu contraseña.");
+        no.textContent = ""; b.disabled = true; pon(nueva ? "Creando…" : "Abriendo…");
+        try { const mal = await this.entrar(x, f, nueva); if (mal) return di(mal); } catch (y) { return di(y instanceof Fallo ? y.message : "No se ha podido abrir. Recarga la página y prueba otra vez."); }
+        if (this.ve === x) this.lista();
+      } }, c1, nueva && c2, nueva && h("p.mv-cop-ojo", {}, "Apúntala: si la olvidas, nadie puede recuperar estos chats."), no, b));
+    },
+    async entrar(x, frase, nueva) {
+      if (nueva) {
+        const crea = await cofre.nueva(frase); await manda(this.url, this.cuerpo({ crea }));
+        this.pone(crea); if (raiz) raiz.dataset.copia = JSON.stringify({ pub: crea.pub, sal: crea.sal });
+        const l = [...this.sin.values()]; this.sin.clear(); await Promise.all(l.map(([p, t]) => this.apunta(p, t)));
+      }
+      const c = await cofre.clave(frase, this.sal); let r = await manda(this.url, this.cuerpo({ prueba: c.prueba, caja: true }));
+      if (r.espera) return "Demasiados intentos. Espera 15 minutos."; if (r.mal) return "No es esa.";
+      x.llave = await cofre.abre(r.caja, c); x.prueba = c.prueba;
+      while (r.viejas.length) {                                                 // lo de antes de la contraseña: se mete en sobres
+        for (const { chat, n, rev, ...t } of r.viejas) await this.mete(chat, n, rev + 1, t);
+        while (this.sucias.size) await this.lleva(); r = await manda(this.url, this.cuerpo({ prueba: c.prueba, caja: true }));
+      }
     },
     async pon(tit, atras, trae) {                                               // la ventana enseña la lista o un chat; si mientras se ha pedido otra cosa, no la pisa
       const x = this.ve, v = (x.v = {}); x.tit.textContent = tit; x.atras.hidden = !atras; x.caja.replaceChildren(h("div.mv-abre", { role: "status", "aria-label": "Cargando" }, h("i.mv-rueda")));
-      let n; try { n = await trae(); } catch { n = [h("p.mv-aviso", { role: "alert" }, "No se ha podido abrir. Mira tu internet y prueba otra vez.")]; }
+      let n; try { n = await trae(x); } catch { n = [h("p.mv-aviso", { role: "alert" }, "No se ha podido abrir. Mira tu internet y prueba otra vez.")]; }
       if (this.ve !== x || x.v !== v) return false;
       x.caja.replaceChildren(...n); x.caja.scrollTop = 0; return true;
     },
-    filas(r) {
-      const l = r.chats.map((c) => h("button.mv-cop-f", { type: "button", onclick: () => this.chat(c) }, h("b", {}, c.texto), h("small", {}, `${c.movil} · ${cuando(c.cuando)}`)));
-      if (r.mas) { const b = h("button.mv-ant", { type: "button", onclick: async () => { b.disabled = true; try { b.replaceWith(...this.filas(await this.pide("?antes=" + r.mas))); } catch { b.disabled = false; } } }, "Ver anteriores"); l.push(b); }
+    leidos(l) { const { llave } = this.ve; return Promise.all(l.map(async (c) => ({ ...c, ...(await cofre.lee(llave, c.chat + "/" + c.n, c.sobre).catch(() => ({ movil: "", texto: "Esto no se puede leer.", dice: "", pasos: [], nota: "", hecho: true }))) }))); },
+    async filas(r) {
+      const l = (await this.leidos(r.chats)).map((c) => h("button.mv-cop-f", { type: "button", onclick: () => this.chat(c) }, h("b", {}, c.texto.slice(0, 200)), h("small", {}, `${c.movil} · ${cuando(c.cuando)}`)));
+      if (r.mas) { const b = h("button.mv-ant", { type: "button", onclick: async () => { b.disabled = true; try { b.replaceWith(...(await this.filas(await this.pide({ antes: r.mas })))); } catch { b.disabled = false; } } }, "Ver anteriores"); l.push(b); }
       return l;
     },
-    lista() { return this.pon("Mis chats", false, async () => { await this.lleva().catch(() => {}); const l = this.filas(await this.pide("")); return l.length ? l : [h("p.mv-cop-0", {}, "Todavía no hay nada guardado.")]; }); },
+    async lista() {
+      const ya = await this.pon("Mis chats", false, async () => { await this.lleva().catch(() => {}); const l = await this.filas(await this.pide({})); return l.length ? l : [h("p.mv-cop-0", {}, "Todavía no hay nada guardado.")]; });
+      if (ya) this.ve.caja.focus();
+    },
     async chat(c) {
-      const ya = await this.pon(c.movil, true, async () => { const v = { hechas: new Map() }; return [h("div.agt-log.mv-hilo", {}, h("div.agt-hilo", {}, (await this.pide("?chat=" + c.chat)).hablado.flatMap((t) => puesta(v, { ...t, mio: true, estado: "hecho" }))))]; });
+      const ya = await this.pon(c.movil, true, async () => {
+        const v = { hechas: new Map() }, l = await this.leidos((await this.pide({ chat: c.chat })).hablado);
+        return [h("div.agt-log.mv-hilo", {}, h("div.agt-hilo", {}, l.flatMap((t) => puesta(v, { ...t, id: t.n, mio: true, estado: "hecho", nota: t.nota || (t.hecho || t.viva ? "" : "Se quedó a medias.") }))))];
+      });
       if (ya) this.ve.atras.focus();
     },
   };
@@ -1316,7 +1399,7 @@
     raiz = r; ia = JSON.parse(r.dataset.ia); tecnico = x.tecnico; piezas = {}; puestos = []; yo = null; enchufados = []; aviso = falla = borrador = "";
     copia.entra(r); pintaMarco(); equipo.entra(x); pintaTodo(); mirarEnchufados();
   }
-  function sale() { if (!raiz) return; equipo.adios(); const r = raiz; raiz = null; piezas = {}; for (const p of [...puestos]) quita(p); equipo.ya(); r.replaceChildren(); }
+  function sale() { if (!raiz) return; copia.deja(); equipo.adios(); const r = raiz; raiz = null; piezas = {}; for (const p of [...puestos]) quita(p); equipo.ya(); r.replaceChildren(); }
   const PREGUNTA = "La IA está trabajando con el móvil. Si sales, se para. ¿Salir?";
   const ocupada = () => !!(raiz && puestos.some((p) => p.agente && p.agente.estado !== "libre"));
   document.addEventListener("turbo:before-visit", (e) => { if (ocupada() && !confirm(PREGUNTA)) e.preventDefault(); });

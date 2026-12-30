@@ -91,10 +91,6 @@ def _veil(text, t, own=False):
     return text
 
 
-def no_keys(text):
-    return _HIDE[1].sub("[oculto]", text)
-
-
 def online(p):
     return bool(p.shared and p.tab and p.seen_at and datetime.utcnow() - p.seen_at < ALIVE)
 

@@ -4,10 +4,10 @@
 {# Manejar un Android por USB desde aquí (30 dic, Mustapha). El técnico siempre; el equipo, cuando él lo abre. Todo lo pinta static/movil.js.
    Cada móvil compartido tiene su chat guardado, que ve todo el equipo; no hay chat para hablar entre personas (movil_equipo.py) #}
 {% block content %}
-{% call ui.head("Móviles") %}{% if equipo.tecnico %}<button type="button" class="btn soft" id="mv-copia">Mis chats</button>{# la copia de lo hablado sin compartir: solo la abre su cuenta #}{% endif %}<div id="mv-abrir"></div>{% endcall %}
+{% call ui.head("Móviles") %}{% if copia is not none %}<button type="button" class="btn soft" id="mv-copia">Mis chats</button>{# la copia de lo hablado sin compartir: solo sale en su cuenta y solo se abre con su contraseña #}{% endif %}<div id="mv-abrir"></div>{% endcall %}
 <div id="mv" class="mv" data-token="{{ csrf_token() }}" data-url="{{ url_for('admin_movil') }}" data-ia-url="{{ url_for('admin_movil_ia') }}"
      data-motor="{{ static_url('movil/scrcpy-server-3.3.1.bin') }}" data-ia="{{ ia|tojson|forceescape }}" data-cerebro="{{ cerebro|tojson|forceescape }}"
-     data-equipo="{{ equipo|tojson|forceescape }}" data-equipo-url="{{ url_for('admin_movil_equipo') }}" data-foto-url="{{ url_for('admin_movil_foto', tid=0) }}" data-claude-url="{{ url_for('admin_claude') }}"{% if equipo.tecnico %} data-copia-url="{{ url_for('admin_movil_copia') }}"{% endif %}></div>
+     data-equipo="{{ equipo|tojson|forceescape }}" data-equipo-url="{{ url_for('admin_movil_equipo') }}" data-foto-url="{{ url_for('admin_movil_foto', tid=0) }}" data-claude-url="{{ url_for('admin_claude') }}"{% if copia is not none %} data-copia-url="{{ url_for('admin_movil_copia') }}" data-copia="{{ copia|tojson|forceescape }}"{% endif %}></div>
 <noscript><p class="v2-card">Esta página necesita JavaScript.</p></noscript>
 <script src="{{ static_url('movil.js') }}" defer></script>{# después de social.js: usa su motor de chat #}
 {% endblock %}

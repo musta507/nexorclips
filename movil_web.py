@@ -15,12 +15,20 @@ Reglas (no quitarlas):
 - Claude pone solo la inteligencia: empieza sin saber de quién es y no cuenta nada de nadie (30 dic, Mustapha). En su PC lo vigila privado.py; en la web, _veil.
 - La IA de pago nace apagada, con su propio tope al día (aparte del de los agentes que contestan).
 - Las fotos de la pantalla no se guardan en la web: van a Claude y vuelven. Con el móvil sin compartir, la conversación de la pantalla vive en la pestaña y
-  se pierde al desconectar; de lo que habla el técnico queda aparte una copia de seguridad cifrada, un año, que solo abre su cuenta en «Mis chats» (30 dic,
-  Mustapha: «que no lo pueda ver nadie del equipo, pero que se guarde una copia mía que solo puedo ver yo»). No sale en el chat del equipo ni en el conector
-  de Claude ni en el registro de actividad. De los demás no se guarda copia: sus chats sin compartir son suyos.
+  se pierde al desconectar; de lo que habla el técnico queda aparte una copia de seguridad, un año, en «Mis chats» (30 dic, Mustapha: «que no lo pueda ver
+  nadie del equipo, pero que se guarde una copia mía que solo puedo ver yo»). No sale en el chat del equipo ni en el conector de Claude ni en el registro de
+  actividad. De los demás no se guarda copia: sus chats sin compartir son suyos.
+- «Mis chats» se cierra en su navegador con una contraseña que solo sabe él (30 dic: «que sea imposible que lo vean los demás, bajo ningún concepto ni por
+  error»). Aquí solo llegan sobres cerrados: ni la web, ni la base de datos, ni las copias de seguridad, ni quien tenga las claves de Railway los puede leer.
+  Nunca recibir, guardar ni apuntar en un error la contraseña o el texto; y no hay «he olvidado la contraseña», porque sería una puerta para los demás.
 """
+import base64
+import hashlib
+import hmac
 import json
-from datetime import datetime, timedelta
+import re
+import time
+from datetime import datetime
 from functools import wraps
 
 from flask import abort, jsonify, make_response, render_template, request
@@ -29,7 +37,7 @@ from sqlalchemy.exc import IntegrityError
 
 import app as A
 import social_ia as IA
-from app import MovilCopy, admin_can, app, audit, db, get_setting, set_setting, test_panel_only
+from app import MovilCopy, MovilLock, admin_can, app, audit, db, get_setting, set_setting, test_panel_only
 
 CAP, CAP_MAX = 1.0, 20.0             # dólares al día
 MODEL = "sonnet"
@@ -148,7 +156,9 @@ def admin_movil():
     tech = A.is_tech()
     if request.method == "GET":
         import movil_equipo as E
-        r = make_response(render_template("admin/movil.html", ia=info() if tech else {}, cerebro=brain() if tech else None, equipo={**E.state(), "tecnico": tech}))
+        mine, lock = _lock()
+        r = make_response(render_template("admin/movil.html", ia=info() if tech else {}, cerebro=brain() if tech else None, equipo={**E.state(), "tecnico": tech},
+                                          copia=({"pub": lock.pub, "sal": lock.sal} if lock else {}) if mine else None))
         if tech:                                             # solo esta página puede hablar con «Mi Claude», que escucha en el propio PC de quien la abre
             r.headers["Content-Security-Policy"] = A.CSP.replace("connect-src 'self'", "connect-src 'self' " + BRIDGE)
         return r
@@ -217,66 +227,111 @@ def admin_movil_ia():
 
 # ---------------------------------------------------------------- «Mis chats»: la copia privada del técnico
 COPIES = 40
+SEAL = re.compile(r"1\.[A-Za-z0-9+/]{512}\.[A-Za-z0-9+/]{40,900000}={0,2}")         # lo único que se acepta: un sobre cerrado, nunca texto
+
+
+def _lock():
+    """(¿es para esta cuenta?, la cerradura). Desde que hay una, ni otro técnico ve el botón."""
+    lock = db.session.get(MovilLock, 1) if admin_can("admin_movil_copia") else None
+    return admin_can("admin_movil_copia") and (not lock or lock.user_id == current_user.id), lock
+
+
+def _b64(v, size):
+    """Lo que manda el navegador, si mide lo que tiene que medir."""
+    try:
+        raw = base64.b64decode(v, validate=True) if isinstance(v, str) else b""
+    except ValueError:
+        raw = b""
+    return v if (len(raw) == size if isinstance(size, int) else len(raw) in size) else abort(400)
+
+
+def _make(d):
+    from cryptography.hazmat.primitives.serialization import load_der_public_key
+    if not isinstance(d, dict):
+        abort(400)
+    pub, sal, box, proof = _b64(d.get("pub"), range(400, 450)), _b64(d.get("sal"), 16), _b64(d.get("caja"), range(1500, 2200)), _b64(d.get("prueba"), 32)
+    try:
+        if load_der_public_key(base64.b64decode(pub)).key_size != 3072:
+            abort(400)
+    except (ValueError, AttributeError):
+        abort(400)
+    db.session.add(MovilLock(id=1, user_id=current_user.id, pub=pub, sal=sal, caja=A.enc(box), prueba=hashlib.sha256(proof.encode()).hexdigest()))
 
 
 def _keep(d):
-    """Un encargo tal como va, cifrado. Se manda entero cada vez; si llega tarde uno más viejo, no pisa al nuevo."""
-    import movil_equipo as E
-    chat, n, rev = d.get("chat"), d.get("n"), d.get("rev")
-    if not (isinstance(chat, str) and chat.isalnum() and 8 <= len(chat) <= 32 and type(n) is int and 0 < n < 100_000 and type(rev) is int):
+    """Un encargo tal como va, en su sobre. Se manda entero cada vez; si llega tarde uno más viejo, no pisa al nuevo."""
+    chat, n, rev, seal = d.get("chat"), d.get("n"), d.get("rev"), d.get("sobre")
+    if not (isinstance(chat, str) and chat.isalnum() and 8 <= len(chat) <= 32 and type(n) is int and 0 < n < 100_000 and type(rev) is int and 0 < rev < 10 ** 9
+            and isinstance(seal, str) and SEAL.fullmatch(seal)):
         abort(400)
-    clean = lambda v, top: E.no_keys(str(v or "")[:top])
     row = MovilCopy.query.filter_by(user_id=current_user.id, chat=chat, n=n).first()
-    if row and (_open(row) or {}).get("rev", 0) > rev:
+    if row and "|" in row.data and int(row.data.split("|")[0]) > rev:
         return
     if not row:
         row = MovilCopy(user_id=current_user.id, chat=chat, n=n)
         db.session.add(row)
-    row.at = datetime.utcnow()
-    row.data = A.enc(json.dumps({"rev": rev, "movil": clean(d.get("movil"), 80), "texto": clean(d.get("texto"), 20_000), "dice": clean(d.get("dice"), 40_000), "nota": clean(d.get("nota"), 400),
-                                 "pasos": [clean(x, 300) for x in d["pasos"][:300]] if isinstance(d.get("pasos"), list) else [], "hecho": d.get("hecho") is True}, ensure_ascii=False))
+    row.at, row.data = datetime.utcnow(), f"{rev}|{seal}"
 
 
-def _open(row):
-    try:
-        return json.loads(A.dec(row.data) or "null")
-    except ValueError:
-        return None
+def _older(mine):
+    """Lo guardado el 30 dic antes de la contraseña, que aún cerraba la web: su navegador lo mete en sobres la primera vez que abre."""
+    out = []
+    for r in mine.filter(MovilCopy.data.notlike("%|%")).limit(COPIES):
+        try:
+            out.append({"chat": r.chat, "n": r.n, **json.loads(A.dec(r.data))})
+        except ValueError:
+            db.session.delete(r)
+    db.session.commit()
+    return out
 
 
-@app.route("/admin/movil/copia", methods=["GET", "POST"])
+@app.route("/admin/movil/copia", methods=["POST"])
 @only_who_can
 @test_panel_only
 def admin_movil_copia():
-    """Solo el técnico (ONLY_TECH), y cada uno lo suyo: se busca siempre por su cuenta, nunca por un número que venga de fuera."""
-    if request.method == "POST":
-        import movil_equipo as E
-        many = E._sent().get("lista")
-        if not isinstance(many, list) or not all(isinstance(d, dict) for d in many):
-            abort(400)
-        for d in many[:COPIES]:
-            _keep(d)
+    """Solo la cuenta de la cerradura, y ni ella saca nada sin acertar la contraseña. Lo que sale de aquí son sobres: se abren en su navegador."""
+    import movil_equipo as E
+    mine, lock = _lock()
+    if not mine:
+        abort(404)
+    d = E._sent()
+    if "crea" in d or "lista" in d:
+        if "crea" in d:
+            if lock:
+                abort(409)
+            _make(d["crea"])
+        else:
+            if not lock or not isinstance(d["lista"], list) or not all(isinstance(x, dict) for x in d["lista"]):
+                abort(400)
+            for x in d["lista"][:COPIES]:
+                _keep(x)
         try:
             db.session.commit()
-        except IntegrityError:                               # el mismo encargo a la vez por dos sitios: la página lo repite
+        except IntegrityError:                               # lo mismo a la vez por dos sitios: la página lo repite
             db.session.rollback()
             abort(409)
         return jsonify(ok=True)
-    mine, iso = MovilCopy.query.filter_by(user_id=current_user.id), lambda d: d.isoformat() + "Z"
-    if chat := request.args.get("chat"):
-        rows, old = mine.filter_by(chat=chat[:32]).order_by(MovilCopy.n).limit(1000).all(), datetime.utcnow() - timedelta(minutes=15)
-        said = [(r, x) for r in rows if (x := _open(r))]
-        out = {"hablado": [{"id": r.n, "cuando": iso(r.created_at), **{k: x[k] for k in ("texto", "dice", "pasos")},
-                            "nota": x["nota"] or ("" if x["hecho"] or r.at > old else "Se quedó a medias.")} for r, x in said]}
+    key = f"copia:{current_user.id}"
+    if not lock:
+        abort(400)
+    if A.too_many_fails(key):
+        return jsonify(espera=True)
+    if not hmac.compare_digest(lock.prueba, hashlib.sha256(str(d.get("prueba") or "").encode()).hexdigest()):
+        A._login_fails.setdefault(key, []).append(time.time())
+        return jsonify(mal=True)
+    mine, last = MovilCopy.query.filter_by(user_id=current_user.id), db.func.max(MovilCopy.id)
+    row = lambda r: {"chat": r.chat, "n": r.n, "cuando": r.created_at.isoformat() + "Z", "viva": (datetime.utcnow() - r.at).total_seconds() < 900, "sobre": r.data.split("|")[1]}
+    if d.get("caja"):
+        out = {"caja": A.dec(lock.caja), "viejas": _older(mine)}
+    elif chat := d.get("chat"):
+        out = {"hablado": [row(r) for r in mine.filter_by(chat=str(chat)[:32]).order_by(MovilCopy.n).limit(1000) if "|" in r.data]}
     else:
-        last, f = db.func.max(MovilCopy.id), db.func
-        q = db.session.query(last, f.min(MovilCopy.id)).filter(MovilCopy.user_id == current_user.id).group_by(MovilCopy.chat)
-        if before := request.args.get("antes", type=int):
-            q = q.having(last < before)
+        q = db.session.query(last, db.func.min(MovilCopy.id)).filter(MovilCopy.user_id == current_user.id, MovilCopy.data.like("%|%")).group_by(MovilCopy.chat)
+        if type(d.get("antes")) is int:
+            q = q.having(last < d["antes"])
         found = q.order_by(last.desc()).limit(COPIES + 1).all()
         rows = {r.id: r for r in mine.filter(MovilCopy.id.in_([a for _, a in found[:COPIES]]))}
-        out = {"mas": found[COPIES - 1][0] if len(found) > COPIES else 0,
-               "chats": [{"chat": r.chat, "cuando": iso(r.created_at), "movil": x["movil"], "texto": x["texto"][:200]} for _, a in found[:COPIES] if (r := rows.get(a)) and (x := _open(r))]}
+        out = {"mas": found[COPIES - 1][0] if len(found) > COPIES else 0, "chats": [row(rows[a]) for _, a in found[:COPIES] if a in rows]}
     r = jsonify(out)
     r.headers["Cache-Control"] = "no-store"
     return r

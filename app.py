@@ -1315,14 +1315,25 @@ class MovilTask(db.Model):
 
 
 class MovilCopy(db.Model):
-    """La copia privada de lo que el técnico habla con la IA en un móvil sin compartir (movil_web.py). Va cifrada y solo la abre quien la escribió."""
+    """La copia privada de lo que el técnico habla con la IA en un móvil sin compartir (movil_web.py). Llega ya cerrada de su navegador: la web no la puede leer."""
     __table_args__ = (db.UniqueConstraint("user_id", "chat", "n"),)
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
     chat = db.Column(db.String(32), nullable=False)              # una vez que se enchufó el móvil
     n = db.Column(db.Integer, nullable=False)                    # el encargo, dentro de ese chat
-    data = db.Column(db.Text, default="")                        # todo lo hablado, cifrado: ni en la base de datos ni en las copias de seguridad se puede leer
+    data = db.Column(db.Text, default="")                        # «versión|sobre»: el sobre solo lo abre su contraseña, que aquí no está
     at = db.Column(db.DateTime, default=datetime.utcnow)         # último cambio
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class MovilLock(db.Model):
+    """La cerradura de «Mis chats». Solo puede haber una (id = 1): desde que se crea, «Mis chats» no existe para ninguna otra cuenta."""
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    pub = db.Column(db.Text, nullable=False)                     # con esta se cierra; no sirve para abrir
+    sal = db.Column(db.String(32), nullable=False)
+    caja = db.Column(db.Text, nullable=False)                    # la llave que abre, cerrada con su contraseña
+    prueba = db.Column(db.String(64), nullable=False)            # para saber si acierta la contraseña sin conocerla
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
@@ -14586,7 +14597,7 @@ def admin_wipe():
     if keep_campaigns:      # las campañas se quedan como nuevas: sin nada repartido
         for c in Campaign.query.all():
             c.spent = 0.0
-    for m in (ClaudeLink, MovilPhone, MovilTask, MovilCopy):
+    for m in (ClaudeLink, MovilPhone, MovilTask, MovilCopy, MovilLock):
         m.query.filter(~m.user_id.in_(admin_ids)).delete(synchronize_session=False)
     User.query.filter(~User.id.in_(admin_ids)).delete(synchronize_session=False)
     for u in User.query.all():   # los admins se quedan, pero sin cuentas ni datos de cobro de prueba
@@ -14781,7 +14792,7 @@ def delete_user_account(user):
         ViewSnapshot.query.filter(ViewSnapshot.submission_id.in_(sub_ids)).delete(synchronize_session=False)
         AudienceStat.query.filter(AudienceStat.submission_id.in_(sub_ids)).delete(synchronize_session=False)
     for model in (Submission, Payout, CampaignAccount, CampaignMember, CampaignWaitlist, Message, Notice, PushSub, LessonProgress,
-                  PostComment, PostLike, CampaignMod, CampMessage, IgnoredClip, ApiToken, ClaudeLink, MovilPhone, MovilTask, MovilCopy):
+                  PostComment, PostLike, CampaignMod, CampMessage, IgnoredClip, ApiToken, ClaudeLink, MovilPhone, MovilTask, MovilCopy, MovilLock):
         model.query.filter_by(user_id=user.id).delete(synchronize_session=False)
     CampMessage.query.filter_by(sender_id=user.id).update({"sender_id": None}, synchronize_session=False)
     Post.query.filter_by(author_id=user.id).update({"author_id": None}, synchronize_session=False)

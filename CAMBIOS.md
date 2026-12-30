@@ -15,6 +15,12 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 30 dic 2026, 18:43 · Claude Code
+- «Móviles» → «Mis chats», con contraseña (Mustapha: «quiero que sea imposible que lo vean los demás, que bajo ningún concepto ni por error les pueda aparecer»). Los chats se cierran en su navegador (AES-GCM, y la clave de cada uno con RSA-OAEP 3072) y a la web solo llegan sobres: `movil_web.py` rechaza cualquier otra cosa. Para abrirlos hace falta su contraseña, que no sale del navegador (PBKDF2-SHA512, 600.000 vueltas) ni se guarda en ningún sitio. Se pide cada vez, se olvida al cerrar la ventana y la ventana se cierra sola a los 5 minutos sin tocarla. A los 10 fallos, 15 minutos de espera.
+- Tabla `movil_lock`: una sola fila (id = 1). Desde que se crea, «Mis chats» no existe para ninguna otra cuenta, aunque se ponga de técnico (404 y sin botón).
+- Lo que ya había guardado antes de la contraseña se mete en sobres la primera vez que él abre (`_older`).
+- Si la olvida, lo guardado no se puede recuperar. Para empezar de cero hay que borrar a mano su fila de `movil_lock` y las suyas de `movil_copy`, y solo si él lo pide: a propósito no hay botón.
+
 ### 30 dic 2026, 18:25 · Claude Code
 - «Móviles» → «Mis chats»: la ventana se vuelve a abrir aunque el navegador, con la página en segundo plano, no avise de que se cerró.
 
