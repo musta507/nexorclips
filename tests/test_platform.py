@@ -10645,6 +10645,17 @@ def test_movil_shared_with_each_ones_claude(monkeypatch):
     assert x["usos"] == [] and x["chat"][0]["dice"] == "No lo he enviado." and "felipe ha dicho que no a pulsar «Enviar»" in x["chat"][0]["pasos"] and x["moviles"][0]["usa"] == ""
     err, text = _tool(mine, "movil_historial", movil="Redmi")
     assert not err and text[0]["pidio"] == "Contesta a Marta" and text[0]["respuesta"] == "No lo he enviado."
+    # con todos los huecos ocupados no se espera: se mira una vez, y si ya está hecho se entrega
+    todo.append(done("App: Inicio"))
+    t = int(re.search(r"Encargo (\d+)", _tool(old, "movil_empezar", movil="Redmi", encargo="Mira")[1])[1])
+    monkeypatch.setattr(E, "SEATS", threading.BoundedSemaphore(1))
+    E.SEATS.acquire()
+    assert "llama a «movil_sigue»" in _tool(old, "movil_ver", encargo=t)[1]
+    todo.append(done("App: Ajustes"))
+    nap()
+    assert _tool(old, "movil_sigue", encargo=t) == (False, "App: Ajustes")
+    E.SEATS.release()
+    assert _tool(old, "movil_terminar", encargo=t, respuesta="Listo.")[0] is False
     # parar desde la web, y desenchufarlo
     todo.append(done("App: Inicio"))
     t = int(re.search(r"Encargo (\d+)", _tool(old, "movil_empezar", movil="Redmi", encargo="Mira")[1])[1])

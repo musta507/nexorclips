@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 30 dic 2026, 15:56 · Claude Code
+- «Móvil»: como mucho 3 Claude esperan a la vez a un móvil (antes 5), para que la web no se quede sin sitio. En Railway la web arranca con un solo proceso de 8 huecos (`--workers 1`, puesto allí), no con los 2 del `Procfile`: tenerlo en cuenta en lo que espere.
+
 ### 30 dic 2026, 15:46 · Claude Code
 - **«Móvil»: móviles compartidos con el equipo, y el chat de cada móvil guardado** (Mustapha: «que lo que escribe cada uno en el chat de un móvil se queda guardado y todo el equipo lo puede ver», «cada uno ejecutándolo desde su propio Claude Code»). Quien tiene un Android enchufado pulsa «Compartir con el equipo». Los demás le escriben desde su Claude Code, por el conector de siempre, y en «Móvil» se ve quién pidió qué, los pasos y la respuesta. No hay chat para hablar entre personas: lo descartó él.
 - **Nace cerrado: hoy solo lo ve el técnico.** Se abre con «Abierto al equipo», arriba en «Móvil». Entonces entran los dueños y quien tenga «Móvil» marcado en Equipo. No lo he encendido: lo decide Mustapha.

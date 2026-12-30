@@ -33,7 +33,7 @@ IDLE, ASKING = timedelta(minutes=6), timedelta(minutes=12)      # un encargo cal
 PICK_S, WAIT_S, EVERY_S = 15, 50, .2                 # lo que se espera a que la pestaña coja la orden, a que la acabe, y cada cuánto se mira
 KEEP = timedelta(days=366)
 SHOW, OLD_PHONE = 40, timedelta(days=90)
-SEATS = threading.BoundedSemaphore(5)                # de los 8 huecos de cada proceso, los que pueden estar esperando a un móvil
+SEATS = threading.BoundedSemaphore(3)                # la web tiene un proceso con 8 huecos: como mucho 3 esperan a un móvil, y el resto queda para la web
 
 RULES = MW.SYSTEM[MW.SYSTEM.index("Cómo trabajas"):].replace("Empieza mirando con «ver». Cada", "Cada") + """
 
@@ -459,8 +459,7 @@ def _take(tid):
 
 def _wait(tid, patient=False):
     """Espera a que la pestaña haga la mano. Si pide permiso, vuelve enseguida para que la persona se entere; con «patient» se queda esperando el sí."""
-    if not SEATS.acquire(timeout=3):
-        return "Hay muchos móviles trabajando a la vez. La orden sigue en marcha: llama a «movil_sigue».", None
+    seat = SEATS.acquire(timeout=1)                          # sin hueco no se espera, pero se mira una vez: así nadie se queda parado
     try:
         t0 = time.monotonic()
         while True:
@@ -482,11 +481,14 @@ def _wait(tid, patient=False):
                 _close(db.session.get(MovilTask, tid), "parado", "El móvil se ha desconectado.")
                 db.session.commit()
                 raise PhoneError("El móvil se ha desconectado: hay que mirar que siga enchufado y con «Móvil» abierto en la web. No sigas: cuéntaselo a la persona.")
+            if not seat:
+                return "Hay varios móviles trabajando a la vez. La orden sigue en marcha: llama a «movil_sigue».", None
             if gone > WAIT_S:
                 return "Todavía no ha terminado. Llama a «movil_sigue» para esperar.", None
             _nap()
     finally:
-        SEATS.release()
+        if seat:
+            SEATS.release()
 
 
 def _order(tid, name, args):
