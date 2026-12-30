@@ -15,6 +15,13 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 30 dic 2026, 20:35 · Claude Code
+- Sin cambios en la web. Estado de las apps, mirado hoy en sus consolas (solo leyendo):
+- Google (proyecto NexorClips, app «ClipProfit Hispano»): marca verificada; el acceso a los datos sigue en revisión (última revisión, 2 dic; va por «Requisitos de la política de privacidad»). Solo se pidió `youtube.readonly`, y la justificación enviada dice que es una plataforma de clippers y que nunca se sube nada. Para publicar hay que cambiar ese texto y pedir `youtube.force-ssl`. Lleva 7 de 100 usuarios.
+- YouTube ya no deja en privado lo que se sube por la API sin auditoría (desde el 2 nov 2026). Corregido en CLAUDE.md.
+- TikTok: estado sin comprobar, hace falta que Mustapha entre en TikTok for Developers. Sus normas no aceptan para publicar directo las herramientas que solo sirven para las cuentas que lleva uno mismo o su equipo.
+- Mustapha quiere quitar del todo la parte de clippers: pendiente de su visto bueno al plan. Ojo: los vídeos de los clientes usan las mismas tablas (`Campaign`, `Submission`, `CampaignAccount`), no se pueden vaciar.
+
 ### 30 dic 2026, 19:38 · Claude Code
 - La barra de la izquierda ya no se va hacia arriba al cambiar de sección (vídeo de Mustapha). Se guardaba la posición de la barra, pero desde el diseño nuevo lo que se desliza es la lista de dentro (`.adm-nav`). Ahora se guardan las dos, también al entrar en «Móviles» o al recargar, que cargan la página entera.
 - Si se llega a una sección por otro enlace y en la barra quedaba escondida, la barra baja lo justo para que se vea marcada.
