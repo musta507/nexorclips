@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 30 dic 2026, 18:25 · Claude Code
+- «Móviles» → «Mis chats»: la ventana se vuelve a abrir aunque el navegador, con la página en segundo plano, no avise de que se cerró.
+
 ### 30 dic 2026, 18:14 · Claude Code
 - «Móviles»: fuera la nota «Sin créditos» de la barra de escribir (Mustapha: «quita lo de sin créditos»).
 - «Móviles» → «Mis chats» (Mustapha: «no los guardes, que no lo pueda ver nadie del equipo, pero que se guarde una copia de seguridad mía que solo puedo ver yo de lo que se ha hablado con el agente»): con el móvil sin compartir, el chat se sigue yendo de la pantalla al desconectar, y aparte queda una copia de lo que habla el técnico. Tabla `movil_copy`, cifrada con `enc` (la clave `TOKEN_KEY`: si se cambia, las copias viejas ya no se pueden abrir), un año. Dirección `/admin/movil/copia` en `ONLY_TECH`, y siempre busca por la cuenta de quien entra. No sale en el chat del equipo, ni por el conector de Claude, ni en el registro de actividad. De los demás no se guarda copia de sus chats sin compartir. Sin fotos de la pantalla.

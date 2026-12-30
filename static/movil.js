@@ -845,9 +845,9 @@
     adios() { if (this.url && this.sucias.size) navigator.sendBeacon(this.url, this.cuerpo([...this.sucias].slice(-3))); },
     async pide(que) { const r = await fetch(this.url + que, { headers: { "X-Requested-With": "fetch" } }); if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) throw new Fallo(""); return r.json(); },
     abre(boton) {
-      if (this.ve) return;
+      if (this.ve) { if (this.ve.d.open) return; this.ve.d.remove(); }             // con la página en segundo plano, el navegador no avisa de que se cerró
       const x = (this.ve = { tit: h("h2"), caja: h("div.mv-cop-c", { tabindex: "-1" }), atras: h("button.mv-cop-a", { type: "button", "aria-label": "Volver a la lista", onclick: () => this.lista() }, icono("atras")) });
-      x.d = h("dialog.wd-dialog.pn-dlg.mv-cop", { "aria-label": "Mis chats", onclose: () => { x.d.remove(); this.ve = null; boton.focus(); } }, h("div.pn-dlg-h", {}, x.atras, x.tit, h("button.pn-dlg-x", { type: "button", "data-close": "", "aria-label": "Cerrar" }, "×")), x.caja);
+      x.d = h("dialog.wd-dialog.pn-dlg.mv-cop", { "aria-label": "Mis chats", onclose: () => { x.d.remove(); if (this.ve === x) { this.ve = null; boton.focus(); } } }, h("div.pn-dlg-h", {}, x.atras, x.tit, h("button.pn-dlg-x", { type: "button", "data-close": "", "aria-label": "Cerrar" }, "×")), x.caja);
       raiz.append(x.d); this.lista(); x.d.showModal();
     },
     async pon(tit, atras, trae) {                                               // la ventana enseña la lista o un chat; si mientras se ha pedido otra cosa, no la pisa
