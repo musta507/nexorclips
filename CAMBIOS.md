@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 30 dic 2026, 23:21 · Claude Code
+- **Entrada con diseño de tarjeta** (Mustapha vio cinco en imagen y eligió «la primera»). Fuera el bloque azul: «ClipProfit Team», Google, correo y contraseña van juntos en una tarjeta blanca en el centro, sobre fondo claro. Igual en «He olvidado mi contraseña» y en la baja de correos. Con el móvil tumbado, Google queda a un lado y el correo al otro.
+
 ### 30 dic 2026, 22:09 · Claude Code
 - **Entrada: solo «ClipProfit Team»** (Mustapha: «solo quiero que ponga ClipProfit Team y ya, nada de descripción»). Fuera la frase, la semana de publicaciones y el logo del lado azul; el título va centrado. Igual en «He olvidado mi contraseña» y en la baja de correos.
 

@@ -1,6 +1,6 @@
-{# Marco de la entrada, de «He olvidado mi contraseña» y de la baja de correos (30 dic 2026, Mustapha: «pon un diseño nuevo de esto»).
-   A un lado, el azul noche de la barra del panel solo con «ClipProfit Team» (Mustapha: «solo quiero que ponga ClipProfit Team y ya, nada de descripción»: ni frase, ni dibujos, ni logo);
-   al otro, el formulario. En el móvil, el azul queda arriba. Estilos: static/style.css, «entrada nueva». #}{% from "_icons.html" import icon with context %}<!doctype html>
+{# Marco de la entrada, de «He olvidado mi contraseña» y de la baja de correos (30 dic 2026). Mustapha eligió «la primera» de cinco: la tarjeta.
+   Todo junto en una tarjeta blanca en el centro, sobre un fondo claro. El único texto es «ClipProfit Team»
+   («solo quiero que ponga ClipProfit Team y ya, nada de descripción»): ni frase, ni dibujos, ni logo. Estilos: static/style.css, «entrada nueva». #}{% from "_icons.html" import icon with context %}<!doctype html>
 <html lang="es">
 <head>
 {% include "_head.html" %}
@@ -8,12 +8,9 @@
 </head>
 <body class="en">
 {% if STAGING %}<div class="stg-badge">Web de pruebas</div>{% endif %}
-  <div class="en-side">
-    {% block name %}<p class="en-say">ClipProfit Team</p>{% endblock %}
-  </div>
   <main class="en-main">
     <div class="en-form">
-      {% block head %}<h1>{% block h1 %}{% endblock %}</h1>{% endblock %}
+      {% block head %}<p class="en-name">ClipProfit Team</p><h1>{% block h1 %}{% endblock %}</h1>{% endblock %}
       {% with msgs = get_flashed_messages(with_categories=true) %}
         {% for cat, m in msgs %}<div class="flash {{ cat }}" role="{{ 'alert' if cat == 'error' else 'status' }}">{{ m }}</div>{% endfor %}
       {% endwith %}

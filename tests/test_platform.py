@@ -11145,8 +11145,8 @@ def test_entry_recover_and_unsubscribe_share_the_new_look(monkeypatch):
     c = A.app.test_client()
     page = c.get("/").get_data(as_text=True)
     assert page.count("<h1") == 1 and '<h1 class="en-say">ClipProfit Team</h1>' in page
-    side = re.search(r'(?s)<div class="en-side">(.*?)</div>', page).group(1)
-    assert re.sub(r"<[^>]+>", "", side).strip() == "ClipProfit Team" and "<svg" not in side      # «solo eso y ya, nada de descripción»
+    top = re.search(r'(?s)<body class="en">(.*?)<a class="btn google', page).group(1)
+    assert re.sub(r"<[^>]+>", "", top).strip() == "ClipProfit Team" and "<svg" not in top        # «solo eso y ya, nada de descripción»
     for must in ("Entrar con Google", 'action="/login/correo"', 'href="/recuperar"', 'name="_csrf"'):
         assert must in page, must
     with A.app.app_context(), A.app.test_request_context():

@@ -1,8 +1,7 @@
 {% extends "_entrada.html" %}
 {% from "_icons.html" import icon %}
 {# La web empieza aquí (30 dic 2026, Mustapha: «que empiece con un título de ClipProfit Team con un login y directo al panel»). Solo entra el equipo #}
-{% block name %}<h1 class="en-say">ClipProfit Team</h1>{% endblock %}
-{% block head %}{% endblock %}
+{% block head %}<h1 class="en-say">ClipProfit Team</h1>{% endblock %}
 {% block content %}
       <a class="btn google block" data-turbo="false" href="{{ url_for('login_google', next=request.args.get('next', '')) }}">{{ icon("google") }} Entrar con Google</a>
       {% if password_login %}
