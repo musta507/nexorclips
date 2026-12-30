@@ -1314,6 +1314,18 @@ class MovilTask(db.Model):
     user = db.relationship("User")
 
 
+class MovilCopy(db.Model):
+    """La copia privada de lo que el técnico habla con la IA en un móvil sin compartir (movil_web.py). Va cifrada y solo la abre quien la escribió."""
+    __table_args__ = (db.UniqueConstraint("user_id", "chat", "n"),)
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    chat = db.Column(db.String(32), nullable=False)              # una vez que se enchufó el móvil
+    n = db.Column(db.Integer, nullable=False)                    # el encargo, dentro de ese chat
+    data = db.Column(db.Text, default="")                        # todo lo hablado, cifrado: ni en la base de datos ni en las copias de seguridad se puede leer
+    at = db.Column(db.DateTime, default=datetime.utcnow)         # último cambio
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
 class AgentMsg(db.Model):
     """La conversación del equipo con el agente de un cliente."""
     id = db.Column(db.Integer, primary_key=True)
@@ -4994,7 +5006,7 @@ ONBOARDING_FREE = {"onboarding", "logout", "static", "terms", "privacy", "legal_
 _BOOT = time.time()                                       # cuándo arrancó este proceso (Panel técnico → Salud)
 STAT_SKIP = {"static", "health", "notices", "support_poll", "browser_error", "clip_cover", "account_photo", "cover",
              "avatar", "landing_cover", "report_photo", "report_videos_list", "ghl_hook", "admin_inbox_photo",
-             "admin_movil_equipo", "admin_movil_foto", "admin_post_mini", "admin_post_video", "post_cover", "post_photo", "post_ok_video", "admin_post_upload", "mcp", "mcp_client", "claude_upload", "web_script", "web_event"}   # archivos y consultas automáticas: no cuentan como páginas
+             "admin_movil_equipo", "admin_movil_foto", "admin_movil_copia", "admin_post_mini", "admin_post_video", "post_cover", "post_photo", "post_ok_video", "admin_post_upload", "mcp", "mcp_client", "claude_upload", "web_script", "web_event"}   # archivos y consultas automáticas: no cuentan como páginas
 _stat, _stat_lock = {"hour": None, "flushed": 0.0, "n": {}}, threading.Lock()
 
 
@@ -5297,7 +5309,7 @@ TECH_ENDPOINTS = {"admin_settings", "admin_backups_ok", "admin_backup_now", "adm
 
 
 # «Móviles» (30 dic, Mustapha): si TECH_EMAILS está vacío no lo abre nadie, en vez de todos los dueños. La IA de pago, solo él
-ONLY_TECH = {"admin_movil_ia"}
+ONLY_TECH = {"admin_movil_ia", "admin_movil_copia"}
 # Los móviles compartidos (30 dic: «que todo el equipo utilice los mismos móviles, cada uno desde su propio Claude Code»): el resto entra cuando él lo abre
 MOVIL_TEAM = {"admin_movil", "admin_movil_equipo", "admin_movil_foto"}
 
@@ -14574,7 +14586,7 @@ def admin_wipe():
     if keep_campaigns:      # las campañas se quedan como nuevas: sin nada repartido
         for c in Campaign.query.all():
             c.spent = 0.0
-    for m in (ClaudeLink, MovilPhone, MovilTask):
+    for m in (ClaudeLink, MovilPhone, MovilTask, MovilCopy):
         m.query.filter(~m.user_id.in_(admin_ids)).delete(synchronize_session=False)
     User.query.filter(~User.id.in_(admin_ids)).delete(synchronize_session=False)
     for u in User.query.all():   # los admins se quedan, pero sin cuentas ni datos de cobro de prueba
@@ -14769,7 +14781,7 @@ def delete_user_account(user):
         ViewSnapshot.query.filter(ViewSnapshot.submission_id.in_(sub_ids)).delete(synchronize_session=False)
         AudienceStat.query.filter(AudienceStat.submission_id.in_(sub_ids)).delete(synchronize_session=False)
     for model in (Submission, Payout, CampaignAccount, CampaignMember, CampaignWaitlist, Message, Notice, PushSub, LessonProgress,
-                  PostComment, PostLike, CampaignMod, CampMessage, IgnoredClip, ApiToken, ClaudeLink, MovilPhone, MovilTask):
+                  PostComment, PostLike, CampaignMod, CampMessage, IgnoredClip, ApiToken, ClaudeLink, MovilPhone, MovilTask, MovilCopy):
         model.query.filter_by(user_id=user.id).delete(synchronize_session=False)
     CampMessage.query.filter_by(sender_id=user.id).update({"sender_id": None}, synchronize_session=False)
     Post.query.filter_by(author_id=user.id).update({"author_id": None}, synchronize_session=False)

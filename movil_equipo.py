@@ -31,7 +31,7 @@ from flask_login import current_user
 
 import app as A
 import movil_web as MW
-from app import ClaudeLink, MovilPhone, MovilTask, app, audit, db, get_setting, set_setting, test_panel_only
+from app import ClaudeLink, MovilCopy, MovilPhone, MovilTask, app, audit, db, get_setting, set_setting, test_panel_only
 
 ALIVE = timedelta(seconds=25)                        # sin latidos de la pestaña en este rato, el móvil está desconectado
 IDLE, ASKING = timedelta(minutes=6), timedelta(minutes=12)      # un encargo callado se cierra solo; si espera un sí, aguanta más
@@ -89,6 +89,10 @@ def _veil(text, t, own=False):
         hide = {m for m in mails if m not in said and (m in home or t.link_id and not own)}
         text = _MAIL.sub(lambda m: "[correo oculto]" if m[0].lower() in hide else m[0], text)
     return text
+
+
+def no_keys(text):
+    return _HIDE[1].sub("[oculto]", text)
 
 
 def online(p):
@@ -607,4 +611,5 @@ TOOLS = {
 def forget(now):
     """Lo hablado se guarda un año, y los móviles que ya no se usan, lo mismo."""
     n = MovilTask.query.filter(MovilTask.created_at < now - KEEP).delete(synchronize_session=False)
+    n += MovilCopy.query.filter(MovilCopy.created_at < now - KEEP).delete(synchronize_session=False)
     return n + MovilPhone.query.filter(db.func.coalesce(MovilPhone.seen_at, MovilPhone.created_at) < now - KEEP).delete(synchronize_session=False)

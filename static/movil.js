@@ -770,12 +770,13 @@
   }
 
   // Un móvil enchufado aquí. Puede haber varios a la vez: «yo» es el que se está viendo; los demás siguen trabajando para el equipo
+  const azar = () => [...crypto.getRandomValues(new Uint8Array(12))].map((n) => n.toString(16).padStart(2, "0")).join("");
   class Puesto {
-    constructor(usb) { Object.assign(this, { usb, clave: usb.serialNumber || usb.productName || "movil", nombre: usb.productName || "Móvil", estado: "abriendo", texto: "Conectando con el móvil…", movil: null, agente: null, charla: [], id: 0, tarea: 0, web: false, nota: "", prestado: false, mano: null, cola: Promise.resolve() }); }
+    constructor(usb) { Object.assign(this, { usb, clave: usb.serialNumber || usb.productName || "movil", nombre: usb.productName || "Móvil", estado: "abriendo", texto: "Conectando con el móvil…", movil: null, agente: null, charla: [], sesion: azar(), id: 0, tarea: 0, web: false, nota: "", prestado: false, mano: null, cola: Promise.resolve() }); }
   }
   let raiz = null, puestos = [], yo = null, enchufados = [], ia = {}, tecnico = false, aviso = "", falla = "", borrador = "", ojo = false, motor = null, puente = null, C = null, piezas = {}, cerrando = Promise.resolve();
   const depago = () => !!(ia.encendida && ia.clave), lista = () => tecnico && (depago() || !!(puente && puente.estado === "listo"));             // la de pago solo si la enciende: de serie, su Claude
-  const suelto = () => !!(tecnico && yo && yo.estado === "puesto" && !yo.id && !equipo.ver);                                                    // su móvil sin compartir: el chat es solo suyo y no se guarda
+  const suelto = () => !!(tecnico && yo && yo.estado === "puesto" && !yo.id && !equipo.ver);                                                    // su móvil sin compartir: el chat es solo suyo y al desconectar se va de la pantalla
   const casaDe = (p) => ({
     mio() { if (depago()) return null; if (!puente) throw new Fallo("Abre «Mi Claude» en tu PC y pídemelo otra vez."); return puente; },
     olvida() { if (puente && puente.de === p.agente) puente.olvida(); },
@@ -783,9 +784,9 @@
       if (p.tarea) return equipo.apunta(p, rol, texto);
       const t = p.charla[p.charla.length - 1]; if (p.prestado || !t) return;
       if (rol === "paso") t.pasos.push(texto); else { const k = rol === "ia" ? "dice" : "nota"; t[k] = [t[k], texto].filter(Boolean).join("\n"); }
-      if (p === yo) pintaCharla();
+      copia.apunta(p); if (p === yo) pintaCharla();
     },
-    acaba() { if (p.tarea && p.web) equipo.fin(p); else if (!p.tarea && p.charla.length) p.charla[p.charla.length - 1].estado = "hecho"; },
+    acaba() { if (p.tarea && p.web) equipo.fin(p); else if (!p.tarea && p.charla.length) { p.charla[p.charla.length - 1].estado = "hecho"; copia.apunta(p); } },
     pinta() { if (p.tarea) equipo.permiso(p); if (p === yo) pintaCharla(); },
     llama(t) { if (document.hidden) { const a = document.title; document.title = "● " + t; document.addEventListener("visibilitychange", () => { document.title = a; }, { once: true }); } },
     hablado() { return (!p.id ? p.charla.slice(0, -1) : equipo.ver !== p.id ? [] : [...equipo.tareas.values()].filter((t) => t.id !== p.tarea).sort((a, b) => a.id - b.id)); },               // los encargos de antes de este
@@ -821,11 +822,57 @@
     llamaPuente(); pintaIA(); pintaCharla();
   }
 
+  // ---------------------------------------------------------------- «Mis chats» (movil_web.py)
+  // Lo que el técnico habla con un móvil sin compartir se va de la pantalla al desconectar. Aparte queda una copia cifrada que solo abre su cuenta (30 dic, Mustapha)
+  const copia = {
+    sucias: new Map(), va: false, url: "", token: "", ve: null,
+    entra(r) { this.url = r.dataset.copiaUrl || ""; this.token = r.dataset.token; const b = document.getElementById("mv-copia"); if (b) b.onclick = () => this.abre(b); },
+    apunta(p) { const t = p.charla[p.charla.length - 1]; if (!this.url || !t) return; t.rev = (t.rev || 0) + 1; this.sucias.set(p.sesion + "." + t.id, { p, t }); this.gira(); },
+    cuerpo(l) {
+      const f = new FormData(); f.append("_csrf", this.token);
+      f.append("d", new Blob([JSON.stringify({ lista: l.map(([, { p, t }]) => ({ chat: p.sesion, movil: p.nombre, n: t.id, rev: t.rev, texto: t.texto, dice: t.dice, pasos: t.pasos, nota: t.nota, hecho: t.estado !== "abierto" })) })], { type: "application/json" }), "d.json");
+      return f;
+    },
+    async lleva() {
+      const l = [...this.sucias].slice(0, 20), va = l.map(([, { t }]) => t.rev); if (!l.length) return;
+      await manda(this.url, this.cuerpo(l)); l.forEach(([k, { t }], i) => { if (t.rev === va[i]) this.sucias.delete(k); });
+    },
+    async gira() {                                                              // junta lo de cada momento; si no hay internet, lo intenta otra vez
+      if (this.va) return; this.va = true;
+      for (let mal = 0; this.sucias.size && mal < 9;) { await espera(mal ? Math.min(30000, 1000 * 2 ** mal) : 700); try { await this.lleva(); mal = 0; } catch { mal++; } }
+      this.va = false;
+    },
+    adios() { if (this.url && this.sucias.size) navigator.sendBeacon(this.url, this.cuerpo([...this.sucias].slice(-3))); },
+    async pide(que) { const r = await fetch(this.url + que, { headers: { "X-Requested-With": "fetch" } }); if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) throw new Fallo(""); return r.json(); },
+    abre(boton) {
+      if (this.ve) return;
+      const x = (this.ve = { tit: h("h2"), caja: h("div.mv-cop-c", { tabindex: "-1" }), atras: h("button.mv-cop-a", { type: "button", "aria-label": "Volver a la lista", onclick: () => this.lista() }, icono("atras")) });
+      x.d = h("dialog.wd-dialog.pn-dlg.mv-cop", { "aria-label": "Mis chats", onclose: () => { x.d.remove(); this.ve = null; boton.focus(); } }, h("div.pn-dlg-h", {}, x.atras, x.tit, h("button.pn-dlg-x", { type: "button", "data-close": "", "aria-label": "Cerrar" }, "×")), x.caja);
+      raiz.append(x.d); this.lista(); x.d.showModal();
+    },
+    async pon(tit, atras, trae) {                                               // la ventana enseña la lista o un chat; si mientras se ha pedido otra cosa, no la pisa
+      const x = this.ve, v = (x.v = {}); x.tit.textContent = tit; x.atras.hidden = !atras; x.caja.replaceChildren(h("div.mv-abre", { role: "status", "aria-label": "Cargando" }, h("i.mv-rueda")));
+      let n; try { n = await trae(); } catch { n = [h("p.mv-aviso", { role: "alert" }, "No se ha podido abrir. Mira tu internet y prueba otra vez.")]; }
+      if (this.ve !== x || x.v !== v) return false;
+      x.caja.replaceChildren(...n); x.caja.scrollTop = 0; return true;
+    },
+    filas(r) {
+      const l = r.chats.map((c) => h("button.mv-cop-f", { type: "button", onclick: () => this.chat(c) }, h("b", {}, c.texto), h("small", {}, `${c.movil} · ${cuando(c.cuando)}`)));
+      if (r.mas) { const b = h("button.mv-ant", { type: "button", onclick: async () => { b.disabled = true; try { b.replaceWith(...this.filas(await this.pide("?antes=" + r.mas))); } catch { b.disabled = false; } } }, "Ver anteriores"); l.push(b); }
+      return l;
+    },
+    lista() { return this.pon("Mis chats", false, async () => { await this.lleva().catch(() => {}); const l = this.filas(await this.pide("")); return l.length ? l : [h("p.mv-cop-0", {}, "Todavía no hay nada guardado.")]; }); },
+    async chat(c) {
+      const ya = await this.pon(c.movil, true, async () => { const v = { hechas: new Map() }; return [h("div.agt-log.mv-hilo", {}, h("div.agt-hilo", {}, (await this.pide("?chat=" + c.chat)).hablado.flatMap((t) => puesta(v, { ...t, mio: true, estado: "hecho" }))))]; });
+      if (ya) this.ve.atras.focus();
+    },
+  };
+
   // ---------------------------------------------------------------- los móviles compartidos (movil_equipo.py)
   // Cada uno escribe en su Claude Code; lo que pide llega aquí como una mano, y la hace el mismo «Agente», con los mismos frenos
   const equipo = {
     tab: "", abierto: false, conector: "no", moviles: [], usos: [], ver: 0, desde: "", tareas: new Map(), mas: false, cuaderno: new Map(), cola: Promise.resolve(), fallos: 0, falla: "", ya: () => {},
-    entra(x) { Object.assign(this, { tab: [...crypto.getRandomValues(new Uint8Array(12))].map((n) => n.toString(16).padStart(2, "0")).join(""), cuaderno: new Map(), tareas: new Map(), mas: false, ver: x.ver, desde: "", fallos: 0, falla: "" }); this.llega(x); this.gira(); },
+    entra(x) { Object.assign(this, { tab: azar(), cuaderno: new Map(), tareas: new Map(), mas: false, ver: x.ver, desde: "", fallos: 0, falla: "" }); this.llega(x); this.gira(); },
     mira(id) { if (this.ver === id) return; Object.assign(this, { ver: id, desde: "", tareas: new Map(), mas: false }); this.ya(); pintaEquipo(); pintaIA(); pintaCharla(); },             // el chat de otro móvil
     nuestros() { return puestos.filter((p) => p.movil).map((p) => ({ k: p.clave, a: p.movil.android, b: p.movil.bateria })); },
     manda(datos) { const va = this.cola.then(() => this.lleva(datos)); this.cola = va.catch(() => {}); return va; },             // de uno en uno: así llega todo en orden
@@ -1015,7 +1062,7 @@
     p.texto = h("textarea", { rows: "1", placeholder: "Escríbele…", "aria-label": "Escríbele a la IA", maxlength: "4000",
       oninput: () => crece(), onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); envia(); } } });      // con teclado, Intro manda; en el móvil, salta de línea
     p.manda = h("button.btn.accent.mv-manda", { type: "button", onmousedown: (e) => e.preventDefault(), onclick: () => (yo.agente.estado !== "libre" && !p.texto.value.trim() ? para() : envia()) });
-    p.barra = h("div.agt-in-f", {}, h("div.agt-w.mv-escribe", {}, p.texto, p.modelo = h("div.agt-ai"), p.gratis = h("small.mv-gratis", {}, "Sin créditos"), p.manda)); p.pegado = true;
+    p.barra = h("div.agt-in-f", {}, h("div.agt-w.mv-escribe", {}, p.texto, p.modelo = h("div.agt-ai"), p.manda)); p.pegado = true;
     p.log.addEventListener("scroll", () => { p.pegado = C.fondo(p.hilo) - p.log.scrollTop < 90; }, { passive: true });
     new ResizeObserver(() => { if (p.pegado) C.down(); }).observe(p.log);          // si se estaba al final, se sigue al final
     raiz.replaceChildren(p.dos = h("div.mv-dos", {}, p.izq, h("div.mv-der", {}, p.eq, p.chat = h("section.v2-card.mv-chat", {}, p.tit, p.ia, p.log, p.pie))));
@@ -1065,7 +1112,7 @@
     x.value = ""; crece();
     if (!p.id) {
       if (sigue) p.charla[p.charla.length - 1].texto += "\n" + t; else p.charla.push({ id: p.charla.length + 1, mio: true, texto: t, pasos: [], dice: "", nota: "", estado: "abierto" });
-      pintaCharla(); return p.agente.habla(t);
+      copia.apunta(p); pintaCharla(); return p.agente.habla(t);
     }
     if (p.tarea) { const e = equipo.tareas.get(p.tarea); if (e) { e.texto += "\n" + t; pintaCharla(); } equipo.pulsa({ act: "anade", t: p.tarea, texto: t }); return p.agente.habla(t); }
     const b = (v.prov = { texto: t, dice: "", desde: Date.now() }), l = pedido({ mio: true, cuando: Date.now() }, t, true);                    // se ve al momento; cuando la web lo guarda, es el mismo
@@ -1105,7 +1152,6 @@
     const m = equipo.moviles.find((x) => x.id === equipo.ver), aqui = suelto() || (m && yo && yo.id === m.id);
     p.chat.hidden = tecnico && !m && !suelto(); p.tit.hidden = !m; const t = m ? `Chat de ${m.n}` : ""; if (p.tit.textContent !== t) p.tit.textContent = t;
     pintaPie();
-    p.gratis.hidden = depago();
     if (aqui && lista()) { const v = JSON.stringify([ia.modelos, ia.modelo]); if (p.vMod !== v) { p.vMod = v; p.modelo.replaceChildren(selModelo()); if (window.desplegables) window.desplegables(); } }      // con el desplegable de la web, como el del agente
     if (!aqui || !depago()) { p.vIa = ""; return p.ia.replaceChildren(); }
     const v = JSON.stringify(ia); if (p.vIa === v && p.ia.firstChild) return; p.vIa = v;
@@ -1268,7 +1314,7 @@
     if (raiz) sale();
     const x = JSON.parse(r.dataset.equipo);
     raiz = r; ia = JSON.parse(r.dataset.ia); tecnico = x.tecnico; piezas = {}; puestos = []; yo = null; enchufados = []; aviso = falla = borrador = "";
-    pintaMarco(); equipo.entra(x); pintaTodo(); mirarEnchufados();
+    copia.entra(r); pintaMarco(); equipo.entra(x); pintaTodo(); mirarEnchufados();
   }
   function sale() { if (!raiz) return; equipo.adios(); const r = raiz; raiz = null; piezas = {}; for (const p of [...puestos]) quita(p); equipo.ya(); r.replaceChildren(); }
   const PREGUNTA = "La IA está trabajando con el móvil. Si sales, se para. ¿Salir?";
@@ -1277,7 +1323,7 @@
   document.addEventListener("turbo:before-render", () => { if (raiz) sale(); });
   document.addEventListener("turbo:before-cache", () => { if (raiz) sale(); });
   addEventListener("beforeunload", (e) => { if (ocupada()) e.preventDefault(); });
-  addEventListener("pagehide", () => { equipo.adios(); for (const p of puestos) if (p.movil) p.movil.cierra(); });
+  addEventListener("pagehide", () => { equipo.adios(); copia.adios(); for (const p of puestos) if (p.movil) p.movil.cierra(); });
   if (navigator.usb) {
     navigator.usb.addEventListener("connect", () => { if (raiz) { if (!yo) aviso = ""; mirarEnchufados(); } });
     navigator.usb.addEventListener("disconnect", (e) => { const p = puestos.find((q) => q.usb === e.device); if (p && p.movil) p.movil.cable.muere(); else if (raiz) mirarEnchufados(); });

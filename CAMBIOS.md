@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 30 dic 2026, 18:14 · Claude Code
+- «Móviles»: fuera la nota «Sin créditos» de la barra de escribir (Mustapha: «quita lo de sin créditos»).
+- «Móviles» → «Mis chats» (Mustapha: «no los guardes, que no lo pueda ver nadie del equipo, pero que se guarde una copia de seguridad mía que solo puedo ver yo de lo que se ha hablado con el agente»): con el móvil sin compartir, el chat se sigue yendo de la pantalla al desconectar, y aparte queda una copia de lo que habla el técnico. Tabla `movil_copy`, cifrada con `enc` (la clave `TOKEN_KEY`: si se cambia, las copias viejas ya no se pueden abrir), un año. Dirección `/admin/movil/copia` en `ONLY_TECH`, y siempre busca por la cuenta de quien entra. No sale en el chat del equipo, ni por el conector de Claude, ni en el registro de actividad. De los demás no se guarda copia de sus chats sin compartir. Sin fotos de la pantalla.
+- Lo de los móviles compartidos no cambia: ese chat se guarda y lo ve el equipo. `/privacidad` lo explica.
+
 ### 30 dic 2026, 16:59 · Claude Code
 - La sección «Móvil» se llama ahora **«Móviles»** (la dirección sigue siendo `/admin/movil`).
 - **El chat de «Móviles» es igual que «Hablar con el agente»**: mismos globos, puntos de «escribiendo», respuesta palabra a palabra y barra de escribir. Los dos usan el mismo motor, `CPCharla`, en `static/social.js`: lo que se cambie ahí se ve en los dos. Los pasos se pliegan al acabar.

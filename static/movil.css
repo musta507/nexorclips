@@ -105,9 +105,6 @@
   & .mv-pie{padding:0 18px 18px}
   & .mv-pie>.mv-aviso{margin-top:10px}
   & .mv-ajeno{margin:0;padding:12px 4px 4px;font-size:14px;line-height:1.45;color:var(--muted);text-align:center}
-  & .mv-gratis{align-self:center;margin-right:auto;font-size:13px;color:var(--muted);white-space:nowrap}
-  & .agt-ai{margin-right:0}
-  & .agt-ai:has(~.mv-gratis[hidden]){margin-right:auto}
   & .agt-ai .dd-list{width:min(260px,calc(100vw - 72px))}
   & .mv-manda[data-k=para]{background:var(--pn-blue)!important;color:#fff!important}
   & .mv-manda[data-k=para] svg{fill:currentColor;stroke:none}
@@ -124,7 +121,26 @@
   & .mv-corto>div{flex:1 1 220px;min-width:0}
   & .mv-chat:not(.vacio) .mv-corto b{margin-bottom:2px}
   & .mv-din{display:inline-flex;align-items:center;gap:6px}
+
+  /* «Mis chats»: la copia de lo hablado sin compartir */
+  & .mv-cop-a{flex:none;width:40px;height:40px;padding:0;border:0;border-radius:10px;background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer}
+  & .mv-cop-a:hover{background:#f0f2f6}
+  & .mv-cop-c{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;padding:0 12px 16px;outline:0;display:flex;flex-direction:column}
+  & .mv-cop-c>.mv-abre{justify-content:center;padding:32px}
+  & .mv-cop-f{flex:none;display:block;width:100%;min-height:56px;padding:9px 12px;border:0;border-radius:12px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+  & .mv-cop-f:hover{background:#f5f7fa}
+  & .mv-cop-f b,& .mv-cop-f small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  & .mv-cop-f b{font-weight:600}
+  & .mv-cop-f small{margin-top:2px;font-size:13px;color:var(--muted)}
+  & .mv-cop-0{margin:0;padding:22px 12px 26px;color:var(--muted);text-align:center}
+  & .mv-cop .mv-hilo{flex:none;overflow:visible;padding:8px 6px 4px;-webkit-mask-image:none;mask-image:none}
 }
+/* La ventana de «Mis chats»: con #mv, porque en el móvil panel-pro.css manda más en las ventanas */
+#mv .mv-cop{width:min(680px,calc(100vw - 24px));max-height:min(760px,calc(100dvh - 24px));padding:0;overflow:hidden}
+#mv .mv-cop[open]{display:flex;flex-direction:column}
+#mv .mv-cop .pn-dlg-h{flex:none;position:static;margin:0;padding:14px 14px 10px 22px;border-radius:0}
+#mv .mv-cop .pn-dlg-h:has(.mv-cop-a:not([hidden])){padding-left:12px}
+#mv .mv-cop .pn-dlg-h h2{flex:1;min-width:0;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* El interruptor también va arriba, junto al título */
 :root:not([data-theme=dark]) body.admin-shell.pn-pro.pn-pro.pn-pro.pn-pro .mv-sw{
   display:inline-flex;align-items:center;gap:10px;min-height:40px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer;justify-self:start;

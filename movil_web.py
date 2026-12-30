@@ -14,17 +14,22 @@ Reglas (no quitarlas):
   la web, como la versión que hicimos»). Aquí no llega nada de eso, y ese Claude no tiene más manos que las del móvil.
 - Claude pone solo la inteligencia: empieza sin saber de quién es y no cuenta nada de nadie (30 dic, Mustapha). En su PC lo vigila privado.py; en la web, _veil.
 - La IA de pago nace apagada, con su propio tope al día (aparte del de los agentes que contestan).
-- Las fotos de la pantalla no se guardan en la web: van a Claude y vuelven. Con el móvil sin compartir, la conversación vive en la pestaña.
+- Las fotos de la pantalla no se guardan en la web: van a Claude y vuelven. Con el móvil sin compartir, la conversación de la pantalla vive en la pestaña y
+  se pierde al desconectar; de lo que habla el técnico queda aparte una copia de seguridad cifrada, un año, que solo abre su cuenta en «Mis chats» (30 dic,
+  Mustapha: «que no lo pueda ver nadie del equipo, pero que se guarde una copia mía que solo puedo ver yo»). No sale en el chat del equipo ni en el conector
+  de Claude ni en el registro de actividad. De los demás no se guarda copia: sus chats sin compartir son suyos.
 """
 import json
+from datetime import datetime, timedelta
 from functools import wraps
 
 from flask import abort, jsonify, make_response, render_template, request
-from flask_login import login_required
+from flask_login import current_user, login_required
+from sqlalchemy.exc import IntegrityError
 
 import app as A
 import social_ia as IA
-from app import admin_can, app, audit, get_setting, set_setting, test_panel_only
+from app import MovilCopy, admin_can, app, audit, db, get_setting, set_setting, test_panel_only
 
 CAP, CAP_MAX = 1.0, 20.0             # dólares al día
 MODEL = "sonnet"
@@ -208,3 +213,70 @@ def admin_movil_ia():
         why = {"refusal": "La IA no ha querido hacer esto.", "max_tokens": "La IA se ha liado. Pídeselo otra vez con otras palabras."}
         return jsonify(fallo=why.get(r.stop_reason, "La IA se ha parado. Pídeselo otra vez."), ia=info())
     return jsonify(content=[b.model_dump(mode="json", exclude_unset=True) for b in r.content], sigue=r.stop_reason == "tool_use", ia=info())
+
+
+# ---------------------------------------------------------------- «Mis chats»: la copia privada del técnico
+COPIES = 40
+
+
+def _keep(d):
+    """Un encargo tal como va, cifrado. Se manda entero cada vez; si llega tarde uno más viejo, no pisa al nuevo."""
+    import movil_equipo as E
+    chat, n, rev = d.get("chat"), d.get("n"), d.get("rev")
+    if not (isinstance(chat, str) and chat.isalnum() and 8 <= len(chat) <= 32 and type(n) is int and 0 < n < 100_000 and type(rev) is int):
+        abort(400)
+    clean = lambda v, top: E.no_keys(str(v or "")[:top])
+    row = MovilCopy.query.filter_by(user_id=current_user.id, chat=chat, n=n).first()
+    if row and (_open(row) or {}).get("rev", 0) > rev:
+        return
+    if not row:
+        row = MovilCopy(user_id=current_user.id, chat=chat, n=n)
+        db.session.add(row)
+    row.at = datetime.utcnow()
+    row.data = A.enc(json.dumps({"rev": rev, "movil": clean(d.get("movil"), 80), "texto": clean(d.get("texto"), 20_000), "dice": clean(d.get("dice"), 40_000), "nota": clean(d.get("nota"), 400),
+                                 "pasos": [clean(x, 300) for x in d["pasos"][:300]] if isinstance(d.get("pasos"), list) else [], "hecho": d.get("hecho") is True}, ensure_ascii=False))
+
+
+def _open(row):
+    try:
+        return json.loads(A.dec(row.data) or "null")
+    except ValueError:
+        return None
+
+
+@app.route("/admin/movil/copia", methods=["GET", "POST"])
+@only_who_can
+@test_panel_only
+def admin_movil_copia():
+    """Solo el técnico (ONLY_TECH), y cada uno lo suyo: se busca siempre por su cuenta, nunca por un número que venga de fuera."""
+    if request.method == "POST":
+        import movil_equipo as E
+        many = E._sent().get("lista")
+        if not isinstance(many, list) or not all(isinstance(d, dict) for d in many):
+            abort(400)
+        for d in many[:COPIES]:
+            _keep(d)
+        try:
+            db.session.commit()
+        except IntegrityError:                               # el mismo encargo a la vez por dos sitios: la página lo repite
+            db.session.rollback()
+            abort(409)
+        return jsonify(ok=True)
+    mine, iso = MovilCopy.query.filter_by(user_id=current_user.id), lambda d: d.isoformat() + "Z"
+    if chat := request.args.get("chat"):
+        rows, old = mine.filter_by(chat=chat[:32]).order_by(MovilCopy.n).limit(1000).all(), datetime.utcnow() - timedelta(minutes=15)
+        said = [(r, x) for r in rows if (x := _open(r))]
+        out = {"hablado": [{"id": r.n, "cuando": iso(r.created_at), **{k: x[k] for k in ("texto", "dice", "pasos")},
+                            "nota": x["nota"] or ("" if x["hecho"] or r.at > old else "Se quedó a medias.")} for r, x in said]}
+    else:
+        last, f = db.func.max(MovilCopy.id), db.func
+        q = db.session.query(last, f.min(MovilCopy.id)).filter(MovilCopy.user_id == current_user.id).group_by(MovilCopy.chat)
+        if before := request.args.get("antes", type=int):
+            q = q.having(last < before)
+        found = q.order_by(last.desc()).limit(COPIES + 1).all()
+        rows = {r.id: r for r in mine.filter(MovilCopy.id.in_([a for _, a in found[:COPIES]]))}
+        out = {"mas": found[COPIES - 1][0] if len(found) > COPIES else 0,
+               "chats": [{"chat": r.chat, "cuando": iso(r.created_at), "movil": x["movil"], "texto": x["texto"][:200]} for _, a in found[:COPIES] if (r := rows.get(a)) and (x := _open(r))]}
+    r = jsonify(out)
+    r.headers["Cache-Control"] = "no-store"
+    return r
