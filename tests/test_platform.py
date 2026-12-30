@@ -6555,6 +6555,8 @@ def test_auditoria_estaticos():
     assert 'if (o.tagName === "A") e.preventDefault();' in js and "turbo:before-cache" in js
     assert ".v2-aico,.m-ic," not in css                                    # el botón «Ver» de Informes ya no está escondido
     assert ".adm-side :is(a,summary):focus-visible" in css
+    # la barra se queda donde estaba al cambiar de sección: se guarda la pieza que de verdad se desliza, también si la página carga entera
+    assert "& .adm-nav{flex:1;min-height:0;overflow-y:auto" in css and '"#adm-side, #adm-side .adm-nav"' in js and '"pagehide"' in js
     with A.app.app_context():
         assert A.client_color(3) == A.client_color(3 + len(A.CLIENT_COLORS))
 

@@ -960,16 +960,24 @@ document.addEventListener("turbo:frame-load", pillSegunDireccion);
 document.addEventListener("turbo:render", pastillaOrden);
 // Menú de la izquierda del panel: al cambiar de sección se pinta de nuevo y volvía arriba, así que daba saltos
 // (19 dic, Mustapha). Se guarda dónde estaba y se repone antes de que se vea la página nueva.
+// 30 dic: en el panel nuevo lo que se desliza es la lista de dentro (.adm-nav), no la barra, y «Móviles» se carga entera.
 (function () {
-  var arriba = null;
-  document.addEventListener("turbo:before-render", function () {
-    var s = document.getElementById("adm-side");
-    arriba = s && s.scrollHeight > s.clientHeight ? s.scrollTop : null;
-  });
-  document.addEventListener("turbo:render", function () {
-    var s = document.getElementById("adm-side");
-    if (s && arriba !== null) s.scrollTop = arriba;
-  });
+  var CLAVE = "cp-barra", donde = null;
+  function partes() { return [].slice.call(document.querySelectorAll("#adm-side, #adm-side .adm-nav")); }
+  function apunta() { var p = partes(); if (p.length) donde = p.map(function (x) { return x.scrollTop; }); }
+  function repone() {
+    var p = partes(), a = document.querySelector("#adm-side .adm-nav .adm-link.on");
+    if (donde) p.forEach(function (x, i) { x.scrollTop = donde[i] || 0; });
+    if (!a) return;                                            // si se llega por otro enlace, que lo marcado no quede escondido
+    var n = a.closest(".adm-nav"), c = n.getBoundingClientRect(), r = a.getBoundingClientRect(), medio = (r.top + r.bottom) / 2;
+    if (medio > c.bottom) n.scrollTop += r.bottom - c.bottom + 8;
+    else if (medio < c.top) n.scrollTop -= c.top - r.top + 40;   // con el nombre de su grupo
+  }
+  document.addEventListener("turbo:before-render", apunta);
+  document.addEventListener("turbo:render", repone);
+  window.addEventListener("pagehide", function () { apunta(); try { if (donde) sessionStorage.setItem(CLAVE, donde.join()); } catch (e) {} });
+  try { donde = (sessionStorage.getItem(CLAVE) || "").split(",").map(Number); } catch (e) {}
+  repone();
 })();          // antes de que se pinte: sin un fotograma sin pastilla
 document.addEventListener("turbo:frame-render", pastillaOrden);
 

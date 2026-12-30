@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 30 dic 2026, 19:38 · Claude Code
+- La barra de la izquierda ya no se va hacia arriba al cambiar de sección (vídeo de Mustapha). Se guardaba la posición de la barra, pero desde el diseño nuevo lo que se desliza es la lista de dentro (`.adm-nav`). Ahora se guardan las dos, también al entrar en «Móviles» o al recargar, que cargan la página entera.
+- Si se llega a una sección por otro enlace y en la barra quedaba escondida, la barra baja lo justo para que se vea marcada.
+
 ### 30 dic 2026, 18:55 · Claude Code
 - «Mis chats» enseña los pantallazos que la IA va mirando en cada encargo (Mustapha: «en vez de grabar, simplemente poner la secuencia de pantallazos en mis chats», «privacidad máxima»). Son las mismas fotos que ya se le mandan a la IA, más pequeñas: no se graba nada ni se le pide nada nuevo al móvil. Al pulsar uno se ve en grande, con el paso, y se pasa con las flechas.
 - Se cierran en el navegador con la misma contraseña que los chats. Tabla `movil_shot`; la web rechaza cualquier foto que no venga en su sobre. Solo de lo que habla el técnico con un móvil sin compartir. Un año, y al llegar a 500 MB se van los más viejos (lo escrito se queda). No van en la copia de seguridad diaria (`BACKUP_SKIP`), porque pesan.
