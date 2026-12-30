@@ -509,20 +509,9 @@ body.er{--en-blue:#3566f0;--en-blue-2:#4d7bf8;background:#eef1f6}
 .er .error-box .btn{min-height:44px;margin-top:6px;border-radius:12px;padding:0 20px}
 body.en{--en-navy:#101a2e;--en-blue:#3566f0;--en-blue-2:#4d7bf8;--en-ring:0 0 0 1px rgba(15,23,42,.1),0 1px 2px rgba(15,23,42,.06);
   background:#eef1f6;min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:minmax(0,11fr) minmax(0,10fr)}
-.en-side{margin:12px 0 12px 12px;border-radius:18px;background:var(--en-navy);color:#fff;--logo-bg:var(--en-navy);padding:36px clamp(28px,3.6vw,56px);display:flex;flex-direction:column;overflow:hidden;
+.en-side{margin:12px 0 12px 12px;border-radius:18px;background:var(--en-navy);color:#fff;padding:36px clamp(28px,3.6vw,56px);display:grid;place-items:center;overflow:hidden;
   box-shadow:0 14px 30px -16px rgba(16,26,46,.6)}
-.en-logo{align-self:flex-start;border-radius:8px}.en-logo .logo{color:#fff}.en-logo .cp-mark{width:44px;height:33px}.en-logo .cp-name{display:none}   /* solo el dibujo: el nombre ya es el título */
-.en-side :focus-visible{outline-color:#fff}
-.en-say{margin-top:auto;font-size:clamp(46px,4.7vw,80px);line-height:1.02;font-weight:680;letter-spacing:-.04em}
-.en-sub{margin-top:18px;font-size:18px;line-height:1.45;color:#a9b4cb;max-width:36ch;text-wrap:pretty}
-.en-week{margin-top:clamp(28px,5vh,56px);display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
-.en-day{display:flex;flex-direction:column;gap:6px;padding:10px 5px 5px;border-radius:14px}
-.en-day span{font-size:13px;font-weight:600;color:#7f8aa3;text-align:center;padding-bottom:4px}
-.en-day i{height:clamp(44px,6.4vh,62px);border-radius:10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);display:grid;place-items:center}
-.en-day i.full{background:rgba(255,255,255,.09);box-shadow:none;color:#dfe5f2}
-.en-day i svg{width:19px;height:19px}
-.en-day.on{background:rgba(255,255,255,.07)}.en-day.on span{color:#fff}
-.en-day.on i.full{background:#fff;color:var(--en-navy)}
+.en-say{text-align:center;text-wrap:balance;font-size:clamp(46px,4.7vw,80px);line-height:1.02;font-weight:680;letter-spacing:-.04em}
 .en-main{display:flex;flex-direction:column;align-items:center;padding:36px 24px 24px;min-width:0}
 .en-form{margin:auto 0;width:100%;max-width:360px;display:flex;flex-direction:column;gap:20px;padding-bottom:12px}
 .en-form h1{font-size:32px;line-height:1.12;letter-spacing:-.03em;font-weight:680;margin-bottom:6px}
@@ -546,17 +535,13 @@ body.en .btn:focus-visible,.en-link:focus-visible,.en-legal a:focus-visible{outl
 .en-legal span{padding:10px 0}
 @media (max-width:900px) and (min-height:501px),(max-width:640px){   /* el móvil tumbado se queda en dos columnas */
   body.en{display:flex;flex-direction:column}
-  .en-side{margin:12px 12px 0;padding:22px 22px 24px}
-  .en-logo .cp-mark{width:34px;height:26px}
-  .en-say{margin-top:20px;font-size:clamp(31px,9vw,46px)}
-  .en-sub{margin-top:8px;font-size:15px}
-  .en-week{display:none}
+  .en-side{margin:12px 12px 0;padding:clamp(30px,6vh,52px) 20px}
+  .en-say{font-size:clamp(33px,10vw,50px)}
   .en-main{flex:1;padding:28px 20px calc(14px + env(safe-area-inset-bottom,0px))}
   .en-form{margin:clamp(0px,1.4vh,20px) 0 auto}
   .en-form h1{font-size:28px}
   .en-legal span{flex-basis:100%;text-align:center;padding:0 0 8px}
 }
-@media (max-height:700px){.en-week{display:none}}
 @media (max-height:500px) and (min-width:641px){.en-side{position:sticky;top:12px;align-self:start;height:calc(100vh - 24px);height:calc(100dvh - 24px);margin-left:max(12px,env(safe-area-inset-left,0px));padding:24px 28px}
   .en-main{padding:24px max(24px,env(safe-area-inset-right,0px)) 16px 24px}}
 @media (prefers-reduced-motion:reduce){body.en .btn,.en-form input{transition:none}body.en .btn:active{transform:none}}

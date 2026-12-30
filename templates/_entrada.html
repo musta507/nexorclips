@@ -1,6 +1,6 @@
 {# Marco de la entrada, de «He olvidado mi contraseña» y de la baja de correos (30 dic 2026, Mustapha: «pon un diseño nuevo de esto»).
-   A un lado, el azul noche de la barra del panel con una semana de publicaciones (sin cifras ni nombres: solo redes y huecos);
-   al otro, el formulario. En el móvil, el azul queda arriba con el título. Estilos: static/style.css, «entrada nueva». #}{% from "_icons.html" import icon, logo with context %}<!doctype html>
+   A un lado, el azul noche de la barra del panel solo con «ClipProfit Team» (Mustapha: «solo quiero que ponga ClipProfit Team y ya, nada de descripción»: ni frase, ni dibujos, ni logo);
+   al otro, el formulario. En el móvil, el azul queda arriba. Estilos: static/style.css, «entrada nueva». #}{% from "_icons.html" import icon with context %}<!doctype html>
 <html lang="es">
 <head>
 {% include "_head.html" %}
@@ -9,15 +9,7 @@
 <body class="en">
 {% if STAGING %}<div class="stg-badge">Web de pruebas</div>{% endif %}
   <div class="en-side">
-    <a class="en-logo" href="{{ url_for('index') }}" aria-label="Inicio">{{ logo() }}</a>
     {% block name %}<p class="en-say">ClipProfit Team</p>{% endblock %}
-    <p class="en-sub">Publicaciones, mensajes e informes de las redes de cada cliente.</p>
-    {% set hoy = now_utc.weekday() %}
-    <div class="en-week" aria-hidden="true">
-      {% for d, posts in [("L", ["tiktok", "", "instagram"]), ("M", ["", "youtube", ""]), ("X", ["instagram", "tiktok", ""]), ("J", ["", "facebook", "tiktok"]), ("V", ["youtube", "instagram", ""]), ("S", ["tiktok", "", "instagram"]), ("D", ["", "instagram", ""])] %}
-      <div class="en-day{{ ' on' if loop.index0 == hoy }}"><span>{{ d }}</span>{% for p in posts %}<i{% if p %} class="full"{% endif %}>{% if p %}{{ icon(p) }}{% endif %}</i>{% endfor %}</div>
-      {% endfor %}
-    </div>
   </div>
   <main class="en-main">
     <div class="en-form">

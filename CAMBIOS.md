@@ -15,6 +15,9 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 30 dic 2026, 22:09 · Claude Code
+- **Entrada: solo «ClipProfit Team»** (Mustapha: «solo quiero que ponga ClipProfit Team y ya, nada de descripción»). Fuera la frase, la semana de publicaciones y el logo del lado azul; el título va centrado. Igual en «He olvidado mi contraseña» y en la baja de correos.
+
 ### 30 dic 2026, 21:35 · Claude Code
 - **Fuera los Ajustes antiguos de cada usuario** (Mustapha: «quita todo de la web anterior, por ejemplo este ajustes y todo lo antiguo»). `/cuenta` está cerrada y lleva al panel. En el menú del perfil solo quedan el nombre, «Cerrar sesión» (antes no estaba en el menú) y los enlaces legales; ya no salen «Ajustes», «Panel de admin» ni «Panel técnico».
 - **Desconectar una cuenta** se hace ahora en Ajustes del panel: se abre la red (TikTok, Instagram…) y sale cada cuenta con su cliente, «Desconectar» y, si ha caducado, «Volver a conectar». Esto último sale también en Cuentas.
