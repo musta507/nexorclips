@@ -11120,6 +11120,23 @@ def test_accounts_are_disconnected_from_the_panel_settings(monkeypatch):
         assert [t.handle for t in A.ApiToken.query.all()] == ["uno.ig"]
 
 
+def test_no_leftovers_of_the_old_web_in_settings_nor_in_the_error_page(monkeypatch):
+    admin = client_for("admin@test.com")
+    _no_clippers(monkeypatch)
+    with A.app.app_context():
+        for raw, want in (("30/12/2020 03:47 UTC · Vistas leídas en 442 de 1526 clips · 0,00 $ repartidos. 1123 clips antiguos no tocaban hoy.",
+                           "30 dic 04:47 · Vistas leídas en 442 de 1526 vídeos. 1123 vídeos antiguos no tocaban hoy"),
+                          ("30/12/2020 03:47 UTC · Error inesperado, revisa los logs de Railway.", "30 dic 04:47 · No se pudo terminar"),
+                          ("", "Aún no se ha leído ninguna vez")):
+            A.set_setting("last_refresh", raw)
+            assert A.last_read_text() == want
+        A.set_setting("last_refresh", "30/12/2020 03:47 UTC · Vistas leídas en 1 de 2 clips · 0,00 $ repartidos.")
+    page = admin.get("/admin/ajustes").get_data(as_text=True)
+    assert "de 2 vídeos. Si acabas" in page and "repartidos" not in page
+    r = admin.get("/admin/no-existe")
+    assert r.status_code == 404 and "campaña" not in r.get_data(as_text=True) and 'class="plain er"' in r.get_data(as_text=True)
+
+
 def test_entry_recover_and_unsubscribe_share_the_new_look(monkeypatch):
     client_for("admin@test.com")
     _no_clippers(monkeypatch)

@@ -1,5 +1,6 @@
 {% extends "_plain.html" %}
 {% block title %}{{ title }} · {{ APP_NAME }}{% endblock %}
+{% block body_class %}{{ " er" if not CLIPPERS_ON }}{% endblock %}
 {% block content %}
 <div class="error-box">
   <span class="error-code tnum">{{ code }}</span>

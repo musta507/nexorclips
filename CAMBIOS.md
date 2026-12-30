@@ -21,6 +21,7 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 - Cerrados también el buscador antiguo y el registro de actividad, que ya no se veían en ningún menú.
 - **Entrada con diseño nuevo** (Mustapha: «pon un diseño nuevo de esto»): azul noche del panel con «ClipProfit Team» y una semana de publicaciones, y al lado Google, correo y contraseña. El mismo diseño en «He olvidado mi contraseña» y en la baja de avisos por correo, que ahora se pueden volver a activar desde ahí.
 - El Panel técnico (salud, errores, copias, notas) sigue en `/admin/ajustes?tecnico=1`, solo para el técnico, sin enlace en la web.
+- Más restos quitados: «Última lectura» de Ajustes ya no habla de dinero repartido ni de «clips», y va en hora de España; la página de error ya no habla de campañas y tiene el diseño nuevo.
 - No se ha borrado ningún dato. El nombre y la foto de cada persona se quedan como estaban; ya no hay pantalla para cambiarlos.
 
 ### 30 dic 2026, 21:12 · Claude Code

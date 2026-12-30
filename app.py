@@ -3192,11 +3192,12 @@ def refresh_views(only=None):
             copy_review_videos()
         except Exception:  # noqa: BLE001
             log.exception("Fallo copiando vídeos a Bunny")
-        msg = f"Vistas leídas en {read + len(_api_fresh)} de {subs_n} clips · {money(assigned)} repartidos."
+        what = "clips" if CLIPPERS_ON else "vídeos"
+        msg = f"Vistas leídas en {read + len(_api_fresh)} de {subs_n} {what}" + (f" · {money(assigned)} repartidos." if CLIPPERS_ON else ".")
         if waiting:
-            msg += f" {waiting} clips antiguos no tocaban hoy."
+            msg += f" {waiting} {what} antiguos no tocaban hoy."
         if deferred:
-            msg += f" Tope diario de Apify: {deferred} clips se leerán mañana."
+            msg += f" Tope diario de Apify: {deferred} {what} se leerán mañana."
         if auto["aprobado"] or auto["rechazado"]:
             msg += f" Automático: {auto['aprobado']} aprobados, {auto['rechazado']} rechazados."
         if errors:
@@ -5221,6 +5222,8 @@ def http_error(e):
     elif e.code >= 400 and request.endpoint != "static":
         note_error(f"{e.code} {e.description or e.name}"[:200], kind="pagina", http_code=e.code)
     title, body = ERROR_TEXT.get(e.code, (e.name, e.description or ""))
+    if e.code == 404 and not CLIPPERS_ON:
+        body = "Puede que el enlace esté mal o que ya no exista."
     return render_template("error.html", code=e.code, title=title, body=body), e.code
 
 
@@ -11451,6 +11454,20 @@ def _when(dt):
     return f"{loc.day} {MESES_ES[loc.month - 1]} {hm}"
 
 
+def last_read_text():
+    """La última lectura para Ajustes, en hora de España y sin restos de la web de los clippers (dinero repartido, «clips»)."""
+    raw = get_setting("last_refresh", "")
+    when, _, text = raw.partition(" · ")
+    try:
+        when = _when(datetime.strptime(when, "%d/%m/%Y %H:%M UTC"))
+    except ValueError:
+        return "Aún no se ha leído ninguna vez"
+    if text.startswith("Error inesperado"):
+        return f"{when[:1].upper()}{when[1:]} · No se pudo terminar"
+    text = re.sub(r" · [^·]*? repartidos\.", ".", text).replace(" clips", " vídeos")
+    return f"{when[:1].upper()}{when[1:]} · {text}".rstrip(". ")
+
+
 def _iso(v):
     try:
         return datetime.fromisoformat(v) if v else None
@@ -13893,7 +13910,7 @@ def ag_settings():
                       "fixed": bool(get_setting(f"aud_fix:{c.id}", ""))}
     # 20 dic, Mustapha: Ajustes como una sola lista larga de cosas útiles, sin secciones
     return render_template("admin/ag_settings.html", nets=nets, mode=api_mode(), meta=meta_ads_state(), plans=plans, ghl=ghl_info(),
-                           auds=auds, ages=AUD_AGES, countries=COUNTRIES, last_refresh=get_setting("last_refresh", "Nunca"),
+                           auds=auds, ages=AUD_AGES, countries=COUNTRIES, last_refresh=last_read_text(),
                            client_value=ads_client_value(), client_plan=ads_client_plan(),
                            go_default=get_setting("go_default", ""), go_domain=GO_DOMAIN, landing_host=urlparse(LANDING_URL).netloc,
                            team_n=User.query.filter(User.team_perms != "", User.team_perms.isnot(None), User.is_admin.is_(False)).count(),

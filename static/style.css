@@ -501,6 +501,12 @@ details.answers[open] summary::before{content:"▾ "}
 .auth-card h1{font-size:26px}
 .auth-card .legal a{color:var(--ink-2)}
 /* --- entrada nueva (30 dic 2026): el azul noche del panel a un lado y el formulario al otro; templates/_entrada.html --- */
+body.er{--en-blue:#3566f0;--en-blue-2:#4d7bf8;background:#eef1f6}
+.er .error-box{max-width:440px;padding:36px 28px;border-radius:18px;background:#fff;box-shadow:0 0 0 1px rgba(15,23,42,.06),0 12px 28px -18px rgba(15,23,42,.28)}
+.er .plain-top,.er footer.site-footer{background:none}
+.er .error-code{font-size:15px;line-height:1;font-weight:600;letter-spacing:0;color:#5d6472}
+.er .error-box h1{font-size:26px;line-height:1.15;letter-spacing:-.025em;text-wrap:balance}
+.er .error-box .btn{min-height:44px;margin-top:6px;border-radius:12px;padding:0 20px}
 body.en{--en-navy:#101a2e;--en-blue:#3566f0;--en-blue-2:#4d7bf8;--en-ring:0 0 0 1px rgba(15,23,42,.1),0 1px 2px rgba(15,23,42,.06);
   background:#eef1f6;min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:minmax(0,11fr) minmax(0,10fr)}
 .en-side{margin:12px 0 12px 12px;border-radius:18px;background:var(--en-navy);color:#fff;--logo-bg:var(--en-navy);padding:36px clamp(28px,3.6vw,56px);display:flex;flex-direction:column;overflow:hidden;
@@ -528,8 +534,8 @@ body.en .btn{min-height:48px;border-radius:12px;font-size:15px;transition:backgr
 body.en .btn:active{opacity:1;transform:scale(.985)}
 body.en .btn.google,body.en .btn.soft{background:#fff;color:var(--ink);box-shadow:var(--en-ring)}
 body.en .btn.google:hover,body.en .btn.soft:hover{background:#f8fafd}
-body.en .btn.accent{background:linear-gradient(180deg,var(--en-blue-2),var(--en-blue));color:#fff;box-shadow:0 0 0 1px rgba(37,84,214,.9),0 1px 2px rgba(0,0,0,.16),0 6px 14px -6px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.22)}
-body.en .btn.accent:hover{background:linear-gradient(180deg,#4574f6,#2c5be2)}
+body.en .btn.accent,body.er .btn.accent{background:linear-gradient(180deg,var(--en-blue-2),var(--en-blue));color:#fff;box-shadow:0 0 0 1px rgba(37,84,214,.9),0 1px 2px rgba(0,0,0,.16),0 6px 14px -6px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.22)}
+body.en .btn.accent:hover,body.er .btn.accent:hover{background:linear-gradient(180deg,#4574f6,#2c5be2)}
 body.en .btn:focus-visible,.en-link:focus-visible,.en-legal a:focus-visible{outline:2px solid var(--en-blue);outline-offset:2px}
 .en-form .or{color:#5d6472;font-size:13px}.en-form .or::before,.en-form .or::after{background:#d9dee8}
 .en-form .flash{font-weight:500;font-size:14px;line-height:1.45}
