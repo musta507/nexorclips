@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 30 dic 2026, 20:46 · Claude Code
+- Sin cambios en la web. TikTok (mirado en su consola, solo leyendo): la app «Clipprofit Hispano» está **aprobada y activa desde el 23 dic 2026**, con Login Kit y los permisos `user.info.basic`, `user.info.profile`, `user.info.stats` y `video.list`. No tiene Content Posting API (publicar). La web ya usa las claves de Production; falta reconectar las cuentas.
+- Para cambiarla: «Create Revision» (copia que se edita y se envía a revisión). La descripción y la explicación aprobadas hablan de clippers y de que nunca se publica nada: hay que cambiarlas. No se ha creado la copia.
+- Para pedir publicar en TikTok faltan tres cosas en la web: que el cliente conecte su cuenta él mismo con un enlace (hoy se conecta desde el panel), que el visto bueno sea obligatorio en TikTok (hoy es opcional) y la pantalla de publicar que exigen sus normas (nombre de la cuenta, privacidad sin valor puesto, comentarios/dúos/pegar apagados, contenido comercial y aviso de música).
+
 ### 30 dic 2026, 20:35 · Claude Code
 - Sin cambios en la web. Estado de las apps, mirado hoy en sus consolas (solo leyendo):
 - Google (proyecto NexorClips, app «ClipProfit Hispano»): marca verificada; el acceso a los datos sigue en revisión (última revisión, 2 dic; va por «Requisitos de la política de privacidad»). Solo se pidió `youtube.readonly`, y la justificación enviada dice que es una plataforma de clippers y que nunca se sube nada. Para publicar hay que cambiar ese texto y pedir `youtube.force-ssl`. Lleva 7 de 100 usuarios.
