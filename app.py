@@ -1337,6 +1337,19 @@ class MovilLock(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
+class MovilShot(db.Model):
+    """Los pantallazos que la IA va mirando en un chat de «Mis chats» (30 dic, Mustapha). También en su sobre: la web no los puede ver."""
+    __table_args__ = (db.UniqueConstraint("user_id", "chat", "n", "i"),)
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    chat = db.Column(db.String(32), nullable=False)
+    n = db.Column(db.Integer, nullable=False)                    # el encargo
+    i = db.Column(db.Integer, nullable=False)                    # el orden dentro del encargo
+    size = db.Column(db.Integer, default=0)
+    data = db.deferred(db.Column(db.LargeBinary, nullable=True))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
 class AgentMsg(db.Model):
     """La conversación del equipo con el agente de un cliente."""
     id = db.Column(db.Integer, primary_key=True)
@@ -14334,7 +14347,7 @@ def whop_sync(payouts):
         db.session.commit()
 
 
-BACKUP_SKIP = {("campaign", "cover_data"), ("message", "image_data"), ("course", "cover_data"), ("social_post", "cover"), ("social_file", "mini")}    # imágenes: pesan mucho y no son datos de negocio
+BACKUP_SKIP = {("campaign", "cover_data"), ("message", "image_data"), ("course", "cover_data"), ("social_post", "cover"), ("social_file", "mini"), ("movil_shot", "data")}    # imágenes: pesan mucho y no son datos de negocio
 
 
 @app.route("/admin/copia-de-seguridad.json")
@@ -14597,7 +14610,7 @@ def admin_wipe():
     if keep_campaigns:      # las campañas se quedan como nuevas: sin nada repartido
         for c in Campaign.query.all():
             c.spent = 0.0
-    for m in (ClaudeLink, MovilPhone, MovilTask, MovilCopy, MovilLock):
+    for m in (ClaudeLink, MovilPhone, MovilTask, MovilCopy, MovilLock, MovilShot):
         m.query.filter(~m.user_id.in_(admin_ids)).delete(synchronize_session=False)
     User.query.filter(~User.id.in_(admin_ids)).delete(synchronize_session=False)
     for u in User.query.all():   # los admins se quedan, pero sin cuentas ni datos de cobro de prueba
@@ -14792,7 +14805,7 @@ def delete_user_account(user):
         ViewSnapshot.query.filter(ViewSnapshot.submission_id.in_(sub_ids)).delete(synchronize_session=False)
         AudienceStat.query.filter(AudienceStat.submission_id.in_(sub_ids)).delete(synchronize_session=False)
     for model in (Submission, Payout, CampaignAccount, CampaignMember, CampaignWaitlist, Message, Notice, PushSub, LessonProgress,
-                  PostComment, PostLike, CampaignMod, CampMessage, IgnoredClip, ApiToken, ClaudeLink, MovilPhone, MovilTask, MovilCopy, MovilLock):
+                  PostComment, PostLike, CampaignMod, CampMessage, IgnoredClip, ApiToken, ClaudeLink, MovilPhone, MovilTask, MovilCopy, MovilLock, MovilShot):
         model.query.filter_by(user_id=user.id).delete(synchronize_session=False)
     CampMessage.query.filter_by(sender_id=user.id).update({"sender_id": None}, synchronize_session=False)
     Post.query.filter_by(author_id=user.id).update({"author_id": None}, synchronize_session=False)

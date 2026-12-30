@@ -31,7 +31,7 @@ from flask_login import current_user
 
 import app as A
 import movil_web as MW
-from app import ClaudeLink, MovilCopy, MovilPhone, MovilTask, app, audit, db, get_setting, set_setting, test_panel_only
+from app import ClaudeLink, MovilCopy, MovilPhone, MovilShot, MovilTask, app, audit, db, get_setting, set_setting, test_panel_only
 
 ALIVE = timedelta(seconds=25)                        # sin latidos de la pestaña en este rato, el móvil está desconectado
 IDLE, ASKING = timedelta(minutes=6), timedelta(minutes=12)      # un encargo callado se cierra solo; si espera un sí, aguanta más
@@ -607,5 +607,6 @@ TOOLS = {
 def forget(now):
     """Lo hablado se guarda un año, y los móviles que ya no se usan, lo mismo."""
     n = MovilTask.query.filter(MovilTask.created_at < now - KEEP).delete(synchronize_session=False)
-    n += MovilCopy.query.filter(MovilCopy.created_at < now - KEEP).delete(synchronize_session=False)
+    for m in (MovilCopy, MovilShot):
+        n += m.query.filter(m.created_at < now - KEEP).delete(synchronize_session=False)
     return n + MovilPhone.query.filter(db.func.coalesce(MovilPhone.seen_at, MovilPhone.created_at) < now - KEEP).delete(synchronize_session=False)

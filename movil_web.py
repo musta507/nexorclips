@@ -14,7 +14,7 @@ Reglas (no quitarlas):
   la web, como la versión que hicimos»). Aquí no llega nada de eso, y ese Claude no tiene más manos que las del móvil.
 - Claude pone solo la inteligencia: empieza sin saber de quién es y no cuenta nada de nadie (30 dic, Mustapha). En su PC lo vigila privado.py; en la web, _veil.
 - La IA de pago nace apagada, con su propio tope al día (aparte del de los agentes que contestan).
-- Las fotos de la pantalla no se guardan en la web: van a Claude y vuelven. Con el móvil sin compartir, la conversación de la pantalla vive en la pestaña y
+- Las fotos de la pantalla no se guardan en la web: van a Claude y vuelven. (Solo en «Mis chats», y en sobres que la web no puede abrir.) Con el móvil sin compartir, la conversación de la pantalla vive en la pestaña y
   se pierde al desconectar; de lo que habla el técnico queda aparte una copia de seguridad, un año, en «Mis chats» (30 dic, Mustapha: «que no lo pueda ver
   nadie del equipo, pero que se guarde una copia mía que solo puedo ver yo»). No sale en el chat del equipo ni en el conector de Claude ni en el registro de
   actividad. De los demás no se guarda copia: sus chats sin compartir son suyos.
@@ -37,7 +37,7 @@ from sqlalchemy.exc import IntegrityError
 
 import app as A
 import social_ia as IA
-from app import MovilCopy, MovilLock, admin_can, app, audit, db, get_setting, set_setting, test_panel_only
+from app import MovilCopy, MovilLock, MovilShot, admin_can, app, audit, db, get_setting, set_setting, test_panel_only
 
 CAP, CAP_MAX = 1.0, 20.0             # dólares al día
 MODEL = "sonnet"
@@ -227,6 +227,7 @@ def admin_movil_ia():
 
 # ---------------------------------------------------------------- «Mis chats»: la copia privada del técnico
 COPIES = 40
+SHOT, SHOTS_MAX, SHOTS_PAGE = 400_000, 500_000_000, 12                                # lo que pesa un pantallazo como mucho, todos juntos, y cuántos salen de una vez
 SEAL = re.compile(r"1\.[A-Za-z0-9+/]{512}\.[A-Za-z0-9+/]{40,900000}={0,2}")         # lo único que se acepta: un sobre cerrado, nunca texto
 
 
@@ -273,6 +274,25 @@ def _keep(d):
     row.at, row.data = datetime.utcnow(), f"{rev}|{seal}"
 
 
+def _keep_shots(many):
+    """Los pantallazos, cada uno en su sobre. Al pasar de 500 MB se van los más viejos; lo escrito se queda."""
+    if not isinstance(many, list) or not 0 < len(many) <= SHOTS_PAGE or not all(isinstance(x, dict) for x in many):
+        abort(400)
+    for k, x in enumerate(many):
+        chat, n, i, f = x.get("chat"), x.get("n"), x.get("i"), request.files.get(f"f{k}")
+        raw = f.read(SHOT + 1) if f else b""
+        if not (isinstance(chat, str) and chat.isalnum() and 8 <= len(chat) <= 32 and type(n) is int and 0 < n < 100_000 and type(i) is int and 0 < i < 100_000
+                and raw[:3] == b"CP1" and 420 < len(raw) <= SHOT):
+            abort(400)
+        if not MovilShot.query.filter_by(user_id=current_user.id, chat=chat, n=n, i=i).first():
+            db.session.add(MovilShot(user_id=current_user.id, chat=chat, n=n, i=i, size=len(raw), data=raw))
+    db.session.flush()
+    mine = MovilShot.query.filter_by(user_id=current_user.id)
+    while (db.session.query(db.func.sum(MovilShot.size)).filter(MovilShot.user_id == current_user.id).scalar() or 0) > SHOTS_MAX:
+        old = [r for (r,) in mine.order_by(MovilShot.id).limit(100).with_entities(MovilShot.id)]
+        MovilShot.query.filter(MovilShot.id.in_(old)).delete(synchronize_session=False)
+
+
 def _older(mine):
     """Lo guardado el 30 dic antes de la contraseña, que aún cerraba la web: su navegador lo mete en sobres la primera vez que abre."""
     out = []
@@ -295,11 +315,15 @@ def admin_movil_copia():
     if not mine:
         abort(404)
     d = E._sent()
-    if "crea" in d or "lista" in d:
+    if "crea" in d or "lista" in d or "fotos" in d:
         if "crea" in d:
             if lock:
                 abort(409)
             _make(d["crea"])
+        elif "fotos" in d:
+            if not lock:
+                abort(400)
+            _keep_shots(d["fotos"])
         else:
             if not lock or not isinstance(d["lista"], list) or not all(isinstance(x, dict) for x in d["lista"]):
                 abort(400)
@@ -323,8 +347,15 @@ def admin_movil_copia():
     row = lambda r: {"chat": r.chat, "n": r.n, "cuando": r.created_at.isoformat() + "Z", "viva": (datetime.utcnow() - r.at).total_seconds() < 900, "sobre": r.data.split("|")[1]}
     if d.get("caja"):
         out = {"caja": A.dec(lock.caja), "viejas": _older(mine)}
+    elif isinstance(at := d.get("ver"), dict):
+        if type(at.get("n")) is not int or type(at.get("desde")) is not int:
+            abort(400)
+        shots = MovilShot.query.filter_by(user_id=current_user.id, chat=str(at.get("chat"))[:32], n=at["n"]).filter(MovilShot.i > at["desde"]).order_by(MovilShot.i).limit(SHOTS_PAGE)
+        out = {"fotos": [{"i": s.i, "sobre": base64.b64encode(s.data).decode()} for s in shots.options(db.undefer(MovilShot.data)) if s.data]}
     elif chat := d.get("chat"):
-        out = {"hablado": [row(r) for r in mine.filter_by(chat=str(chat)[:32]).order_by(MovilCopy.n).limit(1000) if "|" in r.data]}
+        chat = str(chat)[:32]
+        shots = dict(db.session.query(MovilShot.n, db.func.count()).filter_by(user_id=current_user.id, chat=chat).group_by(MovilShot.n).all())
+        out = {"hablado": [{**row(r), "fotos": shots.get(r.n, 0)} for r in mine.filter_by(chat=chat).order_by(MovilCopy.n).limit(1000) if "|" in r.data]}
     else:
         q = db.session.query(last, db.func.min(MovilCopy.id)).filter(MovilCopy.user_id == current_user.id, MovilCopy.data.like("%|%")).group_by(MovilCopy.chat)
         if type(d.get("antes")) is int:

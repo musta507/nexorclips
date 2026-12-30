@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 30 dic 2026, 18:55 · Claude Code
+- «Mis chats» enseña los pantallazos que la IA va mirando en cada encargo (Mustapha: «en vez de grabar, simplemente poner la secuencia de pantallazos en mis chats», «privacidad máxima»). Son las mismas fotos que ya se le mandan a la IA, más pequeñas: no se graba nada ni se le pide nada nuevo al móvil. Al pulsar uno se ve en grande, con el paso, y se pasa con las flechas.
+- Se cierran en el navegador con la misma contraseña que los chats. Tabla `movil_shot`; la web rechaza cualquier foto que no venga en su sobre. Solo de lo que habla el técnico con un móvil sin compartir. Un año, y al llegar a 500 MB se van los más viejos (lo escrito se queda). No van en la copia de seguridad diaria (`BACKUP_SKIP`), porque pesan.
+
 ### 30 dic 2026, 18:43 · Claude Code
 - «Móviles» → «Mis chats», con contraseña (Mustapha: «quiero que sea imposible que lo vean los demás, que bajo ningún concepto ni por error les pueda aparecer»). Los chats se cierran en su navegador (AES-GCM, y la clave de cada uno con RSA-OAEP 3072) y a la web solo llegan sobres: `movil_web.py` rechaza cualquier otra cosa. Para abrirlos hace falta su contraseña, que no sale del navegador (PBKDF2-SHA512, 600.000 vueltas) ni se guarda en ningún sitio. Se pide cada vez, se olvida al cerrar la ventana y la ventana se cierra sola a los 5 minutos sin tocarla. A los 10 fallos, 15 minutos de espera.
 - Tabla `movil_lock`: una sola fila (id = 1). Desde que se crea, «Mis chats» no existe para ninguna otra cuenta, aunque se ponga de técnico (404 y sin botón).

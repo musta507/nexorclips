@@ -10650,6 +10650,31 @@ def test_movil_private_copy_only_for_who_wrote_it(monkeypatch):
     monkeypatch.setattr(A, "TECH_EMAILS", set())                                                                            # ni si se borra la lista por error: entonces, nadie
     nothing(boss, tech, team)
     monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    # los pantallazos que mira la IA: también en su sobre, en orden y sin repetir
+    A._login_fails.clear()
+
+    def shots(c, *many, **bad):
+        d = {"_csrf": "t", "d": (io.BytesIO(json.dumps({"fotos": [{"chat": chat, "n": 1, "i": i, **bad} for i, _ in many]}).encode()), "d.json")}
+        return c.post(url, data={**d, **{f"f{k}": (io.BytesIO(b), "f") for k, (_, b) in enumerate(many)}}, content_type="multipart/form-data")
+    pic = lambda i: b"CP1" + bytes([i]) * 500
+    assert shots(tech, *[(i, pic(i)) for i in range(1, 13)]).status_code == 200 and shots(tech, (13, pic(13)), (14, pic(14)), (1, pic(99))).status_code == 200
+    assert [x["fotos"] for x in opens(tech, chat=chat).get_json()["hablado"]] == [14, 0]
+    p1 = opens(tech, ver={"chat": chat, "n": 1, "desde": 0}).get_json()["fotos"]
+    p2 = opens(tech, ver={"chat": chat, "n": 1, "desde": 12}).get_json()["fotos"]
+    assert [x["i"] for x in p1 + p2] == list(range(1, 15)) and p1[0]["sobre"] == b64(pic(1))
+    for b in (b"\xff\xd8\xff" + b"x" * 500, b"RIFF" + b"x" * 500, b"CP1", b"CP1" + b"x" * 400_000):                         # una foto sin cerrar no entra
+        assert shots(tech, (20, b)).status_code == 400
+    assert shots(tech, (20, pic(1)), chat="../x").status_code == 400 and shots(tech, *[(i, pic(1)) for i in range(20, 33)]).status_code == 400 and shots(tech).status_code == 400
+    assert ask(tech, ver={"chat": chat, "n": 1, "desde": 0}).get_json() == {"mal": True} and opens(tech, ver={"chat": chat, "n": "1", "desde": 0}).status_code == 400
+    for who in (boss, team):
+        assert shots(who, (1, pic(1))).status_code == 404 and opens(who, ver={"chat": chat, "n": 1, "desde": 0}).status_code == 404
+    assert ("movil_shot", "data") in A.BACKUP_SKIP
+    import movil_web as MW
+    with monkeypatch.context() as m:
+        m.setattr(MW, "SHOTS_MAX", 14 * 503)                                                                               # al llegar al tope se van las más viejas
+        assert shots(tech, (15, pic(15))).status_code == 200 and opens(tech, chat=chat).get_json()["hablado"][0]["fotos"] == 0
+    assert shots(tech, (16, pic(16))).status_code == 200
+    A._login_fails.clear()
     # con su cuenta abierta pero sin la contraseña, nada; y a la décima se cierra un rato
     for bad in (None, "", key["sal"], [key["prueba"]]) + ("x",) * 6:
         assert ask(tech, prueba=bad, caja=True).get_json() == {"mal": True}
@@ -10662,7 +10687,7 @@ def test_movil_private_copy_only_for_who_wrote_it(monkeypatch):
     p2 = opens(tech, antes=p1["mas"]).get_json()
     assert p1["chats"][0]["chat"] == "ultimo00001" and len(p1["chats"]) == 40 and [x["chat"] for x in p2["chats"]] == ["chat00000000", chat, "deantes0001"] and not p2["mas"]
     with A.app.app_context():
-        assert E.forget(A.datetime.utcnow() + A.timedelta(days=300)) == 0 and E.forget(A.datetime.utcnow() + A.timedelta(days=370)) >= 44 and not A.MovilCopy.query.count()
+        assert E.forget(A.datetime.utcnow() + A.timedelta(days=300)) == 0 and E.forget(A.datetime.utcnow() + A.timedelta(days=370)) >= 45 and not A.MovilCopy.query.count() and not A.MovilShot.query.count()
         A.MovilLock.query.delete()
         A.db.session.commit()
 

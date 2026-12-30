@@ -583,7 +583,7 @@
     }
     async mira(antes = "", ms = 900) {
       for (let q = ms; q > 0; q -= 1000) { await this.movil.pausa(Math.min(q, 1000)); this.sigue(); }
-      const v = (this.vista = await this.movil.ve()); this.fotos++;
+      const v = (this.vista = await this.movil.ve()); this.fotos++; this.casa.foto(v.foto);
       return [(antes ? antes + "\n" : "") + `App: ${this.movil.llama(v.app)} · foto de ${v.ancho}x${v.alto}\n${v.resumen()}`, v.foto];
     }
     async delDueno() {                                                          // si está tocando él, se espera a que acabe y se mira otra vez
@@ -786,6 +786,7 @@
       if (rol === "paso") t.pasos.push(texto); else { const k = rol === "ia" ? "dice" : "nota"; t[k] = [t[k], texto].filter(Boolean).join("\n"); }
       copia.apunta(p); if (p === yo) pintaCharla();
     },
+    foto(url) { if (!p.tarea && !p.prestado) copia.foto(p, url).catch(() => {}); },
     acaba() { if (p.tarea && p.web) equipo.fin(p); else if (!p.tarea && p.charla.length) { p.charla[p.charla.length - 1].estado = "hecho"; copia.apunta(p); } },
     pinta() { if (p.tarea) equipo.permiso(p); if (p === yo) pintaCharla(); },
     llama(t) { if (document.hidden) { const a = document.title; document.title = "● " + t; document.addEventListener("visibilitychange", () => { document.title = a; }, { once: true }); } },
@@ -841,19 +842,26 @@
       return { sal, pub: this.pega(await crypto.subtle.exportKey("spki", par.publicKey)), caja: this.pega(une(iv, new Uint8Array(caja))), prueba: c.prueba };
     },
     abre(caja, c) { const b = this.saca(caja); return crypto.subtle.unwrapKey("pkcs8", b.slice(12), c.caja, { name: "AES-GCM", iv: b.slice(0, 12) }, this.RSA, false, ["decrypt"]); },
-    async cierra(pub, donde, x) {                                               // «donde» va atado al sobre: uno no se puede hacer pasar por otro
+    async mete(pub, donde, b) {                                                 // «donde» va atado al sobre: uno no se puede hacer pasar por otro
       const k = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt"]), iv = this.azar(12);
-      const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: letras.encode(donde) }, k, letras.encode(JSON.stringify(x)));
-      return "1." + this.pega(await crypto.subtle.encrypt(this.RSA, pub, await crypto.subtle.exportKey("raw", k))) + "." + this.pega(une(iv, new Uint8Array(c)));
+      const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: letras.encode(donde) }, k, b);
+      return [new Uint8Array(await crypto.subtle.encrypt(this.RSA, pub, await crypto.subtle.exportKey("raw", k))), une(iv, new Uint8Array(c))];
     },
-    async lee(llave, donde, t) {
-      const [, k, c] = t.split("."), b = this.saca(c), aes = await crypto.subtle.importKey("raw", await crypto.subtle.decrypt(this.RSA, llave, this.saca(k)), "AES-GCM", false, ["decrypt"]);
-      return JSON.parse(lee8(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12), additionalData: letras.encode(donde) }, aes, b.slice(12))));
+    async quita(llave, donde, k, b) {
+      const aes = await crypto.subtle.importKey("raw", await crypto.subtle.decrypt(this.RSA, llave, k), "AES-GCM", false, ["decrypt"]);
+      return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12), additionalData: letras.encode(donde) }, aes, b.slice(12)));
+    },
+    async cierra(pub, donde, x) { const [k, c] = await this.mete(pub, donde, letras.encode(JSON.stringify(x))); return "1." + this.pega(k) + "." + this.pega(c); },
+    async lee(llave, donde, t) { const [, k, c] = t.split("."); return JSON.parse(lee8(await this.quita(llave, donde, this.saca(k), this.saca(c)))); },
+    async cierraFoto(pub, donde, x, img) { return une(letras.encode("CP1"), ...(await this.mete(pub, donde, une(letras.encode(JSON.stringify(x) + "\n"), img)))); },
+    async leeFoto(llave, donde, t) {
+      const s = this.saca(t), b = await this.quita(llave, donde, s.slice(3, 387), s.slice(387)), i = b.indexOf(10);
+      return { ...JSON.parse(lee8(b.slice(0, i))), src: "data:image/webp;base64," + this.pega(b.slice(i + 1)) };
     },
   };
   const CLAVES = /\b(?:sk-[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|AKIA\w{16}|AIza[\w-]{30,}|xox[abpr]-[\w-]{10,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{5,})/g;
   const copia = {
-    sucias: new Map(), sin: new Map(), va: false, url: "", token: "", pub: null, sal: "", ve: null, RATO: 300000,
+    sucias: new Map(), sin: new Map(), fotos: new Map(), sinFotos: [], va: false, url: "", token: "", pub: null, sal: "", ve: null, RATO: 300000,
     entra(r) {
       this.deja(); this.url = r.dataset.copiaUrl || ""; this.token = r.dataset.token; this.pone(JSON.parse(r.dataset.copia || "{}"));
       const b = document.getElementById("mv-copia"); if (b) b.onclick = () => this.abre(b);
@@ -863,9 +871,24 @@
       if (!this.url || !t) return;
       const k = p.sesion + "." + t.id, rev = (t.rev = (t.rev || 0) + 1);
       if (!this.pub) return void this.sin.set(k, [p, t]);                       // aún no hay contraseña: espera aquí, sin salir de la página
-      const l = (v, n) => String(v || "").slice(0, n).replace(CLAVES, "[oculto]");
+      const l = this.limpio;
       await this.mete(p.sesion, t.id, rev, { movil: l(p.nombre, 80), texto: l(t.texto, 20000), dice: l(t.dice, 40000), pasos: t.pasos.slice(0, 300).map((x) => l(x, 300)), nota: l(t.nota, 400), hecho: t.estado !== "abierto" });
       this.gira();
+    },
+    limpio: (v, n) => String(v || "").slice(0, n).replace(CLAVES, "[oculto]"),
+    // Los pantallazos que la IA mira para moverse, los mismos y en su orden (30 dic, Mustapha: «en vez de grabar, poner la secuencia de pantallazos»).
+    // No se le pide nada más al móvil: es la foto que ya se le ha mandado a la IA, más pequeña
+    async foto(p, url) {
+      const t = p.charla[p.charla.length - 1]; if (!this.url || !t) return;
+      const i = (t.fotos = (t.fotos || 0) + 1), x = { paso: this.limpio(t.pasos[t.pasos.length - 1], 300), cuando: new Date().toISOString() };
+      const m = await createImageBitmap(new Blob([cofre.saca(url.split(",")[1])], { type: "image/jpeg" })), e = Math.min(1, 540 / Math.min(m.width, m.height)), k = document.createElement("canvas");
+      k.width = Math.round(m.width * e); k.height = Math.round(m.height * e); k.getContext("2d").drawImage(m, 0, 0, k.width, k.height); m.close();
+      const img = new Uint8Array(await (await new Promise((si) => k.toBlob(si, "image/webp", .6))).arrayBuffer());
+      if (this.pub) await this.meteFoto(p.sesion, t.id, i, x, img); else if (this.sinFotos.push([p.sesion, t.id, i, x, img]) > 300) this.sinFotos.shift();
+    },
+    async meteFoto(chat, n, i, x, img) {
+      this.fotos.set(chat + "." + n + "." + i, { chat, n, i, b: await cofre.cierraFoto(await this.pub, chat + "/" + n + "/" + i, x, img) });
+      if (this.fotos.size > 400) this.fotos.delete(this.fotos.keys().next().value); this.gira();             // mucho rato sin internet
     },
     async mete(chat, n, rev, x) {
       const k = chat + "." + n, sobre = await cofre.cierra(await this.pub, chat + "/" + n, x), ya = this.sucias.get(k);
@@ -875,12 +898,14 @@
     async lleva() {
       const l = []; let largo = 0;
       for (const v of this.sucias) { largo += v[1].sobre.length; if (l.length && (l.length === 20 || largo > 3e6)) break; l.push(v); }
-      if (!l.length) return;
-      await manda(this.url, this.cuerpo({ lista: l.map(([, v]) => v) })); for (const [k, v] of l) if (this.sucias.get(k) === v) this.sucias.delete(k);
+      if (l.length) { await manda(this.url, this.cuerpo({ lista: l.map(([, v]) => v) })); for (const [k, v] of l) if (this.sucias.get(k) === v) this.sucias.delete(k); }
+      const q = [...this.fotos].slice(0, 12); if (!q.length) return;
+      const f = this.cuerpo({ fotos: q.map(([, { chat, n, i }]) => ({ chat, n, i })) }); q.forEach(([, v], j) => f.append("f" + j, new Blob([v.b]), "f"));
+      await manda(this.url, f); for (const [k] of q) this.fotos.delete(k);
     },
     async gira() {                                                              // junta lo de cada momento; si no hay internet, lo intenta otra vez
       if (this.va) return; this.va = true;
-      for (let mal = 0; this.sucias.size && mal < 9;) { await espera(mal ? Math.min(30000, 1000 * 2 ** mal) : 700); try { await this.lleva(); mal = 0; } catch { mal++; } }
+      for (let mal = 0; (this.sucias.size || this.fotos.size) && mal < 9;) { await espera(mal ? Math.min(30000, 1000 * 2 ** mal) : 700); try { await this.lleva(); mal = 0; } catch { mal++; } }
       this.va = false;
     },
     adios() {
@@ -890,9 +915,9 @@
     pide(d) { return manda(this.url, this.cuerpo({ prueba: this.ve && this.ve.prueba, ...d })); },
     abre(boton) {
       if (this.ve) { if (this.ve.d.open) return; this.deja(); }                    // con la página en segundo plano, el navegador no avisa de que se cerró
-      const x = (this.ve = { tit: h("h2"), caja: h("div.mv-cop-c", { tabindex: "-1" }), atras: h("button.mv-cop-a", { type: "button", "aria-label": "Volver a la lista", onclick: () => this.lista() }, icono("atras")) });
+      const x = (this.ve = { tit: h("h2"), caja: h("div.mv-cop-c", { tabindex: "-1" }), atras: h("button.mv-cop-a", { type: "button", "aria-label": "Volver a la lista", onclick: () => (x.vis ? x.vis.fuera() : this.lista()) }, icono("atras")) });
       const vive = () => { clearTimeout(x.fin); x.fin = setTimeout(() => { if (this.ve === x) { x.d.close(); this.deja(); } }, this.RATO); };             // si se queda abierta y sin tocar, se cierra sola
-      x.d = h("dialog.wd-dialog.pn-dlg.mv-cop", { "aria-label": "Mis chats", onpointerdown: vive, onkeydown: vive, onwheel: vive, onclose: () => { if (this.ve === x) this.deja(); boton.focus(); } }, h("div.pn-dlg-h", {}, x.atras, x.tit, h("button.pn-dlg-x", { type: "button", "data-close": "", "aria-label": "Cerrar" }, "×")), x.caja);
+      x.d = h("dialog.wd-dialog.pn-dlg.mv-cop", { "aria-label": "Mis chats", onpointerdown: vive, onkeydown: (e) => { vive(); if (x.vis && /^Arrow(Left|Right)$/.test(e.key)) x.vis.va(e.key === "ArrowLeft" ? -1 : 1); }, onwheel: vive, onclose: () => { if (this.ve === x) this.deja(); boton.focus(); } }, h("div.pn-dlg-h", {}, x.atras, x.tit, h("button.pn-dlg-x", { type: "button", "data-close": "", "aria-label": "Cerrar" }, "×")), x.caja);
       raiz.append(x.d); this.puerta(); x.d.showModal(); vive();
     },
     deja() { const x = this.ve; if (!x) return; this.ve = null; clearTimeout(x.fin); x.llave = x.prueba = null; x.caja.replaceChildren(); x.d.remove(); },             // sin la ventana no queda nada abierto en la página
@@ -916,7 +941,7 @@
       if (nueva) {
         const crea = await cofre.nueva(frase); await manda(this.url, this.cuerpo({ crea }));
         this.pone(crea); if (raiz) raiz.dataset.copia = JSON.stringify({ pub: crea.pub, sal: crea.sal });
-        const l = [...this.sin.values()]; this.sin.clear(); await Promise.all(l.map(([p, t]) => this.apunta(p, t)));
+        const l = [...this.sin.values()], q = this.sinFotos.splice(0); this.sin.clear(); await Promise.all([...l.map(([p, t]) => this.apunta(p, t)), ...q.map((f) => this.meteFoto(...f))]);
       }
       const c = await cofre.clave(frase, this.sal); let r = await manda(this.url, this.cuerpo({ prueba: c.prueba, caja: true }));
       if (r.espera) return "Demasiados intentos. Espera 15 minutos."; if (r.mal) return "No es esa.";
@@ -927,7 +952,7 @@
       }
     },
     async pon(tit, atras, trae) {                                               // la ventana enseña la lista o un chat; si mientras se ha pedido otra cosa, no la pisa
-      const x = this.ve, v = (x.v = {}); x.tit.textContent = tit; x.atras.hidden = !atras; x.caja.replaceChildren(h("div.mv-abre", { role: "status", "aria-label": "Cargando" }, h("i.mv-rueda")));
+      const x = this.ve, v = (x.v = {}); x.vis = null; x.tit.textContent = tit; x.atras.hidden = !atras; x.caja.replaceChildren(h("div.mv-abre", { role: "status", "aria-label": "Cargando" }, h("i.mv-rueda")));
       let n; try { n = await trae(x); } catch { n = [h("p.mv-aviso", { role: "alert" }, "No se ha podido abrir. Mira tu internet y prueba otra vez.")]; }
       if (this.ve !== x || x.v !== v) return false;
       x.caja.replaceChildren(...n); x.caja.scrollTop = 0; return true;
@@ -945,9 +970,29 @@
     async chat(c) {
       const ya = await this.pon(c.movil, true, async () => {
         const v = { hechas: new Map() }, l = await this.leidos((await this.pide({ chat: c.chat })).hablado);
-        return [h("div.agt-log.mv-hilo", {}, h("div.agt-hilo", {}, l.flatMap((t) => puesta(v, { ...t, id: t.n, mio: true, estado: "hecho", nota: t.nota || (t.hecho || t.viva ? "" : "Se quedó a medias.") }))))];
+        return [h("div.agt-log.mv-hilo", {}, h("div.agt-hilo", {}, l.flatMap((t) => [...puesta(v, { ...t, id: t.n, mio: true, estado: "hecho", nota: t.nota || (t.hecho || t.viva ? "" : "Se quedó a medias.") }), ...(t.fotos ? [this.tira(c.chat, t)] : [])])))];
       });
       if (ya) this.ve.atras.focus();
+    },
+    tira(chat, t) {                                                             // los pantallazos de un encargo: se van trayendo según se baja
+      const x = this.ve, v = { l: [], total: t.fotos, desde: 0, va: null }, fin = h("span.mv-cop-s", { "aria-hidden": "true" }), g = h("div.mv-cop-g", { role: "group", "aria-label": "Pantallazos" }, fin);
+      v.mas = () => (v.va = v.va || (async () => {
+        const r = (await this.pide({ ver: { chat, n: t.n, desde: v.desde } })).fotos; if (!r.length) v.total = v.l.length;
+        for (const q of await Promise.all(r.map(async (q) => ({ i: q.i, ...(await cofre.leeFoto(x.llave, chat + "/" + t.n + "/" + q.i, q.sobre)) })))) {
+          const k = v.l.push(q) - 1; v.desde = q.i; g.insertBefore(h("button.mv-cop-m", { type: "button", "aria-label": `Pantallazo ${k + 1} de ${v.total}${q.paso ? ": " + q.paso : ""}`, onclick: () => this.visor(v, k) }, h("img", { src: q.src, alt: "" })), fin);
+        }
+      })().finally(() => { v.va = null; }));
+      const sigue = async () => { try { while (v.cerca && this.ve === x && v.l.length < v.total) await v.mas(); } catch { if (this.ve === x && !v.no) { v.no = h("button.mv-ant", { type: "button", onclick: () => { v.no.remove(); v.no = null; sigue(); } }, "Cargar el resto"); g.after(v.no); } } };
+      new IntersectionObserver((e) => { v.cerca = e[e.length - 1].isIntersecting; if (v.cerca) sigue(); }, { root: x.caja, rootMargin: "400px" }).observe(fin);
+      return g;
+    },
+    visor(v, k) {                                                               // uno en grande, y a los lados el de antes y el de después
+      const x = this.ve, hilo = x.caja.firstChild, y = x.caja.scrollTop, img = h("img", { alt: "" }), pie = h("p", { role: "status" }), boca = document.activeElement;
+      const b = (d, t) => h("button.mv-cop-a", { type: "button", "aria-label": t, onclick: () => va(d) }, icono(d < 0 ? "atras" : "mas")), antes = b(-1, "El de antes"), luego = b(1, "El siguiente");
+      const pinta = () => { const f = v.l[k]; img.src = f.src; pie.replaceChildren(h("b", {}, `${k + 1} de ${v.total}`), f.paso || "Cómo estaba al empezar"); antes.disabled = !k; luego.disabled = k + 1 >= v.total; };
+      const va = async (d) => { const q = k + d; if (q < 0 || q >= v.total) return; if (!v.l[q]) await v.mas().catch(() => {}); if (v.l[q] && x.vis) { k = q; } if (x.vis) pinta(); };
+      x.vis = { va, fuera: () => { x.vis = null; n.remove(); hilo.hidden = false; x.caja.scrollTop = y; boca.focus({ preventScroll: true }); } };
+      const n = h("div.mv-cop-v", {}, img, h("div.mv-cop-n", {}, antes, pie, luego)); hilo.hidden = true; x.caja.append(n); x.caja.scrollTop = 0; pinta(); luego.focus();
     },
   };
 
