@@ -15,6 +15,14 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 30 dic 2026, 16:59 · Claude Code
+- La sección «Móvil» se llama ahora **«Móviles»** (la dirección sigue siendo `/admin/movil`).
+- **El chat de «Móviles» es igual que «Hablar con el agente»**: mismos globos, puntos de «escribiendo», respuesta palabra a palabra y barra de escribir. Los dos usan el mismo motor, `CPCharla`, en `static/social.js`: lo que se cambie ahí se ve en los dos. Los pasos se pliegan al acabar.
+- **Pulsa lo que haga falta para cumplir la orden, sin preguntar** (Mustapha: «quiero que pulse lo que necesite pulsar para hacer la orden»). Solo pide el «Sí» antes de pagar, y si va a enviar, publicar, borrar, autorizar o abrir una web desconocida que nadie ha pedido. Cuentas, contraseñas y tarjetas siguen fuera, y el tope de «me gusta» también.
+- **Privacidad** (Mustapha: «que de Claude se coja la IA», «cada cliente utiliza su propia IA y ninguno le puede preguntar a la IA del otro»). Cada uno usa solo su IA. Todas leen la conversación entera del móvil, sin decir quién escribió cada cosa. Los correos, las claves y las carpetas del PC se tapan antes de guardar (`_veil`, en `movil_equipo.py`).
+- Lo que no se ve en el código de la web: Claude Code le pasa por su cuenta a la IA el correo de la sesión, y no hay ajuste para quitarlo. En el PC de Mustapha lo corta `privado.py` antes de salir. El Claude Code de otra persona del equipo no empieza en blanco: lleva su propia memoria; tiene orden de no contarla y la web tapa lo que se guarda.
+- Prueba nueva: `test_movil_chat_keeps_nothing_private_from_anyones_claude`. Probado con móviles simulados en ordenador y en 320–768 px. Pendiente: un móvil de verdad con otra persona del equipo. «Abierto al equipo» sigue apagado.
+
 ### 30 dic 2026, 15:56 · Claude Code
 - «Móvil»: como mucho 3 Claude esperan a la vez a un móvil (antes 5), para que la web no se quede sin sitio. En Railway la web arranca con un solo proceso de 8 huecos (`--workers 1`, puesto allí), no con los 2 del `Procfile`: tenerlo en cuenta en lo que espere.
 

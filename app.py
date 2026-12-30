@@ -1578,7 +1578,7 @@ TEAM_PERMS = {
     "reservas": ("Reservas", "Las llamadas reservadas y el horario", {"admin_leads", "admin_lead_whatsapp", "admin_book_hours"}),
     "trafico": ("Tráfico de la landing", "Visitas y conversión de la web", {"admin_traffic"}),
     "anuncios": ("Anuncios", "Las campañas de Meta Ads", {"admin_ag_ads", "admin_ag_ad"}),   # conectar Meta Ads: solo el técnico
-    "movil": ("Móvil", "Manejar los móviles compartidos con su propio Claude Code y ver el chat de cada uno", {"admin_movil", "admin_movil_equipo", "admin_movil_foto", "admin_claude"}),
+    "movil": ("Móviles", "Manejar los móviles compartidos con su propio Claude Code y ver el chat de cada uno", {"admin_movil", "admin_movil_equipo", "admin_movil_foto", "admin_claude"}),
     "claude": ("Claude", "Conectar su Claude al panel: ahí puede lo mismo que aquí", {"admin_claude"}),
 }
 TEAM_HOME = {"resumen": "admin_home", "clientes": "admin_dists", "cuentas": "admin_ag_accounts", "informes": "admin_ag_reports",
@@ -5296,7 +5296,7 @@ TECH_ENDPOINTS = {"admin_settings", "admin_backups_ok", "admin_backup_now", "adm
                   "admin_agency_demo", "admin_meta_ads_connect", "admin_meta_ads_back", "admin_meta_ads", "admin_ag_data"}
 
 
-# «Móvil» (30 dic, Mustapha): si TECH_EMAILS está vacío no lo abre nadie, en vez de todos los dueños. La IA de pago, solo él
+# «Móviles» (30 dic, Mustapha): si TECH_EMAILS está vacío no lo abre nadie, en vez de todos los dueños. La IA de pago, solo él
 ONLY_TECH = {"admin_movil_ia"}
 # Los móviles compartidos (30 dic: «que todo el equipo utilice los mismos móviles, cada uno desde su propio Claude Code»): el resto entra cuando él lo abre
 MOVIL_TEAM = {"admin_movil", "admin_movil_equipo", "admin_movil_foto"}
@@ -17759,7 +17759,7 @@ import web_cliente  # noqa: E402 — qué vídeo trae clientes: el código que v
 import claude_cliente  # noqa: E402 — el Claude de cada cliente: su código y lo que puede preguntar
 import movil_equipo  # noqa: E402 — los móviles compartidos, lo que se ha hecho con ellos y las manos que se le dan al Claude de cada uno
 import claude_mcp  # noqa: E402,F401 — el conector con Claude: conectarse, lo que puede hacer y su pantalla
-import movil_web  # noqa: E402,F401 — «Móvil»: manejar un Android por USB desde el navegador
+import movil_web  # noqa: E402,F401 — «Móviles»: manejar un Android por USB desde el navegador
 
 
 if __name__ == "__main__":

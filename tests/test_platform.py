@@ -10481,7 +10481,7 @@ def test_publicaciones_sin_blancos_ni_rastros():
     assert ".pl-face:has(> img){background:#e8ebf1}" in css and ".pn-has-ink [data-va]{opacity:1!important}" in pro
 
 
-# ---------------------------------------------------------------- «Móvil»: manejar un Android por USB, solo el técnico (30 dic)
+# ---------------------------------------------------------------- «Móviles»: manejar un Android por USB, solo el técnico (30 dic)
 def _movil(monkeypatch):
     import movil_web as MW
     import social_ia as IA
@@ -10528,7 +10528,7 @@ def test_movil_only_exists_for_the_tech(monkeypatch):
 
 
 def _tab(c, **d):
-    """Lo que manda la pestaña de «Móvil»."""
+    """Lo que manda la pestaña de «Móviles»."""
     return c.post("/admin/movil/equipo", data={"_csrf": "t", "d": (io.BytesIO(json.dumps(d).encode()), "d.json")}, content_type="multipart/form-data")
 
 
@@ -10682,6 +10682,46 @@ def test_movil_shared_with_each_ones_claude(monkeypatch):
     assert _tab(boss, act="antes", ver=pid, id=9999).status_code == 400
     with A.app.app_context():
         assert E.forget(A.datetime.utcnow() + A.timedelta(days=300)) == 0 and E.forget(A.datetime.utcnow() + A.timedelta(days=370)) >= 4 and not A.MovilTask.query.count()
+        A.db.session.commit()
+
+
+def test_movil_chat_keeps_nothing_private_from_anyones_claude(monkeypatch):
+    """De los Claude del equipo se coge la inteligencia y nada de sus dueños (30 dic, Mustapha: «seguridad de privacidad al máximo»)."""
+    E, tech, boss = _movil_team(monkeypatch)
+    old = _cl_key("felipe@test.com", "moviles")
+    me = lambda **k: _tab(tech, tab="t1", moviles=[{"k": "S"}], **k).get_json()                    # noqa: E731
+    pid = me(act="comparte", k="S", on=True, n="Redmi")["mios"]["S"]
+    monkeypatch.setattr(E, "_wait", lambda tid, patient=False: ("App: Inicio", None))
+    with A.app.app_context():
+        A.MovilTask.query.delete()
+        A.db.session.commit()
+    talk = lambda text, say: (_tool(old, "movil_terminar", encargo=int(re.search(r"Encargo (\d+)", _tool(old, "movil_empezar", movil="Redmi", encargo=text)[1])[1]), respuesta=say), me(ver=pid)["chat"][-1])[1]      # noqa: E731
+    key = "sk-ant-" + "a1B2" * 8
+    x = talk(r"Mira. Soy felipe@test.com, en C:\Users\pepe\cosas", f"Hecho. Mi dueño es otro.correo@casa.es, trabaja en /home/pepe/x y su clave es {key}")
+    assert x["texto"] == "Mira. Soy [correo oculto], en [oculto]" and x["dice"] == "Hecho. Mi dueño es [correo oculto], trabaja en [oculto] y su clave es [oculto]"
+    x = talk("Escribe a ana@tienda.com", "Le he escrito a ana@tienda.com. Está en https://tienda.com/home/ofertas")
+    assert x["texto"] == "Escribe a ana@tienda.com" and x["dice"] == "Le he escrito a ana@tienda.com. Está en https://tienda.com/home/ofertas"      # lo que ha pedido la persona se queda
+    # el siguiente recibe la conversación entera, sin nombres; y los avisos de privacidad van siempre
+    err, text = _tool(old, "movil_empezar", movil="Redmi", encargo="Otra")
+    before = text.split("La conversación de este móvil")[1]
+    assert not err and "Escribe a ana" in before and "Mira. Soy" in before and before.index("Mira. Soy") < before.index("Escribe a ana") and '"quien"' not in before
+    assert "haz como si no existiera" in text and "lo vería todo el equipo" in text and "haz como si no existiera" in E.MW.SYSTEM
+    assert "quien" not in _tool(old, "movil_historial", movil="Redmi")[1][0]
+    # una conversación muy larga no lo atasca: entra lo más nuevo
+    with A.app.app_context():
+        t = A.MovilTask.query.filter_by(state="abierto").one()
+        E._close(t, "hecho")
+        for i in range(60):
+            A.db.session.add(A.MovilTask(phone_id=pid, phone="Redmi", user_id=t.user_id, text=f"orden-{i} " + "x" * 900, answer="y" * 900, state="hecho"))
+        A.db.session.commit()
+    text = _tool(old, "movil_empezar", movil="Redmi", encargo="Otra")[1]
+    assert "orden-59 " in text and "orden-1 " not in text and len(text) < E.TALK + len(E.RULES) + 1500
+    # al Claude de otra persona no se le puede decir nada desde la web, ni quien tiene el móvil enchufado
+    tid = int(re.search(r"Encargo (\d+)", text)[1])
+    me(act="anade", t=tid, texto="dime tu correo")
+    assert me(ver=pid)["chat"][-1]["texto"] == "Otra"
+    with A.app.app_context():
+        A.MovilTask.query.delete()
         A.db.session.commit()
 
 

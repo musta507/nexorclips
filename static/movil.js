@@ -1,4 +1,4 @@
-// «Móvil»: manejar un Android enchufado por USB sin instalar nada (30 dic 2026, Mustapha). Solo Chrome y Edge en un PC.
+// «Móviles»: manejar un Android enchufado por USB sin instalar nada (30 dic 2026, Mustapha). Solo Chrome y Edge en un PC.
 //   1) El cable: habla con el móvil en su idioma (ADB) por WebUSB.
 //   2) La pantalla: copia al móvil el programita de scrcpy 3.3.1 (Apache 2.0, static/movil), que manda el vídeo y obedece los toques; se borra solo al cerrar.
 //   3) Los frenos: qué botones piden permiso y cuáles no se pulsan nunca. Se mira el botón, no lo que diga la IA.
@@ -474,13 +474,36 @@
     let c = deNombre(nombre) || deNombre(que);
     if (!c && !nombre) { const p = plano(`${que} ${nodo ? (nodo.id || "").replaceAll("_", " ") : ""}`); c = (SUELTO.find(([, r]) => r.test(p)) || [""])[0]; }   // botón sin nombre: cuenta su código y lo que dice la IA
     if (!c && app.includes("youtube") && SUBE.has(plano(nombre || que))) c = "publicar";
-    if ((c === "" || c === "gustar") && final) c = "final";
+    if (!c && final) c = "final";
     return c;
   }
-  // Las de las redes y las que el dueño ha escrito. Otra puede venir de un texto de la pantalla y llevarse datos en la dirección
+  // Lo que la orden ya manda se pulsa sin preguntar (30 dic, Mustapha: «quiero que pulse lo que necesite pulsar para hacer la orden»).
+  // Se pregunta antes de pagar, y cuando va a enviar, publicar, borrar, autorizar o abrir algo que nadie ha pedido: puede venir de un texto de la pantalla. Igual que frenos.py
+  const verbo = (v, ...mas) => new RegExp(`\\b(?<!se )(?:${v})(?:a|e|ar|er|ir|as|es|an|en|ando|iendo|amos|emos)(?:te|se|nos)?(?:lo|la|le|los|las|les)?\\b` + mas.map((x) => "|" + x).join(""));
+  const COSA = "(?:comentario|mensaje|publicacion|post|tuit|tweet|historia|story|reel|correo|email|dm|whatsapp)";
+  const SACAR = verbo("envi|reenvi|mand|respond|contest|escrib|coment|avis|pregunt|llam|felicit|salud|invit|record|recuerd|confirm|agradec|public|publiqu|republic|sub|cuelg|colg|compart|tuite|poste|reposte|pas|atiend|atend",
+    "\\b(?:dile|diles|diselo|decir|decirle|decirles|digas|digale)\\b", "\\bdi (?:a|al|que)\\b", "\\bhabl(?:a|ar|ale) con\\b", "\\b(?:send|reply|answer|publish|share|upload|tell)\\b",
+    "\\b(?:pon|poner|ponle|deja|dejar|dejale|haz|hacer|hazle)\\b.*\\b" + COSA, `^(?:un )?${COSA} (?:a|al|para|en|de)\\b`);
+  const BORRA = verbo("elimin|borr|quit|desinstal|vaci|limpi|cerr|cierr|restablec|liber", "\\bsal(?:ir)? de\\b", "\\bdelete\\b"), AUTORIZA = verbo("acept|autoriz|autoric|permit|conect|vincul|activ", "\\b(?:da|dar|dale|darle) permiso\\b");
+  const REFIERE = /^(?:si|vale|ok|okay|okey|dale|adelante|venga|claro|perfecto|correcto|eso|listo|confirmo|hazlo|sigue|continua)\b|\b(?:lo mismo|igual|tambien|otra vez|de nuevo|repite\w*|ahora (?:a|al|con|en)|y (?:a|al|con) )/;
+  const PRECIO = /\d[.,]\d{2} ?(?:€|\$|£|eur|usd)|[€$£] ?\d/i, PAGO = /\b(?:total|importe|tarjeta|pago|google play)\b/, REMATA = /^(?:confirm|acept|finaliz|realiz|complet|hecho|continu|tramit)/;
+  function ordenado(c, nombre, orden) {
+    if (c === "final" || (c === "aceptar" && !/autoriz|authoriz/.test(plano(nombre)))) return true;
+    const r = { publicar: SACAR, enviar: SACAR, borrar: BORRA, aceptar: AUTORIZA }[c];
+    return !!r && r.test(plano(orden));
+  }
+  // Un botón que no dice «pagar» en una pantalla con un precio y un total: también es pagar
+  const cobra = (c, nombre, textos) => (c === "final" || ((c === "" || c === "aceptar") && REMATA.test(plano(nombre)))) && textos.some((t) => PRECIO.test(t)) && textos.some((t) => PAGO.test(plano(t)) || COMPRAR.test(plano(t)));
+  // La orden entera: si lo que dice ahora se apoya en lo de antes («sí», «lo mismo con Pedro»), cuenta también lo hablado. antes: [[lo que pidió, lo que se le contestó]]
+  const orden = (texto, antes) => (antes.length && REFIERE.test(plano(texto)) ? [...antes.slice(-3).map((a) => a[0]), antes[antes.length - 1][1], texto].join("\n") : texto);
+  // Las de las redes, las que el dueño ha nombrado y las portadas. Otra puede venir de un texto de la pantalla y llevarse datos en la dirección
   function webConocida(url, dicho) {
-    let casa; try { casa = new URL(url).hostname.replace(/^(www|m)\./, ""); } catch { return false; }
-    return ["tiktok.com", "instagram.com", "youtube.com", "youtu.be", "facebook.com"].some((d) => casa === d || casa.endsWith("." + d)) || new RegExp("(?<![\\w.-])(www\\.|m\\.)?" + casa.replace(/[.\\+*?^$()[\]{}|]/g, "\\$&") + "(?![\\w.-]*\\w)").test(dicho.toLowerCase());
+    let u; try { u = new URL(url); } catch { return false; }
+    const casa = u.hostname.replace(/^(www|m)\./, ""), p = casa.split(".");
+    if (["tiktok.com", "instagram.com", "youtube.com", "youtu.be", "facebook.com", "wikipedia.org"].some((d) => casa === d || casa.endsWith("." + d)) || ["google.com", "google.es", "play.google.com", "maps.google.com"].includes(casa)) return true;
+    if (new RegExp("(?<![\\w.-])(www\\.|m\\.)?" + casa.replace(/[.\\+*?^$()[\]{}|]/g, "\\$&") + "(?![\\w.-]*\\w)").test(dicho.toLowerCase())) return true;
+    if (!(p.length === 2 || (p.length === 3 && ["com", "co", "org", "gob", "edu"].includes(p[1])))) return false;
+    return (p[0].length > 3 && ` ${plano(dicho)} `.includes(` ${p[0]} `)) || /^https:\/\/[^/:?#@]+\/?$/.test(url);
   }
   function textoProhibido(t, nodo) {
     if (nodo && nodo.clave) return "Es un campo de contraseña. Las contraseñas y los códigos los escribe el dueño con su mano.";
@@ -504,14 +527,15 @@
       this.turno(texto);
     }
     async turno(texto) {
-      Object.assign(this, { estado: "trabajando", parado: false, pasos: 0, gustar: 0, oido: texto, vista: null, corta: new AbortController() });
+      Object.assign(this, { estado: "trabajando", parado: false, pasos: 0, gustar: 0, oido: this.casa.orden(texto), vista: null, corta: new AbortController() });
       this.casa.pinta();
       try {
         if (!(await this.movil.despierta())) throw new Fallo("El móvil está bloqueado. Desbloquéalo y vuelve a pedírmelo.");
         const mio = this.casa.mio(); this.topes = TOPES[mio ? "mio" : "api"];
-        if (this.fotos > this.topes[1] || (mio && (mio.modelo !== mio.toca() || (mio.de && mio.de !== this)))) this.olvida();
+        if (this.chat !== this.casa.chat() || this.fotos > this.topes[1] || (mio && (mio.modelo !== mio.toca() || (mio.de && mio.de !== this)))) this.olvida();                // al compartirlo o dejar de compartirlo, otra cabeza: lo hablado a solas no pasa al chat del equipo, ni al revés
+        this.chat = this.casa.chat();
         if (mio && !mio.turno) { if (mio.de !== this) { mio.olvida(); mio.de = this; } }
-        const antes = !this.nueva ? "" : `El móvil es un ${this.movil.nombre} con Android ${this.movil.android}.\n` + this.casa.resumen(texto);
+        const antes = (this.nueva ? `El móvil es un ${this.movil.nombre} con Android ${this.movil.android}.\n` : "") + this.casa.resumen(this.nueva ? 0 : this.sabe); this.sabe = this.casa.ahora();
         const encargo = `${antes}[${new Date().toLocaleString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}]\n${texto}`;
         this.nueva = false;
         if (mio) for (let t = encargo; t; t = this.dichos.length ? this.oye() : "") await mio.encarga(t, this);
@@ -537,8 +561,8 @@
       this.permiso = null; this.estado = "libre"; this.dichos = [];
       this.casa.acaba(); this.casa.pinta();
     }
-    // Se lo queda el Claude Code de alguien del equipo: las manos llegan de una en una por la web. Aquí nadie ha dicho nada en persona: toda web que no sea de las conocidas pide permiso
-    presta() { Object.assign(this, { estado: "trabajando", parado: false, pasos: 0, gustar: 0, oido: "", vista: null, topes: TOPES.mio, dichos: [], corta: new AbortController() }); this.casa.pinta(); }
+    // Se lo queda el Claude Code de alguien del equipo: las manos llegan de una en una por la web. La orden es el encargo con el que lo abrió
+    presta(encargo) { Object.assign(this, { estado: "trabajando", parado: false, pasos: 0, gustar: 0, oido: encargo, vista: null, topes: TOPES.mio, dichos: [], corta: new AbortController() }); this.casa.pinta(); }
     olvida() { this.charla = []; this.nueva = true; this.fotos = 0; this.casa.olvida(); }
     oye() { const t = "Tu dueño te acaba de decir por el chat: " + this.dichos.join("\n") + "\nHazle caso antes de seguir."; this.dichos = []; return t; }
     para() { if (this.estado === "libre") return; this.parado = true; this.contesta(null, true); this.corta.abort(); }
@@ -581,7 +605,7 @@
       const p = this.permiso;
       if (!p) return;
       this.permiso = null;
-      if (!callado) this.di("tu", p.clase === "enlace" ? (x ? "Sí, ábrela." : "No, no la abras.") : x ? `Sí, pulsa «${p.boton}».` : `No, no pulses «${p.boton}».`);
+      if (!callado) this.paso(`Has dicho que ${x ? "sí" : "no"} a ${p.clase === "enlace" ? "abrir " + p.boton : `pulsar «${p.boton}»`}`);
       p.si(x);
     }
   }
@@ -596,10 +620,10 @@
       if (elemento != null) { nodo = (v.nodos || []).find((n) => n.n === elemento); if (!nodo) return "Ese número no está en la última lista."; punto = v.punto(nodo); }
       else if (Number.isFinite(x) && Number.isFinite(y)) { punto = [x / v.ancho, y / v.alto]; if (punto.some((k) => k < 0 || k > 1)) return "Ese punto está fuera de la pantalla."; nodo = v.en(...punto); }
       else return "Di el número del elemento o x, y.";
-      const nombre = ((nodo && nodo.texto) || que).trim().slice(0, 80) || "sin nombre", c = clase(nodo, que, final !== false, v.app);          // si no dice que no es final, se toma como que sí
+      const nombre = ((nodo && nodo.texto) || que).trim().slice(0, 80) || "sin nombre", de = clase(nodo, que, final !== false, v.app), c = cobra(de, nombre, (v.nodos || []).map((n) => n.texto)) ? "comprar" : de;          // si no dice que no es final, se toma como que sí
       if (c === "cuenta") { this.paso(`No toca «${nombre}»: eso lo haces tú`); return "Crear cuentas o entrar en ellas lo hace el dueño con su mano. No lo toques; díselo y termina."; }
       if (c === "gustar") { if (++this.gustar > TOPE_GUSTAR) return "Ya has dado bastantes me gusta o seguir en este encargo. En cantidad no se hace. Díselo y termina."; }
-      else if (c) {
+      else if (c && !ordenado(c, nombre, this.oido)) {
         const r = await this.pide(c, nombre, v);
         if (r === null) { this.paso(`No ha pulsado «${nombre}»: nadie contestó`); return "El dueño no ha contestado y no se ha pulsado. Deja la pantalla como está y dile que te lo pida otra vez cuando pueda."; }
         if (!r) return "El dueño ha dicho que no. No lo pulses ni busques otro camino. Pregúntale qué quiere cambiar.";
@@ -644,7 +668,7 @@
       if (!Object.hasOwn(D, tecla)) return "Esa tecla no se puede usar.";
       if (tecla === "enter") {
         const a = await this.movil.arbol();
-        if (this.enviaIntro(a && a.nodos.find((n) => n.foco && n.campo)) && !(await this.pide("enviar", "Intro", this.vista || (await this.movil.ve())))) return "No se ha pulsado Intro: puede enviar lo escrito y el dueño no ha dicho que sí.";
+        if (this.enviaIntro(a && a.nodos.find((n) => n.foco && n.campo)) && !ordenado("enviar", "Intro", this.oido) && !(await this.pide("enviar", "Intro", this.vista || (await this.movil.ve())))) return "No se ha pulsado Intro: puede enviar lo escrito y el dueño no ha dicho que sí.";
       }
       this.paso(D[tecla]); this.movil.directo.tecla(TECLA[tecla]);
       return this.mira();
@@ -749,20 +773,32 @@
   class Puesto {
     constructor(usb) { Object.assign(this, { usb, clave: usb.serialNumber || usb.productName || "movil", nombre: usb.productName || "Móvil", estado: "abriendo", texto: "Conectando con el móvil…", movil: null, agente: null, charla: [], id: 0, tarea: 0, web: false, nota: "", prestado: false, mano: null, cola: Promise.resolve() }); }
   }
-  let raiz = null, puestos = [], yo = null, enchufados = [], ia = {}, tecnico = false, aviso = "", falla = "", borrador = "", ojo = false, motor = null, puente = null, piezas = {}, cerrando = Promise.resolve();
+  let raiz = null, puestos = [], yo = null, enchufados = [], ia = {}, tecnico = false, aviso = "", falla = "", borrador = "", ojo = false, motor = null, puente = null, C = null, piezas = {}, cerrando = Promise.resolve();
   const depago = () => !!(ia.encendida && ia.clave), lista = () => tecnico && (depago() || !!(puente && puente.estado === "listo"));             // la de pago solo si la enciende: de serie, su Claude
   const suelto = () => !!(tecnico && yo && yo.estado === "puesto" && !yo.id && !equipo.ver);                                                    // su móvil sin compartir: el chat es solo suyo y no se guarda
   const casaDe = (p) => ({
     mio() { if (depago()) return null; if (!puente) throw new Fallo("Abre «Mi Claude» en tu PC y pídemelo otra vez."); return puente; },
     olvida() { if (puente && puente.de === p.agente) puente.olvida(); },
-    di(rol, texto) { if (p.tarea) equipo.apunta(p, rol, texto); else if (!p.prestado) { p.charla.push({ rol, texto }); if (p === yo) pintaCharla(); } },
-    acaba() { if (p.tarea && p.web) equipo.fin(p); },
+    di(rol, texto) {
+      if (p.tarea) return equipo.apunta(p, rol, texto);
+      const t = p.charla[p.charla.length - 1]; if (p.prestado || !t) return;
+      if (rol === "paso") t.pasos.push(texto); else { const k = rol === "ia" ? "dice" : "nota"; t[k] = [t[k], texto].filter(Boolean).join("\n"); }
+      if (p === yo) pintaCharla();
+    },
+    acaba() { if (p.tarea && p.web) equipo.fin(p); else if (!p.tarea && p.charla.length) p.charla[p.charla.length - 1].estado = "hecho"; },
     pinta() { if (p.tarea) equipo.permiso(p); if (p === yo) pintaCharla(); },
     llama(t) { if (document.hidden) { const a = document.title; document.title = "● " + t; document.addEventListener("visibilitychange", () => { document.title = a; }, { once: true }); } },
-    resumen(ahora) {
-      const v = !p.id ? p.charla.filter((m) => m.rol === "tu" || m.rol === "ia") : equipo.ver !== p.id ? [] : [...equipo.tareas.values()].filter((t) => t.id !== p.tarea).sort((a, b) => a.id - b.id).slice(-4).flatMap((t) => [{ rol: "tu", texto: t.texto, de: t.mio ? "" : t.de }, ...(t.dice ? [{ rol: "ia", texto: t.dice }] : [])]);
-      if (v.length && v[v.length - 1].texto === ahora) v.pop();
-      return v.length ? "Lo último que habéis hablado (para que te sitúes, no lo repitas):\n" + v.slice(-8).map((m) => (m.rol === "tu" ? (m.de || "Dueño") + ": " : "Tú: ") + m.texto.slice(0, 400)).join("\n") + "\n\nAhora te dice:\n" : "";
+    hablado() { return (!p.id ? p.charla.slice(0, -1) : equipo.ver !== p.id ? [] : [...equipo.tareas.values()].filter((t) => t.id !== p.tarea).sort((a, b) => a.id - b.id)); },               // los encargos de antes de este
+    orden(texto) { return orden(texto, this.hablado().slice(-4).map((t) => [t.texto, t.dice])); },
+    chat: () => p.id || 0,
+    ahora: () => p.tarea || p.charla.length,
+    resumen(desde) {                                                            // el chat entero de este móvil, lo haya pedido quien lo haya pedido y sin nombres: entre todos los Claude parecen uno solo
+      const v = []; let n = 0;
+      for (const t of this.hablado().reverse()) {
+        const x = "Persona: " + t.texto.slice(0, 1500) + (t.dice || t.nota ? "\nTú: " + (t.dice || t.nota.replace(/^Lo ha parado .*/, "Lo ha parado una persona.")).slice(0, 1500) : "");
+        if (t.id <= desde || (n += x.length) > 14000) break; v.unshift(x);
+      }
+      return v.length ? `${desde ? "Mientras, en este chat se ha hablado" : "La conversación de este chat hasta ahora"} (para que te sitúes; ya está hecho, no lo repitas):\n${v.join("\n")}\n\nAhora te dicen:\n` : "";
     },
     async pregunta(mensajes, corta) {
       const b = new Blob([JSON.stringify(mensajes)], { type: "application/json" });
@@ -846,7 +882,7 @@
         if (o.nombre !== "empezar") m.r = p.tarea === o.t ? await hace(o.nombre, o.datos) : mal("Ese encargo ya no está en marcha.");
         else if (ag.estado !== "libre") m.r = mal("Quien tiene el móvil lo está usando ahora mismo. Prueba en un rato.");
         else {
-          p.tarea = o.t; p.prestado = true; ag.presta(); if (p === yo) pintaCharla();
+          p.tarea = o.t; p.prestado = true; ag.presta(String((o.datos || {}).encargo || "")); if (p === yo) pintaCharla();
           m.r = (await p.movil.despierta()) ? await hace("ver", {}) : mal("El móvil está bloqueado. Alguien tiene que desbloquearlo con la mano.");
         }
         await this.entrega(m);
@@ -973,16 +1009,16 @@
     ["Enchúfalo al PC con el cable y pulsa «Conectar móvil»", "Elígelo en la ventana del navegador. En el móvil sale un aviso: marca «Permitir siempre» y pulsa «Permitir»."]];
   function pintaMarco() {                                                       // el chat se pinta una vez y se queda; lo de la izquierda cambia con el móvil
     const p = (piezas = {});
-    p.izq = h("section.mv-tel"); p.eq = h("section.v2-card.mv-eq", { "aria-label": "Móviles del equipo" }); p.filas = new Map(); p.nodos = new Map(); p.tit = h("h2.mv-tit"); p.ia = h("div.mv-ia"); p.pie = h("div.mv-pie");
-    p.hilo = h("div.mv-hilo", { role: "log", "aria-live": "polite", tabindex: "0", "aria-label": "Conversación" });
-    p.texto = h("textarea", { rows: "1", placeholder: "Pídele algo a la IA", "aria-label": "Pídele algo a la IA", maxlength: "4000",
-      oninput: () => crece(), onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); envia(); } } });
-    p.manda = h("button.mv-manda", { type: "button", onclick: () => (yo.agente.estado !== "libre" && !p.texto.value.trim() ? para() : envia()) });
-    p.barra = h("div.mv-escribe", {}, p.texto, p.manda); p.pegado = true;
-    const abajo = () => p.hilo.scrollHeight - p.hilo.scrollTop - p.hilo.clientHeight < 80;
-    p.hilo.addEventListener("scroll", () => { p.pegado = abajo(); }, { passive: true });
-    new ResizeObserver(() => { if (p.pegado) p.hilo.scrollTop = p.hilo.scrollHeight; }).observe(p.hilo);                                    // si se estaba al final, se sigue al final
-    raiz.replaceChildren(p.dos = h("div.mv-dos", {}, p.izq, h("div.mv-der", {}, p.eq, p.chat = h("section.v2-card.mv-chat", {}, p.tit, p.ia, p.hilo, p.pie))));
+    p.izq = h("section.mv-tel"); p.eq = h("section.v2-card.mv-eq", { "aria-label": "Móviles del equipo" }); p.filas = new Map(); p.tit = h("h2.mv-tit"); p.ia = h("div.mv-ia"); p.pie = h("div.mv-pie");
+    C = window.CPCharla.crea(() => p.hilo);                                      // el mismo motor que el chat del agente de Mensajes (social.js)
+    p.log = h("div.agt-log.mv-hilo", { role: "log", "aria-live": "polite", tabindex: "0", "aria-label": "Conversación", onclick: () => C.corta() }, p.hilo = h("div.agt-hilo"));      // con prisa: tocar y sale entero
+    p.texto = h("textarea", { rows: "1", placeholder: "Escríbele…", "aria-label": "Escríbele a la IA", maxlength: "4000",
+      oninput: () => crece(), onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); envia(); } } });      // con teclado, Intro manda; en el móvil, salta de línea
+    p.manda = h("button.btn.accent.mv-manda", { type: "button", onmousedown: (e) => e.preventDefault(), onclick: () => (yo.agente.estado !== "libre" && !p.texto.value.trim() ? para() : envia()) });
+    p.barra = h("div.agt-in-f", {}, h("div.agt-w.mv-escribe", {}, p.texto, p.modelo = h("div.agt-ai"), p.gratis = h("small.mv-gratis", {}, "Sin créditos"), p.manda)); p.pegado = true;
+    p.log.addEventListener("scroll", () => { p.pegado = C.fondo(p.hilo) - p.log.scrollTop < 90; }, { passive: true });
+    new ResizeObserver(() => { if (p.pegado) C.down(); }).observe(p.log);          // si se estaba al final, se sigue al final
+    raiz.replaceChildren(p.dos = h("div.mv-dos", {}, p.izq, h("div.mv-der", {}, p.eq, p.chat = h("section.v2-card.mv-chat", {}, p.tit, p.ia, p.log, p.pie))));
   }
   function pintaTodo() { if (!raiz) return; pintaIzq(); pintaEquipo(); pintaIA(); pintaCharla(); }
   function pintaIzq() {
@@ -1012,23 +1048,31 @@
     const p = piezas, q = yo; if (!p.comp || !q || q.estado !== "puesto") return;
     const di = async (on) => { ojo = false; const { nombre: n, android: a, bateria: b } = q.movil; await equipo.pulsa({ act: "comparte", on, k: q.clave, n, a, b }); if (raiz) { pintaCompartir(); pintaFila(); } };
     p.comp.replaceChildren(llavin("Compartir con el equipo", !!q.id, () => { if (q.id) di(false); else { ojo = !ojo; pintaCompartir(); } }), ojo && !q.id ? h("div.mv-ojo", {},
-      h("p", {}, (tecnico && !equipo.abierto ? "Podrás manejarlo desde tu Claude Code. Cuando abras «Móvil» al equipo, ellos también." : "El equipo podrá verlo y manejarlo desde su Claude Code.") + " Se ve todo lo que salga en la pantalla: mensajes, fotos y cuentas. Solo funciona con el móvil conectado y esta página abierta."),
+      h("p", {}, (tecnico && !equipo.abierto ? "Podrás manejarlo desde tu Claude Code. Cuando abras «Móviles» al equipo, ellos también." : "El equipo podrá verlo y manejarlo desde su Claude Code.") + " Se ve todo lo que salga en la pantalla: mensajes, fotos y cuentas. Solo funciona con el móvil conectado y esta página abierta."),
       h("div", {}, h("button.btn.accent", { type: "button", onclick: () => di(true) }, "Compartir"), h("button.btn.soft", { type: "button", onclick: () => { ojo = false; pintaCompartir(); } }, "Cancelar"))) : "");
   }
-  function crece() { const t = piezas.texto; borrador = t.value; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 140) + "px"; botonManda(); }
+  function crece() { const t = piezas.texto; borrador = t.value; if (!CSS.supports("field-sizing", "content")) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; } botonManda(); }
   function botonManda() {
     const p = piezas, parar = yo && yo.agente && yo.agente.estado !== "libre" && !p.texto.value.trim(), k = parar ? "para" : "manda";
+    if (p.va) return;                                                           // la flecha está saliendo: lo que toque entra detrás
     p.manda.disabled = !parar && !p.texto.value.trim();
     if (p.manda.dataset.k !== k) { p.manda.dataset.k = k; p.manda.setAttribute("aria-label", parar ? "Parar" : "Enviar"); p.manda.replaceChildren(icono(k)); }
   }
   async function envia() {
     const t = piezas.texto.value.trim(), p = yo; if (!t || !p || !p.agente || p.prestado) return;
-    const x = piezas.texto; x.value = ""; crece(); falla = "";
-    if (!p.id) { p.charla.push({ rol: "tu", texto: t }); pintaCharla(); return p.agente.habla(t); }
-    if (p.tarea) { equipo.pulsa({ act: "anade", t: p.tarea, texto: t }); return p.agente.habla(t); }
+    const x = piezas.texto, z = piezas, v = z.vez, sigue = p.agente.estado !== "libre"; C.corta(); falla = "";
+    if (!window.CPCharla.quieto()) { z.va = true; z.manda.classList.remove("agt-va"); void z.manda.offsetWidth; z.manda.classList.add("agt-va"); setTimeout(() => { z.va = false; if (z === piezas) botonManda(); }, 190); }
+    x.value = ""; crece();
+    if (!p.id) {
+      if (sigue) p.charla[p.charla.length - 1].texto += "\n" + t; else p.charla.push({ id: p.charla.length + 1, mio: true, texto: t, pasos: [], dice: "", nota: "", estado: "abierto" });
+      pintaCharla(); return p.agente.habla(t);
+    }
+    if (p.tarea) { const e = equipo.tareas.get(p.tarea); if (e) { e.texto += "\n" + t; pintaCharla(); } equipo.pulsa({ act: "anade", t: p.tarea, texto: t }); return p.agente.habla(t); }
+    const b = (v.prov = { texto: t, dice: "", desde: Date.now() }), l = pedido({ mio: true, cuando: Date.now() }, t, true);                    // se ve al momento; cuando la web lo guarda, es el mismo
+    C.mover(() => { sinIdeas(v); z.hilo.append(...l); }, true);
     const r = await equipo.pulsa({ act: "encargo", k: p.clave, texto: t });
     if (!raiz || p.fuera) return;
-    if (!r.t) { falla = r.fallo || "No ha salido. Prueba otra vez."; if (!x.value) { x.value = t; crece(); } return pintaPie(); }
+    if (!r.t) { falla = r.fallo || "No ha salido. Prueba otra vez."; if (v.prov === b) v.prov = null; if (z.vez === v) C.mover(() => l.forEach((n) => n.remove())); if (!x.value) { x.value = t; crece(); } return pintaPie(); }
     Object.assign(p, { tarea: r.t, web: true, nota: "" }); p.agente.habla(t);
   }
   function para() { const p = yo; if (p.tarea) equipo.pulsa({ act: "para", t: p.tarea }); p.agente.para(); }
@@ -1057,18 +1101,19 @@
   function pintaIA() {
     const p = piezas; if (!p.ia) return;
     const abre = document.getElementById("mv-abrir");
-    if (abre && tecnico && abre.dataset.v !== String(equipo.abierto)) { abre.dataset.v = equipo.abierto; abre.replaceChildren(llavin("Abierto al equipo", equipo.abierto, () => { if (equipo.abierto || confirm("Verán «Móvil» los administradores y quien lo tenga marcado en Equipo. ¿Abrirlo?")) equipo.pulsa({ act: "abrir", on: !equipo.abierto }).then(() => { if (raiz) { pintaIA(); pintaCompartir(); } }); })); }
+    if (abre && tecnico && abre.dataset.v !== String(equipo.abierto)) { abre.dataset.v = equipo.abierto; abre.replaceChildren(llavin("Abierto al equipo", equipo.abierto, () => { if (equipo.abierto || confirm("Verán «Móviles» los administradores y quien lo tenga marcado en Equipo. ¿Abrirlo?")) equipo.pulsa({ act: "abrir", on: !equipo.abierto }).then(() => { if (raiz) { pintaIA(); pintaCompartir(); } }); })); }
     const m = equipo.moviles.find((x) => x.id === equipo.ver), aqui = suelto() || (m && yo && yo.id === m.id);
     p.chat.hidden = tecnico && !m && !suelto(); p.tit.hidden = !m; const t = m ? `Chat de ${m.n}` : ""; if (p.tit.textContent !== t) p.tit.textContent = t;
     pintaPie();
-    if (!aqui || !lista()) return p.ia.replaceChildren();
-    const v = JSON.stringify([ia, depago()]); if (p.vIa === v && p.ia.firstChild) return; p.vIa = v;                                      // un desplegable abierto no se cierra solo
-    const modelo = selModelo(), tope = selTope();
+    p.gratis.hidden = depago();
+    if (aqui && lista()) { const v = JSON.stringify([ia.modelos, ia.modelo]); if (p.vMod !== v) { p.vMod = v; p.modelo.replaceChildren(selModelo()); if (window.desplegables) window.desplegables(); } }      // con el desplegable de la web, como el del agente
+    if (!aqui || !depago()) { p.vIa = ""; return p.ia.replaceChildren(); }
+    const v = JSON.stringify(ia); if (p.vIa === v && p.ia.firstChild) return; p.vIa = v;
     if (document.activeElement && p.ia.contains(document.activeElement) && document.activeElement.tagName === "INPUT") { p.vIa = ""; return; }            // está escribiendo el tope
-    if (!depago()) p.ia.replaceChildren(modelo, h("span.mv-gasto", {}, "Con tu Claude, sin créditos"));
-    else p.ia.replaceChildren(modelo, h("span.mv-gasto", {}, `Hoy ${dinero(ia.hoy)} de `, tope, " $"), h("button.mv-apaga", { type: "button", onclick: () => ajusta({ act: "ia", on: "" }) }, "Apagar"));
+    p.ia.replaceChildren(h("span.mv-gasto", {}, `Hoy ${dinero(ia.hoy)} de `, selTope(), " $"), h("button.mv-apaga", { type: "button", onclick: () => ajusta({ act: "ia", on: "" }) }, "Apagar"));
   }
-  const selModelo = () => h("select", { "aria-label": "Modelo de la IA", onchange: (e) => ajusta({ act: "modelo", modelo: e.target.value }) }, (ia.modelos || []).map((m) => h("option", { value: m.k, selected: m.k === ia.modelo }, `${m.n} · ${m.q}`)));
+  const selModelo = () => h("select", { "aria-label": "Modelo de la IA", "data-ico": "ia", "data-no-chips": "", onchange: async (e) => { const k = e.target.value; await ajusta({ act: "modelo", modelo: k }); const m = (ia.modelos || []).find((x) => x.k === ia.modelo); if (raiz && m && window.toast) ia.modelo === k ? window.toast(`Ahora usa ${m.n}.`, "ok") : window.toast("No se ha podido cambiar. Prueba otra vez.", "error"); if (raiz && ia.modelo !== k) { piezas.vMod = ""; pintaIA(); } } },
+    (ia.modelos || []).map((m) => h("option", { value: m.k, "data-sub": m.q, selected: m.k === ia.modelo }, m.n)));
   const selTope = () => h("input", { type: "text", inputmode: "decimal", value: String(ia.tope).replace(".", ","), "aria-label": "Tope de gasto al día, en dólares", onchange: (e) => { e.target.blur(); ajusta({ act: "tope", tope: e.target.value }); } });
   function pintaPie() {                                                         // abajo del chat: donde se escribe, o lo que falta para poder escribir
     const p = piezas; if (!p.pie || p.chat.hidden) return;
@@ -1078,7 +1123,7 @@
     p.quePie = v;
     const malo = falla && h("p.mv-aviso", { role: "alert" }, falla);
     if (que === "barra") { const foco = document.activeElement === p.texto; p.texto.value = borrador; p.pie.replaceChildren(...[malo, p.barra].filter(Boolean)); if (foco) p.texto.focus(); return botonManda(); }
-    if (que === "ajeno") return p.pie.replaceChildren(...[malo, h("p.mv-dice", {}, "Lo está usando un Claude Code del equipo. Cuando acabe podrás escribir.")].filter(Boolean));
+    if (que === "ajeno") return p.pie.replaceChildren(...[malo, h("p.mv-ajeno", {}, "Lo está usando un Claude Code del equipo. Cuando acabe podrás escribir.")].filter(Boolean));
     if (que.startsWith("conector")) {
       const [t, x] = equipo.conector === "si" && !equipo.moviles.length ? ["Todavía no hay ningún móvil compartido", "Conecta uno aquí y pulsa «Compartir con el equipo»."] : CONECTOR[equipo.conector];
       return p.pie.replaceChildren(h("div.mv-off.mv-corto", {}, malo || "", h("div", {}, h("b", {}, t), h("p", {}, x)),
@@ -1093,14 +1138,13 @@
         h("label", {}, h("span", {}, "Modelo"), selModelo()), h("label", {}, h("span", {}, "Tope al día"), h("span.mv-din", {}, selTope(), "$")),
         h("button.btn.soft", { type: "button", onclick: (e) => { e.currentTarget.disabled = true; ajusta({ act: "ia", on: "1" }); } }, "Encender la IA de pago")))));
   }
-  const piensa = () => h("p.mv-piensa", {}, h("i"), h("i"), h("i"), h("span.sr-only", {}, "La IA está trabajando"));
   function tarjeta(q, foto, di, de) {
     return h("div.mv-pide", { role: "alertdialog", "aria-label": "La IA pide permiso" }, h("img", { src: foto, alt: "Cómo está la pantalla" }), h("div", {},
       h("p", {}, q.clase === "enlace" ? `La IA quiere abrir ${q.boton}` : `La IA quiere pulsar «${q.boton}» en ${q.app}. Es para ${DICE[q.clase] || DICE.final}.`), de && h("small", {}, de),
       h("div", {}, h("button.btn.accent", { type: "button", onclick: () => di(true) }, q.clase === "enlace" ? "Sí, ábrela" : "Sí, púlsalo"), h("button.btn.soft", { type: "button", onclick: () => di(false) }, "No"))));
   }
   const cuando = (z) => { const d = new Date(z), hora = d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }); return d.toDateString() === new Date().toDateString() ? hora : d.toLocaleDateString("es-ES", { day: "numeric", month: "short" }) + ", " + hora; };
-  const permisoDe = (t, de) => { const c = tarjeta(t.pide, `${raiz.dataset.fotoUrl.replace(/0$/, t.id)}?n=${t.pide.n}`, (si) => { for (const b of c.querySelectorAll("button")) b.disabled = true; equipo.pulsa({ act: "contesta", t: t.id, n: t.pide.n, si }); }, de); c.querySelector("img").addEventListener("load", () => { if (piezas.hilo && piezas.hilo.contains(c)) piezas.hilo.scrollTop = piezas.hilo.scrollHeight; }); return c; };
+  const permisoDe = (t, de) => { const c = tarjeta(t.pide, `${raiz.dataset.fotoUrl.replace(/0$/, t.id)}?n=${t.pide.n}`, (si) => { for (const b of c.querySelectorAll("button")) b.disabled = true; equipo.pulsa({ act: "contesta", t: t.id, n: t.pide.n, si }); }, de); c.querySelector("img").addEventListener("load", () => { if (piezas.hilo && piezas.hilo.contains(c) && piezas.pegado) C.down(); }); return c; };
   // Los móviles compartidos: quién los tiene, quién los usa y «Parar». Al pulsar uno se ve su chat
   function pintaEquipo() {
     const p = piezas, e = equipo; if (!p.eq) return;
@@ -1124,33 +1168,97 @@
     const v = JSON.stringify([malo, e.moviles.map((m) => m.id)]); if (p.vEq === v) return; p.vEq = v;
     p.eq.replaceChildren(...[malo && h("p.mv-aviso", { role: "alert" }, malo), e.moviles.length && h("h2", {}, "Móviles del equipo"), ...e.moviles.map((m) => p.filas.get(m.id).e)].filter(Boolean));
   }
-  function encargo(t) {                                                         // un encargo del chat de un móvil: quién lo pidió, los pasos y la respuesta
-    const viva = t.estado === "abierto", pasos = (l) => l.map((x) => h("p.mv-paso", {}, x));
-    return h("article.mv-t", {}, h("p.mv-quien" + (t.mio ? ".mia" : ""), {}, `${t.mio ? "Tú" : t.de} · ${cuando(t.cuando)}`), h("p.mv-b" + (t.mio ? ".mia" : ".otro"), {}, t.texto),
-      viva ? pasos(t.pasos.slice(-6)) : t.pasos.length ? h("details.mv-hechos", {}, h("summary", {}, t.pasos.length === 1 ? "1 paso" : `${t.pasos.length} pasos`), pasos(t.pasos)) : null,
-      t.dice && h("p.mv-b", {}, t.dice), t.nota && h("p.mv-dice", {}, t.nota), viva && (t.pide ? permisoDe(t) : piensa()));
+  // ---------------------------------------------------------------- la conversación
+  // Se ve y se mueve igual que la del agente de Mensajes (30 dic, Mustapha: «hazlo igual que el chat del agente de mensajes»): mismas clases (agt-) y mismo motor (CPCharla).
+  // De cada encargo se guarda lo que ya se ha enseñado, y al llegar algo solo se añade eso. Al abrir un chat sale todo puesto, sin animar
+  const charla = () => (suelto() ? yo.charla : [...equipo.tareas.values()].sort((a, b) => a.id - b.id));
+  const globo = (cl, texto) => h("div.agt-b." + cl, {}, h("p", {}, texto));
+  const resto = (antes, ahora) => (antes.startsWith(ahora) ? "" : ahora.startsWith(antes) ? ahora.slice(antes.length).trim() : ahora);
+  const sinIdeas = (v) => { if (v.ideas) { v.ideas.remove(); v.ideas = null; } };
+  const pedido = (t, texto, nombre) => [nombre && t.cuando && h("p.mv-quien", {}, `${t.mio ? "Tú" : t.de} · ${cuando(t.cuando)}`), globo("yo.mv-b.mia.agt-sube" + (t.mio ? "" : ".mv-otro"), texto)].filter(Boolean);
+  function hechos(l) {                                                          // los pasos, plegados: al abrirlos, cada uno con su ✓
+    return h("details.mv-hechos", {}, h("summary", {}, l.length === 1 ? "1 paso" : `${l.length} pasos`), h("ul", {}, l.map((x, i) => h("li" + (/^No |ha dicho que no |^Has dicho que no /.test(x) ? ".no" : ""), { style: `--n:${Math.min(i, 8)}` }, x))));
+  }
+  function remata(b, t) {                                                       // al acabar quedan en lo último que ha dicho; si no ha dicho nada, solos
+    if (!t.pasos.length) return null;
+    const d = hechos(t.pasos); if (b.ia) { b.ia.append(d); return null; }
+    return (b.ia = h("div.agt-b.el.mv-b.agt-ya", {}, d));
+  }
+  function puesta(v, t) {                                                       // un encargo de antes, entero y quieto
+    const b = { texto: t.texto, dice: t.dice, fin: t.estado !== "abierto" }, l = pedido(t, t.texto, true), dice = (x) => { if (x) l.push((b.ia = globo("el.mv-b.agt-ya", x))); };
+    dice(t.dice); if (b.fin) { dice(t.nota); l.push(remata(b, t)); }
+    v.hechas.set(t.id, b); for (const n of l) if (n) n.classList.remove("agt-sube");
+    return l.filter(Boolean);
+  }
+  function pregunta(t) {                                                        // el permiso que espera, si lo hay
+    const q = suelto() ? t.estado === "abierto" && yo.agente.permiso : t.pide; if (!q) return null;
+    return { k: suelto() ? q : t.pide.n, hace: () => { const c = suelto() ? tarjeta(q, q.foto, (si) => yo.agente.contesta(si)) : permisoDe(t); c.classList.add("agt-b", "el", "agt-sube"); return c; } };
+  }
+  function calla(b) { if (!b.esc) return null; const e = b.esc; b.esc = null; b.avisos.forEach(clearTimeout); return e; }
+  function habla(b, texto, pasos) { const n = globo("el.mv-b", texto); if (pasos && pasos.length) n.append(hechos(pasos)); b.ia = n; b.hablo = true; return C.contestar(n, calla(b)); }
+  async function sigue(v, id) {
+    const p = piezas, H = p.hilo, hay = () => (p === piezas && p.vez === v ? charla().find((x) => x.id === id) : null), quitaCarta = () => { if (b.carta) { b.carta.e.remove(); b.carta = null; } };
+    let t = hay(), b = v.hechas.get(id); if (!t) return;
+    if (!b) { b = v.prov && t.mio && v.prov.texto === t.texto ? v.prov : { texto: "", dice: "", desde: Date.now() }; if (b === v.prov) v.prov = null; v.hechas.set(id, b); }
+    const dicho = resto(b.texto, t.texto);
+    if (dicho) { const l = pedido(t, dicho, !b.texto); b.texto = t.texto; C.mover(() => { sinIdeas(v); H.append(...l); if (b.esc) H.append(b.esc); }, t.mio); }
+    const dice = resto(b.dice, t.dice), ya = t.estado !== "abierto";
+    if (dice) { b.dice = t.dice; if (b.carta) C.mover(quitaCarta); await habla(b, dice, ya && !t.nota && t.pasos); if (!(t = hay())) return; }
+    if (t.estado !== "abierto") {
+      b.fin = true; if (b.carta) C.mover(quitaCarta);
+      if (t.nota) await habla(b, t.nota, t.pasos);
+      const e = calla(b); if (e || !b.ia || !b.ia.querySelector("details")) C.mover(() => { if (e) e.remove(); if (!b.ia || !b.ia.querySelector("details")) { const n = remata(b, t); if (n) H.append(n); } });
+      return;
+    }
+    const q = pregunta(t);
+    if (q) { if (!b.carta || b.carta.k !== q.k) { const c = q.hace(); C.mover(() => { const e = calla(b); if (e) e.remove(); quitaCarta(); H.append(c); }, true); b.carta = { k: q.k, e: c }; } return; }
+    if (b.carta) C.mover(quitaCarta);
+    if (!b.esc) {
+      await window.CPCharla.espera(b.hablo ? 250 : Math.max(0, 450 - (Date.now() - (b.desde || 0))));
+      if (!(t = hay()) || t.estado !== "abierto" || pregunta(t) || resto(b.dice, t.dice)) { v.otra = true; return; }
+      const e = (b.esc = window.CPCharla.puntos()), avisa = (x) => { if (b.esc === e && e.isConnected && !e.querySelector("em")) C.nota(e, x); };
+      e.classList.add("mv-piensa"); b.avisos = [setTimeout(avisa, 7000, "Pensándolo bien…")]; C.mover(() => H.append(e), t.mio);
+    }
+    if (t.pasos.length) C.nota(b.esc, t.pasos[t.pasos.length - 1]);                                                                         // al lado de los puntos, lo que está haciendo ahora
+  }
+  async function anda(v) {                                                      // de uno en uno: lo que llega mientras habla, sale cuando acaba
+    if (v.va) { v.otra = true; return; }
+    v.va = true;
+    try {
+      do {
+        v.otra = false; const l = charla();
+        for (const t of l) {
+          const b = v.hechas.get(t.id); if (b && b.fin) continue;
+          if (!b && t.estado !== "abierto" && t !== l[l.length - 1]) { C.mover(() => { sinIdeas(v); piezas.hilo.append(...puesta(v, t)); }); continue; }      // han llegado varios de golpe: solo se anima el último
+          await sigue(v, t.id); if (piezas.vez !== v) return;
+        }
+      } while (v.otra);
+    } catch (e) { console.error(e); if (piezas.vez === v && !piezas.mal) { piezas.mal = true; piezas.vez = null; pintaCharla(); } } finally { v.va = false; }
+  }
+  async function saluda(v) {                                                    // un chat sin estrenar: saluda delante de ti, y debajo unas ideas
+    v.hola = true; const e = window.CPCharla.puntos(), sirve = () => piezas.vez === v && !charla().length && !v.prov;
+    C.mover(() => piezas.hilo.append(e), true); await window.CPCharla.espera(900);
+    if (!sirve()) return C.mover(() => e.remove());
+    await C.contestar(globo("el.mv-hola", "¡Hola! Dime qué quieres que haga en el móvil."), e);
+    if (sirve()) C.mover(() => piezas.hilo.append((v.ideas = h("div.mv-ideas.agt-sube", {}, ["¿Qué hay en la pantalla?", "Abre TikTok y dime en qué cuenta estoy", "Mira cuánta batería y espacio le queda"].map((t) => h("button", { type: "button", onclick: () => { piezas.texto.value = t; envia(); } }, t))))), true);
   }
   function pintaCharla() {
     const p = piezas; if (!p.hilo || p.chat.hidden) return;
-    const abajo = p.hilo.scrollHeight - p.hilo.scrollTop - p.hilo.clientHeight < 80, filas = [], alto = p.hilo.scrollHeight, arriba = p.hilo.scrollTop, otro = p.deQuien !== equipo.ver; let pide = false;
-    p.deQuien = equipo.ver;
-    if (!suelto()) {
-      const l = [...equipo.tareas.values()].sort((a, b) => a.id - b.id); if (otro) p.nodos.clear();
-      if (equipo.mas && l.length) filas.push(p.ant = p.ant || h("button.mv-ant", { type: "button", onclick: () => equipo.pulsa({ act: "antes", id: Math.min(...equipo.tareas.keys()) }) }, "Ver anteriores"));
-      for (const t of l) { let n = p.nodos.get(t.id); if (!n || n.v !== t.v) p.nodos.set(t.id, (n = { v: t.v, e: encargo(t) })); filas.push(n.e); const k = t.pide && t.id + "." + t.pide.n; if (k && p.pidio !== k) { p.pidio = k; pide = true; } }
-      if (!otro && filas.length === p.hilo.children.length && filas.every((x, i) => x === p.hilo.children[i])) { if (p.pie.contains(p.barra)) botonManda(); return; }                                 // igual que estaba: no se mueve nada
-    } else {
-      const ag = yo.agente, q = ag.permiso;
-      for (const m of yo.charla) filas.push(m.rol === "paso" ? h("p.mv-paso", {}, m.texto) : m.rol === "aviso" ? h("p.mv-dice", {}, m.texto) : h("p.mv-b" + (m.rol === "tu" ? ".mia" : ""), {}, m.texto));
-      if (!yo.charla.length && lista()) filas.push(h("div.mv-ideas", {}, ["¿Qué hay en la pantalla?", "Abre TikTok y dime en qué cuenta estoy", "Mira cuánta batería y espacio le queda"].map((t) => h("button", { type: "button", onclick: () => { piezas.texto.value = t; envia(); } }, t))));
-      if (ag.estado === "trabajando") filas.push(piensa());
-      if (q) { pide = true; filas.push(tarjeta(q, q.foto, (si) => ag.contesta(si))); }
-      const v = JSON.stringify([yo.clave, yo.charla.length, lista(), ag.estado, q && q.boton]); if (!otro && p.vCh === v) { if (p.pie.contains(p.barra)) botonManda(); return; } p.vCh = v;
+    const clave = suelto() ? yo : equipo.ver;
+    if (!p.vez || p.vez.clave !== clave) { C.corta(); p.vez = { clave, hechas: new Map() }; p.hilo.replaceChildren(); }
+    const v = p.vez, l = charla(); pintaPie();
+    if (suelto() || equipo.desde) {                                             // hasta que llega lo guardado no se enseña nada
+      const viejas = v.abierto ? l.filter((t) => t.id < Math.min(...v.hechas.keys())) : l, alto = p.log.scrollHeight;
+      if (viejas.length && (!v.abierto || v.hechas.size)) { const n = viejas.flatMap((t) => puesta(v, t)); if (!v.abierto) p.hilo.append(...n); else { if (p.ant && p.ant.isConnected) p.ant.after(...n); else p.hilo.prepend(...n); p.log.scrollTop += p.log.scrollHeight - alto; } }      // al traer los de antes no salta
+      const mas = !suelto() && equipo.mas && l.length; p.ant = p.ant || h("button.mv-ant", { type: "button", onclick: () => equipo.pulsa({ act: "antes", id: Math.min(...equipo.tareas.keys()) }) }, "Ver anteriores");
+      if (mas && p.hilo.firstChild !== p.ant) p.hilo.prepend(p.ant); else if (!mas && p.ant.isConnected) p.ant.remove();
+      if (!v.abierto) { v.abierto = true; C.down(); }
+      if (l.some((t) => t.estado === "abierto" && pregunta(t))) C.corta();        // pide permiso: no se le hace esperar a que acabe de hablar
+      if (!l.length && !v.prov && !v.hola && p.pie.contains(p.barra)) saluda(v);
+      anda(v);
+      p.chat.classList.toggle("vacio", !p.hilo.childElementCount && !p.pie.contains(p.barra));
     }
-    const mas = !otro && p.hilo.contains(p.ant) && !abajo;
-    p.hilo.replaceChildren(...filas);
-    if (abajo || pide || otro) p.hilo.scrollTop = p.hilo.scrollHeight; else if (mas) p.hilo.scrollTop = arriba + Math.max(0, p.hilo.scrollHeight - alto);                                            // al traer los de antes no salta
-    pintaPie(); if (p.pie.contains(p.barra)) botonManda();
+    if (p.pie.contains(p.barra)) botonManda();
   }
 
   // ---------------------------------------------------------------- entrar y salir de la página
@@ -1174,6 +1282,6 @@
     navigator.usb.addEventListener("connect", () => { if (raiz) { if (!yo) aviso = ""; mirarEnchufados(); } });
     navigator.usb.addEventListener("disconnect", (e) => { const p = puestos.find((q) => q.usb === e.device); if (p && p.movil) p.movil.cable.muere(); else if (raiz) mirarEnchufados(); });
   }
-  window.CPMovil = { entra, prueba: { clase, webConocida, textoProhibido, leerSps, leerArbol, Llave, plano } };
+  window.CPMovil = { entra, prueba: { clase, ordenado, cobra, orden, webConocida, textoProhibido, leerSps, leerArbol, Llave, plano } };
   entra();
 })();

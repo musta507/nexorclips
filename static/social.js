@@ -7,69 +7,82 @@
   function qa(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function grow(t) { if (window.CSS && CSS.supports("field-sizing", "content")) return; t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
 
-  // ---------- el chat del agente: se añade lo nuevo sin volver a pintar lo demás ----------
-  var SALE = "cubic-bezier(.23,1,.32,1)", hablando = false, corta = null, sube = null;      // corta(): termina de golpe lo que está diciendo
+  // ---------- un chat con la IA: se añade lo nuevo sin volver a pintar lo demás ----------
+  // Lo usan el agente (aquí) y «Móviles» (movil.js, con window.CPCharla): se mueven igual porque es el mismo. hilo(): dónde van los mensajes
+  var SALE = "cubic-bezier(.23,1,.32,1)", hablando = false;
   function quieto() { return document.hidden || window.matchMedia("(prefers-reduced-motion:reduce)").matches; }
   function espera(ms) { return new Promise(function (r) { setTimeout(r, quieto() ? 0 : ms); }); }
-  function hilo() { return q("[data-agt-hilo]"); }
-  // hasta dónde se baja: al final, pero sin pasarse del principio del último mensaje (uno largo se lee desde arriba)
-  function fondo(h) {
-    var l = h.parentNode, n = h.lastElementChild, alto = h.offsetTop + h.offsetHeight + 8 - l.clientHeight;
-    return Math.max(0, Math.min(alto, n && n.matches(".el") ? h.offsetTop + n.getBoundingClientRect().top - h.getBoundingClientRect().top - 24 : alto));
-  }
-  function down() { var h = hilo(); if (h) h.parentNode.scrollTop = fondo(h); }
-  // cambia algo y lo que ya había se desliza hasta su sitio nuevo. Si se está leyendo más arriba, no se mueve nada
-  function mover(cambia, baja) {
-    var h = hilo(); if (!h) return;
-    var l = h.parentNode, pega = baja || fondo(h) - l.scrollTop < 90;
-    var antes = Array.prototype.slice.call(h.children, -4).map(function (x) { return [x, x.getBoundingClientRect().top]; });
-    cambia();
-    if (!pega) return;
-    l.scrollTop = fondo(h);
-    var r = antes.filter(function (x) { return x[0].isConnected; })[0], salto = r ? r[1] - r[0].getBoundingClientRect().top : 0;
-    if (Math.abs(salto) < 1 || quieto() || !h.animate) return;
-    var va = new DOMMatrixReadOnly(getComputedStyle(h).transform).m42;                        // si aún se estaba moviendo, sigue desde ahí
-    if (sube) sube.cancel();
-    sube = h.animate([{ transform: "translateY(" + (va + salto) + "px)" }, { transform: "none" }], { duration: 380, easing: SALE });
-  }
   function globo(cls, text) { var d = document.createElement("div"); d.className = "agt-b " + cls; d.appendChild(document.createElement("p")).textContent = text; return d; }
   function puntos() {
     var d = document.createElement("div"); d.className = "agt-b el agt-esc agt-sube";
     d.innerHTML = '<i></i><i></i><i></i><b class="sr-only">Escribiendo…</b>'; return d;
   }
-  // los tres puntos se abren hasta el ancho del mensaje y el texto sale palabra a palabra
-  function contestar(n, esc) {
-    var h = hilo(), p = q("p", n), texto = p.textContent, partes = texto.split(/(\s+)/), de = esc ? esc.offsetWidth : 0;
-    var entra = function () { if (esc && esc.isConnected) esc.replaceWith(n); else h.appendChild(n); };
-    n.removeAttribute("data-agt-new");
-    qa("li", n).forEach(function (x, i) { x.style.setProperty("--n", Math.min(i, 8)); });
-    if (quieto()) { mover(entra); return Promise.resolve(); }
-    return new Promise(function (fin) {
-      var a, van = 0, t0 = null, dura = Math.min(2600, Math.max(320, partes.length * 24));
-      mover(function () {
-        entra(); a = Math.ceil(n.getBoundingClientRect().width); p.textContent = ""; n.style.width = a + "px"; n.classList.add("agt-hab");
-      });
-      if (de) n.animate([{ width: de + "px" }, { width: a + "px" }], { duration: 300, easing: SALE });
-      h.parentNode.setAttribute("aria-busy", "true");                                         // el lector de pantalla lo lee entero al final
-      function termina() {
-        if (corta !== termina) return;
-        corta = null;
-        mover(function () { p.textContent = texto; n.style.width = ""; n.classList.remove("agt-hab"); n.classList.add("agt-ya"); });
-        h.parentNode.removeAttribute("aria-busy"); fin();
-      }
-      function paso(t) {
-        if (corta !== termina) return;
-        if (!n.isConnected || quieto()) { termina(); return; }
-        if (t0 === null) t0 = t + 130;
-        var hasta = Math.min(partes.length, Math.ceil(Math.max(0, t - t0) / dura * partes.length));
-        if (hasta > van) mover(function () {
-          for (; van < hasta; van++) { var s = document.createElement("span"); s.className = "agt-pal"; s.textContent = partes[van]; p.appendChild(s); }
+  function charla(hilo) {
+    var corta = null, sube = null;                                                            // corta(): termina de golpe lo que está diciendo
+    // hasta dónde se baja: al final, pero sin pasarse del principio del último mensaje (uno largo se lee desde arriba)
+    function fondo(h) {
+      var l = h.parentNode, n = h.lastElementChild, alto = h.offsetTop + h.offsetHeight + 8 - l.clientHeight;
+      return Math.max(0, Math.min(alto, n && n.matches(".el") ? h.offsetTop + n.getBoundingClientRect().top - h.getBoundingClientRect().top - 24 : alto));
+    }
+    function down() { var h = hilo(); if (h) h.parentNode.scrollTop = fondo(h); }
+    // cambia algo y lo que ya había se desliza hasta su sitio nuevo. Si se está leyendo más arriba, no se mueve nada
+    function mover(cambia, baja) {
+      var h = hilo(); if (!h) return;
+      var l = h.parentNode, pega = baja || fondo(h) - l.scrollTop < 90;
+      var antes = Array.prototype.slice.call(h.children, -4).map(function (x) { return [x, x.getBoundingClientRect().top]; });
+      cambia();
+      if (!pega) return;
+      l.scrollTop = fondo(h);
+      var r = antes.filter(function (x) { return x[0].isConnected; })[0], salto = r ? r[1] - r[0].getBoundingClientRect().top : 0;
+      if (Math.abs(salto) < 1 || quieto() || !h.animate) return;
+      var va = new DOMMatrixReadOnly(getComputedStyle(h).transform).m42;                        // si aún se estaba moviendo, sigue desde ahí
+      if (sube) sube.cancel();
+      sube = h.animate([{ transform: "translateY(" + (va + salto) + "px)" }, { transform: "none" }], { duration: 380, easing: SALE });
+    }
+    // los tres puntos se abren hasta el ancho del mensaje y el texto sale palabra a palabra
+    function contestar(n, esc) {
+      var h = hilo(), p = q("p", n), texto = p.textContent, partes = texto.split(/(\s+)/), de = esc ? esc.offsetWidth : 0;
+      var entra = function () { if (esc && esc.isConnected) esc.replaceWith(n); else h.appendChild(n); };
+      n.removeAttribute("data-agt-new");
+      qa("li", n).forEach(function (x, i) { x.style.setProperty("--n", Math.min(i, 8)); });
+      if (quieto()) { mover(entra); return Promise.resolve(); }
+      return new Promise(function (fin) {
+        var a, van = 0, t0 = null, dura = Math.min(2600, Math.max(320, partes.length * 24));
+        mover(function () {
+          entra(); a = Math.ceil(n.getBoundingClientRect().width); p.textContent = ""; n.style.width = a + "px"; n.classList.add("agt-hab");
         });
-        if (van < partes.length) requestAnimationFrame(paso); else setTimeout(termina, 380);
-      }
-      corta = termina; requestAnimationFrame(paso);
-    });
+        if (de) n.animate([{ width: de + "px" }, { width: a + "px" }], { duration: 300, easing: SALE });
+        h.parentNode.setAttribute("aria-busy", "true");                                         // el lector de pantalla lo lee entero al final
+        function termina() {
+          if (corta !== termina) return;
+          corta = null;
+          mover(function () { p.textContent = texto; n.style.width = ""; n.classList.remove("agt-hab"); n.classList.add("agt-ya"); });
+          h.parentNode.removeAttribute("aria-busy"); fin();
+        }
+        function paso(t) {
+          if (corta !== termina) return;
+          if (!n.isConnected || quieto()) { termina(); return; }
+          if (t0 === null) t0 = t + 130;
+          var hasta = Math.min(partes.length, Math.ceil(Math.max(0, t - t0) / dura * partes.length));
+          if (hasta > van) mover(function () {
+            for (; van < hasta; van++) { var s = document.createElement("span"); s.className = "agt-pal"; s.textContent = partes[van]; p.appendChild(s); }
+          });
+          if (van < partes.length) requestAnimationFrame(paso); else setTimeout(termina, 380);
+        }
+        corta = termina; requestAnimationFrame(paso);
+      });
+    }
+    // lo que pone al lado de los puntos: el globo se abre hasta donde haga falta
+    function nota(esc, x) {
+      var s = q("em", esc), de = esc.offsetWidth; if (s && s.textContent === x) return;
+      mover(function () { s = s || esc.appendChild(document.createElement("em")); s.textContent = x; });
+      if (de && !quieto() && esc.animate) esc.animate([{ width: de + "px" }, { width: esc.offsetWidth + "px" }], { duration: 300, easing: SALE });
+    }
+    return { fondo: fondo, down: down, mover: mover, contestar: contestar, nota: nota, corta: function () { if (corta) corta(); }, habla: function () { return !!corta; } };
   }
+  window.CPCharla = { crea: charla, puntos: puntos, quieto: quieto, espera: espera };
+  function hilo() { return q("[data-agt-hilo]"); }
+  var C = charla(hilo), fondo = C.fondo, down = C.down, mover = C.mover, contestar = C.contestar;
   // pone el chat como lo tiene el servidor. yo: lo que se acaba de mandar; esc: los tres puntos, que se convierten en la respuesta
   function igualar(box, now, yo, esc) {
     var h = hilo(), nuevos = [], t = q("#agt-tx", box), dice = function (n) { return q("p", n).textContent; };
@@ -102,7 +115,7 @@
     loading = true;
     try {
       var r = await fetch(box.dataset.agt, { credentials: "same-origin", headers: { "Accept": "text/html" } }), now = r.ok && chat(await r.text());
-      if (!now || !box.isConnected || (!yo && (hablando || corta))) return false;
+      if (!now || !box.isConnected || (!yo && (hablando || C.habla()))) return false;
       igualar(box, now, yo, esc); return true;
     } catch (e) { return false; } finally { loading = false; }                                // sin conexión: se prueba en la próxima
   }
@@ -229,7 +242,7 @@
     clearInterval(timer); timer = null; down(); saludar();
     if (q("[data-ib]")) { abrir(); return; }
     if (!q("[data-agt]")) return;
-    timer = setInterval(function () { if (!document.hidden && !hablando && !corta && q("[data-agt-busy]")) pintar(); }, 3000);
+    timer = setInterval(function () { if (!document.hidden && !hablando && !C.habla() && q("[data-agt-busy]")) pintar(); }, 3000);
   }
 
   // ---------- hablar con él ----------
@@ -237,7 +250,7 @@
   // enseña que está escribiendo; si tarda, lo dice
   function escribe(tras) {
     var esc = puntos(), h = hilo(), av = [], nota = function (x) {
-      if (esc.isConnected) mover(function () { var s = q("em", esc) || esc.appendChild(document.createElement("em")); s.textContent = x; });
+      if (esc.isConnected) C.nota(esc, x);
     };
     av.push(setTimeout(function () { if (h.isConnected) mover(function () { h.appendChild(esc); }, true); }, tras));
     av.push(setTimeout(nota, 7000, "Pensándolo bien…"), setTimeout(nota, 20000, "Sigo en ello…"));
@@ -248,7 +261,7 @@
     var t = q("textarea", f), b = q("button", f), err = q("[data-agt-err]", f), text = t.value.trim(), body = new FormData(f), h = hilo(), j;
     libre(f, b);
     if (!text || hablando) return;
-    hablando = true; if (corta) corta();
+    hablando = true; C.corta();
     var yo = globo("yo agt-sube", text), esc;
     b.disabled = true; err.hidden = true; t.value = ""; t.style.height = "";
     b.classList.remove("agt-va"); void b.offsetWidth; b.classList.add("agt-va");
@@ -269,7 +282,7 @@
     var b = q("button", f), body = new FormData(f), box = q("[data-agt]"), now = null, esc;
     libre(f, b);
     if (hablando) return;
-    hablando = true; if (corta) corta();
+    hablando = true; C.corta();
     b.disabled = true; body.set("act", "deshacer"); esc = escribe(0);
     try {
       var r = (await Promise.all([fetch(f.action, { method: "POST", body: body, credentials: "same-origin", headers: { "Accept": "text/html" } }), espera(900)]))[0];
@@ -285,7 +298,7 @@
     e.preventDefault(); if (e.target.matches("[data-agt-undo]")) deshacer(e.target); else hablar(e.target);
   });
   document.addEventListener("mousedown", function (e) { if (e.target.closest("[data-agt-talk] .agt-w .btn")) e.preventDefault(); });      // al enviar no se va el teclado del móvil
-  document.addEventListener("click", function (e) { if (corta && e.target.closest("[data-agt-log]")) corta(); });                          // con prisa: tocar y sale entero
+  document.addEventListener("click", function (e) { if (C.habla() && e.target.closest("[data-agt-log]")) C.corta(); });                          // con prisa: tocar y sale entero
   document.addEventListener("input", function (e) {
     if (e.target.id !== "agt-tx") return;
     var h = hilo(), pega = fondo(h) - h.parentNode.scrollTop < 90; grow(e.target); if (pega) down();

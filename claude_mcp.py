@@ -53,7 +53,7 @@ CLIENTS = {"claude": "Claude", "code": "Claude Code"}
 CAN = {"mirar": ("Solo mirar", "Clientes, cuentas, vídeos, calendario, reservas, visitas y anuncios."),
        "preparar": ("Mirar y preparar", "Además, ideas, notas y borradores. Los programas tú."),
        "programar": ("Mirar, preparar y programar", "Además, deja publicaciones en hora en las cuentas reales."),
-       "moviles": ("Todo eso y manejar los móviles", "Además, ve y maneja los móviles compartidos en «Móvil». Para publicar, enviar, pagar o borrar con ellos, alguien tiene que pulsar «Sí» en la web.")}
+       "moviles": ("Todo eso y manejar los móviles", "Además, ve y maneja los móviles compartidos en «Móviles». Para publicar, enviar, pagar o borrar con ellos, alguien tiene que pulsar «Sí» en la web.")}
 LEVEL = list(CAN)
 CODE_LIFE, ACCESS_S, KEEP, GRACE = timedelta(minutes=10), 3600, timedelta(days=90), timedelta(minutes=10)
 MAX_LINKS = 10                                     # conexiones por persona: la que menos se usa deja su sitio
@@ -667,7 +667,7 @@ DANGER = ("programar", "quitar_programacion")          # Claude avisa antes de h
 
 
 def levels(user=None):
-    """Lo que se le puede dejar hacer a un Claude. El de los móviles, solo a quien puede entrar en «Móvil»."""
+    """Lo que se le puede dejar hacer a un Claude. El de los móviles, solo a quien puede entrar en «Móviles»."""
     return {k: v for k, v in CAN.items() if k != "moviles" or A.admin_can("admin_movil_equipo", user)}
 
 
