@@ -5252,6 +5252,10 @@ TECH_ENDPOINTS = {"admin_settings", "admin_backups_ok", "admin_backup_now", "adm
                   "admin_agency_demo", "admin_meta_ads_connect", "admin_meta_ads_back", "admin_meta_ads", "admin_ag_data"}
 
 
+# «Móvil» (30 dic, Mustapha: «solo disponible para mí»): si TECH_EMAILS está vacío no lo abre nadie, en vez de todos los dueños
+ONLY_TECH = {"admin_movil", "admin_movil_ia"}
+
+
 def is_tech(user=None):
     user = user or current_user
     if not getattr(user, "is_admin", False) or (user.admin_role or "owner") != "owner":
@@ -5261,6 +5265,8 @@ def is_tech(user=None):
 
 def admin_can(endpoint, user=None):
     user = user or current_user
+    if endpoint in ONLY_TECH:
+        return bool(TECH_EMAILS) and is_tech(user)
     if not getattr(user, "is_admin", False):
         if endpoint in TECH_ENDPOINTS:                          # lo del técnico no lo abre nadie más, tenga el permiso que tenga
             return False
@@ -17702,6 +17708,7 @@ import social_plan  # noqa: E402,F401 — «Publicaciones»: el calendario, las 
 import web_cliente  # noqa: E402 — qué vídeo trae clientes: el código que va en la web de cada cliente
 import claude_cliente  # noqa: E402 — el Claude de cada cliente: su código y lo que puede preguntar
 import claude_mcp  # noqa: E402,F401 — el conector con Claude: conectarse, lo que puede hacer y su pantalla
+import movil_web  # noqa: E402,F401 — «Móvil»: manejar un Android por USB desde el navegador, solo el técnico
 
 
 if __name__ == "__main__":

@@ -15,6 +15,13 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 30 dic 2026, 14:09 · Claude Code
+- **«Móvil» (Sistema), solo para el técnico y de prueba.** Se enchufa un Android por USB al PC y se ve y se maneja desde la web, a mano o pidiéndoselo a una IA. No se instala nada en el PC: el navegador habla con el móvil por WebUSB (solo Chrome y Edge de ordenador, con «Depuración USB» encendida). Felipe y el equipo no la ven: les da 404 y no sale en su menú. Si `TECH_EMAILS` está vacío no la abre nadie.
+- La IA nace apagada y tiene su propio tope (1 $ al día), aparte del de los agentes que contestan. Cada encargo gasta dinero de la clave de Claude. A Claude le llegan fotos de la pantalla del móvil; en ClipProfit no se guardan.
+- Frenos en el código, no solo en las instrucciones: publicar, enviar, comprar, borrar y aceptar piden su sí; no crea cuentas ni escribe contraseñas o tarjetas; 3 «me gusta» o «seguir» por encargo como mucho.
+- Archivos: `movil_web.py`, `static/movil.js`, `static/movil.css`, `static/movil/` (el programa de pantalla de scrcpy 3.3.1, licencia Apache 2.0). `social_ia.ask()` sale de `_call` para usarla también aquí.
+- Probado con un móvil simulado por USB en Edge (cable, pantalla, toques, IA con respuestas falsas, 9 tamaños). Pendiente: probarlo con un móvil de verdad y con la IA de verdad. Darle acceso a Felipe, solo cuando Mustapha lo diga.
+
 ### 29 dic 2026, 23:46 · Claude Code
 - Publicaciones: quitada la tarjeta «Por hacer a mano» (Mustapha: «elimínalo por completo, no sé qué es») y el número rojo del menú, que contaba lo mismo. No volver a ponerla.
 - Lo que avisaba sigue en su sitio: lo que no ha salido se marca en rojo en el calendario y manda un correo, y los botones («Ya está fijado», «Reintentar comentario»…) están dentro de cada publicación.

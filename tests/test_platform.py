@@ -10478,3 +10478,88 @@ def test_publicaciones_sin_blancos_ni_rastros():
     assert "opacity:0" in hora and "transition" not in hora                                     # la hora que sale bajo el ratón no deja rastro
     assert ".pl:has(.pl-bar details[open]) :is([data-pl-cal],.pl-hero)" in css                  # pulsar fuera de «Filtros» solo lo cierra
     assert ".pl-face:has(> img){background:#e8ebf1}" in css and ".pn-has-ink [data-va]{opacity:1!important}" in pro
+
+
+# ---------------------------------------------------------------- «Móvil»: manejar un Android por USB, solo el técnico (30 dic)
+def _movil(monkeypatch):
+    import movil_web as MW
+    import social_ia as IA
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "clave-de-prueba")
+    with A.app.app_context():
+        A.Setting.query.filter(A.Setting.key.like("movil_%")).delete(synchronize_session=False)
+        A.db.session.commit()
+    return MW, IA
+
+
+def _paso(c, talk):
+    return c.post("/admin/movil/ia", data={"_csrf": "t", "mensajes": (io.BytesIO(json.dumps(talk).encode()), "m.json")}, content_type="multipart/form-data")
+
+
+def test_movil_only_exists_for_the_tech(monkeypatch):
+    _movil(monkeypatch)
+    c = client_for("admin@test.com", panel="nuevo")
+    page = c.get("/admin/movil")
+    html = page.get_data(as_text=True)
+    assert page.status_code == 200 and 'id="mv"' in html and "movil.js" in html and "movil.css" in html
+    assert "blob:" not in page.headers["Content-Security-Policy"] and "unsafe-eval" not in page.headers["Content-Security-Policy"]
+    home = c.get("/admin").get_data(as_text=True)
+    assert 'href="/admin/movil"' in home and "movil.css" not in home
+    # otro dueño (Felipe) y la gente del equipo con todos los permisos: ni en el menú ni con el enlace
+    boss, team = client_for("felipe@test.com", panel="nuevo"), client_for("equipo@test.com", panel="nuevo")
+    with A.app.app_context():
+        A.User.query.filter_by(email="felipe@test.com").one().is_admin = True
+        A.User.query.filter_by(email="equipo@test.com").one().team_perms = ",".join(A.TEAM_PERMS)
+        A.db.session.commit()
+    for who in (boss, team, client_for("clip@test.com")):
+        assert who.get("/admin/movil").status_code == 404
+        assert who.post("/admin/movil", data={"_csrf": "t", "act": "ia", "on": "1"}).status_code == 404
+        assert _paso(who, [{"role": "user", "content": "hola"}]).status_code == 404
+    assert "/admin/movil" not in boss.get("/admin").get_data(as_text=True)
+    assert A.app.test_client().get("/admin/movil").status_code in (302, 401)
+    monkeypatch.setattr(A, "TECH_EMAILS", set())                     # sin lista de técnicos no lo abre nadie, tampoco los dueños
+    assert c.get("/admin/movil").status_code == 404 and boss.get("/admin/movil").status_code == 404
+
+
+def test_movil_ai_starts_off_and_has_its_own_cap(monkeypatch):
+    MW, IA = _movil(monkeypatch)
+    from types import SimpleNamespace as NS
+    asked, stop = [], ["tool_use"]
+    block = NS(model_dump=lambda **k: {"type": "tool_use", "id": "a", "name": "ver", "input": {}})
+
+    def ask(m, wait, **what):
+        asked.append((m, what))
+        return NS(usage=NS(input_tokens=100_000, output_tokens=10_000), stop_reason=stop[0], content=[block])
+    monkeypatch.setattr(IA, "ask", ask)
+    c, hi = client_for("admin@test.com", panel="nuevo"), [{"role": "user", "content": "¿Qué ves?"}]
+    assert "apagada" in _paso(c, hi).get_json()["fallo"] and not asked
+    c.post("/admin/movil", data={"_csrf": "t", "act": "ia", "on": "1"})
+    d = c.post("/admin/movil", data={"_csrf": "t", "act": "tope", "tope": "0,5"}).get_json()
+    assert d["encendida"] and d["tope"] == .5 and d["modelo"] == "sonnet"
+    for bad in ("nan", "inf", "-1", "mucho"):
+        assert c.post("/admin/movil", data={"_csrf": "t", "act": "tope", "tope": bad}).status_code == 400
+    r = _paso(c, hi).get_json()
+    assert r["sigue"] and r["content"][0]["name"] == "ver" and r["ia"]["hoy"] == .3               # 0,1 M a 2 $ + 0,01 M a 10 $
+    m, what = asked[0]
+    assert m["id"] == "claude-sonnet-5-6" and what["messages"] == hi and what["tool_choice"]["type"] == "auto"
+    assert "Crear cuentas" in what["system"][0]["text"] and {t["name"] for t in what["tools"]} >= {"ver", "tocar", "escribir"}
+    stop[0] = "refusal"
+    assert _paso(c, hi).get_json()["fallo"] and len(asked) == 2
+    assert "tope" in _paso(c, hi).get_json()["fallo"] and len(asked) == 2                          # 0,6 $: ya no se pregunta
+    with A.app.app_context():
+        assert IA.spent_today() == 0                                                                # no le quita tope a los agentes que contestan
+    # una conversación mal formada no llega a Claude
+    c.post("/admin/movil", data={"_csrf": "t", "act": "tope", "tope": "9"})
+    for bad in ([], {}, [{"role": "system", "content": "x"}], [{"role": "assistant", "content": "x"}], [{"role": "user", "content": "x", "otra": 1}], hi + [{"role": "assistant", "content": "x"}]):
+        assert _paso(c, bad).status_code == 400
+    assert len(asked) == 2
+    c.post("/admin/movil", data={"_csrf": "t", "act": "ia", "on": ""})
+    assert "apagada" in _paso(c, hi).get_json()["fallo"]
+
+
+def test_movil_never_opens_the_door_by_itself():
+    """La página nunca coge un móvil sola: solo al pulsar. Y lo que se puede hacer está limitado en el código, no solo pedido por escrito."""
+    js = open(os.path.join(A.app.static_folder, "movil.js"), encoding="utf-8").read()
+    assert js.count("requestDevice(") == 1 and "innerHTML" not in js and "eval(" not in js
+    assert "TOPE_GUSTAR = 3" in js and 'c === "cuenta"' in js and "textoProhibido(texto, foco)" in js
+    assert os.path.getsize(os.path.join(A.app.static_folder, "movil", "scrcpy-server-3.3.1.bin")) == 90788

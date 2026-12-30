@@ -28,3 +28,4 @@
   <script src="{{ static_url('publicar.js') }}" defer data-turbo-track="reload"></script>
   <script src="{{ static_url('planificar.js') }}" defer data-turbo-track="reload"></script>{% endif %}
   {% include "_pulido.html" %}
+  {% if request.endpoint == "admin_movil" %}<link rel="stylesheet" href="{{ static_url('movil.css') }}">{% endif %}

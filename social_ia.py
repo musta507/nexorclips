@@ -113,13 +113,17 @@ def spent_month(now=None):
     return sum(_spent(now)[1].values()) / 1e6
 
 
-def _add_cost(m, usage):
+def micros(m, usage):
+    """Lo que ha costado una llamada, en millonésimas de dólar."""
     n = lambda k: getattr(usage, k, None) or 0
-    micros = round(n("input_tokens") * m["in"] + n("cache_creation_input_tokens") * m["in"] * 1.25
-                   + n("cache_read_input_tokens") * m["in"] * 0.1 + n("output_tokens") * m["out"])
+    return round(n("input_tokens") * m["in"] + n("cache_creation_input_tokens") * m["in"] * 1.25
+                 + n("cache_read_input_tokens") * m["in"] * 0.1 + n("output_tokens") * m["out"])
+
+
+def _add_cost(m, usage):
     key, days = _spent()
     day = A._local().strftime("%d")
-    days[day] = days.get(day, 0) + micros
+    days[day] = days.get(day, 0) + micros(m, usage)
     set_setting(key, json.dumps(days))
     A.db.session.commit()
 
@@ -156,20 +160,15 @@ def _safe(s, n):
     return " ".join(s.replace("<", "‹").replace(">", "›").split())[:n]
 
 
-def _call(schema, sys_text, messages, effort="low", room=4000, wait=45.0, ai=""):
-    """La llamada a Claude. Devuelve el diccionario del esquema, o None si no ha querido o no se entiende."""
+def ask(m, wait, **what):
+    """La petición a Claude, con los fallos dichos en claro (IAError). No apunta el gasto: eso lo hace quien llama."""
     import anthropic
-    m = model(ai)
-    if isinstance(messages, str):
-        messages = [{"role": "user", "content": messages}]
-    ask = {"model": m["id"], "max_tokens": room, "system": sys_text, "messages": messages,
-           "output_config": {"effort": effort, "format": {"type": "json_schema", "schema": schema}}}
+    what["model"] = m["id"]
     try:
         client = anthropic.Anthropic(timeout=wait, max_retries=1)
         if m["back"]:                       # si la IA se niega por seguridad, la propia API lo intenta con otra
-            r = client.beta.messages.create(betas=["server-side-fallback-2026-07-01"], fallbacks="default", **ask)
-        else:
-            r = client.messages.create(**ask)
+            return client.beta.messages.create(betas=["server-side-fallback-2026-07-01"], fallbacks="default", **what)
+        return client.messages.create(**what)
     except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as e:
         raise IAError("La clave de la IA no vale o no tiene permiso.", 60) from e
     except anthropic.RateLimitError as e:
@@ -181,6 +180,15 @@ def _call(schema, sys_text, messages, effort="low", room=4000, wait=45.0, ai="")
         raise IAError("La IA ha dado un fallo. Se vuelve a probar en unos minutos.", 10) from e
     except anthropic.APIConnectionError as e:
         raise IAError("No se ha podido conectar con la IA. Se vuelve a probar en unos minutos.", 5) from e
+
+
+def _call(schema, sys_text, messages, effort="low", room=4000, wait=45.0, ai=""):
+    """La llamada a Claude. Devuelve el diccionario del esquema, o None si no ha querido o no se entiende."""
+    m = model(ai)
+    if isinstance(messages, str):
+        messages = [{"role": "user", "content": messages}]
+    r = ask(m, wait, max_tokens=room, system=sys_text, messages=messages,
+            output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}})
     _add_cost(m, r.usage)
     if r.stop_reason != "end_turn":
         log.warning("IA de las respuestas: terminó con «%s»", r.stop_reason)
