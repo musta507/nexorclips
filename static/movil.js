@@ -3,8 +3,8 @@
 //   2) La pantalla: copia al móvil el programita de scrcpy 3.3.1 (Apache 2.0, static/movil), que manda el vídeo y obedece los toques; se borra solo al cerrar.
 //   3) Los frenos: qué botones piden permiso y cuáles no se pulsan nunca. Se mira el botón, no lo que diga la IA.
 //   4) La IA: cada paso se le pregunta a la web (movil_web.py) y lo hace este navegador.
-//   5) Lo que se ve.
-// Las fotos y la conversación viven en esta pestaña: al cerrarla no queda nada.
+//   5) Lo que se ve, y los móviles que se comparten con el equipo (movil_equipo.py): cada uno tiene su chat guardado, que ven todos.
+// Las fotos, y el chat de un móvil sin compartir, viven en esta pestaña: al cerrarla no queda nada.
 (function () {
   "use strict";
   if (window.CPMovil) { window.CPMovil.entra(); return; }                       // Turbo vuelve a leer este archivo en cada visita
@@ -98,7 +98,7 @@
         await u.claimInterface(sitio.i.interfaceNumber);
         if (sitio.i.alternates.length > 1) await u.selectAlternateInterface(sitio.i.interfaceNumber, sitio.a.alternateSetting);
       } catch (e) {
-        await u.close().catch(() => {});
+        this.cerrado = true; await u.close().catch(() => {});
         if (e instanceof Fallo) throw e;
         if (e.name === "NotFoundError") throw new Fallo("Ese móvil ya no está enchufado. Quita el cable y vuelve a ponerlo.");
         throw new Fallo("Otro programa tiene cogido el móvil. Cierra el programa «Móviles» de tu PC (o cualquier otro que maneje el móvil), cierra otras pestañas con esta página, y prueba otra vez.");
@@ -194,6 +194,7 @@
     }
     async cierra() {
       this.alMorir = null; this.muere();
+      if (this.cerrado) return; this.cerrado = true;                            // una sola vez: el mismo enchufe puede estar ya abierto por otro
       await this.usb.releaseInterface(this.sitio).catch(() => {});
       await this.usb.close().catch(() => {});
     }
@@ -508,7 +509,8 @@
       try {
         if (!(await this.movil.despierta())) throw new Fallo("El móvil está bloqueado. Desbloquéalo y vuelve a pedírmelo.");
         const mio = this.casa.mio(); this.topes = TOPES[mio ? "mio" : "api"];
-        if (this.fotos > this.topes[1] || (mio && mio.modelo !== mio.toca())) this.olvida();
+        if (this.fotos > this.topes[1] || (mio && (mio.modelo !== mio.toca() || (mio.de && mio.de !== this)))) this.olvida();
+        if (mio && !mio.turno) { if (mio.de !== this) { mio.olvida(); mio.de = this; } }
         const antes = !this.nueva ? "" : `El móvil es un ${this.movil.nombre} con Android ${this.movil.android}.\n` + this.casa.resumen(texto);
         const encargo = `${antes}[${new Date().toLocaleString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}]\n${texto}`;
         this.nueva = false;
@@ -533,8 +535,10 @@
         this.olvida();                                                          // lo de antes se queda a medias: se empieza otra con lo hablado
       }
       this.permiso = null; this.estado = "libre"; this.dichos = [];
-      this.casa.pinta();
+      this.casa.acaba(); this.casa.pinta();
     }
+    // Se lo queda el Claude Code de alguien del equipo: las manos llegan de una en una por la web. Aquí nadie ha dicho nada en persona: toda web que no sea de las conocidas pide permiso
+    presta() { Object.assign(this, { estado: "trabajando", parado: false, pasos: 0, gustar: 0, oido: "", vista: null, topes: TOPES.mio, dichos: [], corta: new AbortController() }); this.casa.pinta(); }
     olvida() { this.charla = []; this.nueva = true; this.fotos = 0; this.casa.olvida(); }
     oye() { const t = "Tu dueño te acaba de decir por el chat: " + this.dichos.join("\n") + "\nHazle caso antes de seguir."; this.dichos = []; return t; }
     para() { if (this.estado === "libre") return; this.parado = true; this.contesta(null, true); this.corta.abort(); }
@@ -700,6 +704,7 @@
     encarga(texto, ag) {
       return new Promise((si, no) => {
         if (this.estado !== "listo") return no(new Fallo("Abre «Mi Claude» en tu PC y pídemelo otra vez."));
+        if (this.turno) return no(new Fallo("Tu Claude está trabajando con otro móvil. Espera a que acabe."));
         this.turno = { ag, si, no }; this.modelo = this.toca();
         ag.corta.signal.addEventListener("abort", () => this.acaba(new Parado()), { once: true });
         this.ws.send(JSON.stringify({ t: "encargo", texto, modelo: this.modelo }));
@@ -712,7 +717,7 @@
     }
     oye(m) {
       const t = this.turno;
-      if (m.t === "olvidado") { if (agente) agente.olvida(); return; }
+      if (m.t === "olvidado") { if (this.de) this.de.olvida(); return; }
       if (!t) return;
       if (m.t === "texto") t.ag.di("ia", m.texto);
       // las manos, de una en una y en orden
@@ -740,17 +745,24 @@
     e.append(...hijos.flat().filter((x) => x != null && x !== false)); return e;
   }
 
-  let raiz = null, movil = null, agente = null, charla = [], ia = {}, estado = "suelto", aviso = "", motor = null, puente = null, piezas = {}, vez = 0, cerrando = Promise.resolve();
-  const depago = () => !!(ia.encendida && ia.clave), lista = () => depago() || !!(puente && puente.estado === "listo");             // la de pago solo si la enciende: de serie, su Claude
-  const casa = {
+  // Un móvil enchufado aquí. Puede haber varios a la vez: «yo» es el que se está viendo; los demás siguen trabajando para el equipo
+  class Puesto {
+    constructor(usb) { Object.assign(this, { usb, clave: usb.serialNumber || usb.productName || "movil", nombre: usb.productName || "Móvil", estado: "abriendo", texto: "Conectando con el móvil…", movil: null, agente: null, charla: [], id: 0, tarea: 0, web: false, nota: "", prestado: false, mano: null, cola: Promise.resolve() }); }
+  }
+  let raiz = null, puestos = [], yo = null, enchufados = [], ia = {}, tecnico = false, aviso = "", falla = "", borrador = "", ojo = false, motor = null, puente = null, piezas = {}, cerrando = Promise.resolve();
+  const depago = () => !!(ia.encendida && ia.clave), lista = () => tecnico && (depago() || !!(puente && puente.estado === "listo"));             // la de pago solo si la enciende: de serie, su Claude
+  const suelto = () => !!(tecnico && yo && yo.estado === "puesto" && !yo.id && !equipo.ver);                                                    // su móvil sin compartir: el chat es solo suyo y no se guarda
+  const casaDe = (p) => ({
     mio() { if (depago()) return null; if (!puente) throw new Fallo("Abre «Mi Claude» en tu PC y pídemelo otra vez."); return puente; },
-    olvida() { if (puente) puente.olvida(); },
-    di(rol, texto) { charla.push({ rol, texto }); pintaCharla(); },
-    pinta() { pintaCharla(); },
+    olvida() { if (puente && puente.de === p.agente) puente.olvida(); },
+    di(rol, texto) { if (p.tarea) equipo.apunta(p, rol, texto); else if (!p.prestado) { p.charla.push({ rol, texto }); if (p === yo) pintaCharla(); } },
+    acaba() { if (p.tarea && p.web) equipo.fin(p); },
+    pinta() { if (p.tarea) equipo.permiso(p); if (p === yo) pintaCharla(); },
     llama(t) { if (document.hidden) { const a = document.title; document.title = "● " + t; document.addEventListener("visibilitychange", () => { document.title = a; }, { once: true }); } },
     resumen(ahora) {
-      const v = charla.filter((m) => m.rol === "tu" || m.rol === "ia"); if (v.length && v[v.length - 1].texto === ahora) v.pop();
-      return v.length ? "Lo último que habéis hablado (para que te sitúes, no lo repitas):\n" + v.slice(-8).map((m) => (m.rol === "tu" ? "Dueño: " : "Tú: ") + m.texto.slice(0, 400)).join("\n") + "\n\nAhora te dice:\n" : "";
+      const v = !p.id ? p.charla.filter((m) => m.rol === "tu" || m.rol === "ia") : equipo.ver !== p.id ? [] : [...equipo.tareas.values()].filter((t) => t.id !== p.tarea).sort((a, b) => a.id - b.id).slice(-4).flatMap((t) => [{ rol: "tu", texto: t.texto, de: t.mio ? "" : t.de }, ...(t.dice ? [{ rol: "ia", texto: t.dice }] : [])]);
+      if (v.length && v[v.length - 1].texto === ahora) v.pop();
+      return v.length ? "Lo último que habéis hablado (para que te sitúes, no lo repitas):\n" + v.slice(-8).map((m) => (m.rol === "tu" ? (m.de || "Dueño") + ": " : "Tú: ") + m.texto.slice(0, 400)).join("\n") + "\n\nAhora te dice:\n" : "";
     },
     async pregunta(mensajes, corta) {
       const b = new Blob([JSON.stringify(mensajes)], { type: "application/json" });
@@ -760,7 +772,7 @@
       if (r.ia) { ia = r.ia; pintaIA(); }
       return r;
     },
-  };
+  });
   async function manda(url, cuerpo, signal) {
     let r; try { r = await fetch(url, { method: "POST", body: cuerpo, signal, headers: { "X-Requested-With": "fetch" } }); } catch (e) { if (e.name === "AbortError") throw e; throw new Fallo("No hay conexión con la web. Mira tu internet y prueba otra vez."); }
     if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) throw new Fallo(r.status === 400 ? "La página lleva mucho rato abierta. Recárgala y prueba otra vez." : "La web no contesta. Prueba otra vez en un momento.");
@@ -768,46 +780,146 @@
   }
   async function ajusta(datos) {
     const f = new FormData(); f.append("_csrf", raiz.dataset.token); for (const [k, v] of Object.entries(datos)) f.append(k, v);
-    try { ia = await manda(raiz.dataset.url, f); } catch (e) { casa.di("aviso", e.message); }
-    if (datos.act === "ia" && agente) { agente.para(); agente.olvida(); }        // cambia de cabeza: se empieza otra conversación con lo hablado
+    try { ia = await manda(raiz.dataset.url, f); } catch (e) { falla = e.message; }
+    if (datos.act === "ia") for (const p of puestos) if (p.agente && !p.prestado) { p.agente.para(); p.agente.olvida(); }                 // cambia de cabeza: se empieza otra conversación con lo hablado
     llamaPuente(); pintaIA(); pintaCharla();
   }
 
+  // ---------------------------------------------------------------- los móviles compartidos (movil_equipo.py)
+  // Cada uno escribe en su Claude Code; lo que pide llega aquí como una mano, y la hace el mismo «Agente», con los mismos frenos
+  const equipo = {
+    tab: "", abierto: false, conector: "no", moviles: [], usos: [], ver: 0, desde: "", tareas: new Map(), mas: false, cuaderno: new Map(), cola: Promise.resolve(), fallos: 0, falla: "", ya: () => {},
+    entra(x) { Object.assign(this, { tab: [...crypto.getRandomValues(new Uint8Array(12))].map((n) => n.toString(16).padStart(2, "0")).join(""), cuaderno: new Map(), tareas: new Map(), mas: false, ver: x.ver, desde: "", fallos: 0, falla: "" }); this.llega(x); this.gira(); },
+    mira(id) { if (this.ver === id) return; Object.assign(this, { ver: id, desde: "", tareas: new Map(), mas: false }); this.ya(); pintaEquipo(); pintaIA(); pintaCharla(); },             // el chat de otro móvil
+    nuestros() { return puestos.filter((p) => p.movil).map((p) => ({ k: p.clave, a: p.movil.android, b: p.movil.bateria })); },
+    manda(datos) { const va = this.cola.then(() => this.lleva(datos)); this.cola = va.catch(() => {}); return va; },             // de uno en uno: así llega todo en orden
+    async lleva(datos) {
+      const r = raiz; if (!r) throw new Parado();
+      const notas = [...this.cuaderno].map(([t, n]) => ({ t, ...n })); this.cuaderno.clear();
+      const f = new FormData(); f.append("_csrf", r.dataset.token);
+      f.append("d", new Blob([JSON.stringify({ tab: this.tab, moviles: this.nuestros(), ver: this.ver, desde: this.desde, apunta: notas, ...datos })], { type: "application/json" }), "d.json");
+      let x;
+      try { x = await manda(r.dataset.equipoUrl, f); } catch (e) { for (const n of notas) { const c = this.hoja(n.t); c.pasos.unshift(...n.pasos); c.dice = [n.dice, c.dice].filter(Boolean).join("\n"); } throw e; }
+      if (raiz === r) this.llega(x);
+      return x;
+    },
+    async gira() {
+      const r = raiz;
+      while (raiz === r) {
+        const aqui = puestos.find((p) => p.id && p.movil);
+        if (document.hidden && !aqui) await new Promise((si) => document.addEventListener("visibilitychange", si, { once: true }));
+        if (raiz !== r) return;
+        try { await this.manda({}); this.fallos = 0; } catch { this.fallos++; }
+        if (raiz !== r) return;
+        if (this.fallos) pintaEquipo();
+        const ms = this.fallos > 2 ? 5000 : puestos.some((p) => p.tarea) ? 450 : this.usos.length ? 1200 : aqui ? 2000 : 3000;
+        await Promise.race([aqui && aqui.movil ? aqui.movil.pausa(ms).catch(() => espera(ms)) : espera(ms), new Promise((si) => { this.ya = si; })]);
+      }
+    },
+    llega(x) {
+      for (const k of ["abierto", "conector", "moviles", "usos"]) this[k] = x[k];
+      for (const p of puestos) {
+        const id = x.mios[p.clave] || 0; if (p.id !== id) { p.id = id; if (p === yo) { pintaCompartir(); if (id) this.mira(id); } pintaFila(); }
+        if (p.tarea && !x.abiertos.includes(p.tarea)) this.corta(p);
+        const q = p.agente && p.agente.permiso; if (p.tarea && q && !q.va) this.permiso(p);
+      }
+      for (const [t, n, si] of x.dichos) { const p = puestos.find((q) => q.tarea === t), q = p && p.agente.permiso; if (q && q.n === n) { q.dicho = true; p.agente.contesta(si, true); } }
+      for (const o of x.ordenes) this.obedece(o);
+      if (x.ver === this.ver) {                                                 // si no, es la respuesta de cuando se miraba otro
+        this.desde = x.desde; if (x.mas !== undefined) this.mas = x.mas;
+        for (const t of [...x.chat, ...(x.antes || [])]) { const v = JSON.stringify(t); if (!this.tareas.has(t.id) || this.tareas.get(t.id).v !== v) this.tareas.set(t.id, { ...t, v }); }
+      }
+      const hay = (id) => this.moviles.some((m) => m.id === id);
+      if (!hay(this.ver)) this.mira(0);
+      if (!this.ver && !suelto()) this.mira(yo && hay(yo.id) ? yo.id : this.moviles.length ? this.moviles[0].id : 0);
+      pintaEquipo(); pintaIA(); pintaCharla();
+    },
+    // ---- una mano pedida desde el Claude de alguien
+    obedece(o) {
+      const p = puestos.find((q) => q.id === o.m); if (!p || !p.agente) return;
+      const id = o.t + "." + o.n;
+      if (p.mano && p.mano.id === id) { if (p.mano.r && !p.mano.va) this.entrega(p.mano); return; }                               // la web la repite hasta que tiene el resultado
+      const m = (p.mano = { id, t: o.t, n: o.n, r: null, va: false });
+      p.cola = p.cola.then(async () => {
+        const ag = p.agente, mal = (texto) => ({ texto, mal: true }), hace = async (name, input) => { const [t, f] = (await ag.usa({ id, name, input })).content; return { texto: t.text, foto: f && f.source.data }; };
+        if (p.fuera) return;
+        if (o.nombre !== "empezar") m.r = p.tarea === o.t ? await hace(o.nombre, o.datos) : mal("Ese encargo ya no está en marcha.");
+        else if (ag.estado !== "libre") m.r = mal("Quien tiene el móvil lo está usando ahora mismo. Prueba en un rato.");
+        else {
+          p.tarea = o.t; p.prestado = true; ag.presta(); if (p === yo) pintaCharla();
+          m.r = (await p.movil.despierta()) ? await hace("ver", {}) : mal("El móvil está bloqueado. Alguien tiene que desbloquearlo con la mano.");
+        }
+        await this.entrega(m);
+      }).catch((e) => { if (e instanceof Parado || p.fuera) return; if (!(e instanceof Fallo)) console.error(e); m.r = { texto: "No ha salido: " + (e instanceof Fallo ? e.message : "algo ha fallado en la página del móvil."), mal: true }; return this.entrega(m); });
+    },
+    async entrega(m) { m.va = true; try { await this.manda({ act: "hecho", t: m.t, n: m.n, ...m.r }); m.r = {}; } catch { m.va = false; } },
+    corta(p) {                                                                  // ha acabado, o lo ha parado alguien: se suelta sin pulsar nada más
+      const ag = p.agente;
+      if (p.web) { p.cortada = true; ag.para(); return; }
+      p.tarea = 0; p.pedia = null; ag.parado = true; ag.contesta(null, true); ag.corta.abort();
+      p.cola = p.cola.then(() => { p.prestado = false; ag.estado = "libre"; if (p === yo) pintaCharla(); });
+    },
+    hoja(t) { if (!this.cuaderno.has(t)) this.cuaderno.set(t, { pasos: [], dice: "" }); return this.cuaderno.get(t); },
+    apunta(p, rol, texto) {                                                     // lo que se va guardando en el chat del móvil
+      if (rol === "aviso") { p.nota = texto; return; }
+      const c = this.hoja(p.tarea); if (rol === "paso") c.pasos.push(texto); else if (rol === "ia") c.dice = [c.dice, texto].filter(Boolean).join("\n");
+      this.ya();
+    },
+    fin(p) { const t = p.tarea, nota = p.nota; Object.assign(p, { tarea: 0, web: false, nota: "", pedia: null }); if (!p.cortada) this.manda({ act: "fin", t, nota }).catch(() => {}); p.cortada = false; },
+    permiso(p) {                                                                // el sí lo da cualquiera del equipo desde esta misma página
+      const q = p.agente.permiso, t = p.tarea;
+      if (q && !q.va) { q.va = true; p.pedia = q; this.manda({ act: "pide", t, clase: q.clase, boton: q.boton, app: q.app, foto: q.foto.split(",")[1] }).then((r) => { q.n = r.pide_n; }, () => { q.va = false; }); }
+      else if (!q && p.pedia) { if (!p.pedia.dicho) this.manda({ act: "retira", t }).catch(() => {}); p.pedia = null; }
+    },
+    pulsa(datos) { this.falla = ""; return this.manda(datos).catch((e) => { if (raiz) { this.falla = e.message; pintaEquipo(); } return {}; }); },
+    adios() { if (!raiz || !puestos.some((p) => p.id)) return; const f = new FormData(); f.append("_csrf", raiz.dataset.token); f.append("d", new Blob([JSON.stringify({ tab: this.tab, moviles: [] })]), "d.json"); navigator.sendBeacon(raiz.dataset.equipoUrl, f); },
+  };
+
   // ---------------------------------------------------------------- conectar
   async function conecta(usb) {
-    if (estado === "abriendo") return;
-    const yo = ++vez; aviso = "";
+    aviso = "";
+    if (!usb) { try { usb = await navigator.usb.requestDevice({ filters: [FILTRO] }); } catch (e) { if (e.name !== "NotFoundError") { aviso = "No se ha podido conectar. Quita el cable, vuelve a ponerlo y prueba otra vez."; pintaTodo(); } return; } }   // ha cerrado la ventana sin elegir
+    const ya = puestos.find((p) => p.usb === usb); if (ya) return elige(ya);
+    const p = new Puesto(usb), dice = (t) => { if (!p.fuera) { p.texto = t; if (p === yo) pintaIzq(); } };
+    puestos.push(p); elige(p);
     try {
-      if (!usb) { try { usb = await navigator.usb.requestDevice({ filters: [FILTRO] }); } catch (e) { if (e.name === "NotFoundError") return; throw e; } }   // ha cerrado la ventana sin elegir
-      estado = "abriendo"; pintaTodo("Conectando con el móvil…");
       await cerrando;                                                           // si se acaba de soltar, que termine: cerraría también lo nuevo
       motor = motor || fetch(raiz.dataset.motor).then((r) => { if (!r.ok) throw new Fallo("No se ha podido cargar el programa. Prueba otra vez."); return r.arrayBuffer(); }).then((b) => new Uint8Array(b));
-      const m = await motor.catch((e) => { motor = null; throw e; }), cable = new Cable(usb);
-      await cable.abre(() => { if (yo === vez) pintaTodo("Mira el móvil: marca «Permitir siempre» y pulsa «Permitir»."); });
-      if (yo !== vez) return cable.cierra();
-      pintaTodo("Abriendo la pantalla…");
-      const nuevo = new Movil(cable, m); cable.alMorir = () => { if (yo === vez) suelta("El móvil se ha desconectado."); };
-      await nuevo.abre(() => { if (movil === nuevo) { if (!nuevo.directo.vivo && nuevo.cable.vivo) return suelta("La pantalla del móvil se ha cortado. Conéctalo otra vez."); pintaMovil(); } }).catch(async (e) => { await nuevo.cierra(); throw e; });
-      if (yo !== vez) return nuevo.cierra();
-      movil = nuevo; agente = new Agente(movil, casa); estado = "puesto"; charla = [];
-      llamaPuente(); manos(movil); pintaTodo();
-      reloj();
-    } catch (e) { if (yo === vez) { if (!(e instanceof Fallo)) console.error(e); suelta(e instanceof Fallo ? e.message : "No se ha podido conectar. Quita el cable, vuelve a ponerlo y prueba otra vez."); } }
+      const m = await motor.catch((e) => { motor = null; throw e; });
+      if (p.fuera) return;
+      const cable = (p.cable = new Cable(usb));
+      await cable.abre(() => dice("Mira el móvil: marca «Permitir siempre» y pulsa «Permitir»."));
+      if (p.fuera) return void cable.cierra();
+      dice("Abriendo la pantalla…");
+      const nuevo = new Movil(cable, m); cable.alMorir = () => quita(p, "El móvil se ha desconectado.");
+      await nuevo.abre(() => { if (p.movil === nuevo) { if (!nuevo.directo.vivo && nuevo.cable.vivo) return quita(p, "La pantalla del móvil se ha cortado. Conéctalo otra vez."); if (p === yo) pintaMovil(); } }).catch(async (e) => { await nuevo.cierra(); throw e; });
+      if (p.fuera) return void nuevo.cierra();
+      Object.assign(p, { movil: nuevo, estado: "puesto", nombre: nuevo.nombre }); p.agente = new Agente(nuevo, casaDe(p));
+      manos(nuevo); llamaPuente(); pintaTodo(); reloj(p);
+      await equipo.manda({}).catch(() => {}); if (tecnico && p === yo && !p.id && !p.fuera) equipo.mira(0);                    // la web dice si ya estaba compartido; si no, su chat privado
+    } catch (e) { if (!p.fuera) { if (!(e instanceof Fallo)) console.error(e); quita(p, e instanceof Fallo ? e.message : "No se ha podido conectar. Quita el cable, vuelve a ponerlo y prueba otra vez."); } }
   }
+  function elige(p) { yo = p; ojo = false; falla = ""; llamaPuente(); if (p.id || (tecnico && p.estado === "puesto")) equipo.mira(p.id); pintaTodo(); }
   function llamaPuente() {                                                      // con la de pago encendida no hace falta, y así el navegador no pregunta por él
-    if (movil && !depago()) { if (!puente) { const p = (puente = new Puente(JSON.parse(raiz.dataset.cerebro), () => { if (puente === p) { pintaIA(); pintaCharla(); } })); } }
-    else if (puente) { const p = puente; puente = null; p.cierra(); }
+    if (tecnico && puestos.some((p) => p.movil) && !depago()) { if (!puente) { const x = (puente = new Puente(JSON.parse(raiz.dataset.cerebro), () => { if (puente === x) { pintaIA(); pintaCharla(); } })); } }
+    else if (puente) { const x = puente; puente = null; x.cierra(); }
   }
-  function suelta(porque = "") {
-    vez++; const m = movil;
-    if (agente) agente.para();
-    movil = agente = null; estado = "suelto"; aviso = porque; llamaPuente();
-    if (m) cerrando = m.cierra().catch(() => {});
-    if (raiz) pintaTodo();
+  function quita(p, porque = "") {
+    if (p.fuera) return;
+    p.fuera = true; if (p.agente) p.agente.para();
+    puestos = puestos.filter((q) => q !== p); if (yo === p) yo = puestos[0] || null;
+    aviso = porque && puestos.length ? `${p.nombre}: ${porque}` : porque; ojo = false; llamaPuente();
+    const c = p.movil || p.cable; if (c) cerrando = Promise.all([cerrando, c.cierra().catch(() => {})]);
+    if (raiz) { equipo.ya(); mirarEnchufados(); pintaTodo(); }
   }
-  async function reloj() {                                                      // batería y candado, cada 15 segundos
-    const m = movil;
-    while (movil === m && m) { await espera(15000); if (movil === m && !document.hidden) { await m.mira().catch(() => {}); if (movil === m) pintaMovil(); } }
+  async function reloj(p) {                                                     // batería y candado, cada 15 segundos
+    while (!p.fuera) { await espera(15000); if (!p.fuera && !document.hidden) { await p.movil.mira().catch(() => {}); if (p === yo) pintaMovil(); } }
+  }
+  async function mirarEnchufados() {                                            // los que ya se eligieron otra vez y están enchufados
+    if (!navigator.usb) return;
+    const suyos = await navigator.usb.getDevices().catch(() => []);
+    enchufados = suyos.filter((x) => x.configurations.some((c) => c.interfaces.some((i) => i.alternates.some((a) => a.interfaceClass === 255 && a.interfaceSubclass === 66))));
+    if (raiz) yo ? pintaFila() : pintaIzq();
   }
 
   // ---------------------------------------------------------------- tocar y escribir con el ratón y el teclado
@@ -859,47 +971,73 @@
     ["Entra en «Opciones de desarrollador»", "Está en Ajustes → Sistema o en Ajustes adicionales. Activa «Depuración USB»."],
     ["Si es Xiaomi, Redmi o POCO", "Activa también «Depuración USB (ajustes de seguridad)». Sin eso se ve la pantalla, pero no se puede tocar."],
     ["Enchúfalo al PC con el cable y pulsa «Conectar móvil»", "Elígelo en la ventana del navegador. En el móvil sale un aviso: marca «Permitir siempre» y pulsa «Permitir»."]];
-  async function pintaTodo(espera_) {
-    if (!raiz) return;
-    piezas = {};
-    if (estado === "puesto") return pintaPuesto();
-    if (!navigator.usb) return raiz.replaceChildren(h("section.v2-card.mv-guia", {}, h("h2", {}, "Ábrelo en un PC con Chrome o Edge"), h("p", {}, "Este navegador no puede usar un móvil enchufado por cable.")));
-    if (estado === "abriendo") return raiz.replaceChildren(h("section.v2-card.mv-guia", { role: "status" }, h("div.mv-abre", {}, h("i.mv-rueda"), h("b", {}, espera_)), h("button.btn.soft", { type: "button", onclick: () => suelta() }, "Cancelar")));
-    const sitio = raiz, suyos = await navigator.usb.getDevices().catch(() => []);                                                             // los que ya se eligieron otra vez y están enchufados
-    if (raiz !== sitio || estado !== "suelto") return;
-    const u = suyos.find((x) => x.configurations.some((c) => c.interfaces.some((i) => i.alternates.some((a) => a.interfaceClass === 255 && a.interfaceSubclass === 66))));
-    raiz.replaceChildren(h("section.v2-card.mv-guia", {}, aviso && h("p.mv-aviso", { role: "alert" }, aviso), h("h2", {}, "Conecta tu móvil Android"),
-      h("ol.mv-pasos", {}, PASOS.map(([a, b]) => h("li", {}, h("span", {}, h("b", {}, a), h("small", {}, b))))),
-      h("div.mv-bot", {}, h("button.btn.accent", { type: "button", onclick: () => conecta(u) }, u ? `Conectar ${u.productName || "móvil"}` : "Conectar móvil"), u && h("button.btn.soft", { type: "button", onclick: () => conecta() }, "Elegir otro"))));
-  }
-  function pintaPuesto() {
-    const d = movil.directo, bot = (n, t) => h("button", { type: "button", "aria-label": t, onclick: () => { movil.ultimoToque = Date.now(); d.tecla(TECLA[n]); } }, icono(n));
-    const p = piezas;
-    p.nombre = h("b"); p.dato = h("small"); p.velo = h("div.mv-velo"); p.aviso = h("div");
-    p.hilo = h("div.mv-hilo", { role: "log", "aria-live": "polite", tabindex: "0", "aria-label": "Conversación con la IA" }); p.pie = h("div.mv-pie"); p.ia = h("div.mv-ia");
+  function pintaMarco() {                                                       // el chat se pinta una vez y se queda; lo de la izquierda cambia con el móvil
+    const p = (piezas = {});
+    p.izq = h("section.mv-tel"); p.eq = h("section.v2-card.mv-eq", { "aria-label": "Móviles del equipo" }); p.filas = new Map(); p.nodos = new Map(); p.tit = h("h2.mv-tit"); p.ia = h("div.mv-ia"); p.pie = h("div.mv-pie");
+    p.hilo = h("div.mv-hilo", { role: "log", "aria-live": "polite", tabindex: "0", "aria-label": "Conversación" });
     p.texto = h("textarea", { rows: "1", placeholder: "Pídele algo a la IA", "aria-label": "Pídele algo a la IA", maxlength: "4000",
       oninput: () => crece(), onkeydown: (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); envia(); } } });
-    p.manda = h("button.mv-manda", { type: "button", onclick: () => (agente.estado !== "libre" && !p.texto.value.trim() ? agente.para() : envia()) });
-    p.barra = h("div.mv-escribe", {}, p.texto, p.manda);
-    raiz.replaceChildren(p.dos = h("div.mv-dos", {},
-      h("section.mv-tel", {}, h("div.mv-cab", {}, h("span", {}, p.nombre, p.dato), h("button.btn.soft", { type: "button", onclick: () => suelta() }, "Desconectar")), p.aviso,
-        h("div.mv-marco", {}, d.lienzo, movil.caja, p.velo), h("div.mv-teclas", {}, bot("atras", "Atrás"), bot("inicio", "Inicio"), bot("recientes", "Apps recientes"))),
-      h("section.v2-card.mv-chat", {}, p.ia, p.hilo, p.pie)));
-    pintaMovil(); pintaIA(); pintaCharla();
+    p.manda = h("button.mv-manda", { type: "button", onclick: () => (yo.agente.estado !== "libre" && !p.texto.value.trim() ? para() : envia()) });
+    p.barra = h("div.mv-escribe", {}, p.texto, p.manda); p.pegado = true;
+    const abajo = () => p.hilo.scrollHeight - p.hilo.scrollTop - p.hilo.clientHeight < 80;
+    p.hilo.addEventListener("scroll", () => { p.pegado = abajo(); }, { passive: true });
+    new ResizeObserver(() => { if (p.pegado) p.hilo.scrollTop = p.hilo.scrollHeight; }).observe(p.hilo);                                    // si se estaba al final, se sigue al final
+    raiz.replaceChildren(p.dos = h("div.mv-dos", {}, p.izq, h("div.mv-der", {}, p.eq, p.chat = h("section.v2-card.mv-chat", {}, p.tit, p.ia, p.hilo, p.pie))));
   }
-  function crece() { const t = piezas.texto; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 140) + "px"; botonManda(); }
+  function pintaTodo() { if (!raiz) return; pintaIzq(); pintaEquipo(); pintaIA(); pintaCharla(); }
+  function pintaIzq() {
+    const p = piezas; if (!raiz || !p.izq) return;
+    p.nombre = null; p.dos.classList.toggle("sin", !yo || yo.estado !== "puesto"); p.dos.classList.toggle("nousb", !navigator.usb);
+    if (!navigator.usb) return p.izq.replaceChildren(h("div.v2-card.mv-guia", {}, h("h2", {}, "Ábrelo en un PC con Chrome o Edge"), h("p", {}, "Este navegador no puede usar un móvil enchufado por cable.")));
+    if (!yo) return p.izq.replaceChildren(h("div.v2-card.mv-guia", {}, aviso && h("p.mv-aviso", { role: "alert" }, aviso), h("h2", {}, "Conecta tu móvil Android"),
+      h("ol.mv-pasos", {}, PASOS.map(([a, b]) => h("li", {}, h("span", {}, h("b", {}, a), h("small", {}, b))))),
+      h("div.mv-bot", {}, enchufados.length ? enchufados.map((u) => h("button.btn.accent", { type: "button", onclick: () => conecta(u) }, `Conectar ${u.productName || "móvil"}`)) : h("button.btn.accent", { type: "button", onclick: () => conecta() }, "Conectar móvil"),
+        !!enchufados.length && h("button.btn.soft", { type: "button", onclick: () => conecta() }, "Elegir otro"))));
+    const este = yo; p.fila = h("div.mv-fila", { role: "group", "aria-label": "Móviles conectados aquí" }); pintaFila();
+    if (este.estado === "abriendo") return p.izq.replaceChildren(p.fila, h("div.v2-card.mv-guia", { role: "status" }, h("div.mv-abre", {}, h("i.mv-rueda"), h("b", {}, este.texto)), h("button.btn.soft", { type: "button", onclick: () => quita(este) }, "Cancelar")));
+    const m = este.movil, d = m.directo, bot = (n, t) => h("button", { type: "button", "aria-label": t, onclick: () => { m.ultimoToque = Date.now(); d.tecla(TECLA[n]); } }, icono(n));
+    p.nombre = h("b"); p.dato = h("small"); p.velo = h("div.mv-velo"); p.aviso = h("div"); p.comp = h("div.mv-comp");
+    p.izq.replaceChildren(p.fila, h("div.mv-cab", {}, h("span", {}, p.nombre, p.dato), h("button.btn.soft", { type: "button", onclick: () => quita(este) }, "Desconectar")), p.comp, p.aviso,
+      h("div.mv-marco", {}, d.lienzo, m.caja, p.velo), h("div.mv-teclas", {}, bot("atras", "Atrás"), bot("inicio", "Inicio"), bot("recientes", "Apps recientes")));
+    pintaCompartir(); pintaMovil();
+  }
+  function pintaFila() {                                                        // un botón por móvil enchufado, y otro para añadir más
+    const p = piezas; if (!p.fila || !yo) return;
+    const libres = enchufados.filter((u) => !puestos.some((q) => q.usb === u));
+    p.fila.replaceChildren(aviso ? h("p.mv-aviso", { role: "alert" }, aviso) : "", ...(puestos.length < 2 ? [] : puestos).map((q) => h("button", { type: "button", "aria-pressed": String(q === yo), onclick: () => elige(q) }, h("i" + (q.id ? ".si" : "")), q.nombre)),
+      ...libres.map((u) => h("button.pon", { type: "button", onclick: () => conecta(u) }, `Conectar ${u.productName || "móvil"}`)), h("button.pon", { type: "button", onclick: () => conecta() }, libres.length ? "Otro" : "Conectar otro"));
+  }
+  function llavin(texto, puesto, alPulsar) { return h("button.mv-sw", { type: "button", role: "switch", "aria-checked": String(puesto), onclick: alPulsar }, h("i"), h("span", {}, texto)); }
+  function pintaCompartir() {
+    const p = piezas, q = yo; if (!p.comp || !q || q.estado !== "puesto") return;
+    const di = async (on) => { ojo = false; const { nombre: n, android: a, bateria: b } = q.movil; await equipo.pulsa({ act: "comparte", on, k: q.clave, n, a, b }); if (raiz) { pintaCompartir(); pintaFila(); } };
+    p.comp.replaceChildren(llavin("Compartir con el equipo", !!q.id, () => { if (q.id) di(false); else { ojo = !ojo; pintaCompartir(); } }), ojo && !q.id ? h("div.mv-ojo", {},
+      h("p", {}, (tecnico && !equipo.abierto ? "Podrás manejarlo desde tu Claude Code. Cuando abras «Móvil» al equipo, ellos también." : "El equipo podrá verlo y manejarlo desde su Claude Code.") + " Se ve todo lo que salga en la pantalla: mensajes, fotos y cuentas. Solo funciona con el móvil conectado y esta página abierta."),
+      h("div", {}, h("button.btn.accent", { type: "button", onclick: () => di(true) }, "Compartir"), h("button.btn.soft", { type: "button", onclick: () => { ojo = false; pintaCompartir(); } }, "Cancelar"))) : "");
+  }
+  function crece() { const t = piezas.texto; borrador = t.value; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 140) + "px"; botonManda(); }
   function botonManda() {
-    const p = piezas, para = agente && agente.estado !== "libre" && !p.texto.value.trim(), k = para ? "para" : "manda";
-    p.manda.disabled = !para && !p.texto.value.trim();
-    if (p.manda.dataset.k !== k) { p.manda.dataset.k = k; p.manda.setAttribute("aria-label", para ? "Parar" : "Enviar"); p.manda.replaceChildren(icono(k)); }
+    const p = piezas, parar = yo && yo.agente && yo.agente.estado !== "libre" && !p.texto.value.trim(), k = parar ? "para" : "manda";
+    p.manda.disabled = !parar && !p.texto.value.trim();
+    if (p.manda.dataset.k !== k) { p.manda.dataset.k = k; p.manda.setAttribute("aria-label", parar ? "Parar" : "Enviar"); p.manda.replaceChildren(icono(k)); }
   }
-  function envia() { const t = piezas.texto.value.trim(); if (!t || !agente) return; piezas.texto.value = ""; crece(); casa.di("tu", t); agente.habla(t); }
+  async function envia() {
+    const t = piezas.texto.value.trim(), p = yo; if (!t || !p || !p.agente || p.prestado) return;
+    const x = piezas.texto; x.value = ""; crece(); falla = "";
+    if (!p.id) { p.charla.push({ rol: "tu", texto: t }); pintaCharla(); return p.agente.habla(t); }
+    if (p.tarea) { equipo.pulsa({ act: "anade", t: p.tarea, texto: t }); return p.agente.habla(t); }
+    const r = await equipo.pulsa({ act: "encargo", k: p.clave, texto: t });
+    if (!raiz || p.fuera) return;
+    if (!r.t) { falla = r.fallo || "No ha salido. Prueba otra vez."; if (!x.value) { x.value = t; crece(); } return pintaPie(); }
+    Object.assign(p, { tarea: r.t, web: true, nota: "" }); p.agente.habla(t);
+  }
+  function para() { const p = yo; if (p.tarea) equipo.pulsa({ act: "para", t: p.tarea }); p.agente.para(); }
   function pintaMovil() {
-    const p = piezas; if (!movil || !p.nombre) return;
-    p.dos.style.setProperty("--r", (movil.directo.ancho / movil.directo.alto || .46).toFixed(3));
-    p.nombre.textContent = movil.nombre; p.dato.textContent = [movil.android && "Android " + movil.android, movil.bateria != null && movil.bateria + " %"].filter(Boolean).join(" · ");
-    p.velo.hidden = !!movil.directo.pintados; p.velo.textContent = "Abriendo la pantalla…";
-    const t = movil.directo.aviso === "toques" ? "Se ve, pero no se puede tocar. Activa «Depuración USB (ajustes de seguridad)» en las Opciones de desarrollador y conéctalo otra vez." : movil.bloqueado ? "El móvil está bloqueado. Pon tu PIN en el móvil o aquí, en la pantalla." : "";
+    const p = piezas, m = yo && yo.movil; if (!m || !p.nombre) return;
+    p.dos.style.setProperty("--r", (m.directo.ancho / m.directo.alto || .46).toFixed(3));
+    p.nombre.textContent = m.nombre; p.dato.textContent = [m.android && "Android " + m.android, m.bateria != null && m.bateria + " %"].filter(Boolean).join(" · ");
+    p.velo.hidden = !!m.directo.pintados; p.velo.textContent = "Abriendo la pantalla…";
+    const t = m.directo.aviso === "toques" ? "Se ve, pero no se puede tocar. Activa «Depuración USB (ajustes de seguridad)» en las Opciones de desarrollador y conéctalo otra vez." : m.bloqueado ? "El móvil está bloqueado. Pon tu PIN en el móvil o aquí, en la pantalla." : "";
     if (p.aviso.textContent !== t) p.aviso.replaceChildren(...(t ? [h("p.mv-aviso", { role: "status" }, t)] : []));
   }
   const FALTA = {
@@ -910,60 +1048,131 @@
     bloqueado: ["El navegador no deja hablar con tu Claude", "Pulsa el icono que hay a la izquierda de la dirección de la web y permite el acceso a la red local o a las apps del dispositivo. Luego recarga la página."],
     falta: ["No encuentro Claude en este PC", "Instala Claude Code, entra con tu cuenta y abre otra vez «Mi Claude»."],
   };
+  const CONECTOR = {
+    si: ["Escríbele desde tu Claude Code", "Dile qué quieres que haga y en qué móvil. Se guarda aquí y lo ve todo el equipo."],
+    mira: ["Tu Claude todavía no puede manejar móviles", "Dale permiso y después cierra y abre tu Claude Code."],
+    no: ["Conecta tu Claude Code", "Solo la primera vez. Después le escribes a él, y todo se guarda aquí."],
+  };
   const dinero = (n) => (n > 0 && n < .01 ? "menos de 0,01" : n.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + " $";
   function pintaIA() {
     const p = piezas; if (!p.ia) return;
-    const modelo = h("select", { "aria-label": "Modelo de la IA", onchange: (e) => ajusta({ act: "modelo", modelo: e.target.value }) }, (ia.modelos || []).map((m) => h("option", { value: m.k, selected: m.k === ia.modelo }, `${m.n} · ${m.q}`)));
-    const tope = h("input", { type: "text", inputmode: "decimal", value: String(ia.tope).replace(".", ","), "aria-label": "Tope de gasto al día, en dólares", onchange: (e) => { e.target.blur(); ajusta({ act: "tope", tope: e.target.value }); } });
-    if (!lista()) {
-      const [t, x] = FALTA[puente ? puente.estado : "no"] || FALTA.no, abierto = p.pie.querySelector("details[open]");
-      p.ia.replaceChildren();
-      p.pie.replaceChildren(h("div.mv-off", {}, h("div", { role: "status" }, h("b", {}, t), h("p", {}, x)),
-        puente && puente.estado === "pulsa" && h("button.btn.accent", { type: "button", onclick: () => puente && puente.busca() }, "Conectar mi Claude"),
-        ia.clave && h("details", { open: !!abierto }, h("summary", {}, "O usar la IA de pago"), h("div", {},
-          h("p", {}, "Cada encargo gasta créditos: unos céntimos, según lo largo que sea. Al llegar al tope del día, se para sola."),
-          h("label", {}, h("span", {}, "Modelo"), modelo), h("label", {}, h("span", {}, "Tope al día"), h("span.mv-din", {}, tope, "$")),
-          h("button.btn.soft", { type: "button", onclick: (e) => { e.currentTarget.disabled = true; ajusta({ act: "ia", on: "1" }); } }, "Encender la IA de pago")))));
-      return;
-    }
-    if (document.activeElement && p.ia.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;            // está escribiendo el tope
+    const abre = document.getElementById("mv-abrir");
+    if (abre && tecnico && abre.dataset.v !== String(equipo.abierto)) { abre.dataset.v = equipo.abierto; abre.replaceChildren(llavin("Abierto al equipo", equipo.abierto, () => { if (equipo.abierto || confirm("Verán «Móvil» los administradores y quien lo tenga marcado en Equipo. ¿Abrirlo?")) equipo.pulsa({ act: "abrir", on: !equipo.abierto }).then(() => { if (raiz) { pintaIA(); pintaCompartir(); } }); })); }
+    const m = equipo.moviles.find((x) => x.id === equipo.ver), aqui = suelto() || (m && yo && yo.id === m.id);
+    p.chat.hidden = tecnico && !m && !suelto(); p.tit.hidden = !m; const t = m ? `Chat de ${m.n}` : ""; if (p.tit.textContent !== t) p.tit.textContent = t;
+    pintaPie();
+    if (!aqui || !lista()) return p.ia.replaceChildren();
+    const v = JSON.stringify([ia, depago()]); if (p.vIa === v && p.ia.firstChild) return; p.vIa = v;                                      // un desplegable abierto no se cierra solo
+    const modelo = selModelo(), tope = selTope();
+    if (document.activeElement && p.ia.contains(document.activeElement) && document.activeElement.tagName === "INPUT") { p.vIa = ""; return; }            // está escribiendo el tope
     if (!depago()) p.ia.replaceChildren(modelo, h("span.mv-gasto", {}, "Con tu Claude, sin créditos"));
     else p.ia.replaceChildren(modelo, h("span.mv-gasto", {}, `Hoy ${dinero(ia.hoy)} de `, tope, " $"), h("button.mv-apaga", { type: "button", onclick: () => ajusta({ act: "ia", on: "" }) }, "Apagar"));
-    if (!p.pie.contains(p.barra)) { p.pie.replaceChildren(p.barra); botonManda(); }
+  }
+  const selModelo = () => h("select", { "aria-label": "Modelo de la IA", onchange: (e) => ajusta({ act: "modelo", modelo: e.target.value }) }, (ia.modelos || []).map((m) => h("option", { value: m.k, selected: m.k === ia.modelo }, `${m.n} · ${m.q}`)));
+  const selTope = () => h("input", { type: "text", inputmode: "decimal", value: String(ia.tope).replace(".", ","), "aria-label": "Tope de gasto al día, en dólares", onchange: (e) => { e.target.blur(); ajusta({ act: "tope", tope: e.target.value }); } });
+  function pintaPie() {                                                         // abajo del chat: donde se escribe, o lo que falta para poder escribir
+    const p = piezas; if (!p.pie || p.chat.hidden) return;
+    const aqui = suelto() || (yo && yo.id && yo.id === equipo.ver);
+    const que = aqui && lista() ? (yo.prestado ? "ajeno" : "barra") : suelto() ? "claude-" + (puente ? puente.estado : "no") : "conector-" + equipo.conector + (equipo.moviles.length ? "" : "-0"), v = que + falla + (que.startsWith("claude") ? JSON.stringify(ia) : "");
+    if (p.quePie === v) return;                                                 // sin cambios no se toca: no se pierde lo que se está escribiendo
+    p.quePie = v;
+    const malo = falla && h("p.mv-aviso", { role: "alert" }, falla);
+    if (que === "barra") { const foco = document.activeElement === p.texto; p.texto.value = borrador; p.pie.replaceChildren(...[malo, p.barra].filter(Boolean)); if (foco) p.texto.focus(); return botonManda(); }
+    if (que === "ajeno") return p.pie.replaceChildren(...[malo, h("p.mv-dice", {}, "Lo está usando un Claude Code del equipo. Cuando acabe podrás escribir.")].filter(Boolean));
+    if (que.startsWith("conector")) {
+      const [t, x] = equipo.conector === "si" && !equipo.moviles.length ? ["Todavía no hay ningún móvil compartido", "Conecta uno aquí y pulsa «Compartir con el equipo»."] : CONECTOR[equipo.conector];
+      return p.pie.replaceChildren(h("div.mv-off.mv-corto", {}, malo || "", h("div", {}, h("b", {}, t), h("p", {}, x)),
+        equipo.conector === "mira" && h("button.btn.accent", { type: "button", onclick: () => equipo.pulsa({ act: "permite" }) }, "Dar permiso"),
+        equipo.conector === "no" && h("a.btn.accent", { href: raiz.dataset.claudeUrl }, "Conectar")));
+    }
+    const [t, x] = FALTA[puente ? puente.estado : "no"] || FALTA.no, abierto = p.pie.querySelector("details[open]");
+    p.pie.replaceChildren(h("div.mv-off", {}, malo || "", h("div", { role: "status" }, h("b", {}, t), h("p", {}, x)),
+      puente && puente.estado === "pulsa" && h("button.btn.accent", { type: "button", onclick: () => puente && puente.busca() }, "Conectar mi Claude"),
+      ia.clave && h("details", { open: !!abierto }, h("summary", {}, "O usar la IA de pago"), h("div", {},
+        h("p", {}, "Cada encargo gasta créditos: unos céntimos, según lo largo que sea. Al llegar al tope del día, se para sola."),
+        h("label", {}, h("span", {}, "Modelo"), selModelo()), h("label", {}, h("span", {}, "Tope al día"), h("span.mv-din", {}, selTope(), "$")),
+        h("button.btn.soft", { type: "button", onclick: (e) => { e.currentTarget.disabled = true; ajusta({ act: "ia", on: "1" }); } }, "Encender la IA de pago")))));
+  }
+  const piensa = () => h("p.mv-piensa", {}, h("i"), h("i"), h("i"), h("span.sr-only", {}, "La IA está trabajando"));
+  function tarjeta(q, foto, di, de) {
+    return h("div.mv-pide", { role: "alertdialog", "aria-label": "La IA pide permiso" }, h("img", { src: foto, alt: "Cómo está la pantalla" }), h("div", {},
+      h("p", {}, q.clase === "enlace" ? `La IA quiere abrir ${q.boton}` : `La IA quiere pulsar «${q.boton}» en ${q.app}. Es para ${DICE[q.clase] || DICE.final}.`), de && h("small", {}, de),
+      h("div", {}, h("button.btn.accent", { type: "button", onclick: () => di(true) }, q.clase === "enlace" ? "Sí, ábrela" : "Sí, púlsalo"), h("button.btn.soft", { type: "button", onclick: () => di(false) }, "No"))));
+  }
+  const cuando = (z) => { const d = new Date(z), hora = d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }); return d.toDateString() === new Date().toDateString() ? hora : d.toLocaleDateString("es-ES", { day: "numeric", month: "short" }) + ", " + hora; };
+  const permisoDe = (t, de) => { const c = tarjeta(t.pide, `${raiz.dataset.fotoUrl.replace(/0$/, t.id)}?n=${t.pide.n}`, (si) => { for (const b of c.querySelectorAll("button")) b.disabled = true; equipo.pulsa({ act: "contesta", t: t.id, n: t.pide.n, si }); }, de); c.querySelector("img").addEventListener("load", () => { if (piezas.hilo && piezas.hilo.contains(c)) piezas.hilo.scrollTop = piezas.hilo.scrollHeight; }); return c; };
+  // Los móviles compartidos: quién los tiene, quién los usa y «Parar». Al pulsar uno se ve su chat
+  function pintaEquipo() {
+    const p = piezas, e = equipo; if (!p.eq) return;
+    const malo = e.falla || (e.fallos > 2 ? "No hay conexión con la web. Mira tu internet." : "");
+    p.eq.hidden = !e.moviles.length && !malo; p.dos.classList.toggle("hay", !!e.moviles.length);
+    for (const id of [...p.filas.keys()]) if (!e.moviles.some((m) => m.id === id)) p.filas.delete(id);
+    for (const m of e.moviles) {                                                // cada fila se guarda y solo cambia lo que cambia: un botón no se mueve mientras se pulsa
+      const u = e.usos.find((x) => x.m === m.id), que = !m.vivo ? "no" : u ? "usa" : "si", pide = u && u.pide && e.ver !== m.id ? `${u.id}.${u.pide.n}` : "";                              // el permiso del que se está mirando sale en su chat
+      let f = p.filas.get(m.id);
+      if (!f) {
+        p.filas.set(m.id, (f = { uso: 0, pide: "" }));
+        f.e = h("div.mv-uno", {}, h("div.mv-linea", {}, (f.ver = h("button.mv-ver", { type: "button", onclick: () => { const q = puestos.find((x) => x.id === m.id); if (q) elige(q); else e.mira(m.id); } }, (f.punto = h("i")), h("span", {}, h("b", {}, m.n), (f.dato = h("small"))))),
+          (f.para = h("button.btn.soft", { type: "button", onclick: () => { f.para.disabled = true; e.pulsa(f.uso ? { act: "para", t: f.uso } : { act: "quita", m: m.id }).then(() => { f.para.disabled = false; }); } }))), (f.caja = h("div")));
+      }
+      f.uso = u ? u.id : 0; f.para.hidden = !(u || (!m.vivo && m.suyo)); const pt = u ? "Parar" : "Quitar"; if (f.para.textContent !== pt) f.para.textContent = pt;
+      f.punto.className = "mv-punto " + que; f.ver.setAttribute("aria-pressed", String(e.ver === m.id));
+      const t = !m.vivo ? `Sin conexión · lo tiene ${m.de}` : u ? [u.mio ? "Lo usas tú" : `Lo usa ${u.de}`, u.paso].filter(Boolean).join(" · ") : `Libre · lo tiene ${m.de}`;
+      if (f.dato.textContent !== t) f.dato.textContent = t;
+      if (f.pide !== pide) { f.pide = pide; f.caja.replaceChildren(...(pide ? [permisoDe(u, `${u.mio ? "Se lo has pedido tú" : `Se lo ha pedido ${u.de}`}: «${u.texto}»`)] : [])); }
+    }
+    const v = JSON.stringify([malo, e.moviles.map((m) => m.id)]); if (p.vEq === v) return; p.vEq = v;
+    p.eq.replaceChildren(...[malo && h("p.mv-aviso", { role: "alert" }, malo), e.moviles.length && h("h2", {}, "Móviles del equipo"), ...e.moviles.map((m) => p.filas.get(m.id).e)].filter(Boolean));
+  }
+  function encargo(t) {                                                         // un encargo del chat de un móvil: quién lo pidió, los pasos y la respuesta
+    const viva = t.estado === "abierto", pasos = (l) => l.map((x) => h("p.mv-paso", {}, x));
+    return h("article.mv-t", {}, h("p.mv-quien" + (t.mio ? ".mia" : ""), {}, `${t.mio ? "Tú" : t.de} · ${cuando(t.cuando)}`), h("p.mv-b" + (t.mio ? ".mia" : ".otro"), {}, t.texto),
+      viva ? pasos(t.pasos.slice(-6)) : t.pasos.length ? h("details.mv-hechos", {}, h("summary", {}, t.pasos.length === 1 ? "1 paso" : `${t.pasos.length} pasos`), pasos(t.pasos)) : null,
+      t.dice && h("p.mv-b", {}, t.dice), t.nota && h("p.mv-dice", {}, t.nota), viva && (t.pide ? permisoDe(t) : piensa()));
   }
   function pintaCharla() {
-    const p = piezas; if (!p.hilo || !agente) return;
-    const abajo = p.hilo.scrollHeight - p.hilo.scrollTop - p.hilo.clientHeight < 80, filas = [];
-    for (const m of charla) filas.push(m.rol === "paso" ? h("p.mv-paso", {}, m.texto) : m.rol === "aviso" ? h("p.mv-dice", {}, m.texto) : h("p.mv-b" + (m.rol === "tu" ? ".mia" : ""), {}, m.texto));
-    if (!charla.length && lista()) filas.push(h("div.mv-ideas", {}, ["¿Qué hay en la pantalla?", "Abre TikTok y dime en qué cuenta estoy", "Mira cuánta batería y espacio le queda"].map((t) => h("button", { type: "button", onclick: () => { piezas.texto.value = t; envia(); } }, t))));
-    if (agente.estado === "trabajando") filas.push(h("p.mv-piensa", {}, h("i"), h("i"), h("i"), h("span.sr-only", {}, "La IA está trabajando")));
-    const q = agente.permiso;
-    if (q) filas.push(h("div.mv-pide", { role: "alertdialog", "aria-label": "La IA pide permiso" }, h("img", { src: q.foto, alt: "Cómo está la pantalla" }), h("div", {},
-      h("p", {}, q.clase === "enlace" ? `La IA quiere abrir ${q.boton}` : `La IA quiere pulsar «${q.boton}» en ${q.app}. Es para ${DICE[q.clase]}.`),
-      h("div", {}, h("button.btn.accent", { type: "button", onclick: () => agente && agente.contesta(true) }, q.clase === "enlace" ? "Sí, ábrela" : "Sí, púlsalo"), h("button.btn.soft", { type: "button", onclick: () => agente && agente.contesta(false) }, "No")))));
+    const p = piezas; if (!p.hilo || p.chat.hidden) return;
+    const abajo = p.hilo.scrollHeight - p.hilo.scrollTop - p.hilo.clientHeight < 80, filas = [], alto = p.hilo.scrollHeight, arriba = p.hilo.scrollTop, otro = p.deQuien !== equipo.ver; let pide = false;
+    p.deQuien = equipo.ver;
+    if (!suelto()) {
+      const l = [...equipo.tareas.values()].sort((a, b) => a.id - b.id); if (otro) p.nodos.clear();
+      if (equipo.mas && l.length) filas.push(p.ant = p.ant || h("button.mv-ant", { type: "button", onclick: () => equipo.pulsa({ act: "antes", id: Math.min(...equipo.tareas.keys()) }) }, "Ver anteriores"));
+      for (const t of l) { let n = p.nodos.get(t.id); if (!n || n.v !== t.v) p.nodos.set(t.id, (n = { v: t.v, e: encargo(t) })); filas.push(n.e); const k = t.pide && t.id + "." + t.pide.n; if (k && p.pidio !== k) { p.pidio = k; pide = true; } }
+      if (!otro && filas.length === p.hilo.children.length && filas.every((x, i) => x === p.hilo.children[i])) { if (p.pie.contains(p.barra)) botonManda(); return; }                                 // igual que estaba: no se mueve nada
+    } else {
+      const ag = yo.agente, q = ag.permiso;
+      for (const m of yo.charla) filas.push(m.rol === "paso" ? h("p.mv-paso", {}, m.texto) : m.rol === "aviso" ? h("p.mv-dice", {}, m.texto) : h("p.mv-b" + (m.rol === "tu" ? ".mia" : ""), {}, m.texto));
+      if (!yo.charla.length && lista()) filas.push(h("div.mv-ideas", {}, ["¿Qué hay en la pantalla?", "Abre TikTok y dime en qué cuenta estoy", "Mira cuánta batería y espacio le queda"].map((t) => h("button", { type: "button", onclick: () => { piezas.texto.value = t; envia(); } }, t))));
+      if (ag.estado === "trabajando") filas.push(piensa());
+      if (q) { pide = true; filas.push(tarjeta(q, q.foto, (si) => ag.contesta(si))); }
+      const v = JSON.stringify([yo.clave, yo.charla.length, lista(), ag.estado, q && q.boton]); if (!otro && p.vCh === v) { if (p.pie.contains(p.barra)) botonManda(); return; } p.vCh = v;
+    }
+    const mas = !otro && p.hilo.contains(p.ant) && !abajo;
     p.hilo.replaceChildren(...filas);
-    if (abajo || q) p.hilo.scrollTop = p.hilo.scrollHeight;
-    if (p.pie.contains(p.barra)) botonManda();
+    if (abajo || pide || otro) p.hilo.scrollTop = p.hilo.scrollHeight; else if (mas) p.hilo.scrollTop = arriba + Math.max(0, p.hilo.scrollHeight - alto);                                            // al traer los de antes no salta
+    pintaPie(); if (p.pie.contains(p.barra)) botonManda();
   }
 
   // ---------------------------------------------------------------- entrar y salir de la página
   function entra() {
     const r = document.getElementById("mv");
     if (!r || r === raiz) return;
-    if (movil) suelta();
-    raiz = r; ia = JSON.parse(r.dataset.ia); charla = []; aviso = ""; estado = "suelto"; pintaTodo();
+    if (raiz) sale();
+    const x = JSON.parse(r.dataset.equipo);
+    raiz = r; ia = JSON.parse(r.dataset.ia); tecnico = x.tecnico; piezas = {}; puestos = []; yo = null; enchufados = []; aviso = falla = borrador = "";
+    pintaMarco(); equipo.entra(x); pintaTodo(); mirarEnchufados();
   }
-  function sale() { if (!raiz) return; const r = raiz; raiz = null; piezas = {}; suelta(); r.replaceChildren(); }
+  function sale() { if (!raiz) return; equipo.adios(); const r = raiz; raiz = null; piezas = {}; for (const p of [...puestos]) quita(p); equipo.ya(); r.replaceChildren(); }
   const PREGUNTA = "La IA está trabajando con el móvil. Si sales, se para. ¿Salir?";
-  const ocupada = () => !!(raiz && agente && agente.estado !== "libre");
+  const ocupada = () => !!(raiz && puestos.some((p) => p.agente && p.agente.estado !== "libre"));
   document.addEventListener("turbo:before-visit", (e) => { if (ocupada() && !confirm(PREGUNTA)) e.preventDefault(); });
   document.addEventListener("turbo:before-render", () => { if (raiz) sale(); });
   document.addEventListener("turbo:before-cache", () => { if (raiz) sale(); });
   addEventListener("beforeunload", (e) => { if (ocupada()) e.preventDefault(); });
-  addEventListener("pagehide", () => { if (movil) movil.cierra(); });
+  addEventListener("pagehide", () => { equipo.adios(); for (const p of puestos) if (p.movil) p.movil.cierra(); });
   if (navigator.usb) {
-    navigator.usb.addEventListener("connect", () => { if (raiz && estado === "suelto") { aviso = ""; pintaTodo(); } });
-    navigator.usb.addEventListener("disconnect", (e) => { if (movil && e.device === movil.cable.usb) movil.cable.muere(); else if (raiz && estado === "suelto") pintaTodo(); });
+    navigator.usb.addEventListener("connect", () => { if (raiz) { if (!yo) aviso = ""; mirarEnchufados(); } });
+    navigator.usb.addEventListener("disconnect", (e) => { const p = puestos.find((q) => q.usb === e.device); if (p && p.movil) p.movil.cable.muere(); else if (raiz) mirarEnchufados(); });
   }
   window.CPMovil = { entra, prueba: { clase, webConocida, textoProhibido, leerSps, leerArbol, Llave, plano } };
   entra();

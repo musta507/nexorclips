@@ -5,12 +5,15 @@ Aquí no pasa el móvil: el cable lo lleva el navegador (static/movil.js, WebUSB
 Las manos y los frenos (publicar, enviar, pagar, borrar… piden permiso; crear cuentas o entrar en ellas, nunca) están en movil.js: se mira
 el botón antes de pulsarlo, diga lo que diga la IA.
 
+Los móviles compartidos y las manos que se le dan al Claude Code de cada persona del equipo: movil_equipo.py.
+
 Reglas (no quitarlas):
-- Solo existe para quien esté en TECH_EMAILS. Para los demás, 404. Si la lista está vacía, no existe para nadie.
+- Existe para quien esté en TECH_EMAILS y, cuando él lo abre al equipo, para los dueños y para quien tenga marcado «Móvil» en Equipo. Para los demás, 404.
+  Si la lista está vacía, no existe para nadie. «Mi Claude» y la IA de pago, solo el técnico.
 - De serie piensa el Claude del dueño (su plan, sin créditos): la página habla con un programa de su PC (30 dic, Mustapha: «manejarlo desde
   la web, como la versión que hicimos»). Aquí no llega nada de eso, y ese Claude no tiene más manos que las del móvil.
 - La IA de pago nace apagada, con su propio tope al día (aparte del de los agentes que contestan).
-- Las fotos de la pantalla no se guardan en la web: van a Claude y vuelven. La conversación vive en la pestaña.
+- Las fotos de la pantalla no se guardan en la web: van a Claude y vuelven. Con el móvil sin compartir, la conversación vive en la pestaña.
 """
 import json
 from functools import wraps
@@ -73,7 +76,7 @@ TOOLS = [
 ]
 
 
-def only_tech(f):
+def only_who_can(f):
     """Para cualquier otro la pantalla no existe, ni con el enlace."""
     @wraps(f)
     @login_required
@@ -127,14 +130,18 @@ def info():
 
 # ---------------------------------------------------------------- la pantalla
 @app.route("/admin/movil", methods=["GET", "POST"])
-@only_tech
+@only_who_can
 @test_panel_only
 def admin_movil():
+    tech = A.is_tech()
     if request.method == "GET":
-        r = make_response(render_template("admin/movil.html", ia=info(), cerebro=brain()))
-        # Solo esta página puede hablar con «Mi Claude», que escucha en el propio PC de quien la abre
-        r.headers["Content-Security-Policy"] = A.CSP.replace("connect-src 'self'", "connect-src 'self' " + BRIDGE)
+        import movil_equipo as E
+        r = make_response(render_template("admin/movil.html", ia=info() if tech else {}, cerebro=brain() if tech else None, equipo={**E.state(), "tecnico": tech}))
+        if tech:                                             # solo esta página puede hablar con «Mi Claude», que escucha en el propio PC de quien la abre
+            r.headers["Content-Security-Policy"] = A.CSP.replace("connect-src 'self'", "connect-src 'self' " + BRIDGE)
         return r
+    if not tech:
+        abort(404)
     act = request.form.get("act")
     if act == "ia":
         on = request.form.get("on") == "1"
@@ -170,7 +177,7 @@ def _talk():
 
 
 @app.route("/admin/movil/ia", methods=["POST"])
-@only_tech
+@only_who_can
 @test_panel_only
 def admin_movil_ia():
     """Un paso: Claude ve cómo está la pantalla y dice qué hace. Quien lo hace es el navegador."""

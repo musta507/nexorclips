@@ -1,5 +1,6 @@
 import json
 import re
+import threading
 """Pruebas automáticas de ClipProfit Hispano. Ejecutar con:  python -m pytest -q"""
 import io
 import os
@@ -10524,6 +10525,169 @@ def test_movil_only_exists_for_the_tech(monkeypatch):
     assert A.app.test_client().get("/admin/movil").status_code in (302, 401)
     monkeypatch.setattr(A, "TECH_EMAILS", set())                     # sin lista de técnicos no lo abre nadie, tampoco los dueños
     assert c.get("/admin/movil").status_code == 404 and boss.get("/admin/movil").status_code == 404
+
+
+def _tab(c, **d):
+    """Lo que manda la pestaña de «Móvil»."""
+    return c.post("/admin/movil/equipo", data={"_csrf": "t", "d": (io.BytesIO(json.dumps(d).encode()), "d.json")}, content_type="multipart/form-data")
+
+
+def _movil_team(monkeypatch, abierto=True):
+    import movil_equipo as E
+    _movil(monkeypatch)
+    boss = client_for("felipe@test.com", panel="nuevo")
+    with A.app.app_context():
+        A.User.query.filter_by(email="felipe@test.com").one().is_admin = True
+        A.MovilPhone.query.delete()
+        A.MovilTask.query.delete()
+        A.db.session.commit()
+    monkeypatch.setattr(A, "role_for", lambda email: "owner" if email in ("admin@test.com", "felipe@test.com") else "")
+    tech = client_for("admin@test.com", panel="nuevo")
+    assert _tab(tech, act="abrir", on=abierto).get_json()["abierto"] is abierto
+    return E, tech, boss
+
+
+def _names(tok):
+    return {t["name"] for t in _mcp(tok, "tools/list").get_json()["result"]["tools"]}
+
+
+def test_movil_team_only_when_the_tech_opens_it(monkeypatch):
+    E, tech, boss = _movil_team(monkeypatch, abierto=False)
+    team = client_for("equipo@test.com", panel="nuevo")
+
+    def perms(what):
+        with A.app.app_context():
+            A.User.query.filter_by(email="equipo@test.com").one().team_perms = what
+            A.db.session.commit()
+    perms("movil")
+    for who in (boss, team):
+        assert who.get("/admin/movil").status_code == 404 and _tab(who).status_code == 404 and who.get("/admin/movil/foto/1").status_code == 404
+    assert team.get("/admin/claude").status_code == 200 and not any("movil" in n for n in _names(_cl_key("felipe@test.com")))
+    assert 'value="moviles"' not in boss.get(_cl_ask()).get_data(as_text=True)                       # ni siquiera se le ofrece
+    _tab(tech, act="abrir", on=True)
+    for who in (boss, team):
+        page = who.get("/admin/movil")
+        html = page.get_data(as_text=True)
+        assert page.status_code == 200 and "127.0.0.1" not in page.headers["Content-Security-Policy"] and 'data-cerebro="null"' in html and 'data-ia="{}"' in html
+        assert who.post("/admin/movil", data={"_csrf": "t", "act": "ia", "on": "1"}).status_code == 404 and _paso(who, [{"role": "user", "content": "hola"}]).status_code == 404
+        assert _tab(who, act="abrir", on=False).status_code == 404                                    # solo él lo abre y lo cierra
+    assert 'value="moviles"' in boss.get(_cl_ask()).get_data(as_text=True)
+    perms("clientes")
+    assert team.get("/admin/movil").status_code == 404 and _tab(team).status_code == 404
+    assert client_for("clip@test.com").get("/admin/movil").status_code == 404
+    _tab(tech, act="abrir", on=False)
+    assert boss.get("/admin/movil").status_code == 404
+    monkeypatch.setattr(A, "TECH_EMAILS", set())
+    assert tech.get("/admin/movil").status_code == 404
+
+
+def test_movil_shared_with_each_ones_claude(monkeypatch):
+    E, tech, boss = _movil_team(monkeypatch)
+    here = [{"k": "SERIE1", "a": "14", "b": 81}]
+    me = lambda **d: _tab(tech, tab="t1", moviles=here, **d).get_json()
+    old, mine = _cl_key("felipe@test.com"), _cl_key(can="moviles")
+    assert {"moviles", "movil_historial"} <= _names(old) and not {"movil_empezar", "movil_tocar"} & _names(old)      # lo que ya tenía conectado no toca móviles
+    assert _tab(boss).get_json()["conector"] == "mira" and _tab(boss, act="permite").get_json()["conector"] == "si"
+    hands = {"movil_" + x for x in ("empezar", "ver", "tocar", "deslizar", "escribir", "tecla", "abrir_app", "abrir_enlace", "esperar", "sigue", "terminar")}
+    assert {n for n in _names(old) if n.startswith("movil")} == hands | {"moviles", "movil_historial"}               # ninguna da permisos
+    # sin compartir no existe para nadie; al compartir, sí
+    assert me()["moviles"] == [] and "nadie ha compartido" in _tool(old, "moviles")[1]
+    d = me(act="comparte", k="SERIE1", on=True, n="Redmi", a="14", b=81)
+    pid = d["mios"]["SERIE1"]
+    with A.app.app_context():
+        assert "SERIE1" not in A.MovilPhone.query.one().key
+    assert _tool(old, "moviles")[1][0] | {"movil": "Redmi", "conectado": True, "lo_esta_usando": None} == _tool(old, "moviles")[1][0]
+    todo = []
+
+    def works():
+        for o in me()["ordenes"]:
+            todo.pop(0)(o)
+
+    def nap():                                                                                      # mientras Claude espera, la pestaña trabaja: en otro hilo, que es otra persona
+        x = threading.Thread(target=works)
+        x.start()
+        x.join()
+    monkeypatch.setattr(E, "_nap", nap)
+    done = lambda text, **k: lambda o: me(act="hecho", t=o["t"], n=o["n"], texto=text, **k)
+    seen = []
+    todo.append(lambda o: (seen.append(o), done("App: Inicio", foto="QUJD")(o)))
+    r = _mcp(old, "tools/call", {"name": "movil_empezar", "arguments": {"movil": "redmi", "encargo": "Contesta a Marta"}}).get_json()["result"]
+    assert not r["isError"], r
+    assert r["content"][1] == {"type": "image", "data": "QUJD", "mimeType": "image/jpeg"} and "App: Inicio" in r["content"][0]["text"] and "Crear cuentas" in r["content"][0]["text"]
+    t = seen[0]["t"]
+    assert seen[0]["nombre"] == "empezar" and seen[0]["m"] == pid
+    with A.app.app_context():
+        x = A.db.session.get(A.MovilTask, t)
+        assert not x.out and not x.out_photo                                                        # la foto no se queda
+    # lo ve todo el equipo; mientras, nadie más lo coge
+    me(apunta=[{"t": t, "pasos": ["Abre WhatsApp"]}])
+    chat = _tab(tech, ver=pid).get_json()["chat"]
+    assert chat[0]["texto"] == "Contesta a Marta" and chat[0]["de"] == "felipe" and chat[0]["pasos"] == ["Abre WhatsApp"] and chat[0]["estado"] == "abierto"
+    err, text = _tool(mine, "movil_empezar", movil="Redmi", encargo="Otra cosa")
+    assert err and "Lo está usando felipe" in text
+    assert _tool(mine, "movil_ver", encargo=t)[0]                                                    # ni usa el encargo de otro
+    # enviar: espera un sí pulsado en la web
+    todo.append(lambda o: me(act="pide", t=t, clase="enviar", boton="Enviar", app="WhatsApp", foto="QUJD"))
+    err, text = _tool(old, "movil_tocar", encargo=t, que="Enviar", elemento=3, final=True)
+    assert not err and "Hace falta el sí" in text and "/admin/movil" in text
+    assert _tool(old, "movil_ver", encargo=t)[0]                                                     # con eso pendiente no hace otra cosa
+    ask = _tab(boss, ver=pid).get_json()["usos"][0]["pide"]
+    assert ask["boton"] == "Enviar" and boss.get(f"/admin/movil/foto/{t}").data == b"ABC" and client_for("clip@test.com").get(f"/admin/movil/foto/{t}").status_code == 404
+    assert me()["dichos"] == []
+    _tab(boss, act="contesta", t=t, n=ask["n"], si=False)
+    _tab(tech, act="contesta", t=t, n=ask["n"], si=True)                                             # vale el primero
+    assert me()["dichos"] == [[t, ask["n"], False]] and boss.get(f"/admin/movil/foto/{t}").status_code == 404
+    _tab(boss, tab="otra", act="hecho", t=t, n=2, texto="falso")                                     # otra pestaña no contesta por el móvil
+    done("No se ha pulsado")({"t": t, "n": 2})
+    assert _tool(old, "movil_sigue", encargo=t) == (False, "No se ha pulsado")
+    assert _tool(old, "movil_terminar", encargo=t, respuesta="No lo he enviado.")[0] is False
+    x = _tab(boss, ver=pid).get_json()
+    assert x["usos"] == [] and x["chat"][0]["dice"] == "No lo he enviado." and "felipe ha dicho que no a pulsar «Enviar»" in x["chat"][0]["pasos"] and x["moviles"][0]["usa"] == ""
+    err, text = _tool(mine, "movil_historial", movil="Redmi")
+    assert not err and text[0]["pidio"] == "Contesta a Marta" and text[0]["respuesta"] == "No lo he enviado."
+    # parar desde la web, y desenchufarlo
+    todo.append(done("App: Inicio"))
+    t = int(re.search(r"Encargo (\d+)", _tool(old, "movil_empezar", movil="Redmi", encargo="Mira")[1])[1])
+    todo.append(lambda o: _tab(tech, act="para", t=t))
+    err, text = _tool(old, "movil_ver", encargo=t)
+    assert err and "Lo ha parado" in text and "No sigas" in text and "cerrado" in _tool(old, "movil_ver", encargo=t)[1]
+    todo.append(done("App: Inicio"))
+    t = int(re.search(r"Encargo (\d+)", _tool(old, "movil_empezar", movil="Redmi", encargo="Mira")[1])[1])
+    _tab(tech, tab="t1", moviles=[])
+    assert "desconectado" in _tool(old, "movil_ver", encargo=t)[1] and "no está conectado" in _tool(old, "movil_empezar", movil="Redmi", encargo="Mira")[1]
+    assert _tab(boss, ver=pid).get_json()["moviles"][0]["vivo"] is False
+    # un encargo olvidado se cierra solo, y lo hablado se borra al año
+    assert me()["moviles"][0]["vivo"] is True
+    todo.append(done("App: Inicio"))
+    t = int(re.search(r"Encargo (\d+)", _tool(old, "movil_empezar", movil="Redmi", encargo="Mira")[1])[1])
+    with A.app.app_context():
+        A.db.session.get(A.MovilTask, t).at = A.datetime.utcnow() - E.IDLE - A.timedelta(seconds=5)
+        A.db.session.commit()
+    assert _tab(boss, ver=pid).get_json()["chat"][-1]["nota"] == "Se quedó a medias."
+    # dejar de compartirlo esconde también su chat
+    me(act="comparte", k="SERIE1", on=False)
+    x = _tab(boss, ver=pid).get_json()
+    assert x["moviles"] == [] and x["chat"] == [] and "Contesta a Marta" not in str(_tool(mine, "movil_historial")[1]) and _tool(mine, "movil_historial", movil="Redmi")[0]
+    assert _tab(boss, act="antes", ver=pid, id=9999).status_code == 400
+    with A.app.app_context():
+        assert E.forget(A.datetime.utcnow() + A.timedelta(days=300)) == 0 and E.forget(A.datetime.utcnow() + A.timedelta(days=370)) >= 4 and not A.MovilTask.query.count()
+        A.db.session.commit()
+
+
+def test_movil_tab_rejects_bad_input(monkeypatch):
+    E, tech, boss = _movil_team(monkeypatch)
+    assert tech.post("/admin/movil/equipo", data={"_csrf": "t"}).status_code == 400
+    assert tech.post("/admin/movil/equipo", data={"_csrf": "t", "d": (io.BytesIO(b"[1]"), "d.json")}, content_type="multipart/form-data").status_code == 400
+    assert _tab(tech, tab="t1", moviles=[None, 3, {"k": None}], apunta=[4, {"t": "x"}], act="nada", ver="x", desde="mal").status_code == 200
+    assert _tab(tech, act="comparte", k="S", on=True).status_code == 400                              # sin pestaña no hay móvil
+    a = _tab(tech, tab="t1", moviles=[{"k": "S"}], act="comparte", k="S", on=True, n="Redmi").get_json()["mios"]["S"]
+    b = _tab(tech, tab="t2", moviles=[{"k": "S2"}], act="comparte", k="S2", on=True, n="Redmi").get_json()
+    assert [p["n"] for p in b["moviles"]] == ["Redmi", "Redmi (2)"]                                   # dos iguales no se confunden
+    assert _tab(boss, tab="t3", act="encargo", k="S", texto="hola").status_code == 400                # escribir en la web, solo el técnico
+    t = _tab(tech, tab="t1", moviles=[{"k": "S"}], act="encargo", k="S", texto="hola").get_json()["t"]
+    assert "Lo estás usando tú" in _tab(tech, tab="t1", moviles=[{"k": "S"}], act="encargo", k="S", texto="otra").get_json()["fallo"]
+    _tab(tech, tab="t1", moviles=[{"k": "S"}], apunta=[{"t": t, "dice": "Buenas"}], act="fin", t=t)
+    assert _tab(boss, ver=a).get_json()["chat"][0]["dice"] == "Buenas"
 
 
 def test_movil_ai_starts_off_and_has_its_own_cap(monkeypatch):

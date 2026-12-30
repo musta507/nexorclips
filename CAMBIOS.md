@@ -15,6 +15,15 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 30 dic 2026, 15:46 · Claude Code
+- **«Móvil»: móviles compartidos con el equipo, y el chat de cada móvil guardado** (Mustapha: «que lo que escribe cada uno en el chat de un móvil se queda guardado y todo el equipo lo puede ver», «cada uno ejecutándolo desde su propio Claude Code»). Quien tiene un Android enchufado pulsa «Compartir con el equipo». Los demás le escriben desde su Claude Code, por el conector de siempre, y en «Móvil» se ve quién pidió qué, los pasos y la respuesta. No hay chat para hablar entre personas: lo descartó él.
+- **Nace cerrado: hoy solo lo ve el técnico.** Se abre con «Abierto al equipo», arriba en «Móvil». Entonces entran los dueños y quien tenga «Móvil» marcado en Equipo. No lo he encendido: lo decide Mustapha.
+- El conector tiene un nivel más, «Todo eso y manejar los móviles». Las conexiones que ya había no lo tienen: cada uno lo activa en «Claude» o con «Dar permiso» en «Móvil», y luego cierra y abre su Claude Code.
+- Publicar, enviar, comprar, borrar y aceptar siguen pidiendo un «Sí», que se pulsa en la web y nunca desde Claude. Un encargo a la vez por móvil, y cualquiera puede pararlo.
+- Se pueden conectar varios móviles en la misma página.
+- La IA de pago y «Mi Claude» siguen siendo solo del técnico. Archivos: `movil_equipo.py` (nuevo), `movil_web.py`, `claude_mcp.py`, `static/movil.js` y `.css`. Tablas nuevas `movil_phone` y `movil_task`; lo hablado se borra al año. Privacidad, apartado 2.5, al día.
+- Probado con dos personas y dos móviles simulados, y con un Claude Code de verdad sobre un móvil simulado. Pendiente: hacerlo con un móvil de verdad y con otra persona del equipo.
+
 ### 30 dic 2026, 14:44 · Claude Code
 - **«Móvil»: el chat piensa con el Claude de Mustapha, sin gastar créditos** (Mustapha: «quiero conectarlo y manejarlo desde la web, como la versión que hicimos»). La página habla con «Mi Claude», un programa pequeño de su PC (`proyectos/control-moviles/puente.py`, fuera de este repositorio, puerto 8786) que abre su Claude Code. Al abrirlo, la página se conecta sola; el navegador pregunta una vez y se pulsa «Permitir».
 - La IA de pago sigue ahí, apagada, dentro de «O usar la IA de pago».

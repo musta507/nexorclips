@@ -1271,6 +1271,49 @@ class ClaudeCode(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
+class MovilPhone(db.Model):
+    """Un Android que alguien del equipo tiene enchufado y ha compartido (movil_equipo.py). Del número de serie solo se guarda la huella."""
+    id = db.Column(db.Integer, primary_key=True)
+    key = db.Column(db.String(64), unique=True, nullable=False)
+    name = db.Column(db.String(80), default="")
+    android = db.Column(db.String(10), default="")
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)     # quien lo tiene enchufado
+    shared = db.Column(db.Boolean, default=False)                # lo decide quien lo enchufa, y lo puede quitar cuando quiera
+    tab = db.Column(db.String(32), default="")                   # la pestaña que lo lleva ahora
+    battery = db.Column(db.Integer, nullable=True)
+    seen_at = db.Column(db.DateTime, nullable=True)              # último latido de esa pestaña: si se calla, está desconectado
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    user = db.relationship("User")
+
+
+class MovilTask(db.Model):
+    """Un encargo a un móvil del equipo: quién lo pidió, los pasos y la respuesta. Las fotos de la pantalla solo están mientras viajan."""
+    id = db.Column(db.Integer, primary_key=True)
+    phone_id = db.Column(db.Integer, nullable=False, index=True)
+    phone = db.Column(db.String(80), default="")                 # cómo se llamaba
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    link_id = db.Column(db.Integer, nullable=True)               # el Claude que lo hace; vacío: escrito en la propia web
+    text = db.Column(db.Text, default="")
+    steps = db.Column(db.Text, default="")                       # uno por línea
+    answer = db.Column(db.Text, default="")
+    note = db.Column(db.String(200), default="")                 # por qué se paró, si se paró
+    state = db.Column(db.String(10), default="abierto", index=True)       # abierto · hecho · parado
+    at = db.Column(db.DateTime, default=datetime.utcnow, index=True)      # último cambio
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    ended_at = db.Column(db.DateTime, nullable=True)
+    order_n = db.Column(db.Integer, default=0)                   # la mano en marcha, de una en una: «» · nueva · cogida · hecha
+    order_state = db.Column(db.String(8), default="")
+    order_what = db.Column(db.Text, default="")
+    out = db.Column(db.Text, default="")
+    out_photo = db.deferred(db.Column(db.Text, nullable=True))
+    ask_n = db.Column(db.Integer, default=0)                     # el permiso que espera un sí, y quién ha contestado
+    ask = db.Column(db.Text, default="")
+    ask_photo = db.deferred(db.Column(db.Text, nullable=True))
+    ask_say = db.Column(db.String(4), default="")
+    ask_by = db.Column(db.Integer, nullable=True)
+    user = db.relationship("User")
+
+
 class AgentMsg(db.Model):
     """La conversación del equipo con el agente de un cliente."""
     id = db.Column(db.Integer, primary_key=True)
@@ -1535,10 +1578,11 @@ TEAM_PERMS = {
     "reservas": ("Reservas", "Las llamadas reservadas y el horario", {"admin_leads", "admin_lead_whatsapp", "admin_book_hours"}),
     "trafico": ("Tráfico de la landing", "Visitas y conversión de la web", {"admin_traffic"}),
     "anuncios": ("Anuncios", "Las campañas de Meta Ads", {"admin_ag_ads", "admin_ag_ad"}),   # conectar Meta Ads: solo el técnico
+    "movil": ("Móvil", "Manejar los móviles compartidos con su propio Claude Code y ver el chat de cada uno", {"admin_movil", "admin_movil_equipo", "admin_movil_foto", "admin_claude"}),
     "claude": ("Claude", "Conectar su Claude al panel: ahí puede lo mismo que aquí", {"admin_claude"}),
 }
 TEAM_HOME = {"resumen": "admin_home", "clientes": "admin_dists", "cuentas": "admin_ag_accounts", "informes": "admin_ag_reports",
-             "reservas": "admin_leads", "trafico": "admin_traffic", "anuncios": "admin_ag_ads", "respuestas": "admin_autos", "publicaciones": "admin_posts", "claude": "admin_claude"}
+             "reservas": "admin_leads", "trafico": "admin_traffic", "anuncios": "admin_ag_ads", "respuestas": "admin_autos", "publicaciones": "admin_posts", "movil": "admin_movil", "claude": "admin_claude"}
 
 
 def team_keys(user=None):
@@ -1571,7 +1615,7 @@ def staff_home_url(user=None):
     if getattr(user, "is_admin", False):
         return url_for("admin_home")
     if team_keys(user):                                         # Equipo: la primera sección que tiene
-        return url_for(TEAM_HOME[team_keys(user)[0]])
+        return url_for(next((TEAM_HOME[k] for k in team_keys(user) if admin_can(TEAM_HOME[k], user)), "admin_claude"))
     first = {"resumen": "admin_home", "revisar": "admin_clips", "campanas": "admin_campaigns", "retiros": "admin_payouts",
              "destacado": "admin_featured", "distribucion": "admin_dists", "interesados": "admin_leads",
              "clippers": "admin_clippers", "mensajes": "admin_inbox", "avisos": "admin_notify", "formacion": "admin_courses",
@@ -4950,7 +4994,7 @@ ONBOARDING_FREE = {"onboarding", "logout", "static", "terms", "privacy", "legal_
 _BOOT = time.time()                                       # cuándo arrancó este proceso (Panel técnico → Salud)
 STAT_SKIP = {"static", "health", "notices", "support_poll", "browser_error", "clip_cover", "account_photo", "cover",
              "avatar", "landing_cover", "report_photo", "report_videos_list", "ghl_hook", "admin_inbox_photo",
-             "admin_post_mini", "admin_post_video", "post_cover", "post_photo", "post_ok_video", "admin_post_upload", "mcp", "mcp_client", "claude_upload", "web_script", "web_event"}   # archivos y consultas automáticas: no cuentan como páginas
+             "admin_movil_equipo", "admin_movil_foto", "admin_post_mini", "admin_post_video", "post_cover", "post_photo", "post_ok_video", "admin_post_upload", "mcp", "mcp_client", "claude_upload", "web_script", "web_event"}   # archivos y consultas automáticas: no cuentan como páginas
 _stat, _stat_lock = {"hour": None, "flushed": 0.0, "n": {}}, threading.Lock()
 
 
@@ -5252,8 +5296,10 @@ TECH_ENDPOINTS = {"admin_settings", "admin_backups_ok", "admin_backup_now", "adm
                   "admin_agency_demo", "admin_meta_ads_connect", "admin_meta_ads_back", "admin_meta_ads", "admin_ag_data"}
 
 
-# «Móvil» (30 dic, Mustapha: «solo disponible para mí»): si TECH_EMAILS está vacío no lo abre nadie, en vez de todos los dueños
-ONLY_TECH = {"admin_movil", "admin_movil_ia"}
+# «Móvil» (30 dic, Mustapha): si TECH_EMAILS está vacío no lo abre nadie, en vez de todos los dueños. La IA de pago, solo él
+ONLY_TECH = {"admin_movil_ia"}
+# Los móviles compartidos (30 dic: «que todo el equipo utilice los mismos móviles, cada uno desde su propio Claude Code»): el resto entra cuando él lo abre
+MOVIL_TEAM = {"admin_movil", "admin_movil_equipo", "admin_movil_foto"}
 
 
 def is_tech(user=None):
@@ -5267,6 +5313,8 @@ def admin_can(endpoint, user=None):
     user = user or current_user
     if endpoint in ONLY_TECH:
         return bool(TECH_EMAILS) and is_tech(user)
+    if endpoint in MOVIL_TEAM and not (TECH_EMAILS and (is_tech(user) or get_setting("movil_equipo", "") == "1")):
+        return False
     if not getattr(user, "is_admin", False):
         if endpoint in TECH_ENDPOINTS:                          # lo del técnico no lo abre nadie más, tenga el permiso que tenga
             return False
@@ -14526,7 +14574,8 @@ def admin_wipe():
     if keep_campaigns:      # las campañas se quedan como nuevas: sin nada repartido
         for c in Campaign.query.all():
             c.spent = 0.0
-    ClaudeLink.query.filter(~ClaudeLink.user_id.in_(admin_ids)).delete(synchronize_session=False)
+    for m in (ClaudeLink, MovilPhone, MovilTask):
+        m.query.filter(~m.user_id.in_(admin_ids)).delete(synchronize_session=False)
     User.query.filter(~User.id.in_(admin_ids)).delete(synchronize_session=False)
     for u in User.query.all():   # los admins se quedan, pero sin cuentas ni datos de cobro de prueba
         u.payout_method = u.payout_details = u.whop_user_id = u.whop_username = ""
@@ -14701,6 +14750,7 @@ def purge_old_records(now=None):
     n += LandingEvent.query.filter(LandingEvent.at < old).delete(synchronize_session=False)
     n += LandingVisit.query.filter(LandingVisit.started_at < old).delete(synchronize_session=False)
     n += web_cliente.forget(now)                                               # y las que llegan a la web de un cliente
+    n += movil_equipo.forget(now)                                              # lo hablado con los móviles: un año
     db.session.commit()
     return n
 
@@ -14719,7 +14769,7 @@ def delete_user_account(user):
         ViewSnapshot.query.filter(ViewSnapshot.submission_id.in_(sub_ids)).delete(synchronize_session=False)
         AudienceStat.query.filter(AudienceStat.submission_id.in_(sub_ids)).delete(synchronize_session=False)
     for model in (Submission, Payout, CampaignAccount, CampaignMember, CampaignWaitlist, Message, Notice, PushSub, LessonProgress,
-                  PostComment, PostLike, CampaignMod, CampMessage, IgnoredClip, ApiToken, ClaudeLink):
+                  PostComment, PostLike, CampaignMod, CampMessage, IgnoredClip, ApiToken, ClaudeLink, MovilPhone, MovilTask):
         model.query.filter_by(user_id=user.id).delete(synchronize_session=False)
     CampMessage.query.filter_by(sender_id=user.id).update({"sender_id": None}, synchronize_session=False)
     Post.query.filter_by(author_id=user.id).update({"author_id": None}, synchronize_session=False)
@@ -17707,8 +17757,9 @@ import social_posts  # noqa: E402,F401 — «Publicaciones»: crear publicacione
 import social_plan  # noqa: E402,F401 — «Publicaciones»: el calendario, las ideas, las listas automáticas, el perfil y el calendario del cliente
 import web_cliente  # noqa: E402 — qué vídeo trae clientes: el código que va en la web de cada cliente
 import claude_cliente  # noqa: E402 — el Claude de cada cliente: su código y lo que puede preguntar
+import movil_equipo  # noqa: E402 — los móviles compartidos, lo que se ha hecho con ellos y las manos que se le dan al Claude de cada uno
 import claude_mcp  # noqa: E402,F401 — el conector con Claude: conectarse, lo que puede hacer y su pantalla
-import movil_web  # noqa: E402,F401 — «Móvil»: manejar un Android por USB desde el navegador, solo el técnico
+import movil_web  # noqa: E402,F401 — «Móvil»: manejar un Android por USB desde el navegador
 
 
 if __name__ == "__main__":
