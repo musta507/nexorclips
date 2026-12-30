@@ -1,0 +1,39 @@
+{# Marco de la entrada, de «He olvidado mi contraseña» y de la baja de correos (30 dic 2026, Mustapha: «pon un diseño nuevo de esto»).
+   A un lado, el azul noche de la barra del panel con una semana de publicaciones (sin cifras ni nombres: solo redes y huecos);
+   al otro, el formulario. En el móvil, el azul queda arriba con el título. Estilos: static/style.css, «entrada nueva». #}{% from "_icons.html" import icon, logo with context %}<!doctype html>
+<html lang="es">
+<head>
+{% include "_head.html" %}
+  <title>{% block title %}ClipProfit Team{% endblock %}</title>
+</head>
+<body class="en">
+{% if STAGING %}<div class="stg-badge">Web de pruebas</div>{% endif %}
+  <div class="en-side">
+    <a class="en-logo" href="{{ url_for('index') }}" aria-label="Inicio">{{ logo() }}</a>
+    {% block name %}<p class="en-say">ClipProfit Team</p>{% endblock %}
+    <p class="en-sub">Publicaciones, mensajes e informes de las redes de cada cliente.</p>
+    {% set hoy = now_utc.weekday() %}
+    <div class="en-week" aria-hidden="true">
+      {% for d, posts in [("L", ["tiktok", "", "instagram"]), ("M", ["", "youtube", ""]), ("X", ["instagram", "tiktok", ""]), ("J", ["", "facebook", "tiktok"]), ("V", ["youtube", "instagram", ""]), ("S", ["tiktok", "", "instagram"]), ("D", ["", "instagram", ""])] %}
+      <div class="en-day{{ ' on' if loop.index0 == hoy }}"><span>{{ d }}</span>{% for p in posts %}<i{% if p %} class="full"{% endif %}>{% if p %}{{ icon(p) }}{% endif %}</i>{% endfor %}</div>
+      {% endfor %}
+    </div>
+  </div>
+  <main class="en-main">
+    <div class="en-form">
+      {% block head %}<h1>{% block h1 %}{% endblock %}</h1>{% endblock %}
+      {% with msgs = get_flashed_messages(with_categories=true) %}
+        {% for cat, m in msgs %}<div class="flash {{ cat }}" role="{{ 'alert' if cat == 'error' else 'status' }}">{{ m }}</div>{% endfor %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </div>
+    <nav class="en-legal" aria-label="Legal">
+      <a href="{{ url_for('terms') }}">Términos</a>
+      <a href="{{ url_for('privacy') }}">Privacidad</a>
+      <a href="{{ url_for('cookies_page') }}">Cookies</a>
+      <a href="{{ url_for('legal_notice') }}">Aviso legal</a>
+      <span>© {{ YEAR }} {{ APP_NAME }}</span>
+    </nav>
+  </main>
+</body>
+</html>

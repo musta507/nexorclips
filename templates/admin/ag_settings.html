@@ -37,9 +37,25 @@
   {% endcall %}
 
   {% for n in nets %}
-  {% call row(n.key, n.label, (n.n ~ " de " ~ n.accs ~ (" cuenta conectada por la API" if n.accs == 1 else " cuentas conectadas por la API")) if n.ready else "Aún no está activada en la web: sus cuentas no se pueden conectar.") %}
-  {% if not n.ready %}<span class="st-pill off">Sin activar</span>{% elif n.bad %}<span class="st-pill warn">{{ n.bad }} por reconectar</span>{% elif n.accs and n.n < n.accs %}<span class="st-pill warn">Faltan {{ n.accs - n.n }}</span>{% else %}<span class="st-pill ok">Todo conectado</span>{% endif %}
-  {% endcall %}
+  {% set sub = (n.n ~ " de " ~ n.accs ~ (" cuenta conectada por la API" if n.accs == 1 else " cuentas conectadas por la API")) if n.ready else "Aún no está activada en la web: sus cuentas no se pueden conectar." %}
+  {% set pill %}{% if not n.ready %}<span class="st-pill off">Sin activar</span>{% elif n.bad %}<span class="st-pill warn">{{ n.bad }} por reconectar</span>{% elif n.accs and n.n < n.accs %}<span class="st-pill warn">Faltan {{ n.accs - n.n }}</span>{% else %}<span class="st-pill ok">Todo conectado</span>{% endif %}{% endset %}
+  {% if n.list %}
+  {# 30 dic: cada cuenta conectada, para quitarla o volver a conectarla (antes, en los Ajustes de cada usuario) #}
+  <details class="st-it st-open st-red" id="red-{{ n.key }}"{% if request.args.get("red") == n.key %} open{% endif %}>
+    <summary><span class="st-ic">{{ icon(n.key) }}</span><span class="st-tx"><b>{{ n.label }}</b><small>{{ sub }}</small></span><span class="st-ct">{{ pill }}<svg class="pn-dd-c" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></summary>
+    <div class="st-body st-accs">
+      {% for x in n.list %}
+      <div class="st-acc">
+        <span class="st-acc-t"><b>@{{ x.t.handle }}</b><small>{{ x.c.artist if x.c else "Sin cliente" }}{% if x.t.status != "ok" %} · <span class="st-fx">hay que volver a conectarla</span>{% endif %}</small></span>
+        {% if x.t.status != "ok" and x.c and n.ready %}<a class="btn accent sm" data-turbo="false" href="{{ url_for('api_connect', platform=n.key, cid=x.c.id, next=url_for('admin_settings', red=n.key)) }}">Volver a conectar</a>{% endif %}
+        <form method="post" action="{{ url_for('api_disconnect', tid=x.t.id) }}" data-confirm="¿Desconectar @{{ x.t.handle }}? Se borran su permiso y sus datos de audiencia.{{ " No se leerá nada de ella hasta que la vuelvas a conectar." if mode == "solo" else " Sus visitas se siguen contando." }}">{{ csrf() }}<button class="btn soft sm">Desconectar</button></form>
+      </div>
+      {% endfor %}
+    </div>
+  </details>
+  {% else %}
+  {% call row(n.key, n.label, sub) %}{{ pill }}{% endcall %}
+  {% endif %}
   {% endfor %}
 
   <span id="contestar"></span>

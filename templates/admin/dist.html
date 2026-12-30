@@ -7,7 +7,7 @@
 {% macro acc_row(r) %}{% set a = r.a %}
   <div class="ds-arow">
     <span class="ta-av">{% if a.avatar_url %}<img src="{{ url_for('account_photo', aid=a.id) }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-hide-broken>{% endif %}<span class="ta-ini">{{ (a.display_name or a.handle)[:1]|upper }}</span><span class="ta-pl">{{ icon(a.platform) }}</span></span>
-    <a class="ds-h" href="{{ profile_url(a.platform, a.handle) }}" target="_blank" rel="noopener"><b>{{ a.display_name or "@" ~ a.handle }}</b><small class="muted"><i class="ds-pd ps-k-{{ a.platform }}"></i>{{ PLATFORMS[a.platform] }}{% if r.fb_off %} · <span class="ds-off">sin conectar: conecta la página en Ajustes → Redes conectadas</span>{% elif a.last_post_at %} · último vídeo {{ a.last_post_at|ago }}{% elif a.last_scan_at %} · sin vídeos nuevos{% else %} · aún sin leer{% endif %}</small></a>
+    <a class="ds-h" href="{{ profile_url(a.platform, a.handle) }}" target="_blank" rel="noopener"><b>{{ a.display_name or "@" ~ a.handle }}</b><small class="muted"><i class="ds-pd ps-k-{{ a.platform }}"></i>{{ PLATFORMS[a.platform] }}{% if r.fb_off %} · <span class="ds-off">sin conectar: conéctala con el + de arriba</span>{% elif a.last_post_at %} · último vídeo {{ a.last_post_at|ago }}{% elif a.last_scan_at %} · sin vídeos nuevos{% else %} · aún sin leer{% endif %}</small></a>
     <span class="cl-n tnum"><b>{{ r.clips }}</b><small>{{ "vídeo" if r.clips == 1 else "vídeos" }}</small></span>
     <span class="cl-n tnum"><b>{{ r.views|short }}</b><small>{{ "visitas" if panel_nuevo() else "vistas" }}</small></span>
     <span class="cl-n tnum"><b>{{ r.best|short }}</b><small>mejor vídeo</small></span>

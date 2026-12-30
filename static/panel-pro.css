@@ -889,6 +889,17 @@
   & .st-open[open] .st-ed{background:#eef2ff;color:#2f5be0}
   & .st-body{display:flex;flex-direction:column;gap:18px;padding:0 0 20px 54px}
   & .st-list .pn-chips{flex-wrap:nowrap}
+  /* 30 dic: las cuentas conectadas de cada red, dentro de su fila */
+  & .st-red>summary .pn-dd-c{width:16px;height:16px;flex:none;color:#8a909c;transition:transform .16s cubic-bezier(.23,1,.32,1)}
+  & .st-red[open]>summary .pn-dd-c{transform:rotate(180deg)}
+  & .st-accs{gap:0}
+  & .st-acc{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #f0f2f6}
+  & .st-acc:first-child{border-top:0;padding-top:0}
+  & .st-acc form{margin:0}
+  & .st-acc-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  & .st-acc-t b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  & .st-acc-t small{font-size:13px;color:var(--muted);line-height:1.35}
+  @media (prefers-reduced-motion:reduce){& .st-red>summary .pn-dd-c{transition:none}}
   @media (max-width:760px){
     & .st-list{padding:2px 16px}
     & .st-it:not(details),& .st-it>summary{grid-template-columns:34px minmax(0,1fr);gap:4px 12px}
@@ -1443,6 +1454,11 @@
     & .st-n input{width:84px;height:40px} & .st-n{min-height:40px}
     & .st-c :is(select,.dd-btn){height:40px}
     & .st-body .btn.sm{width:100%;justify-content:center;min-height:40px}
+    & .st-accs.st-body{padding:2px 0 14px 46px}
+    & .st-acc{flex-wrap:wrap}
+    & .st-acc-t{flex:1 1 130px}
+    & .st-acc:has(.btn.accent) .st-acc-t{flex-basis:100%}
+    & .st-accs .st-acc .btn.sm{width:auto;padding:0 13px}
   }
 
   @media (max-width:640px){

@@ -80,6 +80,6 @@
   {% if has_api and s.platform != "tiktok" %}
   <turbo-frame id="cdx{{ s.id }}" src="{{ url_for('clip_net', sid=s.id) }}" loading="lazy" target="_top"><section class="cd-c cd-wait" aria-busy="true"><i></i><i></i><i></i></section></turbo-frame>
   {% elif s.platform == "tiktok" %}<p class="cd-foot">TikTok no da a otras webs el alcance ni la retención de cada vídeo.</p>
-  {% else %}<p class="cd-foot">Si se conecta la cuenta con la API de {{ s.platform|net_short }}, aquí salen también {{ "el tiempo medio, la retención y de dónde llega la gente" if s.platform == "youtube" else "el alcance, los guardados y el tiempo medio" if s.platform == "instagram" else "el alcance, el tiempo medio y la retención" }}.{% if s.user_id == current_user.id and not d.dist %} <a class="link" href="{{ url_for('account', _anchor='redes') }}" data-turbo-frame="_top">Conectar</a>{% endif %}</p>{% endif %}
+  {% else %}<p class="cd-foot">Si se conecta la cuenta con la API de {{ s.platform|net_short }}, aquí salen también {{ "el tiempo medio, la retención y de dónde llega la gente" if s.platform == "youtube" else "el alcance, los guardados y el tiempo medio" if s.platform == "instagram" else "el alcance, el tiempo medio y la retención" }}.{% if CLIPPERS_ON and s.user_id == current_user.id and not d.dist %} <a class="link" href="{{ url_for('account', _anchor='redes') }}" data-turbo-frame="_top">Conectar</a>{% endif %}</p>{% endif %}
 </div>
 </turbo-frame>

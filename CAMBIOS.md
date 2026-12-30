@@ -15,6 +15,14 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 30 dic 2026, 21:35 · Claude Code
+- **Fuera los Ajustes antiguos de cada usuario** (Mustapha: «quita todo de la web anterior, por ejemplo este ajustes y todo lo antiguo»). `/cuenta` está cerrada y lleva al panel. En el menú del perfil solo quedan el nombre, «Cerrar sesión» (antes no estaba en el menú) y los enlaces legales; ya no salen «Ajustes», «Panel de admin» ni «Panel técnico».
+- **Desconectar una cuenta** se hace ahora en Ajustes del panel: se abre la red (TikTok, Instagram…) y sale cada cuenta con su cliente, «Desconectar» y, si ha caducado, «Volver a conectar». Esto último sale también en Cuentas.
+- Cerrados también el buscador antiguo y el registro de actividad, que ya no se veían en ningún menú.
+- **Entrada con diseño nuevo** (Mustapha: «pon un diseño nuevo de esto»): azul noche del panel con «ClipProfit Team» y una semana de publicaciones, y al lado Google, correo y contraseña. El mismo diseño en «He olvidado mi contraseña» y en la baja de avisos por correo, que ahora se pueden volver a activar desde ahí.
+- El Panel técnico (salud, errores, copias, notas) sigue en `/admin/ajustes?tecnico=1`, solo para el técnico, sin enlace en la web.
+- No se ha borrado ningún dato. El nombre y la foto de cada persona se quedan como estaban; ya no hay pantalla para cambiarlos.
+
 ### 30 dic 2026, 21:12 · Claude Code
 - **La parte de los clippers está cerrada** (Mustapha: «quita la parte de clippers en la web y que empiece con un título de ClipProfit Team con un login y directo al panel»). La web empieza en «ClipProfit Team» con «Entrar con Google» y de ahí al panel. Los enlaces antiguos (campañas, mis clips, ranking, soporte, formación, retiros…) llevan a la entrada; «Lanzar una campaña», a clipprofit.es.
 - **Solo entran los administradores y las personas de «Equipo».** A nadie más se le crea cuenta; a los antiguos clippers se les cierra la sesión.

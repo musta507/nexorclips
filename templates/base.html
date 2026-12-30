@@ -16,7 +16,7 @@
     <div class="wrap">
       <a class="home-link" href="{{ staff_home_url() if admin_page else url_for('index') }}" aria-label="Inicio">{{ logo() }}{% if admin_page %}<span class="admin-tag adm-badge">{{ "Mod" if not current_user.is_admin else ("Admin" if (current_user.admin_role or "owner") == "owner" else ADMIN_ROLES[current_user.admin_role]) }}</span>{% endif %}</a>
       {% if admin_page %}
-      {% if admin_can("admin_find") %}<form class="adm-find" method="get" action="{{ url_for('admin_find') }}" role="search">{{ icon("search") }}<input type="search" name="q" placeholder="{{ 'Buscar cliente o @cuenta' if panel_nuevo() else 'Buscar clipper, @cuenta o campaña' }}" aria-label="Buscar en el panel" value="{{ request.args.get('q', '') if ep == 'admin_find' else '' }}"></form>{% else %}<span></span>{% endif %}
+      {% if CLIPPERS_ON and admin_can("admin_find") %}<form class="adm-find" method="get" action="{{ url_for('admin_find') }}" role="search">{{ icon("search") }}<input type="search" name="q" placeholder="{{ 'Buscar cliente o @cuenta' if panel_nuevo() else 'Buscar clipper, @cuenta o campaña' }}" aria-label="Buscar en el panel" value="{{ request.args.get('q', '') if ep == 'admin_find' else '' }}"></form>{% elif CLIPPERS_ON %}<span></span>{% endif %}
       {% elif CLIPPERS_ON %}
       <nav class="tabs tabs-ico" id="pn-top" data-pill-nav data-turbo-permanent aria-label="Secciones">
         <a class="tab {% if ep in ['index', 'ranking_page'] %}on{% endif %}" href="{{ url_for('index') }}" {% if ep in ['index', 'ranking_page'] %}aria-current="page"{% endif %}>{{ icon("home") }}{{ icon("home_f") }}Inicio</a>
@@ -53,10 +53,14 @@
           {% if current_user.avatar_url %}<img src="{{ current_user.avatar_url }}" alt="" referrerpolicy="no-referrer">{% else %}{{ current_user.initial }}{% endif %}
         </summary>
         {% set pm_body %}
-          <a class="pm-who" href="{{ url_for('account') }}">
+          {# 30 dic, Mustapha: «quita todo de la web anterior». Fuera los Ajustes de usuario, «Panel de admin» y «Panel técnico»: aquí solo quién eres y salir #}
+          <{{ "a" if CLIPPERS_ON else "div" }} class="pm-who"{% if CLIPPERS_ON %} href="{{ url_for('account') }}"{% endif %}>
             <span class="avatar">{% if current_user.avatar_url %}<img src="{{ current_user.avatar_url }}" alt="" referrerpolicy="no-referrer">{% else %}{{ current_user.initial }}{% endif %}</span>
             <span class="pm-id"><b>{{ current_user.name }}</b><small>{{ current_user.email }}</small></span>
-          </a>
+          </{{ "a" if CLIPPERS_ON else "div" }}>
+          {% if not CLIPPERS_ON %}
+          <div class="pm-group"><a href="{{ url_for('logout') }}" data-turbo="false">{{ icon("exit") }} Cerrar sesión</a></div>
+          {% else %}
           {% set PNM = panel_nuevo() %}{# 21 dic (auditoría): en el panel de la agencia sobran el saldo, Ganancias, Ranking y Soporte del clipper #}
           {% if not PNM %}<a class="pm-bal" href="{{ url_for('earnings') }}"><span>{{ "Saldo disponible" if CLIPPER_WITHDRAW else "Por cobrar" }}</span><b class="tnum">{{ my_available()|earn }}</b></a>{% endif %}
           <div class="pm-group">
@@ -67,14 +71,14 @@
             <a href="{{ url_for('support') }}">{{ icon("chat") }} Soporte{% if unread and not current_user.is_admin %} <span class="count">{{ unread }}</span>{% endif %}</a>{% endif %}
             {% if current_user.is_admin %}
             <a href="{{ url_for('admin_home') }}">{{ icon("grid") }} Panel de admin</a>
-            {% if CLIPPERS_ON and is_tech() and not STAGING %}{% if panel_nuevo() %}<a href="{{ url_for('admin_panel_test', antiguo=1) }}">{{ icon("pulse") }} Panel antiguo</a>{% else %}<a href="{{ url_for('admin_panel_test') }}">{{ icon("pulse") }} Panel nuevo</a>{% endif %}{% endif %}
-            {% if not CLIPPERS_ON and is_tech() and not STAGING %}<a href="{{ url_for('admin_settings', tecnico=1) }}">{{ icon("pulse") }} Panel técnico</a>{% endif %}
-            {% if CLIPPERS_ON %}<a href="{{ url_for('admin_inbox') }}">{{ icon("inbox") }} Mensajes del panel{% if unread %} <span class="count">{{ unread }}</span>{% endif %}</a>{% endif %}
+            {% if is_tech() and not STAGING %}{% if panel_nuevo() %}<a href="{{ url_for('admin_panel_test', antiguo=1) }}">{{ icon("pulse") }} Panel antiguo</a>{% else %}<a href="{{ url_for('admin_panel_test') }}">{{ icon("pulse") }} Panel nuevo</a>{% endif %}{% endif %}
+            <a href="{{ url_for('admin_inbox') }}">{{ icon("inbox") }} Mensajes del panel{% if unread %} <span class="count">{{ unread }}</span>{% endif %}</a>
             {% elif staff_keys() %}
             <a href="{{ staff_home_url() }}">{{ icon("grid") }} Panel del equipo</a>
             {% endif %}
           </div>
           {% set mcs = mod_campaigns(current_user) %}{% if mcs %}<div class="pm-group"><a href="{{ url_for('modero') }}"><span class="mod-tag">MOD</span> Modero <small class="muted push">{{ mcs|length }} {{ "campaña" if mcs|length == 1 else "campañas" }}</small></a></div>{% endif %}
+          {% endif %}
           <nav class="pm-legal" aria-label="Legal">
             <a href="{{ url_for('terms') }}">Términos</a><a href="{{ url_for('privacy') }}">Privacidad</a><a href="{{ url_for('cookies_page') }}">Cookies</a><a href="{{ url_for('legal_notice') }}">Aviso legal</a>
             <span>© {{ YEAR }} {{ APP_NAME }}</span>

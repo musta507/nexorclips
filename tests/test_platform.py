@@ -4584,7 +4584,7 @@ def test_notice_by_email_and_unsubscribe(monkeypatch):
         assert len(sent) == 1 and sent[0]["subject"] == "Retiro enviado" and "List-Unsubscribe" in sent[0]["headers"]
         unsub = sent[0]["headers"]["List-Unsubscribe"].strip("<>")
     c = A.app.test_client()
-    assert "no te mandaremos más avisos" in c.get("/" + unsub.split("/", 3)[3]).get_data(as_text=True)
+    assert "No te mandaremos más avisos" in c.get("/" + unsub.split("/", 3)[3]).get_data(as_text=True)
     with A.app.app_context():
         u = A.User.query.filter_by(email="ana@test.com").one()
         assert u.email_off
@@ -10917,7 +10917,7 @@ def test_team_web_starts_at_the_login_and_goes_straight_to_the_panel(monkeypatch
     c = A.app.test_client()
     for path in ("/", "/login", "/login?modo=registro"):
         r = c.get(path); page = r.get_data(as_text=True)
-        assert r.status_code == 200 and "<h1>ClipProfit Team</h1>" in page and "<title>ClipProfit Team</title>" in page
+        assert r.status_code == 200 and ">ClipProfit Team</h1>" in page and "<title>ClipProfit Team</title>" in page
         assert "Entrar con Google" in page and "lipea" not in page and "Crea" not in page and "/registro" not in page and "clipper" not in page.lower()
         for legal in ("/terminos", "/privacidad", "/cookies", "/aviso-legal"):          # los piden Google, TikTok y Meta
             assert f'href="{legal}"' in page
@@ -10936,7 +10936,7 @@ def test_strangers_do_not_get_in_nor_get_an_account(monkeypatch):
     assert old.get("/mis-clips").status_code == 200
     _no_clippers(monkeypatch)
     r = old.get("/", follow_redirects=True)
-    assert "<h1>ClipProfit Team</h1>" in r.get_data(as_text=True)
+    assert ">ClipProfit Team</h1>" in r.get_data(as_text=True)
     with old.session_transaction() as s:
         assert "_user_id" not in s and s.get("_remember") is None                       # sesión cerrada del todo
     assert old.get("/cuenta").status_code == 302 and old.get("/admin").status_code in (302, 401, 403)
@@ -10964,7 +10964,7 @@ def test_strangers_do_not_get_in_nor_get_an_account(monkeypatch):
     assert "/login" not in r.headers["Location"] and c.get("/admin/distribucion").status_code == 200
     with A.app.app_context():                                                           # y si se le quita, se le cierra la sesión
         A.User.query.filter_by(email="clipper@test.com").one().team_perms = ""; A.db.session.commit()
-    assert "<h1>ClipProfit Team</h1>" in c.get("/admin/distribucion", follow_redirects=True).get_data(as_text=True)
+    assert ">ClipProfit Team</h1>" in c.get("/admin/distribucion", follow_redirects=True).get_data(as_text=True)
     who.update(email="admin@test.com", sub="11")                                        # el primer admin entra aunque aún no tenga cuenta
     c, r = google("a4")
     assert "/login" not in r.headers["Location"] and c.get("/admin").status_code == 200
@@ -11026,7 +11026,7 @@ def test_no_link_of_the_panel_leads_to_a_closed_page(monkeypatch, who):
                 pass
         return False
     c = admin if who == "admin@test.com" else client_for(who)
-    todo, seen, pages, wrong = ["/reservar", "/cuenta", report, first, "/admin"], set(), 0, []
+    todo, seen, pages, wrong = ["/reservar", report, first, "/admin"], set(), 0, []
     shape = lambda u: re.sub(r"\d+|=[^&]*", "·", u)  # noqa: E731 — de cada pantalla, dos ejemplos: no todas las semanas ni todos los clientes
     while todo:
         path = todo.pop()
@@ -11044,7 +11044,7 @@ def test_no_link_of_the_panel_leads_to_a_closed_page(monkeypatch, who):
         text = re.sub(r"(?s)<(script|style)[^>]*>.*?</\1>|<!--.*?-->|<[^>]+>", " ", page)
         wrong += [(path, m.group(0)) for m in re.finditer(r".{0,60}clipper.{0,40}", text, re.I)][:3]
         todo += [H.unescape(u).split("#")[0] for u in links
-                 if re.match(r"/(admin|cuenta$|informe/)", u) and not re.search(r"copia-de-seguridad|\.csv|/foto/|video|/salir", u)]
+                 if re.match(r"/(admin|informe/)", u) and not re.search(r"copia-de-seguridad|\.csv|/foto/|video|/salir", u)]
     assert not wrong, wrong
     assert pages >= 12, pages
 
@@ -11066,15 +11066,83 @@ def test_old_clippers_get_no_mail_and_cost_nothing(monkeypatch):
     assert A.live_statuses() == ("activa", A.DIST_STATUS)
 
 
-def test_find_a_client_by_one_of_its_accounts(monkeypatch):
+def test_old_user_settings_are_gone(monkeypatch):
+    """30 dic, Mustapha: «quita todo de la web anterior, por ejemplo estos ajustes». En el perfil solo queda quién eres y salir."""
     admin = client_for("admin@test.com")
-    with A.app.app_context():
-        A.load_agency_demo()
-        acc = A.CampaignAccount.query.join(A.Campaign).filter(A.Campaign.status == A.DIST_STATUS).order_by(A.CampaignAccount.id).first()
-        handle, cid = acc.handle, acc.campaign_id
+    _add_team("ana@test.com", "clientes,cuentas")
+    ana = client_for("ana@test.com")
     _no_clippers(monkeypatch)
-    r = admin.get("/admin/buscar?q=@" + handle)
-    assert (r.status_code == 302 and f"/admin/distribucion/{cid}" in r.headers["Location"]) or f"/admin/distribucion/{cid}" in r.get_data(as_text=True)
+    for c in (admin, ana):
+        for path in ("/cuenta", "/admin/buscar?q=ana", "/admin/actividad", "/cuenta/red/1/videos"):
+            r = c.get(path)
+            assert r.status_code == 302 and r.headers["Location"].endswith("/"), path
+        assert c.post("/cuenta", data={"_csrf": "t", "section": "perfil", "name": "Otro"}).status_code == 404
+    for c, path in ((admin, "/admin"), (ana, "/admin/cuentas")):
+        page = c.get(path).get_data(as_text=True)
+        menus = re.findall(r'(?s)<div class="menu pm">(.*?)</nav>', page)
+        assert len(menus) == 2                                             # el de la barra (PC) y el de arriba (móvil)
+        for m in menus:
+            assert 'href="/salir"' in m and "Cerrar sesión" in m and "Aviso legal" in m
+            for gone in ("Ajustes", "Panel de admin", "Panel técnico", "Panel del equipo", "Ganancias", "/cuenta"):
+                assert gone not in m, gone
+        assert 'class="adm-find"' not in page
+
+
+def test_accounts_are_disconnected_from_the_panel_settings(monkeypatch):
+    """Sin los Ajustes de usuario, las cuentas conectadas se quitan (o se vuelven a conectar) en Ajustes del panel, dentro de su red."""
+    import html as H
+    admin = client_for("admin@test.com")
+    _add_team("ana@test.com", "clientes,cuentas")
+    ana = client_for("ana@test.com")
+    post(admin, "/admin/distribucion", client="Cliente Uno", name="Plan", accounts="instagram @uno.ig")
+    with A.app.app_context():
+        camp = A.Campaign.query.filter_by(artist="Cliente Uno").one()
+        uid = A.User.query.filter_by(email="ana@test.com").one().id
+        A.db.session.add_all([A.ApiToken(user_id=uid, platform="instagram", ext_id="1", handle="uno.ig", status="caducado"),
+                              A.ApiToken(user_id=uid, platform="instagram", ext_id="2", handle="suelta.ig", status="ok"),
+                              A.ApiToken(user_id=uid, platform="tiktok", ext_id="3", handle="de.ana", status="ok")])
+        A.db.session.commit()
+        cid, ids = camp.id, {t.handle: t.id for t in A.ApiToken.query.all()}
+    _no_clippers(monkeypatch)
+    monkeypatch.setattr(A, "api_ready", lambda p: True)
+    monkeypatch.setattr(A.official, "configured", lambda p: True)
+    page = H.unescape(admin.get("/admin/ajustes?red=instagram").get_data(as_text=True))
+    assert re.search(r'id="red-instagram" open', page) and 'id="red-tiktok" open' not in page
+    assert "@uno.ig" in page and "Cliente Uno" in page and "@suelta.ig" in page and "Sin cliente" in page
+    assert page.count("Volver a conectar</a>") == 1 and f"/conectar/instagram?cid={cid}" in page
+    assert "Volver a conectar</a>" in ana.get("/admin/cuentas").get_data(as_text=True)
+    r = admin.post(f"/desconectar/{ids['suelta.ig']}", data={"_csrf": "t"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/admin/ajustes?red=instagram#red-instagram")
+    # quien no abre los Ajustes solo puede quitar lo que conectó, y vuelve a su primera pantalla
+    r = ana.post(f"/desconectar/{ids['de.ana']}", data={"_csrf": "t"})
+    assert r.status_code == 302 and "/cuenta" not in r.headers["Location"].replace("/admin/cuentas", "") and ana.get(r.headers["Location"]).status_code == 200
+    with A.app.app_context():
+        assert [t.handle for t in A.ApiToken.query.all()] == ["uno.ig"]
+
+
+def test_entry_recover_and_unsubscribe_share_the_new_look(monkeypatch):
+    client_for("admin@test.com")
+    _no_clippers(monkeypatch)
+    monkeypatch.setattr(A, "mail_ready", lambda: True)
+    monkeypatch.setattr(A, "PASSWORD_LOGIN", True)
+    c = A.app.test_client()
+    page = c.get("/").get_data(as_text=True)
+    assert page.count("<h1") == 1 and '<h1 class="en-say">ClipProfit Team</h1>' in page
+    for must in ("Entrar con Google", 'action="/login/correo"', 'href="/recuperar"', 'name="_csrf"'):
+        assert must in page, must
+    with A.app.app_context(), A.app.test_request_context():
+        u = A.User.query.filter_by(email="admin@test.com").one()
+        off = "/baja/" + A._mail_serializer("baja-correos").dumps(u.id)
+    for path, title in (("/recuperar", "Recupera tu contraseña"), (off, "No te mandaremos más avisos por correo")):
+        page = c.get(path).get_data(as_text=True)
+        assert 'class="en"' in page and f"<h1>{title}</h1>" in page and page.count("<h1") == 1, path
+        assert "campanita" not in page and "Ajustes" not in page
+    assert "Volver a activarlos" not in page                              # sin entrar no se puede: el enlace solo sirve para darse de baja
+    mine = client_for("admin@test.com")
+    assert "Volver a activarlos" in mine.get(off).get_data(as_text=True)
+    assert mine.post("/cuenta/correos", data={"_csrf": "t", "on": "1"}).headers["Location"].endswith("/")
+    with A.app.app_context():
+        assert not A.User.query.filter_by(email="admin@test.com").one().email_off
 
 
 def test_new_web_texts_do_not_talk_about_clippers(monkeypatch):
@@ -11089,13 +11157,13 @@ def test_new_web_texts_do_not_talk_about_clippers(monkeypatch):
 
 
 def test_tech_panel_stays_only_for_the_tech_and_without_clippers(monkeypatch):
-    """Sin el panel antiguo, el técnico no pierde Salud, errores, copias ni notas: «Panel técnico» en su perfil. Nadie más lo abre."""
+    """Salud, errores, copias y notas siguen en su dirección, solo para el técnico; ya no salen en ningún menú (30 dic). Nadie más los abre."""
     monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
     monkeypatch.setattr(A, "ADMIN_EMAILS", {"admin@test.com", "jefa@test.com"})
     tech, boss = client_for("admin@test.com"), client_for("jefa@test.com")
     monkeypatch.setattr(A, "CLIPPERS_ON", False)
     monkeypatch.setattr(A, "whop_balance", lambda *a, **k: 1 / 0)                   # ya no se pregunta nada a Whop
-    assert "Panel técnico</a>" in tech.get("/admin").get_data(as_text=True)
+    assert "Panel técnico" not in tech.get("/admin").get_data(as_text=True)
     page = tech.get("/admin/ajustes?tecnico=1").get_data(as_text=True)
     for txt in ("Panel técnico", "Lista para abrir", "Copia de seguridad", "Notas", "Seguridad"):
         assert txt in page, txt

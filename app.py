@@ -3559,7 +3559,7 @@ def api_failed(tok, e):
         tok.status = "caducado"
         notify_user(tok.user_id, "conexion", f"Vuelve a conectar tu {official.LABELS[tok.platform]}",
                     f"El permiso de @{tok.handle} ha caducado. Mientras tanto seguimos contando tus vistas, pero conéctala otra vez.",
-                    "/cuenta#redes")
+                    "/cuenta#redes" if CLIPPERS_ON else "/admin/cuentas")
     db.session.commit()
 
 
@@ -4983,7 +4983,8 @@ SEEN_EVERY = 120      # cada cuánto se guarda la última visita de un usuario (
 ONLINE_FOR = 300      # si entró hace menos de esto, sale «En línea»
 
 
-# Las pantallas de los clippers y del panel antiguo. Cerradas: con un enlace viejo se acaba en la entrada (o en el panel).
+# Las pantallas de los clippers y del panel antiguo (también los Ajustes de cada usuario, /cuenta: 30 dic, Mustapha «quita todo de la web
+# anterior»). Cerradas: con un enlace viejo se acaba en la entrada (o en el panel).
 CLIPPER_PAGES = frozenset("""
     campaigns_page join_whatsapp clips_auto campaign post_like post_comment delete_comment post_image campaign_waitlist join_campaign
     add_campaign_account verify_bio remove_account bio_state my_clips delete_clip ranking_page onboarding earnings withdraw use_invite
@@ -4997,6 +4998,7 @@ CLIPPER_PAGES = frozenset("""
     admin_campaign_pay admin_clippers admin_ban admin_courses admin_course admin_lesson admin_lesson_video admin_lesson_video_status
     admin_notify admin_auto_notices admin_inbox admin_chat admin_chat_poll admin_campaign_account admin_campaign_member admin_demo
     admin_my_demo admin_delete_my_data admin_delete_test_users admin_vapid_keys
+    account net_videos set_theme admin_activity admin_activity_delete admin_find
 """.split())
 NO_ACCESS_MSG = "Esta cuenta no tiene acceso. Pide a quien lleva el equipo que te añada."
 
@@ -6174,7 +6176,7 @@ def mail_unsubscribe(token):
         db.session.commit()
     if request.method == "POST":                     # «un clic» de Gmail y Outlook (List-Unsubscribe-Post)
         return ("", 204)
-    return render_template("confirm.html", step="baja")
+    return render_template("confirm.html", step="baja", mine=current_user.is_authenticated and current_user.id == user.id)
 
 
 @app.route("/cuenta/correos", methods=["POST"])
@@ -6185,6 +6187,9 @@ def mail_prefs():
     db.session.commit()
     if request.headers.get("X-Requested-With") == "fetch":
         return ("", 204)
+    if not CLIPPERS_ON:                              # se vuelven a poner desde la página de la baja: ya no hay Ajustes de usuario
+        flash("Ya no te mandaremos avisos por correo." if current_user.email_off else "Avisos por correo activados.", "ok")
+        return redirect(url_for("index"))
     return redirect(url_for("account", _anchor="cuenta"))
 
 
@@ -9429,7 +9434,9 @@ def admin_ag_accounts():
         rows = [r for r in rows if r["plan"].id == cli]
     else:
         cli = None
-    return render_template("admin/ag_accounts.html", rows=rows, red=red, nets=AG_NET, plans=plans, cli=cli)
+    # con el permiso caducado: se vuelve a conectar desde aquí (antes, en los Ajustes de cada usuario)
+    lost = {k for k, ts in page_tokens().items() if api_ready(k[0]) and all(t.status != "ok" for t in ts)}
+    return render_template("admin/ag_accounts.html", rows=rows, red=red, nets=AG_NET, plans=plans, cli=cli, lost=lost)
 
 
 @app.route("/admin/avisos-clientes")
@@ -10378,10 +10385,10 @@ def api_connect(platform):
         if len(slots) > 1 and slot not in slots:
             args = {k: v for k, v in request.args.items() if k in ("next", "cid")}
             return render_template("tt_sandbox.html", slots=slots, args=args,
-                                   back=(safe_next(nxt) if nxt else url_for("account", _anchor="redes")))
+                                   back=(safe_next(nxt) if nxt else nets_home()))
         slot = slot if slot in slots else 1
     state = secrets.token_urlsafe(16)
-    session["api_state"] = {"s": state, "p": platform, "next": safe_next(nxt) if nxt else "",   # sin «next»: vuelve a Ajustes
+    session["api_state"] = {"s": state, "p": platform, "next": safe_next(nxt) if nxt else "",   # sin «next»: nets_home()
                             "cid": request.args.get("cid", type=int), "sb": slot}   # cid: desde «Añadir cuenta» de una campaña
     plan = db.session.get(Campaign, request.args.get("cid", type=int) or 0)
     more = social.connect_extra(platform, plan if plan_can_connect(plan) else None)      # contestar: solo en cuentas de clientes
@@ -10393,12 +10400,12 @@ def api_connect(platform):
 def api_callback(platform):
     """Vuelta de la red: guardamos el permiso (cifrado) y, si es una cuenta de campaña, queda verificada."""
     st = session.pop("api_state", None) or {}
-    back = st.get("next") or url_for("account", _anchor="redes")
+    back = st.get("next") or nets_home()
     if platform not in official.SCOPES or st.get("p") != platform or not secrets.compare_digest(st.get("s", ""), request.args.get("state", "")):
         flash("La conexión ha caducado. Vuelve a intentarlo.", "error")
         return redirect(back)
     if not api_ready(platform):
-        flash(f"Muy pronto podrás conectar {official.LABELS[platform]}. Mientras tanto, añade tus cuentas con el código en la bio.", "info")
+        flash(f"Muy pronto podrás conectar {official.LABELS[platform]}." + (" Mientras tanto, añade tus cuentas con el código en la bio." if CLIPPERS_ON else ""), "info")
         return redirect(back)
     if request.args.get("error") or not request.args.get("code"):
         flash("No se ha conectado la cuenta: no se dio permiso.", "info")
@@ -10445,7 +10452,8 @@ def api_callback(platform):
         return redirect(back)
     tok = _store_api_token(platform, ext_id, handle, prof, tk)
     if not tok:
-        flash(f"La cuenta @{handle} ya está conectada por otro clipper. Si es tuya, escríbenos.", "error")
+        flash(f"La cuenta @{handle} ya está conectada por otro clipper. Si es tuya, escríbenos." if CLIPPERS_ON
+              else f"La cuenta @{handle} ya la ha conectado otra persona.", "error")
         return redirect(back)
     # 19 dic, Mustapha: con un perfil de Facebook se conectan TODAS sus páginas (o todos los Instagram unidos a ellas)
     conns = [(tok, handle)]
@@ -10490,7 +10498,7 @@ def api_callback(platform):
         handle = ", @".join(h_ for _, h_ in conns)
     db.session.commit()
     flash(f"{official.LABELS[platform]} conectado: @{handle}." + (added or (" Cuenta verificada en tu campaña." if n else "")), "ok")
-    if not st.get("next"):                 # conectada desde Ajustes: vuelve ahí con «Ver tus vídeos» de esa cuenta ya abierto
+    if CLIPPERS_ON and not st.get("next"):   # conectada desde Ajustes: vuelve ahí con «Ver tus vídeos» de esa cuenta ya abierto
         return redirect(url_for("account", abrir=tok.id, _anchor="redes"))
     return redirect(back)
 
@@ -10950,6 +10958,16 @@ def clip_net(sid):
                            each=round((sub.views or 0) / x["reach"], 1) if x.get("reach") else None)
 
 
+def nets_home(platform=None):
+    """A dónde se vuelve después de conectar o desconectar una cuenta: Ajustes del panel (la lista de esa red) o, a quien no
+    abre los Ajustes, su primera pantalla. Con la web de los clippers, sus Ajustes de usuario."""
+    if CLIPPERS_ON:
+        return url_for("account", _anchor="redes")
+    if not admin_can("admin_settings"):
+        return staff_home_url()
+    return url_for("admin_settings", red=platform, _anchor=f"red-{platform}" if platform else None)
+
+
 @app.route("/desconectar/<int:tid>", methods=["POST"])
 @login_required
 def api_disconnect(tid):
@@ -10957,11 +10975,13 @@ def api_disconnect(tid):
     if not tok or (tok.user_id != current_user.id and not current_user.is_admin):
         abort(404)
     AudienceStat.query.filter_by(platform=tok.platform, handle=tok.handle, submission_id=None).delete()
-    audit("cuenta_desconectada", f"{official.LABELS[tok.platform]} @{tok.handle}")
+    platform = tok.platform
+    audit("cuenta_desconectada", f"{official.LABELS[platform]} @{tok.handle}")
     db.session.delete(tok)
     db.session.commit()
-    flash("Cuenta desconectada. Sus datos de audiencia se han borrado; seguimos contando sus vistas como antes.", "ok")
-    return redirect(url_for("account", _anchor="redes"))
+    flash("Cuenta desconectada. Sus datos de audiencia se han borrado; " + ("no se leerá nada de ella hasta que la vuelvas a conectar."
+          if api_mode() == "solo" and not CLIPPERS_ON else "seguimos contando sus vistas como antes."), "ok")
+    return redirect(nets_home(platform))
 
 
 @app.route("/eliminar-datos")
@@ -11847,7 +11867,7 @@ def settings_url(anchor):
 @app.route("/admin/ajustes")
 @admin_required
 def admin_settings(app_test=None):
-    # el Panel técnico (salud, errores, copias, notas) solo lo abre el técnico, desde su perfil: /admin/ajustes?tecnico=1
+    # el Panel técnico (salud, errores, copias, notas) solo lo abre el técnico y no sale en ningún menú (30 dic): /admin/ajustes?tecnico=1
     if panel_nuevo() and (CLIPPERS_ON or STAGING or not (is_tech() and request.args.get("tecnico") == "1")):
         return ag_settings()
     whop = {"key": bool(WHOP_API_KEY), "company": whop_company_id() if WHOP_API_KEY else "",
@@ -13857,6 +13877,14 @@ def ag_settings():
     nets = [{"key": p, "label": official.LABELS[p], "ready": official.configured(p),
              "n": sum(t.platform == p and t.status == "ok" for t in toks), "bad": sum(t.platform == p and t.status != "ok" for t in toks),
              "accs": n_accs.get(p, 0)} for p in ("tiktok", "instagram", "youtube", "facebook")]
+    # las cuentas conectadas, una a una, para poder quitarlas (30 dic: antes estaban en los Ajustes de cada usuario, /cuenta).
+    # Se vuelven a conectar desde su cliente: así piden también los permisos de contestar y publicar.
+    client_of = {(p, (h or "").lower()): c for p, h, c in db.session.query(CampaignAccount.platform, CampaignAccount.handle, Campaign)
+                 .join(Campaign, Campaign.id == CampaignAccount.campaign_id).filter(Campaign.status == DIST_STATUS)}
+    for n in nets:
+        mine = [{"t": t, "c": client_of.get((t.platform, (t.handle or "").lower()))} for t in toks if t.platform == n["key"]]
+        n["list"] = sorted((x for x in mine if not (x["c"] and x["c"].private_to and x["c"].private_to != current_user.id)),   # «solo lo veo yo»
+                           key=lambda x: (x["t"].status == "ok", x["c"] is None, (x["t"].handle or "").lower()))
     plans, auds = Campaign.query.filter_by(status=DIST_STATUS).order_by(Campaign.artist).all(), {}
     for c in plans:
         read = lambda cid=c.id: audience_for(plan_subs(cid))  # noqa: E731

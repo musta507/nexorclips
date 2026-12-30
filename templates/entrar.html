@@ -1,18 +1,9 @@
-{% from "_icons.html" import icon, logo with context %}<!doctype html>
-<html lang="es">
-<head>
-{% include "_head.html" %}
-  <title>ClipProfit Team</title>
-</head>
-<body class="auth-bg">
-{% if STAGING %}<div class="stg-badge">Web de pruebas</div>{% endif %}
+{% extends "_entrada.html" %}
+{% from "_icons.html" import icon %}
 {# La web empieza aquí (30 dic 2026, Mustapha: «que empiece con un título de ClipProfit Team con un login y directo al panel»). Solo entra el equipo #}
-  <main class="auth">
-    <div class="auth-card">
-      <div class="auth-top">{{ logo() }}<h1>ClipProfit Team</h1></div>
-      {% with msgs = get_flashed_messages(with_categories=true) %}
-        {% for cat, m in msgs %}<div class="flash {{ cat }}" role="status">{{ m }}</div>{% endfor %}
-      {% endwith %}
+{% block name %}<h1 class="en-say">ClipProfit Team</h1>{% endblock %}
+{% block head %}{% endblock %}
+{% block content %}
       <a class="btn google block" data-turbo="false" href="{{ url_for('login_google', next=request.args.get('next', '')) }}">{{ icon("google") }} Entrar con Google</a>
       {% if password_login %}
       <div class="or">o con tu correo</div>
@@ -21,7 +12,7 @@
         <div class="field"><label for="l-email">Correo</label><input id="l-email" name="email" type="email" value="{{ form_email }}" autocomplete="email" required></div>
         <div class="field"><label for="l-pass">Contraseña</label><input id="l-pass" name="password" type="password" autocomplete="current-password" required></div>
         <button class="btn accent block">Entrar</button>
-        {% if mail_ready %}<p class="small" style="text-align:center"><a href="{{ url_for('recover') }}" style="text-decoration:underline;color:var(--muted)">He olvidado mi contraseña</a></p>{% endif %}
+        {% if mail_ready %}<a class="en-link" href="{{ url_for('recover') }}">He olvidado mi contraseña</a>{% endif %}
       </form>
       {% endif %}
       {% if dev_login %}
@@ -33,14 +24,4 @@
         <button class="btn soft block">Entrar sin Google</button>
       </form>
       {% endif %}
-    </div>
-    <nav class="auth-legal" aria-label="Legal">
-      <a href="{{ url_for('terms') }}">Términos</a>
-      <a href="{{ url_for('privacy') }}">Privacidad</a>
-      <a href="{{ url_for('cookies_page') }}">Cookies</a>
-      <a href="{{ url_for('legal_notice') }}">Aviso legal</a>
-      <span>© {{ YEAR }} {{ APP_NAME }}</span>
-    </nav>
-  </main>
-</body>
-</html>
+{% endblock %}
