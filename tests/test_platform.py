@@ -14,7 +14,7 @@ os.environ.setdefault("SEARCH_ENGINE", "apify")
 os.environ.update(DIST_SCAN_NEW="0", DATABASE_URL=os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{DB}", ADMIN_EMAIL="admin@test.com", APIFY_TOKEN="test",
                   AVATAR_DAY_MAX="0", YTDLP_SINGLE_MAX="0",
                   CRON_SECRET="cron-key", DEV_LOGIN="1", GOOGLE_CLIENT_ID="cid", GOOGLE_CLIENT_SECRET="sec",
-                  SUPPORT_EMAIL="soporte@test.com", CLIPPER_WITHDRAW="1")      # los retiros de antes; los pagos por campaña, en su prueba
+                  SUPPORT_EMAIL="soporte@test.com", CLIPPER_WITHDRAW="1", CLIPPERS="1")      # CLIPPERS: la web de antes; sin ella, en las pruebas del 30 dic · los retiros de antes; los pagos por campaña, en su prueba
 os.environ.pop("RAILWAY_ENVIRONMENT", None)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -3502,7 +3502,7 @@ def test_legal_pages_complete():
     privacy = c.get("/privacidad").get_data(as_text=True)
     assert "Daxia Normativas, S.L." in privacy and "Agencia Española de Protección de Datos" in privacy and "Railway" in privacy
     terms = c.get("/terminos").get_data(as_text=True)
-    assert "Términos y condiciones para clippers" in terms and "Impuestos" in terms and "fraude" in terms
+    assert "Términos y condiciones</h1>" in terms and "gestión de redes sociales para creadores" in terms and "Publicación de contenido" in terms
     admin = client_for("admin@test.com")
     assert "Faltan los datos del aviso legal" not in admin.get("/admin/ajustes").get_data(as_text=True)
     post(admin, "/admin/ajustes/legal", owner="Felipe Prueba", nif="12345678Z", address="Calle Mayor 1, Madrid", email="legal@ejemplo.com", registry="")
@@ -10896,3 +10896,214 @@ def test_movil_never_opens_the_door_by_itself():
     assert js.count("requestDevice(") == 1 and "innerHTML" not in js and "eval(" not in js
     assert "TOPE_GUSTAR = 3" in js and 'c === "cuenta"' in js and "textoProhibido(texto, foco)" in js
     assert os.path.getsize(os.path.join(A.app.static_folder, "movil", "scrcpy-server-3.3.1.bin")) == 90788
+
+
+# ---------------------------------------------------------------- 30 dic: sin clippers, la web es solo del equipo
+def _no_clippers(monkeypatch):
+    """La web de verdad: con CLIPPERS sin poner (las demás pruebas la abren con la web de antes)."""
+    monkeypatch.setattr(A, "CLIPPERS_ON", False)
+
+
+def _add_team(email, perms):
+    with A.app.app_context():
+        u = A.User.query.filter_by(email=email).first() or A.User(email=email, name="Persona")
+        u.team_perms = perms
+        A.db.session.add(u); A.db.session.commit()
+        return u.id
+
+
+def test_team_web_starts_at_the_login_and_goes_straight_to_the_panel(monkeypatch):
+    _no_clippers(monkeypatch)
+    c = A.app.test_client()
+    for path in ("/", "/login", "/login?modo=registro"):
+        r = c.get(path); page = r.get_data(as_text=True)
+        assert r.status_code == 200 and "<h1>ClipProfit Team</h1>" in page and "<title>ClipProfit Team</title>" in page
+        assert "Entrar con Google" in page and "lipea" not in page and "Crea" not in page and "/registro" not in page and "clipper" not in page.lower()
+        for legal in ("/terminos", "/privacidad", "/cookies", "/aviso-legal"):          # los piden Google, TikTok y Meta
+            assert f'href="{legal}"' in page
+    monkeypatch.setattr(A, "PASSWORD_LOGIN", False)                                     # la web real: solo con Google, sin formulario que no sirve
+    assert 'type="password"' not in c.get("/login").get_data(as_text=True)
+    admin = client_for("admin@test.com")
+    assert admin.get("/").headers["Location"].endswith("/admin") and admin.get("/login").headers["Location"].endswith("/")
+    assert admin.get("/admin").status_code == 200
+    _add_team("ana@test.com", "publicaciones,clientes")
+    ana = client_for("ana@test.com")
+    assert "/admin/" in ana.get("/").headers["Location"] and ana.get("/admin/publicaciones").status_code == 200
+
+
+def test_strangers_do_not_get_in_nor_get_an_account(monkeypatch):
+    old = client_for("clipper@test.com")                                                # entró cuando la web era también de los clippers
+    assert old.get("/mis-clips").status_code == 200
+    _no_clippers(monkeypatch)
+    r = old.get("/", follow_redirects=True)
+    assert "<h1>ClipProfit Team</h1>" in r.get_data(as_text=True)
+    with old.session_transaction() as s:
+        assert "_user_id" not in s and s.get("_remember") is None                       # sesión cerrada del todo
+    assert old.get("/cuenta").status_code == 302 and old.get("/admin").status_code in (302, 401, 403)
+    # con Google: ni cuenta nueva ni entrada
+    monkeypatch.setattr(A, "GOOGLE_CLIENT_ID", "id")
+    who = {"email": "nadie@g.com", "email_verified": True, "sub": "9", "name": "Nadie"}
+    monkeypatch.setattr(A.requests, "post", lambda *a, **k: type("R", (), {"json": lambda self: {"access_token": "t"}})())
+    monkeypatch.setattr(A.requests, "get", lambda *a, **k: type("R", (), {"json": lambda self: dict(who)})())
+
+    def google(code):
+        c = A.app.test_client()
+        state = c.get("/login/google").headers["Location"].split("state=")[1].split("&")[0]
+        return c, c.get(f"/auth/google/callback?code={code}&state={state}")
+    c, r = google("a1")
+    assert r.headers["Location"].endswith("/login") and "no tiene acceso" in c.get("/login").get_data(as_text=True)
+    assert c.get("/admin").status_code in (302, 401)
+    who.update(email="clipper@test.com", sub="10")                                      # tenía cuenta de clipper: tampoco
+    c, r = google("a2")
+    assert r.headers["Location"].endswith("/login")
+    with A.app.app_context():
+        assert not A.User.query.filter_by(email="nadie@g.com").count()
+        assert not A.User.query.filter_by(email="clipper@test.com").one().google_sub    # ni se toca su cuenta
+    _add_team("clipper@test.com", "clientes")                                           # en cuanto se le añade al equipo, entra
+    c, r = google("a3")
+    assert "/login" not in r.headers["Location"] and c.get("/admin/distribucion").status_code == 200
+    with A.app.app_context():                                                           # y si se le quita, se le cierra la sesión
+        A.User.query.filter_by(email="clipper@test.com").one().team_perms = ""; A.db.session.commit()
+    assert "<h1>ClipProfit Team</h1>" in c.get("/admin/distribucion", follow_redirects=True).get_data(as_text=True)
+    who.update(email="admin@test.com", sub="11")                                        # el primer admin entra aunque aún no tenga cuenta
+    c, r = google("a4")
+    assert "/login" not in r.headers["Location"] and c.get("/admin").status_code == 200
+
+
+def _all_paths(endpoint):
+    out = []
+    for r in A.app.url_map.iter_rules():
+        if r.endpoint == endpoint:
+            with A.app.test_request_context():
+                out.append((A.url_for(endpoint, **{a: ("x" if "string" in r._converters.get(a).__class__.__name__.lower() or a in ("token", "accion", "code") else 1)
+                                                   for a in r.arguments}), r.methods))
+    return out
+
+
+def test_clipper_pages_are_closed_even_with_the_link(monkeypatch):
+    admin = client_for("admin@test.com")
+    _no_clippers(monkeypatch)
+    known = {r.endpoint for r in A.app.url_map.iter_rules()}
+    assert not A.CLIPPER_PAGES - known                                                  # ningún nombre mal escrito
+    anon = A.app.test_client()
+    for ep in sorted(A.CLIPPER_PAGES):
+        for path, methods in _all_paths(ep):
+            for c in (anon, admin):
+                if "GET" in methods:
+                    r = c.get(path)
+                    want = A.LANDING_URL if ep in ("launch", "launch_thanks") else "/"
+                    assert r.status_code == 302 and r.headers["Location"] == want, (ep, path, r.status_code)
+                if "POST" in methods:
+                    assert post(c, path).status_code == 404, (ep, path)
+    # y lo que usan los clientes y las redes sigue abierto
+    for path in ("/terminos", "/privacidad", "/cookies", "/aviso-legal", "/eliminar-datos", "/reservar", "/salud", "/cp.js"):
+        assert anon.get(path).status_code == 200, path
+
+
+@pytest.mark.parametrize("who", ["admin@test.com", "jefa@test.com", "ana@test.com"])
+def test_no_link_of_the_panel_leads_to_a_closed_page(monkeypatch, who):
+    """Recorre el panel entero con datos de ejemplo, como el técnico, como otro admin y como el Equipo."""
+    import html as H
+    admin = client_for("admin@test.com", panel="antiguo")                               # aunque se hubiera dejado puesto el panel antiguo
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    monkeypatch.setattr(A, "ADMIN_EMAILS", {"admin@test.com", "jefa@test.com"})
+    with A.app.app_context():
+        assert A.load_agency_demo()
+        plan = A.Campaign.query.filter_by(status=A.DIST_STATUS).first()
+        plan.report_token = plan.report_token or "informe-de-prueba"; A.db.session.commit()
+        first, report = f"/admin/distribucion/{plan.id}", f"/informe/{plan.report_token}"
+    _add_team("ana@test.com", ",".join(A.TEAM_PERMS))
+    _no_clippers(monkeypatch)
+    adapter = A.app.url_map.bind("localhost")
+
+    def closed(url):
+        path = H.unescape(url).split("#")[0].split("?")[0]
+        for m in ("GET", "POST"):
+            try:
+                if adapter.match(path, method=m)[0] in A.CLIPPER_PAGES:
+                    return True
+            except Exception:  # noqa: BLE001 — de fuera, o de otro método
+                pass
+        return False
+    c = admin if who == "admin@test.com" else client_for(who)
+    todo, seen, pages, wrong = ["/reservar", "/cuenta", report, first, "/admin"], set(), 0, []
+    shape = lambda u: re.sub(r"\d+|=[^&]*", "·", u)  # noqa: E731 — de cada pantalla, dos ejemplos: no todas las semanas ni todos los clientes
+    while todo:
+        path = todo.pop()
+        if path in seen or sum(shape(p) == shape(path) for p in seen) >= 2 or len(seen) > 90:
+            continue
+        seen.add(path)
+        r = c.get(path)
+        if r.status_code != 200 or "text/html" not in r.headers.get("Content-Type", ""):
+            assert r.status_code < 500, path
+            continue
+        pages += 1
+        page = r.get_data(as_text=True)
+        links = re.findall(r'(?:href|action|formaction|src|data-[a-z-]+)="(/[^"]*)"', page)
+        wrong += [(path, u) for u in sorted(set(links)) if closed(u)]
+        text = re.sub(r"(?s)<(script|style)[^>]*>.*?</\1>|<!--.*?-->|<[^>]+>", " ", page)
+        wrong += [(path, m.group(0)) for m in re.finditer(r".{0,60}clipper.{0,40}", text, re.I)][:3]
+        todo += [H.unescape(u).split("#")[0] for u in links
+                 if re.match(r"/(admin|cuenta$|informe/)", u) and not re.search(r"copia-de-seguridad|\.csv|/foto/|video|/salir", u)]
+    assert not wrong, wrong
+    assert pages >= 12, pages
+
+
+def test_old_clippers_get_no_mail_and_cost_nothing(monkeypatch):
+    client_for("clipper@test.com"); client_for("admin@test.com")
+    _add_team("ana@test.com", "clientes")
+    _no_clippers(monkeypatch)
+    sent = []
+    monkeypatch.setattr(A, "mail_ready", lambda: True)
+    monkeypatch.setattr(A, "mail_on", lambda e: True)
+    monkeypatch.setattr(A, "send_notice_mail", lambda u, *a: sent.append(u.email))
+    with A.app.app_context():
+        for u in A.User.query.all():
+            A.notify_user(u.id, "conexion", "Vuelve a conectar tu TikTok", "…", "/cuenta#redes")
+        assert sorted(sent) == ["admin@test.com", "ana@test.com"]
+        assert A.live_statuses() == (A.DIST_STATUS,)                                    # leer las campañas de antes gastaba Apify cada noche
+    monkeypatch.setattr(A, "CLIPPERS_ON", True)
+    assert A.live_statuses() == ("activa", A.DIST_STATUS)
+
+
+def test_find_a_client_by_one_of_its_accounts(monkeypatch):
+    admin = client_for("admin@test.com")
+    with A.app.app_context():
+        A.load_agency_demo()
+        acc = A.CampaignAccount.query.join(A.Campaign).filter(A.Campaign.status == A.DIST_STATUS).order_by(A.CampaignAccount.id).first()
+        handle, cid = acc.handle, acc.campaign_id
+    _no_clippers(monkeypatch)
+    r = admin.get("/admin/buscar?q=@" + handle)
+    assert (r.status_code == 302 and f"/admin/distribucion/{cid}" in r.headers["Location"]) or f"/admin/distribucion/{cid}" in r.get_data(as_text=True)
+
+
+def test_new_web_texts_do_not_talk_about_clippers(monkeypatch):
+    _no_clippers(monkeypatch)
+    c = A.app.test_client()
+    for path in ("/", "/terminos", "/privacidad", "/aviso-legal", "/cookies", "/eliminar-datos", "/reservar"):
+        page = c.get(path).get_data(as_text=True)
+        assert not re.search(r"clipper|gana dinero|cobra por cada|1\.000 visitas", page, re.I), path
+    priv = c.get("/privacidad").get_data(as_text=True)
+    for must in ("Servicios de la API de YouTube", "https://policies.google.com/privacy", "https://myaccount.google.com/permissions", "uso limitado", "TikTok"):
+        assert must in priv, must
+
+
+def test_tech_panel_stays_only_for_the_tech_and_without_clippers(monkeypatch):
+    """Sin el panel antiguo, el técnico no pierde Salud, errores, copias ni notas: «Panel técnico» en su perfil. Nadie más lo abre."""
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    monkeypatch.setattr(A, "ADMIN_EMAILS", {"admin@test.com", "jefa@test.com"})
+    tech, boss = client_for("admin@test.com"), client_for("jefa@test.com")
+    monkeypatch.setattr(A, "CLIPPERS_ON", False)
+    monkeypatch.setattr(A, "whop_balance", lambda *a, **k: 1 / 0)                   # ya no se pregunta nada a Whop
+    assert "Panel técnico</a>" in tech.get("/admin").get_data(as_text=True)
+    page = tech.get("/admin/ajustes?tecnico=1").get_data(as_text=True)
+    for txt in ("Panel técnico", "Lista para abrir", "Copia de seguridad", "Notas", "Seguridad"):
+        assert txt in page, txt
+    seen = re.sub(r"(?s)<(script|style)[^>]*>.*?</\1>|<!--.*?-->|<[^>]+>", " ", page)
+    assert not re.search(r"clipper|whop|retiro", seen, re.I), re.search(r".{0,60}(clipper|whop|retiro).{0,40}", seen, re.I).group(0)
+    # apuntar una nota deja en el mismo sitio, no en los Ajustes de todos
+    r = tech.post("/admin/notas", data={"_csrf": "t", "text": "Mirar esto"}, headers={"Referer": "http://localhost/admin/ajustes?tecnico=1"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/admin/ajustes?tecnico=1#notas")
+    assert "Lista para abrir" not in tech.get("/admin/ajustes").get_data(as_text=True)
+    assert "Panel técnico" not in boss.get("/admin").get_data(as_text=True)
+    assert "Lista para abrir" not in boss.get("/admin/ajustes?tecnico=1").get_data(as_text=True)

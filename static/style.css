@@ -500,6 +500,11 @@ details.answers[open] summary::before{content:"▾ "}
 .auth-card{background:var(--card);border-radius:20px;box-shadow:var(--sh-3);padding:40px 36px;width:100%;max-width:400px;display:flex;flex-direction:column;gap:22px;text-align:center}
 .auth-card h1{font-size:26px}
 .auth-card .legal a{color:var(--ink-2)}
+.auth-top{display:flex;flex-direction:column;align-items:center;gap:14px}
+.auth-top .cp-name{display:none}.auth-top .cp-mark{width:52px;height:39px}   /* solo el dibujo: el nombre ya es el título */
+.auth-legal{display:flex;flex-wrap:wrap;justify-content:center;gap:0 14px;font-size:12px;line-height:1.4;color:var(--muted)}
+.auth-legal a{color:inherit;padding:8px 0}.auth-legal a:hover{color:var(--ink)}
+.auth-legal span{flex-basis:100%;text-align:center;padding-top:2px}
 .auth-points{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;text-align:left;font-size:14px;color:var(--ink-2)}
 .auth-points li{display:flex;gap:10px;align-items:flex-start}
 .auth-points li::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--ink);margin-top:7px}
@@ -2240,6 +2245,9 @@ b>.m-earn,b>.m-zero{font-size:inherit!important;line-height:inherit}
 @media (max-width:760px){.ds-kpis{grid-template-columns:repeat(2,1fr)}.ds-arow{grid-template-columns:auto 1fr auto}.ds-arow .cl-n{display:none}.ds-link{display:none}}
 .api-acc{display:flex;align-items:center;gap:10px}
 .api-row{align-items:center}
+.tp form.inline>.dd,.tp form.inline>.dd>.dd-btn{max-width:100%;min-width:0}   /* Panel técnico: las listas largas no se salen en el móvil */
+.api-row>.inline{flex:none}.api-acc{min-width:0}.api-acc>*{flex:none}.api-acc>b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:640px){.api-row{flex-wrap:wrap;gap:8px 12px}.api-row>.api-acc{flex:1 1 200px}}
 .api-btns{display:flex;gap:8px;flex-wrap:wrap}
 .api-btn svg{width:15px;height:15px}
 .api-verify{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin:10px 0;padding:12px;border-radius:12px;background:#f2fbf6;border:1px solid #b7ebcd}

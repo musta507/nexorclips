@@ -4,7 +4,7 @@
   <div class="card sl-hero {{ H.hero.state }}">
     <span class="sl-big"><span class="sl-dot {{ H.hero.state }}"></span></span>
     <div class="sl-hero-t"><b>{{ H.hero.title }}</b><p>{{ H.hero.text }}</p><small>Datos de este momento: pulsa «Actualizar» para volver a mirar.</small></div>
-    <a class="btn sm soft" href="{{ url_for('admin_settings') }}#salud" data-turbo="false">Actualizar</a>
+    <a class="btn sm soft" href="{{ url_for('admin_settings', tecnico=None if CLIPPERS_ON else 1) }}#salud" data-turbo="false">Actualizar</a>
   </div>
 
   <div class="sl-lights">
@@ -83,20 +83,20 @@
       <div class="sl-kpis sl-k3">
         <div class="sl-kpi"><span>Hoy</span><b>{{ "Hecha" if R.done else ("Intento " ~ R.tries ~ " de 3" if R.tries else "Pendiente") }}</b></div>
         <div class="sl-kpi"><span>Con yt-dlp (gratis) hoy</span><b class="tnum">{{ R.ytdlp_ok }}</b><small>{{ R.ytdlp_fail }} fallaron</small></div>
-        <div class="sl-kpi"><span>Clips sin poder leer</span><b class="tnum{% if R.bad %} sl-warn{% endif %}">{{ R.bad }}</b></div>
+        <div class="sl-kpi"><span>{{ "Clips" if CLIPPERS_ON else "Vídeos" }} sin poder leer</span><b class="tnum{% if R.bad %} sl-warn{% endif %}">{{ R.bad }}</b></div>
       </div>
       <div class="sl-meter"><div><span>Apify hoy</span><b class="tnum">{{ R.used }} / {{ R.max if R.max > 0 else "sin tope" }} resultados</b></div><div class="sl-prog o"><i style="width:{{ R.used_pct }}%"></i></div></div>
       <p class="sl-hint">Apify últimos 7 días: {{ R.week_items }} resultados. Última lectura: {{ R.last }}</p>
       {% if R.per %}
       <table class="sl-tbl">
-        <thead><tr><th>Red</th><th class="num">Clips</th><th class="num">Leídos hoy</th><th class="num">Sin leer</th></tr></thead>
+        <thead><tr><th>Red</th><th class="num">{{ "Clips" if CLIPPERS_ON else "Vídeos" }}</th><th class="num">Leídos hoy</th><th class="num">Sin leer</th></tr></thead>
         <tbody>{% for p in R.per %}<tr><td>{{ p.label }}</td><td class="num">{{ p.n }}</td><td class="num">{{ p.today }}</td><td class="num">{{ p.bad }}</td></tr>{% endfor %}</tbody>
       </table>
       {% endif %}
     </section>
   </div>
 
-  <section class="card sl-card">
+  {% if CLIPPERS_ON %}<section class="card sl-card">
     {% set M = H.money %}
     <h3>Dinero<span class="sl-sub">saldos de Whop guardados unos minutos</span></h3>
     <div class="sl-kpis">
@@ -124,22 +124,22 @@
         <td></td></tr>
       </tbody>
     </table>
-  </section>
+  </section>{% endif %}
 
   <div class="sl-row sl-r2e">
     <section class="card sl-card">
       {% set U = H.users %}
       <h3>Usuarios y actividad</h3>
       <div class="sl-kpis sl-k3">
-        <div class="sl-kpi"><span>Registros hoy</span><b class="tnum">{{ U.today }}</b><small>{{ U.week }} esta semana</small></div>
+        {% if CLIPPERS_ON %}<div class="sl-kpi"><span>Registros hoy</span><b class="tnum">{{ U.today }}</b><small>{{ U.week }} esta semana</small></div>{% endif %}
         <div class="sl-kpi"><span>En línea ahora</span><b class="tnum">{{ U.online }}</b><small>{{ U.active_day }} entraron hoy</small></div>
-        <div class="sl-kpi"><span>Clips nuevos hoy</span><b class="tnum">{{ U.clips_today }}</b></div>
-        <div class="sl-kpi"><span>Perfiles sin terminar</span><b class="tnum">{{ U.no_profile }}</b></div>
-        <div class="sl-kpi"><span>Clippers con Whop</span><b class="tnum">{{ U.whop_pct }} %</b><small>de {{ U.clippers }}</small></div>
+        <div class="sl-kpi"><span>{{ "Clips" if CLIPPERS_ON else "Vídeos" }} nuevos hoy</span><b class="tnum">{{ U.clips_today }}</b></div>
+        {% if CLIPPERS_ON %}<div class="sl-kpi"><span>Perfiles sin terminar</span><b class="tnum">{{ U.no_profile }}</b></div>
+        <div class="sl-kpi"><span>Clippers con Whop</span><b class="tnum">{{ U.whop_pct }} %</b><small>de {{ U.clippers }}</small></div>{% endif %}
         <div class="sl-kpi"><span>Fallos al entrar con Google</span><b class="tnum{% if U.google_fail %} sl-warn{% endif %}">{{ U.google_fail }}</b><small>24 h</small></div>
       </div>
-      <svg class="sl-spark" viewBox="0 0 500 70" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ U.pts }}"/></svg>
-      <p class="sl-hint">Registros por día, últimos 30 días: {{ U.regs_30 }} en total, como mucho {{ U.regs_max }} en un día.</p>
+      {% if CLIPPERS_ON %}<svg class="sl-spark" viewBox="0 0 500 70" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{ U.pts }}"/></svg>
+      <p class="sl-hint">Registros por día, últimos 30 días: {{ U.regs_30 }} en total, como mucho {{ U.regs_max }} en un día.</p>{% endif %}
     </section>
     <section class="card sl-card">
       <h3>Servicios conectados</h3>
@@ -163,7 +163,7 @@
       <div class="sl-kpi"><span>Intentos frenados</span><b class="tnum">{{ Z.tot.blocked }}</b><small>demasiados intentos seguidos</small></div>
       <div class="sl-kpi"><span>Formularios caducados</span><b class="tnum">{{ Z.tot.csrf }}</b><small>o enviados desde fuera</small></div>
       <div class="sl-kpi"><span>Robots buscando fallos</span><b class="tnum">{{ Z.tot.bots }}</b><small>todos rechazados</small></div>
-      <div class="sl-kpi"><span>Admins que entraron hoy</span><b class="tnum">{{ Z.admins_day }}</b><small>{{ Z.mods }} mods en campañas</small></div>
+      <div class="sl-kpi"><span>Admins que entraron hoy</span><b class="tnum">{{ Z.admins_day }}</b>{% if CLIPPERS_ON %}<small>{{ Z.mods }} mods en campañas</small>{% endif %}</div>
     </div>
     <div class="sl-row sl-r2e sl-inner">
       <div><p class="sl-ttl">Quién tiene acceso al panel</p>

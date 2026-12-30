@@ -158,6 +158,9 @@ PAYOUT_DAYS = int(os.environ.get("PAYOUT_DAYS", "7"))          # plazo de pago q
 ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("ADMIN_EMAIL", "").split(",") if e.strip()}          # dueños: todo
 REVIEWER_EMAILS = {e.strip().lower() for e in os.environ.get("REVIEWER_EMAILS", "").split(",") if e.strip()}   # revisan clips y solicitudes
 SUPPORT_EMAILS = {e.strip().lower() for e in os.environ.get("SUPPORT_EMAILS", "").split(",") if e.strip()}     # atienden mensajes
+# 30 dic (Mustapha: «quiero que quites la parte de clippers en la web y que empiece con un título de ClipProfit Team con un
+# login y directo al panel»): la web es solo la herramienta del equipo. CLIPPERS=1 vuelve a poner la web de antes (lo usan sus pruebas).
+CLIPPERS_ON = os.environ.get("CLIPPERS", "").strip() == "1"
 ADMIN_ROLES = {"owner": "Dueño", "reviewer": "Revisor", "support": "Soporte"}
 # Panel técnico (claves, errores, Apify, Whop, copias…): solo estos correos. Vacío = cualquier dueño (hasta configurarlo)
 TECH_EMAILS = {e.strip().lower() for e in os.environ.get("TECH_EMAILS", "").split(",") if e.strip()}
@@ -3074,7 +3077,7 @@ def refresh_views(only=None):
             db.session.rollback()
             log.exception("Fallo buscando clips nuevos en los perfiles")
         q = (Submission.query.join(Campaign)
-             .filter(Campaign.status.in_(("activa", DIST_STATUS)), Submission.status != "rechazado"))
+             .filter(Campaign.status.in_(live_statuses()), Submission.status != "rechazado"))
         if only:
             q = q.filter(Submission.platform == only)
         if REFRESH_DAYS > 0:
@@ -4033,7 +4036,7 @@ def discover_clips(now=None, only=None, acc_ids=None, floor_days=0):
     now = now or datetime.utcnow()
     _api_fresh.clear()
     q = (CampaignAccount.query.join(Campaign)
-         .filter(CampaignAccount.status == "aceptada", Campaign.status.in_(("activa", DIST_STATUS)),
+         .filter(CampaignAccount.status == "aceptada", Campaign.status.in_(live_statuses()),
                  CampaignAccount.platform.in_(AUTO_PLATFORMS + ("facebook",))))
     if acc_ids:                                   # solo estas cuentas (recién añadidas a un plan), sin calendario de lectura
         q = q.filter(CampaignAccount.id.in_(acc_ids))
@@ -4163,7 +4166,7 @@ def fill_avatars(now=None):
     week = (now - timedelta(days=7)).isoformat()
     tried = {k: v for k, v in tried.items() if v >= week}
     accs = (CampaignAccount.query.join(Campaign)
-            .filter(CampaignAccount.status == "aceptada", Campaign.status.in_(("activa", DIST_STATUS)),
+            .filter(CampaignAccount.status == "aceptada", Campaign.status.in_(live_statuses()),
                     CampaignAccount.platform.in_(("instagram", "facebook")),
                     db.or_(CampaignAccount.avatar_ok.is_(False), CampaignAccount.avatar_ok.is_(None)))
             .order_by(CampaignAccount.id).all())
@@ -4438,7 +4441,7 @@ def ytdlp_check(now=None):
     except ValueError:
         last_search = None
     accs = (CampaignAccount.query.join(Campaign)
-            .filter(CampaignAccount.status == "aceptada", Campaign.status.in_(("activa", DIST_STATUS)),
+            .filter(CampaignAccount.status == "aceptada", Campaign.status.in_(live_statuses()),
                     CampaignAccount.platform.in_(viewcounter.YTDLP_PLATFORMS)).all())
     accs = [a for a in accs if not is_fake(a) and scan_today(a, now)]      # las paradas no se miran a diario
     if len(accs) > YTDLP_CHECK_MAX:                  # con muchas cuentas, una muestra distinta cada vez
@@ -4742,9 +4745,11 @@ def run_daily_refresh(now=None):
         ok = res != "Ya hay una actualización en marcha."
         if ok:
             read_audiences()                          # audiencia de las cuentas conectadas con la API oficial
-            check_creator_balances()
+            if CLIPPERS_ON:
+                check_creator_balances()
             try:
-                snapshot_ranks()
+                if CLIPPERS_ON:
+                    snapshot_ranks()
             except Exception:  # noqa: BLE001
                 db.session.rollback()
                 log.exception("Fallo guardando los puestos de la clasificación")
@@ -4864,7 +4869,8 @@ def _auto_refresh_loop():
                         db.session.rollback()
                         log.exception("Fallo borrando los restos de los planes")
                     set_setting("dist_orphans_19dic", "1")
-                call_reminders()
+                if CLIPPERS_ON:
+                    call_reminders()
                 try:
                     ghl_retry()
                 except Exception:  # noqa: BLE001
@@ -4975,6 +4981,49 @@ def _staging_auto_admin():
 
 SEEN_EVERY = 120      # cada cuánto se guarda la última visita de un usuario (segundos)
 ONLINE_FOR = 300      # si entró hace menos de esto, sale «En línea»
+
+
+# Las pantallas de los clippers y del panel antiguo. Cerradas: con un enlace viejo se acaba en la entrada (o en el panel).
+CLIPPER_PAGES = frozenset("""
+    campaigns_page join_whatsapp clips_auto campaign post_like post_comment delete_comment post_image campaign_waitlist join_campaign
+    add_campaign_account verify_bio remove_account bio_state my_clips delete_clip ranking_page onboarding earnings withdraw use_invite
+    modero campaign_support_send whop_connect whop_callback appeal_clip home_feature_image courses course course_cover lesson
+    lesson_progress lesson_file stats_video_prepare stats_video_done support support_mini support_poll chat_image register start launch
+    launch_thanks read_notices notification_settings push_subscribe push_unsubscribe
+    admin_campaigns admin_requests admin_campaign_requests admin_campaign_review admin_campaign_clippers admin_mods admin_panel_test
+    admin_invites admin_campaign_support admin_campaign_mods admin_clips admin_payouts admin_payouts_csv admin_whop_app_test
+    admin_campaign_form admin_featured admin_campaign_duplicate admin_campaign_state admin_campaign_channels admin_campaign_content
+    admin_creators admin_creator_form admin_campaign admin_campaign_csv admin_review admin_review_bulk admin_campaign_close admin_clipper
+    admin_campaign_pay admin_clippers admin_ban admin_courses admin_course admin_lesson admin_lesson_video admin_lesson_video_status
+    admin_notify admin_auto_notices admin_inbox admin_chat admin_chat_poll admin_campaign_account admin_campaign_member admin_demo
+    admin_my_demo admin_delete_my_data admin_delete_test_users admin_vapid_keys
+""".split())
+NO_ACCESS_MSG = "Esta cuenta no tiene acceso. Pide a quien lleva el equipo que te añada."
+
+
+def panel_user(user):
+    """¿Es del equipo? Los admins y las personas añadidas en «Equipo». Nadie más entra en la web."""
+    return bool(user and (getattr(user, "is_admin", False) or team_keys(user)))
+
+
+def live_statuses():
+    """Las campañas que se leen cada noche: los clientes y, con la web de los clippers puesta, también las suyas (leer cuesta dinero)."""
+    return ("activa", DIST_STATUS) if CLIPPERS_ON else (DIST_STATUS,)
+
+
+@app.before_request
+def _only_team():
+    """La web es solo del equipo: lo de los clippers no se abre ni con el enlace, y a quien no es del equipo se le cierra la sesión."""
+    if CLIPPERS_ON or request.endpoint in ("static", "favicon", "health"):
+        return None
+    if request.endpoint in CLIPPER_PAGES:
+        if request.method not in ("GET", "HEAD"):
+            abort(404)
+        return redirect(LANDING_URL if request.endpoint in ("launch", "launch_thanks") else url_for("index"))
+    if current_user.is_authenticated and not panel_user(current_user):
+        session.clear()
+        logout_user()                       # después de vaciar la sesión: así también borra la cookie de «recordarme»
+    return None
 
 
 @app.before_request
@@ -5513,7 +5562,7 @@ def static_url(filename):
 
 @app.context_processor
 def inject_globals():
-    return {"csrf_token": csrf_token, "api_pick_view": api_pick_view, "DARK_MODE": DARK_MODE, "REQUIRE_CREATOR": REQUIRE_CREATOR, "admin_can": admin_can, "team_keys": team_keys, "legal_info": legal_info, "LEGAL_FIELDS": LEGAL_FIELDS, "LEGAL_UPDATED": LEGAL_UPDATED, "SENTRY_ON": bool(SENTRY_DSN), "site_verify": site_verify, "camp_admin_url": camp_admin_url, "is_tech": is_tech, "panel_nuevo": panel_nuevo, "pulido_on": pulido_on, "pulido_aqui": pulido_aqui, "ag_alert_count": ag_alert_count, "CLIPPER_WITHDRAW": CLIPPER_WITHDRAW, "storage_ready": storage_ready, "BACKUP_AT": BACKUP_AT, "staff_keys": staff_keys, "staff_home_url": staff_home_url, "bell_data": bell_data, "wallet_ready": wallet_ready, "ADMIN_ROLES": ADMIN_ROLES, "static_url": static_url, "APP_NAME": APP_NAME, "CUR": CURRENCY, "CUR_CODE": CURRENCY_CODE,
+    return {"csrf_token": csrf_token, "CLIPPERS_ON": CLIPPERS_ON, "api_pick_view": api_pick_view, "DARK_MODE": DARK_MODE, "REQUIRE_CREATOR": REQUIRE_CREATOR, "admin_can": admin_can, "team_keys": team_keys, "legal_info": legal_info, "LEGAL_FIELDS": LEGAL_FIELDS, "LEGAL_UPDATED": LEGAL_UPDATED, "SENTRY_ON": bool(SENTRY_DSN), "site_verify": site_verify, "camp_admin_url": camp_admin_url, "is_tech": is_tech, "panel_nuevo": panel_nuevo, "pulido_on": pulido_on, "pulido_aqui": pulido_aqui, "ag_alert_count": ag_alert_count, "CLIPPER_WITHDRAW": CLIPPER_WITHDRAW, "storage_ready": storage_ready, "BACKUP_AT": BACKUP_AT, "staff_keys": staff_keys, "staff_home_url": staff_home_url, "bell_data": bell_data, "wallet_ready": wallet_ready, "ADMIN_ROLES": ADMIN_ROLES, "static_url": static_url, "APP_NAME": APP_NAME, "CUR": CURRENCY, "CUR_CODE": CURRENCY_CODE,
             "PLATFORMS": PLATFORMS, "cover_src": cover_src, "chan_icon": chan_icon, "cover_meta": cover_meta, "min_pay": min_pay, "MIN_WITHDRAW": MIN_WITHDRAW,
             "PAYOUT_METHODS": PAYOUT_METHODS, "PAYOUT_AVAILABLE": PAYOUT_AVAILABLE, "USDT_METHOD": USDT_METHOD, "WHOP_METHOD": WHOP_METHOD, "WHOP_CLIENT_ID": WHOP_CLIENT_ID, "WHOP_AUTO_MAX": WHOP_AUTO_MAX, "whop_enabled": whop_enabled, "account_verified": account_verified, "profile_url": profile_url, "CATEGORIES": CATEGORIES, "CATEGORY_ONE": CATEGORY_ONE,
             "LOGO_MAIN": LOGO_MAIN, "LOGO_SUB": LOGO_SUB, "SUPPORT_EMAIL": SUPPORT_EMAIL,
@@ -5676,8 +5725,12 @@ def redirect_uri():
 
 
 def sign_in(email, name, avatar="", sub=None, password_user=None):
+    """Abre la sesión. Devuelve la persona, o None si no es del equipo (entonces ni se crea la cuenta ni entra)."""
     email = email.lower()
     user = password_user or (User.query.filter_by(google_sub=sub).first() if sub else None) or User.query.filter_by(email=email).first()
+    if not CLIPPERS_ON and not panel_user(user) and not (role_for(email) and password_user is None):
+        log.info("Acceso denegado: la cuenta no es del equipo")
+        return None
     if not user:
         user = User(email=email, name=(name or email.split("@")[0])[:120])     # los términos se aceptan con la casilla
         db.session.add(user)
@@ -5692,7 +5745,8 @@ def sign_in(email, name, avatar="", sub=None, password_user=None):
     if role_for(email) and password_user is None:   # el admin solo se activa entrando con Google, nunca con contraseña
         user.is_admin, user.admin_role = True, role_for(email)
     db.session.commit()
-    give_my_demo(user)
+    if CLIPPERS_ON:
+        give_my_demo(user)
     session["_csrf"] = secrets.token_hex(16)      # código de seguridad nuevo en cada inicio de sesión
     session.permanent = True
     login_user(user, remember=True)
@@ -5717,6 +5771,9 @@ def safe_next(nxt):
 def login():
     if current_user.is_authenticated:
         return redirect(url_for("index"))
+    if not CLIPPERS_ON:
+        return render_template("entrar.html", google_ready=bool(GOOGLE_CLIENT_ID), dev_login=DEV_LOGIN, mail_ready=mail_ready(),
+                               password_login=PASSWORD_LOGIN, form_email=session.pop("form_email", ""))
     mode = "registro" if request.args.get("modo") == "registro" else "entrar"
     return render_template("login.html", google_ready=bool(GOOGLE_CLIENT_ID), dev_login=DEV_LOGIN, mode=mode, mail_ready=mail_ready(),
                            password_login=PASSWORD_LOGIN,
@@ -5988,7 +6045,9 @@ def login_email():
         else:
             flash("Correo o contraseña incorrectos.", "error")
         return redirect(url_for("login"))
-    sign_in(user.email, user.name, password_user=user)
+    if not sign_in(user.email, user.name, password_user=user):
+        _flask_flash(NO_ACCESS_MSG, "error")
+        return redirect(url_for("login"))
     return redirect(url_for("index"))
 
 
@@ -6088,7 +6147,9 @@ def confirm_email(token):
     if first and not current_user.is_authenticated and not user.is_banned:
         # Abierto en otro navegador (el del móvil, el del correo): el enlace demuestra que el correo es suyo, así que
         # entra ya y va a «Crea tu perfil» (Mustapha, 24 nov). Solo la primera vez: un enlace ya usado no abre sesión.
-        sign_in(user.email, user.name, password_user=user)
+        if not sign_in(user.email, user.name, password_user=user):
+            _flask_flash(NO_ACCESS_MSG, "error")
+            return redirect(url_for("login"))
         flash("Correo confirmado. ¡Ya puedes empezar!", "ok")
         return redirect(url_for("onboarding") if not user.onboarded_at else url_for("index"))
     if current_user.is_authenticated and current_user.id == user.id:
@@ -6207,6 +6268,9 @@ def google_callback():
         _flask_flash(f"No se pudo iniciar sesión con Google. (Código {code})", "error")
         return redirect(url_for("login"))
     u = sign_in(info["email"], info.get("name", ""), info.get("picture", ""), info.get("sub"))
+    if not u:
+        _flask_flash(NO_ACCESS_MSG, "error")
+        return redirect(url_for("login"))
     try:                                                      # por si el navegador repite esta misma vuelta (2 min)
         set_setting(_gcode_key(gcode), f"{u.id}|{int(time.time())}")
         old = [k for (k,) in db.session.query(Setting.key).filter(Setting.key.like("gcode:%")).limit(500).all()]
@@ -6216,7 +6280,7 @@ def google_callback():
             db.session.commit()
     except Exception:
         db.session.rollback()
-    if u and not u.is_admin and not u.onboarded_at and not u.submissions and not team_keys(u):
+    if CLIPPERS_ON and not u.is_admin and not u.onboarded_at and not u.submissions and not team_keys(u):
         return redirect(url_for("onboarding"))
     return redirect(safe_next(st.get("next", "")))
 
@@ -6231,7 +6295,9 @@ def login_dev():
     email = request.form.get("email", "").strip()
     if "@" not in email:
         abort(400)
-    sign_in(email, email.split("@")[0])
+    if not sign_in(email, email.split("@")[0]):
+        _flask_flash(NO_ACCESS_MSG, "error")
+        return redirect(url_for("login"))
     return redirect(url_for("index"))
 
 
@@ -6262,8 +6328,8 @@ LEGAL_DEFAULT = {"owner": "Daxia Normativas, S.L.", "trade_name": "ClipProfit Hi
                  "address": "Calle Pedro María Ric, 21, bajo dcha., 50008 Zaragoza", "email": "marketing@daxia.es",
                  "registry": "Registro Mercantil de Zaragoza, tomo 3772, libro 0, folio 116, hoja Z-50025"}
 # Versión de los Términos que acepta cada cuenta nueva con la casilla (se guarda en User.terms_version).
-TERMS_VERSION = "2026-11-29"
-LEGAL_UPDATED = "29 de diciembre de 2026"
+TERMS_VERSION = "2026-12-30"
+LEGAL_UPDATED = "30 de diciembre de 2026"
 
 
 def legal_info():
@@ -6298,12 +6364,14 @@ def admin_legal():
     audit("datos_legales", ", ".join(k for k, v in data.items() if v) or "vacío")
     db.session.commit()
     flash("Datos del aviso legal guardados.", "ok")
-    return redirect(url_for("admin_settings", _anchor="datos"))
+    return redirect(settings_url("datos"))
 
 
 @app.route("/informe/<token>")
 def report(token):
     camp = Campaign.query.filter_by(report_token=token).first() or abort(404)
+    if not CLIPPERS_ON and camp.status != DIST_STATUS:
+        abort(404)
     st = campaign_stats(camp)
     approved = sorted((s for s in camp.submissions if s.status == "aprobado"), key=lambda s: -(s.views or 0))
     by_platform = {p: {"clips": 0, "views": 0} for p in PLATFORMS}
@@ -6413,7 +6481,7 @@ def resize_cover(data, size):
 @app.route("/")
 def index():
     if not current_user.is_authenticated:
-        return landing()
+        return landing() if CLIPPERS_ON else login()         # la web empieza en la entrada del equipo (30 dic, Mustapha)
     if panel_nuevo():                             # panel nuevo (18 dic): la web es la herramienta de la agencia
         if not current_user.is_admin and team_keys(current_user) and not admin_can("admin_home"):
             return redirect(staff_home_url())     # equipo sin «Resumen»: a su primera sección, no a un 403
@@ -7511,6 +7579,8 @@ def account():
     """Ajustes del clipper: perfil, cobros, notificaciones y cuenta, en una sola página con índice a la izquierda."""
     if request.method == "POST":
         section = request.form.get("section")
+        if not CLIPPERS_ON and section != "perfil":               # los cobros y las redes del clipper
+            abort(404)
         if section == "perfil":
             u = current_user
             name = (request.form.get("name") or "").strip()[:120]
@@ -7595,8 +7665,12 @@ def account():
             db.session.commit()
             flash("Cuentas guardadas.", "ok")
         return redirect(request.args.get("next") and safe_next(request.args.get("next")) or url_for("account"))
-    return render_template("account.html", events=NOTIFY_EVENTS, channels=NOTIFY_CHANNELS, wants=wants,
-                           tokens=ApiToken.query.filter_by(user_id=current_user.id).order_by(ApiToken.platform).all(),
+    tokens = ApiToken.query.filter_by(user_id=current_user.id).order_by(ApiToken.platform).all()
+    # de qué cliente es cada cuenta: se vuelve a conectar desde él, o se perderían los permisos de contestar y publicar
+    client_of = {} if CLIPPERS_ON or not tokens else {
+        (p, (h or "").lower()): cid for p, h, cid in db.session.query(CampaignAccount.platform, CampaignAccount.handle, CampaignAccount.campaign_id)
+        .join(Campaign, Campaign.id == CampaignAccount.campaign_id).filter(Campaign.status == DIST_STATUS)}
+    return render_template("account.html", events=NOTIFY_EVENTS, channels=NOTIFY_CHANNELS, wants=wants, tokens=tokens, client_of=client_of,
                            devices=PushSub.query.filter_by(user_id=current_user.id).count(),
                            push_ready=push_ready(), vapid=VAPID_PUBLIC_KEY, clipper_push=CLIPPER_PUSH)
 
@@ -8608,7 +8682,7 @@ def admin_camp_tech(cid):
     else:
         abort(400)
     db.session.commit()
-    return redirect(url_for("admin_settings", _anchor="datos"))
+    return redirect(settings_url("datos"))
 
 
 @app.route("/admin/distribucion", methods=["GET", "POST"])
@@ -9032,7 +9106,7 @@ def panel_nuevo():
             return True                                         # el Equipo solo conoce el panel nuevo
         if not current_user.is_admin:
             return False                                        # clippers y mods: lo de siempre
-        if not is_tech():
+        if not is_tech() or not CLIPPERS_ON:
             return True
         # Se guarda en la base de datos, no en la cookie: con la cookie, una petición que ya estaba en marcha (los avisos
         # se piden cada 20 s) volvía a escribir la sesión de antes y el panel saltaba al otro (18 dic, Mustapha).
@@ -11507,6 +11581,8 @@ def health_data():
     except ValueError:
         yst = {}
     live = Submission.query.filter(Submission.status != "rechazado")
+    if not CLIPPERS_ON:                                         # solo los vídeos de los clientes: los demás ya no se leen
+        live = live.filter(Submission.campaign_id.in_(db.session.query(Campaign.id).filter(Campaign.status == DIST_STATUS)))
     per = []
     for p, label in PLATFORMS.items():
         q = live.filter(Submission.platform == p)
@@ -11526,7 +11602,7 @@ def health_data():
     elif passed and not run.get("done"):
         rs, rmsg = "warn", "La lectura de hoy aún no ha terminado"
     elif bad_clips:
-        rs, rmsg = "warn", f"{bad_clips} clips no se pudieron leer"
+        rs, rmsg = "warn", f"{bad_clips} {'clips' if CLIPPERS_ON else 'vídeos'} no se pudieron leer"
     else:
         rs, rmsg = "ok", "Al día"
     D["read"] = {"state": rs, "msg": rmsg, "done": bool(run.get("done")), "tries": run["tries"], "at": REFRESH_AT,
@@ -11536,7 +11612,7 @@ def health_data():
     D["read"]["used_pct"] = min(100, round(100 * D["read"]["used"] / D["read"]["max"])) if D["read"]["max"] > 0 else 0
 
     # --- dinero
-    crs = creators_overview() if creators_on() else []
+    crs = creators_overview() if CLIPPERS_ON and creators_on() else []
     last_paid = dict(db.session.query(Payout.creator_id, db.func.max(Payout.paid_at)).filter(Payout.status == "pagado")
                      .group_by(Payout.creator_id).all())
     for r in crs:
@@ -11544,7 +11620,7 @@ def health_data():
         r["state"] = ("bad" if r["missing"] or (r["owed"] and r["balance"] is None) else
                       "warn" if r["balance"] is not None and r["owed"] and r["balance"] < r["owed"] * 1.2 else "ok")
     main_owed = creator_owed(None)
-    main_bal, main_err = whop_balance(None) if WHOP_API_KEY and whop_company_id() else (None, "")
+    main_bal, main_err = whop_balance(None) if CLIPPERS_ON and WHOP_API_KEY and whop_company_id() else (None, "")
     pend = Payout.query.filter(Payout.status.in_(("solicitado", "procesando")))
     failed = Payout.query.filter(Payout.error != "", Payout.created_at >= week_ago).count()
     active = Campaign.query.filter(Campaign.status == "activa")
@@ -11630,7 +11706,7 @@ def health_data():
         ("APIs oficiales de redes", "ok" if len(apis_ok) == 4 else "warn" if apis_ok else "off",
          ("Puestas: " + ", ".join(apis_ok)) if apis_ok else "Ninguna todavía (se leen con Apify y yt-dlp)"),
     ]
-    D["services"] = [{"name": a, "state": b, "text": c} for a, b, c in svc]
+    D["services"] = [{"name": a, "state": b, "text": c} for a, b, c in svc if CLIPPERS_ON or "Whop" not in a]
     must = [x for x in D["services"] if x["name"] in ("Google (entrar)", "Whop principal", "App de Whop (creadores)", "Apify (vistas)")]
     n_ok = sum(1 for x in D["services"] if x["state"] == "ok")
 
@@ -11641,10 +11717,12 @@ def health_data():
                  "info": ("Lleva las tareas de abajo · mira cada 10 min" if tick and now - tick < timedelta(minutes=25)
                           else "¡Parado! Sin él no se hace nada automático" if tick else "Solo funciona en la web real"),
                  "last": tick, "next": "Cada 10 min"})
-    for key, name, nxt in (("lectura", "Lectura diaria de vistas y reparto", f"Cada día {REFRESH_AT}"),
+    for key, name, nxt in (("lectura", "Lectura diaria de vistas y reparto" if CLIPPERS_ON else "Lectura diaria de vistas", f"Cada día {REFRESH_AT}"),
                            ("saldos", "Comprobar saldos de los creadores", "Tras la lectura"),
                            ("ytdlp", "Comprobación de yt-dlp", " · ".join(YTDLP_CHECK_AT)),
                            ("historial", "Resumir historial de vistas antiguo", "Una vez por semana")):
+        if key == "saldos" and not CLIPPERS_ON:
+            continue
         j = job_info(key)
         jobs.append({"name": name, "state": ("ok" if j.get("ok") else "bad") if j else "off", "info": j.get("info") or "Aún no se ha hecho",
                      "last": _iso(j.get("at")), "secs": j.get("secs"), "next": nxt})
@@ -11653,7 +11731,8 @@ def health_data():
                  "state": ("ok" if jc.get("ok") else "bad") if jc and storage_ready() else "off",
                  "info": (jc.get("info") or "Aún no se ha hecho") if storage_ready() else "Apagado: faltan BUNNY_STORAGE_ZONE y BUNNY_STORAGE_KEY",
                  "last": _iso(jc.get("at")), "secs": jc.get("secs"), "next": f"Cada día {BACKUP_AT}" if storage_ready() else "—"})
-    jobs.append({"name": "Copias de vídeo (Bunny)", "state": "ok" if bunny_ready() else "off",
+    if CLIPPERS_ON:
+        jobs.append({"name": "Copias de vídeo (Bunny)", "state": "ok" if bunny_ready() else "off",
                  "info": "Copia los clips que llegan a revisión" if bunny_ready() else "Apagado: falta la clave", "last": None,
                  "next": "Cada 10 min" if bunny_ready() else "—"})
     D["jobs"] = jobs
@@ -11713,7 +11792,9 @@ def health_data():
         ("ok" if bunny_ready() else "warn", "Vídeos de verificación (Bunny)",
          "Puesto" if bunny_ready() else "Sin Bunny los vídeos de estadísticas no se guardan", "", ""),
     ]
-    D["checklist"] = [{"state": a, "title": b, "text": c, "link": d, "url": e} for a, b, c, d, e in chk]
+    old = () if CLIPPERS_ON else ("Whop principal conectado", "App de Whop en la cuenta de ClipProfit", "Datos de demostración borrados",
+                                  "Todas las campañas activas con creador", "Vídeos de verificación (Bunny)")
+    D["checklist"] = [{"state": a, "title": b, "text": c, "link": d, "url": e} for a, b, c, d, e in chk if b not in old]
     D["check_ok"] = sum(1 for x in D["checklist"] if x["state"] == "ok")
 
     # --- semáforo y resumen de arriba
@@ -11732,6 +11813,8 @@ def health_data():
                                          f"{sum(1 for x in D['services'] if x['state'] in ('warn', 'off'))} sin poner o a medias"
                                          if any(x["state"] in ("warn", "off") for x in D["services"]) else "") if t) or "Todos bien"},
     ]
+    if not CLIPPERS_ON:
+        lights = [x for x in lights if x["name"] != "Pagos"]
     D["lights"] = lights
     issues = [f"{x['name']}: {x['text']}" for x in lights if x["state"] in ("warn", "bad")]
     worst = "bad" if any(x["state"] == "bad" for x in lights) else "warn" if issues else "ok"
@@ -11752,13 +11835,20 @@ def admin_backups_ok():
     audit("copias_railway_confirmadas", "")
     db.session.commit()
     flash("Apuntado: copias diarias activadas en Railway.", "ok")
-    return redirect(url_for("admin_settings", _anchor="salud"))
+    return redirect(settings_url("salud"))
+
+
+def settings_url(anchor):
+    """Ajustes, en la pestaña de la que se viene: si se estaba en el Panel técnico, se vuelve a él."""
+    tech = is_tech() and "tecnico=1" in (urlparse(request.referrer or "").query or "")
+    return url_for("admin_settings", tecnico=1 if tech else None, _anchor=("apis" if anchor == "conexiones" else anchor) if tech else anchor)
 
 
 @app.route("/admin/ajustes")
 @admin_required
 def admin_settings(app_test=None):
-    if panel_nuevo():
+    # el Panel técnico (salud, errores, copias, notas) solo lo abre el técnico, desde su perfil: /admin/ajustes?tecnico=1
+    if panel_nuevo() and (CLIPPERS_ON or STAGING or not (is_tech() and request.args.get("tecnico") == "1")):
         return ag_settings()
     whop = {"key": bool(WHOP_API_KEY), "company": whop_company_id() if WHOP_API_KEY else "",
             "error": _whop_company.get("error", ""), "from_env": bool(WHOP_COMPANY_ID)}
@@ -11806,7 +11896,7 @@ def admin_notes():
         else:
             n.done = act == "hecha"
     db.session.commit()
-    return redirect(url_for("admin_settings", _anchor="notas"))
+    return redirect(settings_url("notas"))
 
 
 @app.route("/admin/busqueda/<accion>", methods=["POST"])
@@ -11867,7 +11957,7 @@ def admin_search(accion):
         flash("Registro de Apify vaciado.", "ok")
     else:
         abort(404)
-    return redirect(url_for("admin_settings", _anchor="lectura"))
+    return redirect(settings_url("lectura"))
 
 
 @app.route("/admin/bunny/<accion>", methods=["POST"])
@@ -11909,7 +11999,7 @@ def admin_bunny(accion):
                 flash("Copiando en segundo plano: recarga esta página en un minuto para ver el resultado.", "ok")
     else:
         abort(404)
-    return redirect(url_for("admin_settings", _anchor="videos"))
+    return redirect(settings_url("videos"))
 
 
 @app.route("/admin/ajustes/apis", methods=["POST"])
@@ -11924,7 +12014,7 @@ def admin_api_mode():
     audit("apis_oficiales", mode)
     db.session.commit()
     flash(f"APIs oficiales: {API_MODES[mode]}.", "ok")
-    return redirect(url_for("admin_settings", _anchor="conexiones" if panel_nuevo() else "apis"))
+    return redirect(settings_url("conexiones" if panel_nuevo() else "apis"))
 
 
 # ---- Verificación del dominio que piden Google, Meta y TikTok al solicitar sus APIs
@@ -11975,7 +12065,7 @@ def admin_site_verify():
         flash("No he podido leer el código de " + ", ".join(bad) + ". Pégalo tal cual te lo da la red.", "error")
     else:
         flash("Verificación del dominio guardada. Ya puedes pulsar «Verificar» en la red.", "ok")
-    return redirect(url_for("admin_settings", _anchor="apis"))
+    return redirect(settings_url("apis"))
 
 
 # Archivos de verificación de TikTok fijos (además del que se guarda en el Panel técnico).
@@ -12492,23 +12582,23 @@ def admin_delete_my_data():
     target = db.session.get(User, request.form.get("uid", type=int) or current_user.id)
     if not target or not target.is_admin:
         flash("Eso solo vale para cuentas de administrador.", "error")
-        return redirect(url_for("admin_settings", _anchor="datos"))
+        return redirect(settings_url("datos"))
     if (request.form.get("confirm") or "").strip().upper() != "ELIMINAR":
         flash("Para borrar los datos, escribe ELIMINAR en la casilla.", "error")
-        return redirect(url_for("admin_settings", _anchor="datos"))
+        return redirect(settings_url("datos"))
     try:
         info = delete_my_real_data(target)
     except ValueError as e:
         db.session.rollback()
         flash(str(e), "error")
-        return redirect(url_for("admin_settings", _anchor="datos"))
+        return redirect(settings_url("datos"))
     audit("mis_datos_borrados", f"{target.email} · {info['subs']} clips · {info['accounts']} cuentas · {info['members']} campañas · "
                                 f"{info['payouts']} cobros · {info['messages'] + info['camp_messages']} mensajes")
     db.session.commit()
     who = "tus datos reales" if target.id == current_user.id else f"los datos reales de {target.name}"
     flash(f"Listo: se han borrado {who} como clipper ({info['text'] or 'nada'}). La cuenta de admin, el perfil, el Whop y la demo "
           "siguen igual.", "ok")
-    return redirect(url_for("admin_settings", _anchor="datos"))
+    return redirect(settings_url("datos"))
 
 
 @app.route("/admin/ajustes/borrar-usuarios", methods=["POST"])
@@ -12519,17 +12609,17 @@ def admin_delete_test_users():
         abort(403)
     if not ALLOW_WIPE:                    # con clippers reales esto borraría a todos y lo que se les debe: igual que «Borrar datos»
         flash("Borrar usuarios está desactivado en la web real. Para activarlo un momento, añade ALLOW_WIPE=1 en Railway.", "error")
-        return redirect(url_for("admin_settings", _anchor="datos"))
+        return redirect(settings_url("datos"))
     if (request.form.get("confirm") or "").strip().upper() != "ELIMINAR":
         flash("Para borrar los usuarios, escribe ELIMINAR en la casilla.", "error")
-        return redirect(url_for("admin_settings", _anchor="datos"))
+        return redirect(settings_url("datos"))
     users = [u for u in test_users() if not role_for(u.email)]      # por si alguien es admin y aún no ha vuelto a entrar
     for u in users:
         delete_user_account(u)
     audit("usuarios_prueba_borrados", f"{len(users)} usuarios")
     db.session.commit()
     flash(f"Se han borrado {len(users)} usuarios con todos sus datos. Los de demostración y los administradores siguen igual.", "ok")
-    return redirect(url_for("admin_settings", _anchor="datos"))
+    return redirect(settings_url("datos"))
 
 
 def has_my_demo(user):
@@ -12574,7 +12664,7 @@ def admin_my_demo():
         audit("mi_demo_" + ("quitada" if accion == "quitar_uno" else "cargada"), f"{target.email}")
         db.session.commit()
         flash(msg, "ok")
-        return redirect(url_for("admin_settings", _anchor="datos"))
+        return redirect(settings_url("datos"))
     if accion == "quitar":
         n = sum(remove_my_demo(u) for u in admins)
         set_setting("my_demo_all", "")
@@ -12594,7 +12684,7 @@ def admin_my_demo():
         else:
             flash(f"Demo como clipper cargada a {len(admins)} {'administrador' if len(admins) == 1 else 'administradores'}, "
                   "con los mismos datos. Los que entren por primera vez también la tendrán.", "ok")
-    return redirect(url_for("admin_settings", _anchor="datos"))
+    return redirect(settings_url("datos"))
 
 
 @app.route("/admin/ajustes/demo", methods=["POST"])
@@ -12613,7 +12703,7 @@ def admin_demo():
             audit("demo_cargada", msg)
             db.session.commit()
             flash(msg, "ok")
-    return redirect(url_for("admin_settings", _anchor="datos"))
+    return redirect(settings_url("datos"))
 
 
 def owed_total():
@@ -12628,7 +12718,7 @@ def owed_total():
 def tech_alerts():
     """Avisos técnicos para el panel técnico: [(nivel, título, texto)]. Nivel: error · aviso."""
     out = []
-    if creators_on():
+    if CLIPPERS_ON and creators_on():
         try:
             short = json.loads(get_setting("creators_short_list", "[]") or "[]")
         except ValueError:
@@ -12636,7 +12726,7 @@ def tech_alerts():
         if short:
             out.append(("error", "A algún creador no le llega el saldo de Whop", " · ".join(short[:5]) +
                         ". Sus retiros se quedan esperando hasta que meta saldo."))
-    lonely = Campaign.query.filter(Campaign.status == "activa", Campaign.creator_id.is_(None)).count()
+    lonely = Campaign.query.filter(Campaign.status == "activa", Campaign.creator_id.is_(None)).count() if CLIPPERS_ON else 0
     if lonely:
         out.append(("aviso", f"{lonely} {'campaña activa' if lonely == 1 else 'campañas activas'} sin creador",
                     "Se pagarían desde la cuenta principal. En cada campaña, elige en «Paga desde el Whop de» qué creador paga."))
@@ -12664,7 +12754,9 @@ def tech_alerts():
     li_ = legal_info()
     if not (li_["owner"] and li_["nif"] and li_["address"]):
         out.append(("aviso", "Faltan los datos del aviso legal", "En España la web tiene que decir quién es el titular (nombre, NIF y domicilio). Ponlos en Panel técnico → Datos."))
-    if not WHOP_API_KEY:
+    if not CLIPPERS_ON:
+        pass                                                    # sin clippers no se paga nada por Whop
+    elif not WHOP_API_KEY:
         out.append(("error", "Falta la clave de Whop", "Sin WHOP_API_KEY los clippers no pueden cobrar."))
     elif whop_company_id():
         bal, err = whop_balance(None)
@@ -12804,13 +12896,13 @@ def admin_whop_app_test():
     """Prueba de la opción 2: pagar con la clave de la APP desde el saldo de la empresa del creador que la instaló."""
     if not WHOP_APP_API_KEY:
         flash("Falta WHOP_APP_API_KEY en las variables de Railway.", "error")
-        return redirect(url_for("admin_settings", _anchor="pagos"))
+        return redirect(settings_url("pagos"))
     biz = (request.form.get("company") or "").strip()
     username = (request.form.get("username") or "").strip().lstrip("@")
     amount = parse_float(request.form.get("amount"), 0) or 0
     if not biz.startswith("biz_") or not re.fullmatch(r"[A-Za-z0-9_.-]{1,60}", username) or not (0 < amount <= 5):
         flash("Pon el código biz_ de la empresa, un usuario de Whop y una cantidad entre 0,01 y 5 $.", "error")
-        return redirect(url_for("admin_settings", _anchor="pagos"))
+        return redirect(settings_url("pagos"))
     auth = {"Authorization": f"Bearer {WHOP_APP_API_KEY}"}
     steps = []
     ok, code, data = whop_call("GET", f"/users/{username}", headers=auth)
@@ -13842,7 +13934,7 @@ def admin_ag_data():
         else:
             n = load_agency_demo()
             flash(f"Datos de ejemplo cargados: {n} clientes con sus cuentas, tráfico, reservas y anuncios.", "ok")
-        return redirect(url_for("admin_settings", _anchor="datos"))
+        return redirect(settings_url("datos"))
     camp = db.session.get(Campaign, request.form.get("cid", type=int) or 0)
     if not camp or camp.status != DIST_STATUS:
         abort(404)
@@ -13877,7 +13969,7 @@ def admin_ag_data():
         set_setting(f"aud_fix:{camp.id}", "")
         flash(f"{camp.artist} vuelve a la audiencia real de sus cuentas.", "ok")
     db.session.commit()
-    return redirect(url_for("admin_settings", _anchor="datos"))
+    return redirect(settings_url("datos"))
 
 
 @app.route("/admin/actualizar-visitas", methods=["POST"])
@@ -13889,7 +13981,7 @@ def admin_refresh():
     refresh_in_background(only)
     flash(f"Actualizando {PLATFORMS[only]} en segundo plano. Recarga en unos minutos." if only
           else "Actualizando vistas en segundo plano. Recarga en unos minutos.", "ok")
-    return redirect(url_for("admin_settings", _anchor="lectura"))
+    return redirect(settings_url("lectura"))
 
 
 @app.route("/admin/probar-apify", methods=["GET", "POST"])
@@ -14568,7 +14660,7 @@ def admin_backup_now():
     """Botón del Panel técnico: hace la copia a Bunny en este momento (en segundo plano: no hace esperar a la página)."""
     if not storage_ready():
         flash("Falta conectar Bunny Storage: pon BUNNY_STORAGE_ZONE y BUNNY_STORAGE_KEY en Railway.", "error")
-        return redirect(url_for("admin_settings", _anchor="salud"))
+        return redirect(settings_url("salud"))
     audit("copia_manual", "")
     db.session.commit()
 
@@ -14582,7 +14674,7 @@ def admin_backup_now():
     else:
         threading.Thread(target=go, daemon=True).start()
     flash("Haciendo la copia. En un minuto verás el resultado aquí, en «Tareas automáticas».", "ok")
-    return redirect(url_for("admin_settings", _anchor="salud"))
+    return redirect(settings_url("salud"))
 
 
 @app.route("/admin/borrar-datos", methods=["POST"])
@@ -14591,10 +14683,10 @@ def admin_wipe():
     """Borra todos los datos de prueba (campañas, clips, retiros, mensajes, clippers…). Solo quedan los admins."""
     if not ALLOW_WIPE:
         flash("Borrar datos está desactivado en la web real. Para activarlo, añade ALLOW_WIPE=1 en Railway.", "error")
-        return redirect(url_for("admin_settings", _anchor="datos"))
+        return redirect(settings_url("datos"))
     if (request.form.get("confirm") or "").strip().upper() != "BORRAR":
         flash("Para borrar todo, escribe BORRAR en la casilla.", "error")
-        return redirect(url_for("admin_settings", _anchor="datos"))
+        return redirect(settings_url("datos"))
     admin_ids = [u.id for u in User.query.filter_by(is_admin=True).all()]
     if current_user.id not in admin_ids:
         admin_ids.append(current_user.id)
@@ -14639,7 +14731,7 @@ def admin_find():
                 clip = None
         # 21 dic (auditoría): quien no puede abrir la ficha de un clipper (Equipo con «Clientes» o «Cuentas») no ve
         # usuarios, correos ni clips en el buscador; y las cuentas de un plan «solo lo veo yo» no salen a los demás
-        people_ok = admin_can("admin_clipper")
+        people_ok = CLIPPERS_ON and admin_can("admin_clipper")
         if not people_ok:
             clip = None
         else:
@@ -14653,7 +14745,11 @@ def admin_find():
                                 .options(joinedload(CampaignAccount.user), joinedload(CampaignAccount.campaign))
                                 .order_by(CampaignAccount.handle).limit(24).all()) if a.user_id not in seen][:12]
         if admin_can("admin_campaign") or admin_can("admin_dists"):
-            camps = (dist_visible(Campaign.query.filter(db.or_(db.func.lower(Campaign.song).like(like), db.func.lower(Campaign.artist).like(like))))
+            by_acc = [] if CLIPPERS_ON else [cid for (cid,) in db.session.query(CampaignAccount.campaign_id)      # por la @ de una de sus cuentas
+                                             .filter(db.func.lower(CampaignAccount.handle).like(like)).distinct().limit(50)]
+            q_ = Campaign.query.filter(db.or_(db.func.lower(Campaign.song).like(like), db.func.lower(Campaign.artist).like(like),
+                                              Campaign.id.in_(by_acc)))
+            camps = (dist_visible(q_ if CLIPPERS_ON else q_.filter(Campaign.status == DIST_STATUS))
                      .order_by(Campaign.created_at.desc()).limit(12).all())
     total = len(users) + len(camps) + len(accs) + (1 if clip else 0)
     people = {u.id for u in users} | {a.user_id for a in accs}
@@ -14911,7 +15007,7 @@ MAX_MESSAGES_HOUR = int(os.environ.get("MAX_MESSAGES_HOUR", "30"))
 
 def unread_messages():
     """Mensajes sin leer para el usuario actual (para el aviso del menú)."""
-    if not current_user.is_authenticated:
+    if not CLIPPERS_ON or not current_user.is_authenticated:          # el chat de soporte era de los clippers
         return 0
     if current_user.is_admin:
         return panel_counts()["unread"]
@@ -15078,7 +15174,7 @@ def notify_user(user_id, event, title, body, path="", bell=True, camp_id=None):
     if not bell_ok and not mail_ok:
         return
     u = db.session.get(User, user_id)
-    if not u or is_demo(u):
+    if not u or is_demo(u) or (not CLIPPERS_ON and not panel_user(u)):      # a los antiguos clippers no se les escribe
         return
     if mail_ok and mail_ok_for(u):
         try:
@@ -15472,7 +15568,7 @@ def admin_probe_covers():
     s = Submission.query.filter_by(platform="tiktok").order_by(Submission.id.desc()).first()
     if not s:
         flash("No hay clips de TikTok para probar.", "error")
-        return redirect(url_for("admin_settings", _anchor="lectura"))
+        return redirect(settings_url("lectura"))
     COVER_DIAG.clear()
     _tt_cover_cache.pop(s.url, None)
     th = tiktok_cover(s.url)
@@ -15488,7 +15584,7 @@ def admin_probe_covers():
           f" · imagen {'descargada' if img else 'no descargada'} ({COVER_DIAG.get('img', '—')})"
           f" · cuentas de TikTok con enlace de foto: {with_photo} de {len(accs)}, con foto guardada: {saved}"
           f" · portadas guardadas en toda la web: {n_thumbs}.", "success" if img else "error")
-    return redirect(url_for("admin_settings", _anchor="lectura"))
+    return redirect(settings_url("lectura"))
 
 
 def dur_label(secs):

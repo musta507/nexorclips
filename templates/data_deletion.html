@@ -4,15 +4,12 @@
 <article class="legal-doc">
   <h1>Eliminación de datos</h1>
   {% if code %}<p class="flash ok">Su solicitud ha sido recibida y los datos de la cuenta indicada han sido eliminados. Código de confirmación: <b>{{ code }}</b></p>{% endif %}
-  <p><b>1.</b> Cuando el usuario conecta su cuenta de TikTok, Instagram, YouTube o Facebook a {{ APP_NAME }}, se conservan el permiso de acceso (cifrado), las cifras de sus vídeos (visualizaciones, «me gusta», comentarios y compartidos) y, cuando la red lo permite, datos agregados de su audiencia (países, franjas de edad y sexo, en porcentajes). En ningún caso se accede a la contraseña del usuario ni a datos de personas concretas.</p>
+  <p><b>1.</b> Cuando un creador conecta su cuenta de TikTok, Instagram, YouTube o Facebook a {{ APP_NAME }}, se conservan el permiso de acceso (cifrado), las cifras de sus vídeos (visualizaciones, «me gusta», comentarios y compartidos) y, cuando la red lo permite, datos agregados de su audiencia (países, franjas de edad y sexo, en porcentajes). En ningún caso se accede a la contraseña de la cuenta. Si además se autoriza la gestión de comentarios y mensajes, se tratan los datos descritos en el apartado 2.4 de la <a class="link" href="{{ url_for('privacy') }}#respuestas">Política de privacidad</a>.</p>
   <h2>2. Eliminación de la conexión</h2>
-  <ol>
-    <li>Acceda a {{ APP_NAME }} y abra <b>Ajustes → Redes conectadas</b>.</li>
-    <li>Pulse <b>Desconectar</b> en la cuenta correspondiente. El permiso y los datos de audiencia se eliminan de forma inmediata.</li>
-  </ol>
-  <p>El permiso también puede revocarse desde la propia red (TikTok: Ajustes → Seguridad → Apps; Instagram y Facebook: Configuración → Apps y sitios web; Google: myaccount.google.com/permissions). En el caso de Meta, la red comunica la revocación y los datos se eliminan automáticamente; en los demás casos, el permiso deja de tener efecto y los datos pueden eliminarse desconectando la cuenta en Ajustes o mediante solicitud conforme al apartado siguiente.</p>
-  <h2>3. Eliminación de la cuenta</h2>
-  <p>La supresión de la cuenta puede solicitarse a través del chat de soporte de la web{% if SUPPORT_EMAIL %} o en <a class="link" href="mailto:{{ SUPPORT_EMAIL }}">{{ SUPPORT_EMAIL }}</a>{% endif %}. La cuenta y todos sus datos se eliminarán en un plazo máximo de treinta días, salvo aquellos que deban conservarse por obligación legal, en los términos de la política de privacidad.</p>
+  <p>Si es cliente, pida a la persona que lleva sus cuentas que la desconecte, o escriba{% if SUPPORT_EMAIL %} a <a class="link" href="mailto:{{ SUPPORT_EMAIL }}">{{ SUPPORT_EMAIL }}</a>{% else %} a la dirección que figura en el <a class="link" href="{{ url_for('legal_notice') }}">Aviso legal</a>{% endif %}. Las personas del equipo la desconectan en <b>Ajustes → Redes conectadas</b>. El permiso y los datos de audiencia se eliminan de forma inmediata.</p>
+  <p>El permiso también puede revocarse desde la propia red (TikTok: Ajustes → Seguridad → Apps; Instagram y Facebook: Configuración → Apps y sitios web; Google: myaccount.google.com/permissions). En el caso de Meta, la red comunica la revocación y los datos se eliminan automáticamente; en los demás casos, el permiso deja de tener efecto y los datos pueden eliminarse desconectando la cuenta en la Plataforma o mediante solicitud conforme al apartado siguiente.</p>
+  <h2>3. Eliminación de todos los datos</h2>
+  <p>La supresión de todos los datos, también los de las antiguas cuentas de participantes en campañas, puede solicitarse {% if SUPPORT_EMAIL %}en <a class="link" href="mailto:{{ SUPPORT_EMAIL }}">{{ SUPPORT_EMAIL }}</a>{% else %}en la dirección que figura en el <a class="link" href="{{ url_for('legal_notice') }}">Aviso legal</a>{% endif %}. Se eliminarán en un plazo máximo de treinta días, salvo aquellos que deban conservarse por obligación legal, en los términos de la política de privacidad.</p>
   <p class="muted small">Más información en la <a class="link" href="{{ url_for('privacy') }}">Política de privacidad</a>.</p>
 </article>
 {% endblock %}

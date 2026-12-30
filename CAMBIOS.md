@@ -15,6 +15,18 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 30 dic 2026, 21:12 · Claude Code
+- **La parte de los clippers está cerrada** (Mustapha: «quita la parte de clippers en la web y que empiece con un título de ClipProfit Team con un login y directo al panel»). La web empieza en «ClipProfit Team» con «Entrar con Google» y de ahí al panel. Los enlaces antiguos (campañas, mis clips, ranking, soporte, formación, retiros…) llevan a la entrada; «Lanzar una campaña», a clipprofit.es.
+- **Solo entran los administradores y las personas de «Equipo».** A nadie más se le crea cuenta; a los antiguos clippers se les cierra la sesión.
+- Siguen igual los enlaces de los clientes (informe, calendario, visto bueno), las reservas, la landing, el conector de Claude y las páginas legales.
+- **Panel técnico:** sale en el perfil del técnico en lugar de «Panel antiguo» (salud, errores, copias y notas), ya sin nada de clippers ni de Whop.
+- Ajustes: «Redes conectadas» enseña solo las cuentas ya conectadas (las nuevas se conectan en la ficha del cliente, y «Reconectar» ya no pierde los permisos de contestar y publicar).
+- Buscador del panel: solo clientes, también por el @ de una de sus cuentas.
+- Términos, Privacidad, Cookies, Aviso legal y Eliminación de datos reescritos: herramienta de gestión de redes para creadores, con fecha 30 dic. Ya no hablan de clippers.
+- **No se ha borrado ningún dato.** Lo antiguo sigue guardado y apagado; con `CLIPPERS=1` en las variables vuelve la web de antes. Borrar datos: solo con el sí de Mustapha.
+- Los vídeos de campañas antiguas ya no se leen por la noche (menos gasto de Apify) ni se pregunta nada a Whop.
+- Pendiente: Google y TikTok piden que la web de la app no sea solo una página de entrada. Decidir qué página pública se pone en sus consolas antes de mandar las revisiones.
+
 ### 30 dic 2026, 20:46 · Claude Code
 - Sin cambios en la web. TikTok (mirado en su consola, solo leyendo): la app «Clipprofit Hispano» está **aprobada y activa desde el 23 dic 2026**, con Login Kit y los permisos `user.info.basic`, `user.info.profile`, `user.info.stats` y `video.list`. No tiene Content Posting API (publicar). La web ya usa las claves de Production; falta reconectar las cuentas.
 - Para cambiarla: «Create Revision» (copia que se edita y se envía a revisión). La descripción y la explicación aprobadas hablan de clippers y de que nunca se publica nada: hay que cambiarlas. No se ha creado la copia.

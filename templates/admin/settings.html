@@ -3,7 +3,7 @@
 {% import "admin/_ui.html" as ui %}
 {% block title %}Panel técnico · Admin{% endblock %}
 {% block content %}
-{% call ui.head("Ajustes" if panel_nuevo() else "Panel técnico", "Solo lo ves tú: conexiones, errores, claves y herramientas.") %}{% endcall %}
+{% call ui.head("Ajustes" if panel_nuevo() and CLIPPERS_ON else "Panel técnico", "Solo lo ves tú: conexiones, errores, claves y herramientas.") %}{% endcall %}
 
 <nav class="seg" data-tabs data-hash-tabs aria-label="Secciones del panel técnico">
   <a href="#salud" data-tab="salud" class="on">Salud</a>
@@ -116,7 +116,7 @@
       <b>@{{ t.handle }} · {{ t.rows|length }} vídeos en {{ t.secs }} s · {{ t.with_views }} de {{ t.rows|length }} traen visitas</b>
       {% if t.with_views == 0 and t.rows %}<span style="color:var(--red-ink)">yt-dlp no trae las visitas de esta cuenta: esas lecturas las hará Apify.</span>
       {% elif t.compared %}<span{% if t.close < t.compared %} style="color:var(--red-ink)"{% endif %}>Comparado con lo que la web ya tenía guardado: {{ t.close }} de {{ t.compared }} cuadran (igual, algo más o menos de un 10 % de diferencia).</span>
-      {% else %}<span class="muted">Ninguno de estos vídeos está aún en la web, así que no hay con qué comparar. Prueba con una cuenta de un clipper que ya tenga clips leídos.</span>{% endif %}
+      {% else %}<span class="muted">Ninguno de estos vídeos está aún en la web, así que no hay con qué comparar. Prueba con una cuenta {{ "de un clipper que ya tenga clips leídos" if CLIPPERS_ON else "de un cliente que ya tenga vídeos leídos" }}.</span>{% endif %}
       <table class="ytt"><thead><tr><th>Vídeo</th><th class="r">{{ "Visitas" if panel_nuevo() else "Vistas" }} yt-dlp</th><th class="r">Me gusta</th><th class="r">Coment.</th><th class="r">Guardadas en la web</th></tr></thead><tbody>
       {% for u, d, yv, lk, cm, sv, ago in t.rows %}<tr>
         <td><a class="link" href="{{ u }}" target="_blank" rel="noopener">{{ d }}</a></td>
@@ -177,7 +177,7 @@
 <div class="tp" id="apis" hidden>
 <div class="card tight form-stack api-card">
   <h3>APIs oficiales (TikTok, Instagram, YouTube)</h3>
-  <p class="small muted">Cuando un clipper conecta su cuenta, sus vídeos y {{ "visitas" if panel_nuevo() else "vistas" }} se leen de la red (gratis) y se guarda su audiencia (país, edad, sexo). Las cuentas sin conectar se siguen leyendo con Apify.</p>
+  <p class="small muted">Cuando {{ "un clipper conecta su cuenta" if CLIPPERS_ON else "se conecta la cuenta de un cliente" }}, sus vídeos y {{ "visitas" if panel_nuevo() else "vistas" }} se leen de la red (gratis) y se guarda su audiencia (país, edad, sexo). Las cuentas sin conectar se siguen leyendo con Apify.</p>
   <form method="post" action="{{ url_for('admin_api_mode') }}" class="inline" style="flex-wrap:wrap;gap:8px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <select name="mode" aria-label="Modo de las APIs">{% for k, label in api_info.modes.items() %}<option value="{{ k }}"{% if api_info.mode == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     <button class="btn sm soft">Guardar</button></form>
@@ -194,7 +194,7 @@
   </div>
   <p class="small muted">Opcional: <code>TOKEN_KEY</code> en Railway para cifrar los permisos con una clave propia (si no, se usa la clave secreta de la web; si la cambias, habrá que reconectar las cuentas).</p>
 </div>
-{% include "admin/_api_guide.html" %}
+{% if CLIPPERS_ON %}{% include "admin/_api_guide.html" %}{% endif %}
 </div>
 
 {% if not panel_nuevo() %}
@@ -269,7 +269,7 @@
 
 <div class="card tight">
   <h3>Copia de seguridad</h3>
-  <p class="small muted" style="margin:6px 0 12px">Cada noche a las {{ BACKUP_AT }} la web guarda sola una copia de todos los datos (campañas, clips, clippers, retiros, mensajes, actividad; sin imágenes) en Bunny Storage, fuera de Railway: las de los últimos 14 días y la del día 1 de cada mes durante 6 meses. {% if not storage_ready() %}<b>Ahora está apagada: faltan BUNNY_STORAGE_ZONE y BUNNY_STORAGE_KEY en Railway.</b> {% endif %}También puedes descargar una ahora.</p>
+  <p class="small muted" style="margin:6px 0 12px">Cada noche a las {{ BACKUP_AT }} la web guarda sola una copia de todos los datos ({{ "campañas, clips, clippers, retiros, mensajes, actividad" if CLIPPERS_ON else "clientes, vídeos, mensajes, actividad" }}; sin imágenes) en Bunny Storage, fuera de Railway: las de los últimos 14 días y la del día 1 de cada mes durante 6 meses. {% if not storage_ready() %}<b>Ahora está apagada: faltan BUNNY_STORAGE_ZONE y BUNNY_STORAGE_KEY en Railway.</b> {% endif %}También puedes descargar una ahora.</p>
   <div class="inline" style="gap:8px;flex-wrap:wrap">
     <a class="btn soft" href="{{ url_for('admin_backup') }}" data-turbo="false">Descargar copia de seguridad</a>
     {% if storage_ready() %}<form method="post" action="{{ url_for('admin_backup_now') }}" data-turbo="false"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn soft">Guardar copia en Bunny ahora</button></form>{% endif %}

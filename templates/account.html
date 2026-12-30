@@ -27,6 +27,7 @@
       </div>
     </form>
 
+    {% if CLIPPERS_ON %}
     <section id="cobro" class="set-sec lst-sec">
       <h2 class="lst-h">Cobros</h2>
   {% set whop_on = whop_enabled() %}
@@ -72,22 +73,24 @@
       </div>
     </section>
 
-    {% if True %}
+    {% endif %}
+    {# Las cuentas de los clientes se conectan en su ficha; aquí solo salen las que esta persona tenga conectadas, para poder quitarlas #}
+    {% if CLIPPERS_ON or tokens %}
     <section id="redes" class="card set-sec">
-      <header><h2>Redes conectadas</h2><p class="small muted">Conecta tus cuentas con la API oficial de cada red: se verifican al momento (sin código en la bio) y tus vistas se cuentan directamente de la red. Solo podemos leer, nunca publicar.</p></header>
+      <header><h2>Redes conectadas</h2>{% if CLIPPERS_ON %}<p class="small muted">Conecta tus cuentas con la API oficial de cada red: se verifican al momento (sin código en la bio) y tus vistas se cuentan directamente de la red. Solo podemos leer, nunca publicar.</p>{% endif %}</header>
       {% if tokens %}<div class="set-rows">{% for t in tokens %}
         <div class="set-row api-row"><span class="api-acc"><span class="acc-pl p-{{ t.platform }}">{{ icon(t.platform) }}</span><b>@{{ t.handle }}</b>{% if t.status != 'ok' %}<span class="status rechazado">Hay que volver a conectarla</span>{% else %}<span class="status aprobado">Conectada</span>{% endif %}</span>
-          <span class="inline" style="gap:6px">{% if t.status != 'ok' and api_ready(t.platform) %}<a class="btn sm accent" href="{{ url_for('api_connect', platform=t.platform) }}" data-turbo="false">Reconectar</a>{% endif %}
+          <span class="inline" style="gap:6px">{% set cid = client_of.get((t.platform, (t.handle or "")|lower)) %}{% if t.status != 'ok' and api_ready(t.platform) and (CLIPPERS_ON or cid) %}<a class="btn sm accent" href="{{ url_for('api_connect', platform=t.platform, cid=cid, next=None if CLIPPERS_ON else url_for('account', _anchor='redes')) }}" data-turbo="false">Reconectar</a>{% endif %}
           <form method="post" action="{{ url_for('api_disconnect', tid=t.id) }}" data-confirm="¿Desconectar @{{ t.handle }}?"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm soft">Desconectar</button></form></span></div>
-        {% if t.status == 'ok' %}<details class="netv"{% if request.args.get('abrir') == t.id|string %} open{% endif %}><summary>Ver tus vídeos</summary>
+        {% if t.status == 'ok' %}<details class="netv"{% if request.args.get('abrir') == t.id|string %} open{% endif %}><summary>{{ "Ver tus vídeos" if CLIPPERS_ON else "Ver sus vídeos" }}</summary>
           <turbo-frame id="netv-{{ t.id }}" src="{{ url_for('net_videos', tid=t.id) }}" loading="lazy"><p class="small muted netv-src">Leyendo de {{ OFFICIAL.LABELS[t.platform] }}…</p></turbo-frame></details>{% endif %}
       {% endfor %}</div>{% endif %}
-      <div class="api-btns">{% for p in ("tiktok", "instagram", "youtube", "facebook") %}<a class="btn soft api-btn" href="{{ url_for('api_connect', platform=p) }}" data-turbo="false">{{ icon(p) }} Conectar {{ OFFICIAL.LABELS[p] }}</a>{% endfor %}</div>
-      <p class="small muted">Instagram tiene que ser una cuenta profesional (de creador o empresa) y Facebook, una página (no un perfil personal). <a class="link" href="{{ url_for('data_deletion_page') }}">Cómo borrar tus datos</a>.</p>
+      {% if CLIPPERS_ON %}<div class="api-btns">{% for p in ("tiktok", "instagram", "youtube", "facebook") %}<a class="btn soft api-btn" href="{{ url_for('api_connect', platform=p) }}" data-turbo="false">{{ icon(p) }} Conectar {{ OFFICIAL.LABELS[p] }}</a>{% endfor %}</div>
+      <p class="small muted">Instagram tiene que ser una cuenta profesional (de creador o empresa) y Facebook, una página (no un perfil personal). <a class="link" href="{{ url_for('data_deletion_page') }}">Cómo borrar tus datos</a>.</p>{% endif %}
     </section>
     {% endif %}
 
-    {% if clipper_push %}
+    {% if CLIPPERS_ON and clipper_push %}
     <section id="notificaciones" class="card set-sec">
       <header><h2>Notificaciones</h2><p class="small muted">Todos los avisos te llegan a la campanita de arriba. Aquí eliges cuáles quieres también en tu móvil u ordenador.</p></header>
       {% if push_ready %}
@@ -111,7 +114,7 @@
       <h2 class="lst-h">Cuenta</h2>
       <div class="card lst">
         <div class="lr"><span class="lr-k">Correo</span><span class="lr-v">{{ current_user.email }}</span></div>
-        <label class="lr" for="mail-on"><span class="lr-k">Avisos por correo<small class="lr-sub muted">Los importantes, como «retiro enviado». Los de tu cuenta te llegan siempre.</small></span><input type="checkbox" class="tg tg-ink" id="mail-on" data-mail-toggle data-url="{{ url_for('mail_prefs') }}" data-csrf="{{ csrf_token() }}"{% if not current_user.email_off %} checked{% endif %}></label>
+        <label class="lr" for="mail-on"><span class="lr-k">Avisos por correo<small class="lr-sub muted">{{ "Los importantes, como «retiro enviado»." if CLIPPERS_ON else "Los importantes, como una cuenta que hay que volver a conectar." }} Los de tu cuenta te llegan siempre.</small></span><input type="checkbox" class="tg tg-ink" id="mail-on" data-mail-toggle data-url="{{ url_for('mail_prefs') }}" data-csrf="{{ csrf_token() }}"{% if not current_user.email_off %} checked{% endif %}></label>
         <div class="lr"><span class="lr-k">Miembro desde</span><span class="lr-v">{{ current_user.created_at|date }}</span></div>
         {% if DARK_MODE %}<label class="lr" for="theme-dark"><span class="lr-k">Modo oscuro</span><input type="checkbox" class="tg tg-ink" id="theme-dark" data-theme-toggle data-url="{{ url_for('set_theme') }}" data-csrf="{{ csrf_token() }}"{% if current_user.theme == "dark" %} checked{% endif %}></label>{% endif %}
         <a class="lr lr-go" href="{{ url_for('terms') }}"><span class="lr-k">Términos</span></a>

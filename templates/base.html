@@ -17,7 +17,7 @@
       <a class="home-link" href="{{ staff_home_url() if admin_page else url_for('index') }}" aria-label="Inicio">{{ logo() }}{% if admin_page %}<span class="admin-tag adm-badge">{{ "Mod" if not current_user.is_admin else ("Admin" if (current_user.admin_role or "owner") == "owner" else ADMIN_ROLES[current_user.admin_role]) }}</span>{% endif %}</a>
       {% if admin_page %}
       {% if admin_can("admin_find") %}<form class="adm-find" method="get" action="{{ url_for('admin_find') }}" role="search">{{ icon("search") }}<input type="search" name="q" placeholder="{{ 'Buscar cliente o @cuenta' if panel_nuevo() else 'Buscar clipper, @cuenta o campaña' }}" aria-label="Buscar en el panel" value="{{ request.args.get('q', '') if ep == 'admin_find' else '' }}"></form>{% else %}<span></span>{% endif %}
-      {% else %}
+      {% elif CLIPPERS_ON %}
       <nav class="tabs tabs-ico" id="pn-top" data-pill-nav data-turbo-permanent aria-label="Secciones">
         <a class="tab {% if ep in ['index', 'ranking_page'] %}on{% endif %}" href="{{ url_for('index') }}" {% if ep in ['index', 'ranking_page'] %}aria-current="page"{% endif %}>{{ icon("home") }}{{ icon("home_f") }}Inicio</a>
         <a class="tab {% if ep in ['campaigns_page', 'campaign'] %}on{% endif %}" href="{{ url_for('campaigns_page') }}" {% if ep in ['campaigns_page', 'campaign'] %}aria-current="page"{% endif %}>{{ icon("flag") }}{{ icon("flag_f") }}Campañas</a>
@@ -67,8 +67,9 @@
             <a href="{{ url_for('support') }}">{{ icon("chat") }} Soporte{% if unread and not current_user.is_admin %} <span class="count">{{ unread }}</span>{% endif %}</a>{% endif %}
             {% if current_user.is_admin %}
             <a href="{{ url_for('admin_home') }}">{{ icon("grid") }} Panel de admin</a>
-            {% if is_tech() and not STAGING %}{% if panel_nuevo() %}<a href="{{ url_for('admin_panel_test', antiguo=1) }}">{{ icon("pulse") }} Panel antiguo</a>{% else %}<a href="{{ url_for('admin_panel_test') }}">{{ icon("pulse") }} Panel nuevo</a>{% endif %}{% endif %}
-            <a href="{{ url_for('admin_inbox') }}">{{ icon("inbox") }} Mensajes del panel{% if unread %} <span class="count">{{ unread }}</span>{% endif %}</a>
+            {% if CLIPPERS_ON and is_tech() and not STAGING %}{% if panel_nuevo() %}<a href="{{ url_for('admin_panel_test', antiguo=1) }}">{{ icon("pulse") }} Panel antiguo</a>{% else %}<a href="{{ url_for('admin_panel_test') }}">{{ icon("pulse") }} Panel nuevo</a>{% endif %}{% endif %}
+            {% if not CLIPPERS_ON and is_tech() and not STAGING %}<a href="{{ url_for('admin_settings', tecnico=1) }}">{{ icon("pulse") }} Panel técnico</a>{% endif %}
+            {% if CLIPPERS_ON %}<a href="{{ url_for('admin_inbox') }}">{{ icon("inbox") }} Mensajes del panel{% if unread %} <span class="count">{{ unread }}</span>{% endif %}</a>{% endif %}
             {% elif staff_keys() %}
             <a href="{{ staff_home_url() }}">{{ icon("grid") }} Panel del equipo</a>
             {% endif %}
@@ -184,7 +185,7 @@
   {% endif %}
   {# Con sesión iniciada, lo legal va en el menú del perfil (lo pidió Mustapha); el pie solo sale en las páginas públicas #}
   {% if not current_user.is_authenticated %}{% include "_footer.html" %}{% endif %}
-  {% if ep not in ["support", "admin_chat", "admin_inbox"] and not admin_page %}
+  {% if CLIPPERS_ON and ep not in ["support", "admin_chat", "admin_inbox"] and not admin_page %}
   {# En la web de clipper, el equipo ve el soporte igual que un clipper (sus mensajes del panel siguen en «Mensajes») #}
   {% set fab_n = 0 if current_user.is_admin else unread %}
   {% if current_user.is_authenticated %}

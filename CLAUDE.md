@@ -28,6 +28,17 @@ Mustapha trabaja esta web con más de un chat de Claude a la vez (el chat de cla
 - Referencia de producto: Content Rewards (Whop). Ante la duda, mirar cómo lo hacen ellos.
 - La web aún no tiene usuarios reales. Dominio previsto: clipprofit.es.
 
+## La web es solo del equipo (30 dic 2026, léelo antes que nada)
+
+- Mustapha: «quita la parte de clippers en la web y que empiece con un título de ClipProfit Team con un login y directo al panel». **La parte de los clippers está cerrada.** `/` enseña `templates/entrar.html` («ClipProfit Team» + Entrar con Google + enlaces legales) y, con sesión, va a `/admin`.
+- **Solo entran** los admins (variables de Railway) y las personas añadidas en «Equipo» (`panel_user`). A quien no lo sea no se le crea cuenta y se le cierra la sesión que tuviera (`_only_team`, `sign_in`).
+- **Pantallas cerradas:** la lista `CLIPPER_PAGES` de `app.py`. GET → la entrada; lo demás → 404. Una pantalla nueva no puede enlazar a ninguna de ellas (lo comprueba `test_no_link_of_the_panel_leads_to_a_closed_page`, que también busca la palabra «clipper» en lo que se ve).
+- **El código y los datos antiguos siguen ahí, apagados.** `CLIPPERS=1` en las variables vuelve a poner la web de antes; las pruebas antiguas lo llevan puesto y las nuevas hacen `monkeypatch.setattr(A, "CLIPPERS_ON", False)`, que es como está la web real. Lo nuevo se prueba siempre así.
+- **No se ha borrado ningún dato de clippers.** Borrarlo, solo con el sí de Mustapha y enseñándole antes qué se va. Los clientes usan las mismas tablas (`Campaign` con `DIST_STATUS`, `Submission`, `CampaignAccount`): nunca vaciarlas.
+- Por la noche solo se leen los vídeos de los clientes (`live_statuses()`); no se pregunta nada a Whop ni se manda nada a los antiguos clippers.
+- **Panel técnico** (salud, errores, copias, notas): `/admin/ajustes?tecnico=1`, desde el perfil y solo para el técnico. Sustituye al «Panel antiguo».
+- Todo lo de abajo que hable de clippers, campañas, retiros, formación o portada es de la web de antes: vale solo con `CLIPPERS=1`.
+
 ## Cómo está hecha
 
 - Flask + SQLAlchemy + Jinja, Postgres en Railway, Turbo 8 en el navegador. Sin paso de compilación.
