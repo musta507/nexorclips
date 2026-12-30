@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 30 dic 2026, 23:30 · Claude Code
+- **GoHighLevel: clave puesta** (sin tocar código). Mustapha ha guardado `GHL_TOKEN` en las variables de la web. Desde ahora, cambiar el estado de una reserva en el panel lo cambia también en GoHighLevel. Las marcadas antes no se envían.
+- Comprobado con una persona y una cita inventadas, sin tocar datos reales: la clave vale y tiene los tres permisos (leer contactos, cambiar etiquetas y cambiar citas). El Location ID no hace falta.
+- **Sin probar:** una reserva de verdad en los dos sentidos.
+
 ### 30 dic 2026, 23:21 · Claude Code
 - **Entrada con diseño de tarjeta** (Mustapha vio cinco en imagen y eligió «la primera»). Fuera el bloque azul: «ClipProfit Team», Google, correo y contraseña van juntos en una tarjeta blanca en el centro, sobre fondo claro. Igual en «He olvidado mi contraseña» y en la baja de correos. Con el móvil tumbado, Google queda a un lado y el correo al otro.
 
