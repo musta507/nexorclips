@@ -15,6 +15,12 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 31 dic 2026, 18:17 · Claude Code
+- **Solicitud de YouTube enviada a Google** (Mustapha: «envía la solicitud»): añadido el permiso de subir vídeos, con explicación y vídeo de demostración nuevos. Actualiza la que ya estaba en revisión. Google calcula de 4 a 6 semanas.
+- No borrar los vídeos de demostración de YouTube hasta que Google conteste.
+- **«Programar» probado de verdad en YouTube** con la cuenta de prueba: el vídeo salió solo a su hora, en oculto.
+- Falta la de TikTok. Sin cambios de código.
+
 ### 31 dic 2026, 15:55 · Claude Code
 - **Cuenta de prueba de «Programar»** (Mustapha: «solicita las apis»). TikTok y Google piden un vídeo con la función en marcha antes de dar el permiso. En Ajustes → «Publicar desde el panel» se pone el correo de UNA cuenta: solo ella ve «Programar» encendido y solo a ella se le pide el permiso de publicar. Vacío (como nace), todo sigue igual y los demás ven «Muy pronto».
 - En TikTok, esa cuenta usa las claves de la sandbox (`TIKTOK_CLIENT_KEY_TEST` y `TIKTOK_CLIENT_SECRET_TEST` en Railway, **sin poner todavía**); el resto, las de siempre.
