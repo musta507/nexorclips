@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 31 dic 2026, 01:55 · Claude Code
+- **TikTok: publicación automática, no borradores** (Mustapha: «quiero que se pueda subir solo, nada de borradores»). Anula la entrada de abajo: en la solicitud vuelve la publicación directa con `video.publish`. Guardada y **sin enviar**. Sin tocar código.
+- El texto cuenta lo que ya hace la web: el equipo prepara los vídeos; el cliente conecta su TikTok con su enlace, aprueba cada vídeo y sale solo a su hora. **Para que sea verdad, en TikTok hay que trabajar así**: ahí no debe conectar el equipo por el cliente ni aprobar por él. Falta decidir si se quita TikTok del «+» de la ficha.
+- **Falta para enviarla:** verificar `clipprofit.es` en TikTok y ponerla como web, un vídeo de demostración nuevo y el sí de Mustapha.
+
 ### 31 dic 2026, 01:45 · Claude Code
 - **TikTok: en la solicitud se piden solo los borradores** (Mustapha: «haz el texto para que lo aprueben, luego adaptamos la web»; sin tocar código). Borrador guardado y **sin enviar**: explicación nueva (las cuentas las conecta el equipo con permiso del cliente; el vídeo llega a los borradores y se termina a mano en TikTok) y fuera la publicación directa y su permiso `video.publish`.
 - **Antes de enviarla hay que adaptar la web a ese texto:** en TikTok, siempre a los borradores; al conectar, pedir solo `video.upload` (hoy `social_publish.SCOPES` pide los dos); quitar «se publica sola»; y el visto bueno del cliente, opcional otra vez en TikTok y YouTube.
