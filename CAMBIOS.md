@@ -15,6 +15,12 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 31 dic 2026, 01:35 · Claude Code
+- **Aclaración de Mustapha: las cuentas de los clientes las conecta el equipo, no el cliente** (sin tocar código). El enlace del cliente de la entrada de abajo queda como opción.
+- **TikTok:** descripción corregida y guardada en el borrador («llevamos las redes de nuestros clientes: programamos sus vídeos e informamos de sus resultados»). **La explicación larga aún dice que conecta el cliente: no enviar el borrador hasta corregirla.**
+- **Ojo, norma de TikTok para publicar directo:** no acepta herramientas para subir contenido a cuentas que lleva el propio equipo. Hay que decidir entre pedir solo los borradores (el vídeo llega a la app de TikTok y se termina a mano) o que el cliente conecte y apruebe. No se puede decir a TikTok algo que no sea verdad.
+- **Google/YouTube:** texto reescrito diciendo que conecta el equipo. Sigue sin guardar ni enviar.
+
 ### 31 dic 2026, 01:20 · Claude Code
 - **Publicar en TikTok y YouTube, preparado para pedir el permiso** (Mustapha: «cambia lo de la API de TikTok y YT con el cambio de la web, cambia todo y agrega la de publicar»). Las dos redes siguen **apagadas** en Ajustes hasta que lo aprueben.
 - **Enlace del cliente** (ficha → Cuentas): el cliente conecta él mismo su TikTok y su YouTube, sin entrar en la web, y los desconecta cuando quiera.
