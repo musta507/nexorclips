@@ -110,11 +110,11 @@
         {% endfor %}
       </ul>
       {% endif %}
-      {% if accepted %}{% set nxt = next_scan_utc() %}
+      {% if accepted %}
       {% from "_clip_add.html" import clip_add with context %}
       <div class="box-body auto-note"><span class="auto-ico{{ ' off' if current_user.clips_manual }}" aria-hidden="true">{{ icon("pulse") }}</span><div class="auto-txt">
         {% if current_user.clips_manual %}<p class="small"><b>Subida automática apagada.</b> Solo cuentan los clips que añadas por enlace.</p>
-        {% else %}<p class="small"><b>Tus clips se suben solos.</b> Publica en tu cuenta verificada y cada día{% if nxt %} a las <time datetime="{{ nxt|iso }}" data-local data-local-hm>{{ REFRESH_AT }}</time> <span data-local-zone>(hora de España)</span>{% endif %} los añadimos a <a class="link" href="{{ url_for('my_clips') }}">Mis clips</a> con sus vistas.</p>{% endif %}
+        {% else %}<p class="small"><b>Publica en tu cuenta verificada.</b> Tus clips y sus vistas salen en <a class="link" href="{{ url_for('my_clips') }}">Mis clips</a>.</p>{% endif %}
         {% if camp.status == 'activa' %}{{ clip_add([camp], url_for('campaign', cid=camp.id), url_for('campaign', cid=camp.id), cid=camp.id, bare=True) }}{% endif %}
       </div></div>
       {% endif %}

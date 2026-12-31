@@ -572,11 +572,11 @@ def test_join_campaign_and_admin_accepts(monkeypatch):
     admin = client_for("admin@test.com")
     a = client_for("a@test.com", verify=False)
     page = a.get(f"/campana/{cid}").get_data(as_text=True)
-    assert "Solicitar entrar" in page and "Tus clips se suben solos" not in page and 'name="handle"' not in page
+    assert "Solicitar entrar" in page and "Publica en tu cuenta verificada" not in page and 'name="handle"' not in page
     assert "Aún no estás en ninguna campaña" in a.get("/enviar").get_data(as_text=True)
     # 1) pide entrar: sin cuenta
     html = post(a, f"/campana/{cid}/unirme").get_data(as_text=True)
-    assert "Solicitud enviada" in html and "Tus clips se suben solos" not in html
+    assert "Solicitud enviada" in html and "Publica en tu cuenta verificada" not in html
     with A.app.app_context():
         mb = A.CampaignMember.query.one()
         assert mb.status == "pendiente" and not A.CampaignAccount.query.first()
@@ -592,7 +592,7 @@ def test_join_campaign_and_admin_accepts(monkeypatch):
     post(admin, f"/admin/solicitud/{mid}/aceptar")
     assert "Te hemos aceptado" in a.get("/soporte").get_data(as_text=True)
     page = a.get(f"/campana/{cid}").get_data(as_text=True)
-    assert "Solicitud aprobada" in page and 'name="handle"' in page and "Tus clips se suben solos" not in page
+    assert "Solicitud aprobada" in page and 'name="handle"' in page and "Publica en tu cuenta verificada" not in page
     # 3) añade su cuenta y la verifica con la bio (automático)
     post(a, f"/campana/{cid}/cuentas", platform="tiktok", handle="@Ana")
     with A.app.app_context():
@@ -612,7 +612,8 @@ def test_join_campaign_and_admin_accepts(monkeypatch):
         assert get(A.CampaignAccount, aid).status == "aceptada"
     with A.app.app_context():
         assert A.Message.query.filter_by(user_id=get(A.CampaignAccount, aid).user_id).count() == 1   # solo el aviso de aceptado
-    assert "Tus clips se suben solos" in a.get(f"/campana/{cid}").get_data(as_text=True)
+    page = a.get(f"/campana/{cid}").get_data(as_text=True)
+    assert "Publica en tu cuenta verificada" in page and "se suben solos" not in page
     assert "Clip enviado" in post(a, f"/campana/{cid}", url=tt("ana", 2)).get_data(as_text=True)
     assert "no es una de tus cuentas aceptadas" in post(a, f"/campana/{cid}", url=tt("otra", 3)).get_data(as_text=True)
     with A.app.app_context():
@@ -5108,6 +5109,7 @@ def test_clip_by_link_and_automatic_upload_switch(monkeypatch):
     _auto_accept()
     page = a.get("/mis-clips").get_data(as_text=True)
     assert 'class="cadd"' in page and 'name="auto" value="1" checked' in page and "Añadir por enlace" in page
+    assert "se añaden solos" not in page and "Cada noche buscamos solos" in page      # fuera la frase (31 dic, Mustapha); la casilla sigue dentro
     assert 'class="cadd"' in a.get(f"/campana/{cid}").get_data(as_text=True)
     seen = []
     monkeypatch.setattr(A, "search_engine", lambda: "apify")

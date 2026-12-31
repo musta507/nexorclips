@@ -15,6 +15,10 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 31 dic 2026, 15:44 · Claude Code
+- **Clippers: fuera la frase «Tus clips se añaden solos cada día a las 3:00»** de Mis clips y «Tus clips se suben solos» de cada campaña (Mustapha). En la campaña queda «Publica en tu cuenta verificada. Tus clips y sus vistas salen en Mis clips».
+- La web sigue haciendo lo mismo. La casilla para apagarlo y su explicación siguen dentro de «Añadir por enlace», y los términos (5.3) lo siguen contando.
+
 ### 31 dic 2026, 12:54 · Claude Code
 - **Agente de Mensajes: más respuestas y a ratos al azar** (Mustapha: «mejor deja más límite y hazlo aleatorio, no siempre 10 min»). Entre dos respuestas públicas de una cuenta pasan de 2 a 8 minutos, cada vez distinto (antes, unos 10), y el tope sube de 60 a 150 al día. Hablándole al agente se cambia: de 2 minutos en adelante y hasta 300 al día. Vale para todos los clientes. Los privados siguen igual: enseguida, hasta 60 por hora.
 - Sigue apagado y sin instrucciones en todos los clientes. Sin probar con gente real.
