@@ -15,6 +15,12 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 1 ene 2027, 00:38 · Claude Code
+- **Solicitud de TikTok enviada** (Mustapha: «si enviala»): se añade el permiso de publicar (Content Posting API, publicación directa), con explicación y vídeo de demostración nuevos junto al de diciembre. En el portal pone «In review»; la versión aprobada sigue activa. TikTok avisa de que las revisiones van con retraso.
+- **«Programar» probado de verdad en TikTok** con la cuenta de prueba y las claves de la sandbox: el vídeo salió solo a su hora, en «Solo tú». Con la sandbox, la cuenta de TikTok tiene que estar en privado.
+- Hasta que contesten TikTok y Google: no borrar los vídeos de demostración, no desconectar la cuenta de prueba y dejarla puesta en Ajustes → «Publicar desde el panel», por si piden otro vídeo. Después, vaciarla.
+- Sin cambios de código.
+
 ### 31 dic 2026, 18:17 · Claude Code
 - **Solicitud de YouTube enviada a Google** (Mustapha: «envía la solicitud»): añadido el permiso de subir vídeos, con explicación y vídeo de demostración nuevos. Actualiza la que ya estaba en revisión. Google calcula de 4 a 6 semanas.
 - No borrar los vídeos de demostración de YouTube hasta que Google conteste.
