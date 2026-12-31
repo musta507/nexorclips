@@ -132,7 +132,13 @@
       x.hidden = !!(n && !n.split(" ").some(function (y) { return nets.indexOf(y) >= 0; })) || !!(t && t.split(" ").indexOf(k) < 0) || (x.hasAttribute("data-so-own") && !propio.checked) || (x.hasAttribute("data-so-solo") && S.nets.indexOf(n) < 0);
     });
     var tx = q("[data-so-text]", f); if (tx) tx.hidden = k === "historia";
-    horas(f, id); if (S.many) plan(f); else { cajas(f); fichas(f, id); resumen(f); } cuenta(f);
+    horas(f, id); if (S.many) plan(f); else { visto(f); cajas(f); fichas(f, id); resumen(f); } cuenta(f);
+  }
+  function visto(f) {                                   // en TikTok y YouTube el visto bueno del cliente va siempre, y no se puede publicar ya
+    var S = f._s, c = q("[name=visto]", f), debe = S.nets.some(function (n) { return (S.data.debe || []).indexOf(n) >= 0; });
+    if (debe && !c.disabled) S.antes = c.checked;
+    c.checked = debe || (c.disabled ? !!S.antes : c.checked); c.disabled = debe; c.closest(".np-vb").title = debe ? "En TikTok y YouTube hace falta siempre" : "";
+    q("[data-np-abre=ya]", f).hidden = debe; if (debe && !q("[data-np-pop=ya]", f).hidden) abreBarra(f, "");
   }
   function horas(f, id) {
     var b = q("[data-so-best]", f), h = (f._s.data.hours || {})[id] || []; if (!b) return cuando(f);

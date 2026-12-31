@@ -1,0 +1,19 @@
+{% extends "_plain.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Conectar cuentas · {{ APP_NAME }}{% endblock %}
+{% block extra_head %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+{# El cliente conecta aquí sus cuentas con el enlace que se le manda, sin entrar en la web (31 dic). Ver social_client.py #}
+<div class="so-vb cx">
+  {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="flash {{ cat }}" role="status">{{ m }}</div>{% endfor %}{% endwith %}
+  <h1>{{ camp.artist }}</h1>
+  <p class="muted">Conecta aquí tus cuentas. Se hace en la página de cada red: nosotros no vemos tu contraseña.</p>
+  {% for n in nets %}{% set mine = toks|selectattr("platform", "equalto", n)|list %}<section class="card">
+    <div class="tt-h"><i class="ps-k-{{ n }}">{{ icon(n) }}</i><span><b>{{ NETS[n] }}</b></span></div>
+    <ul class="cx-l"><li>Vemos tus vídeos y sus cifras, para tu informe.</li>{% if n in pub %}<li>Publicamos solo los vídeos que tú apruebes.</li>{% endif %}</ul>
+    {% for t in mine %}<div class="cx-c"><span><b>@{{ t.handle }}</b><small>{{ "Conectada" if t.status == "ok" else "Hay que volver a conectarla" }}</small></span>
+      <details class="cx-q"><summary>Desconectar</summary><form method="post" action="{{ url_for('client_disconnect', token=token) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="tid" value="{{ t.id }}"><p>Se borra el permiso y dejamos de ver y publicar en esta cuenta.</p><button class="btn soft sm red">Sí, desconectar</button></form></details></div>{% endfor %}
+    <a class="btn {{ 'soft' if mine else 'accent' }} block" data-turbo="false" href="{{ url_for('client_connect_go', token=token, platform=n) }}">{{ "Conectar otra cuenta" if mine and mine|rejectattr("status", "equalto", "ok")|list|length == 0 else "Volver a conectar" if mine else "Conectar " ~ NETS[n] }}</a>
+  </section>{% else %}<div class="card so-vbs">Ahora mismo no se puede conectar ninguna red.</div>{% endfor %}
+</div>
+{% endblock %}

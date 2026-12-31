@@ -15,6 +15,17 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 31 dic 2026, 01:20 · Claude Code
+- **Publicar en TikTok y YouTube, preparado para pedir el permiso** (Mustapha: «cambia lo de la API de TikTok y YT con el cambio de la web, cambia todo y agrega la de publicar»). Las dos redes siguen **apagadas** en Ajustes hasta que lo aprueben.
+- **Enlace del cliente** (ficha → Cuentas): el cliente conecta él mismo su TikTok y su YouTube, sin entrar en la web, y los desconecta cuando quiera.
+- **En TikTok y YouTube no sale nada sin el visto bueno del cliente**, dado desde su enlace. Ahí el equipo no puede marcar «Ya me ha dicho que sí» ni «Publicar ya», y si se cambia el texto o la hora se vuelve a pedir. Instagram y Facebook siguen igual.
+- **Pantalla de TikTok en el visto bueno:** cuenta, texto que se puede cambiar, quién lo ve (sin nada elegido), comentarios, dúos, Stitch y si es promoción. Lo exige TikTok. Sale directo a la cuenta, o a los borradores de la app si se elige en «Más opciones».
+- Páginas legales al día con todo esto.
+- **App de TikTok (fuera del código):** borrador de la revisión **guardado y sin enviar**. Descripción nueva («agencia de marketing para creadores», idea de Mustapha: la de antes daba desconfianza), explicación nueva, producto Content Posting API con publicación directa y permisos `video.upload` y `video.publish`. Lo aprobado sigue funcionando. TikTok no deja poner `clipprofit.es` como web sin verificar antes el dominio: se queda `app.clipprofit.es`.
+- **Google/YouTube (fuera del código):** **nada guardado**, porque allí guardar ya manda la solicitud. El texto nuevo está escrito, con el permiso `youtube.force-ssl`.
+- **Falta para enviarlas:** un vídeo de demostración nuevo para cada una (los de ahora enseñan la parte de clippers) y el sí de Mustapha.
+- **Sin probar:** una publicación de verdad en TikTok o YouTube; no se puede hasta tener el permiso.
+
 ### 30 dic 2026, 23:30 · Claude Code
 - **GoHighLevel: clave puesta** (sin tocar código). Mustapha ha guardado `GHL_TOKEN` en las variables de la web. Desde ahora, cambiar el estado de una reserva en el panel lo cambia también en GoHighLevel. Las marcadas antes no se envían.
 - Comprobado con una persona y una cita inventadas, sin tocar datos reales: la clave vale y tiene los tres permisos (leer contactos, cambiar etiquetas y cambiar citas). El Location ID no hace falta.

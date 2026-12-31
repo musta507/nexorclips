@@ -10,6 +10,8 @@ Reglas:
 - Vídeos y fotos se guardan en Bunny Storage hasta que salen en todas sus redes y se borran a los KEEP_DAYS días.
 - Cada paso se guarda: si la web se reinicia a mitad de una subida, se sigue donde iba y no se publica dos veces.
 - Si la web estuvo parada a la hora de publicar, no se publica con horas de retraso: se avisa (LATE).
+- En TikTok y YouTube (MUST_ASK) no sale nada sin el sí del cliente, dado por él desde su enlace: es lo que se les ha dicho a TikTok y a Google para
+  que dejen publicar (31 dic). Nadie del equipo puede darlo por él, y si se cambia el contenido o la hora se le vuelve a pedir.
 - Ninguna red deja fijar un comentario desde fuera: el primer comentario se pone solo y el panel recuerda fijarlo.
 """
 import base64
@@ -55,9 +57,19 @@ T_STATUS = {"pendiente": "Esperando su hora", "publicando": "Subiendo", "publica
 EVERY = ((0, "No repetir"), (1, "Cada día"), (7, "Cada semana"), (14, "Cada dos semanas"), (28, "Cada cuatro semanas"))
 TEXTS = {"ig_collab": 120, "ig_tags": 400, "ig_poll": 120, "ig_audio": 80, "yt_tags": 400,       # opciones que son texto, con su largo
          "ig_song": 40, "ig_song_name": 160, "ig_song_vol": 3, "ig_video_vol": 3}               # la canción de Instagram: su número, cómo se llama y cuánto suena cada cosa
-PICKS = {"ig_trial": ("mano", "auto"), "ig_fit": ("recortar",), "yt_priv": ("unlisted", "private")}      # las que son una elección; lo demás, lo normal
+PICKS = {"tt_modo": ("app",), "ig_trial": ("mano", "auto"), "ig_fit": ("recortar",), "yt_priv": ("unlisted", "private")}      # las que son una elección; lo demás, lo normal
 MARKS = ("ig_nofeed", "yt_kids", "yt_callado", "ia", "pago")                                                 # las que se marcan
+MUST_ASK = ("tiktok", "youtube")                                                                             # sin el visto bueno del cliente, no sale
 TMP = os.path.join(tempfile.gettempdir(), "clipprofit-publicar")
+
+
+def must_ask(post):
+    return any(t.platform in MUST_ASK for t in post.targets)
+
+
+def tt_live(post):
+    """Sus cuentas de TikTok donde sale directamente: en ellas el cliente elige cómo al dar el visto bueno. Vacío si va a los borradores de la app."""
+    return [] if post.opts.get("tt_modo") == "app" else [t for t in post.targets if t.platform == "tiktok"]
 
 
 def post_or_404(pid):
@@ -421,7 +433,7 @@ def check_post(post, accounts, at=None):
             near = SocialTarget.query.join(SocialPost).filter(
                 SocialTarget.platform == a.platform, SocialTarget.handle == a.handle, SocialPost.id != (post.id or 0), SocialPost.status.notin_(("borrador", "error")),
                 SocialPost.publish_at > at - timedelta(hours=24), SocialPost.publish_at < at + timedelta(hours=24)).count()
-            if near >= SP.DAY[a.platform]:
+            if near >= (SP.TT_DRAFTS if a.platform == "tiktok" and post.opts.get("tt_modo") == "app" else SP.DAY[a.platform]):
                 ok, why = False, f"ya tiene {near} publicaciones ese día y la red no admite más"
         if not ok:
             out.append(f"{who(a)} ({official.LABELS[a.platform]}): {why[0].lower() + why[1:]}.")
@@ -440,9 +452,14 @@ def set_targets(post, accounts):
         post.targets.append(SocialTarget(platform=a.platform, handle=a.handle))
 
 
-def schedule(post, at):
-    """La pone en hora. Los destinos que fallaron vuelven a intentarlo desde donde se quedaron."""
+def schedule(post, at, same=False):
+    """La pone en hora. Los destinos que fallaron vuelven a intentarlo desde donde se quedaron.
+    En TikTok y YouTube hay que volver a pedir el visto bueno, salvo que sea repetir lo mismo que ya aprobó («same»)."""
     post.publish_at, post.status = at, "programada"
+    if must_ask(post) and not (same and post.ask == "ok"):
+        post.ask, post.ask_note = "pedido", ""
+        for t in post.targets:
+            t.choice_js = ""
     for t in post.targets:
         if t.status in ("pendiente", "error"):
             st = json.loads(t.state or "{}")
@@ -493,7 +510,7 @@ def clone(post, at=None, serie=""):
         n.targets.append(SocialTarget(platform=t.platform, handle=t.handle))
     if at:
         schedule(n, at)
-        n.ask = "pedido" if post.ask else ""
+        n.ask = "pedido" if post.ask else n.ask or ""
     return n
 
 
@@ -615,7 +632,7 @@ def admin_post(pid=None):
                            busy=busy_days([g["plan"].id for g in gs]), day=day, day_txt=day_text(day), hour=hour or (f"{at:%H:%M}" if at else f"{soon:%H}:00"),
                            today=f"{A._local():%Y-%m-%d}", chunk=CHUNK, max_mb=MAX_MB, musica=social_publish_song(), tags=SocialLabel.query.order_by(SocialLabel.name).all(),
                            notes=notes_of(post), res=RESULTS([post]).get(post.id) if post and RESULTS else None,
-                           no=_state(gs), limits=SP.CAPTION, ia=social_ia.ready(), series=SocialPost.query.filter_by(serie=post.serie).count() if post and post.serie else 0)
+                           no=_state(gs), limits=SP.CAPTION, ia=social_ia.ready(), debe=bool(post) and must_ask(post), debe_nets=MUST_ASK, series=SocialPost.query.filter_by(serie=post.serie).count() if post and post.serie else 0)
 
 
 def notes_of(post):
@@ -657,13 +674,15 @@ def save_post(post):
     probs = []
     if act in ("ya", "programar"):
         probs = ["Pon el día y la hora."] if not at else ["Esa hora ya ha pasado."] if at < now - timedelta(minutes=2) else check_post(post, accs, at)
+        if act == "ya" and must_ask(post):
+            probs.append("En TikTok y YouTube hace falta el visto bueno del cliente: ponle día y hora.")
     if probs or act not in ("ya", "programar"):
         post.status, post.publish_at, post.ask = "borrador", at if act != "ya" else None, ""
         db.session.commit()
         flash("Guardada como borrador. " + " ".join(probs) if probs else "Borrador guardado.", "error" if probs else "ok")
         return redirect(url_for("admin_post", pid=post.id) if probs else url_for("admin_posts", cliente=camp.id))
     schedule(post, at)
-    post.ask = "pedido" if form.get("visto") and act == "programar" else ""
+    post.ask = "pedido" if must_ask(post) or (form.get("visto") and act == "programar") else ""
     n, every = 1, form.get("repetir", type=int) or 0
     if act == "programar" and every in dict(EVERY) and every:
         n = min(max(form.get("veces", type=int) or 2, 2), 30)
@@ -676,7 +695,7 @@ def save_post(post):
         flash("Publicando. Tarda unos minutos: aquí verás cuándo sale en cada red.", "ok")
         return redirect(url_for("admin_post", pid=post.id))
     if post.ask:
-        flash("Programada. Falta el visto bueno del cliente: copia el enlace y mándaselo.", "ok")
+        flash(f"Programada {n} veces. Falta el visto bueno del cliente en cada una: mándale su calendario." if n > 1 else "Programada. Falta el visto bueno del cliente: copia el enlace y mándaselo.", "ok")
         return redirect(url_for("admin_post", pid=post.id))
     flash(f"Programada {n} veces." if n > 1 else "Publicación programada.", "ok")
     return redirect(url_for("admin_posts", dia=f"{A._local(at):%Y-%m-%d}", cliente=camp.id))
@@ -728,7 +747,8 @@ def admin_posts_many():
     if bad:
         flash(f"{done} programadas y {len(files) - done} en borrador. " + " ".join(dict.fromkeys(bad)), "error")
     else:
-        flash(f"{done} publicaciones programadas." if go else f"{len(files)} borradores guardados, cada uno con su día y su hora.", "ok")
+        ask = " Falta el visto bueno del cliente: mándale su calendario." if go and any(a.platform in MUST_ASK for a in accs) else ""
+        flash(f"{done} publicaciones programadas.{ask}" if go else f"{len(files)} borradores guardados, cada uno con su día y su hora.", "ok")
     return redirect(url_for("admin_posts", cliente=camp.id, dia=f"{A._local(min(slots)):%Y-%m-%d}"))
 
 
@@ -777,12 +797,16 @@ def admin_post_act(pid):
     elif act == "reintentar" and post.status in ("error", "parcial"):
         left = {(x.platform, x.handle.lower()) for x in post.targets if x.status == "error"}
         probs = check_post(post, [a for a in CampaignAccount.query.filter_by(campaign_id=post.campaign_id) if (a.platform, a.handle.lower()) in left])
+        if must_ask(post) and post.ask != "ok":
+            probs = ["Falta el visto bueno del cliente. Haz una copia, ponle día y hora y mándale el enlace."]
         if probs:
             flash(" ".join(probs), "error")
         else:
-            schedule(post, datetime.utcnow())
-            post.ask = ""
+            schedule(post, datetime.utcnow(), same=True)
+            post.ask = post.ask if must_ask(post) else ""
             flash("Se vuelve a intentar ahora.", "ok")
+    elif act == "visto" and post.ask and must_ask(post):
+        flash("En TikTok y YouTube el visto bueno lo tiene que dar el cliente desde su enlace.", "error")
     elif act == "visto" and post.ask:                        # el cliente lo ha dicho por otro lado
         post.ask, post.ask_note = "ok", ""
         flash("Apuntado: el cliente le ha dado el visto bueno.", "ok")
@@ -854,26 +878,86 @@ def client_says(p, ok, note=""):
         return "Esa publicación ya no espera el visto bueno."
     if not ok and not note:
         return "Escribe qué quieres cambiar."
+    if ok and any(not t.choice.get("priv") for t in tt_live(p)):
+        return "En TikTok tienes que elegir quién puede ver el vídeo. Hazlo desde la página de la publicación."
     p.ask, p.ask_note = ("ok", "") if ok else ("cambios", note)
     return ""
 
 
+TT_BAD = "TikTok no responde ahora mismo. Vuelve a cargar esta página en un minuto."
+
+
+def tt_accounts(p):
+    """Lo que TikTok deja ahora en cada cuenta donde va a salir: [{t, c: su cuenta, bad: por qué no se puede}]. Se le pregunta cada vez, como pide TikTok."""
+    out, secs = [], max([f.seconds or 0 for f in files_of(p)] or [0])
+    for t in tt_live(p):
+        x = {"t": t, "c": {"name": f"@{t.handle}", "user": t.handle, "privs": [], "off": [], "max": 0}, "bad": ""}
+        tok = A.api_token_for(t.platform, t.handle)
+        try:
+            if not tok or not SP.can(t.platform, tok.scope_set):
+                raise SP.Final("Hay que volver a conectar esta cuenta. Díselo a tu equipo.")
+            x["c"] = SP.tt_creator(A.api_access(tok), 8)
+            if x["c"]["max"] and secs > x["c"]["max"] + 0.5:
+                x["bad"] = "Esta cuenta no admite vídeos tan largos. Díselo a tu equipo."
+            elif not x["c"]["privs"]:
+                x["bad"] = TT_BAD
+        except SP.Final as e:
+            x["bad"] = str(e)
+        except (official.ApiError, requests.RequestException) as e:
+            log.warning("TikTok no dice cómo está @%s: %s", t.handle, nice_error(e))
+            x["bad"] = TT_BAD
+        out.append(x)
+    return out
+
+
+def tt_choose(x, form):
+    """Lo que ha elegido el dueño de una cuenta de TikTok. Devuelve (lo elegido, qué falta)."""
+    k, c = f"tt{x['t'].id}_", x["c"]
+    sold = bool(form.get(k + "promo"))
+    got = {"text": form.get(k + "text", "").strip().replace("\r\n", "\n")[:SP.CAPTION["tiktok"]], "priv": form.get(k + "priv", ""),
+           **{n: bool(form.get(k + n)) and n not in c["off"] for n in ("comment", "duet", "stitch")}, "mine": sold and bool(form.get(k + "mine")), "paid": sold and bool(form.get(k + "paid"))}
+    if x["bad"]:
+        return got, x["bad"]
+    if got["priv"] not in c["privs"]:
+        return got, "Elige quién puede ver el vídeo en TikTok."
+    if sold and not (got["mine"] or got["paid"]):
+        return got, "Di si el vídeo promociona tu marca, a otra marca o las dos cosas."
+    if got["paid"] and got["priv"] == "SELF_ONLY":
+        return got, "TikTok no deja que un vídeo de una colaboración pagada lo veas solo tú."
+    return got, ""
+
+
 @app.route("/visto-bueno/<token>", methods=["GET", "POST"])
 def post_ok(token):
-    """La página que ve el cliente, sin entrar en la web: la publicación y dos botones. La dirección no se puede adivinar."""
+    """La página que ve el cliente, sin entrar en la web: la publicación y dos botones. La dirección no se puede adivinar.
+    Si sale en TikTok, aquí elige el dueño de la cuenta quién lo ve y lo demás que TikTok obliga a preguntarle, sin nada marcado de antemano."""
     p = SocialPost.query.filter_by(token=token).first() if re.fullmatch(r"[a-f0-9]{32}", token) else None
     if not p or not p.ask:
         abort(404)
-    if request.method == "POST" and p.status == "programada" and p.publish_at > datetime.utcnow():
-        bad = client_says(p, request.form.get("act") == "ok", request.form.get("nota", ""))
-        if bad:
-            flash(bad, "error")
-        db.session.commit()
+    late, form, tts = p.status != "programada" or p.publish_at <= datetime.utcnow(), request.form, []
+    if request.method == "POST" and not late:
+        yes, bad = form.get("act") == "ok", ""
+        if yes and p.ask != "ok":
+            tts = tt_accounts(p)
+            for x in tts:
+                got, no = tt_choose(x, form)
+                x["t"].choice, bad = got if not no else {}, bad or no
+        bad = bad or client_says(p, yes, form.get("nota", ""))
+        if not bad:
+            db.session.commit()
+            return redirect(url_for("post_ok", token=token))
+        db.session.rollback()
+        flash(bad, "error")
+        if not yes or not tts:
+            return redirect(url_for("post_ok", token=token))      # si falta algo de TikTok, se queda en la página con lo que ya había puesto
+    elif request.method == "POST":
         return redirect(url_for("post_ok", token=token))
+    if not late and p.ask != "ok" and not tts:
+        tts = tt_accounts(p)
     files = [f for f in files_of(p) if not f.gone_at]
     pics = [url_for("post_photo", key=f.key[:-4]) for f in files if f.kind == "foto"] or ([url_for("post_cover", token=p.token)] if p.cover_ok else [])
     return render_template("post_ok.html", p=p, pics=pics, video=any(f.kind == "video" for f in files), nets=list(dict.fromkeys(t.platform for t in p.targets)),
-                           late=p.status != "programada" or p.publish_at <= datetime.utcnow(), kinds=SP.KINDS)
+                           late=late, kinds=SP.KINDS, tts=tts, f=form, priv=SP.TT_PRIV, tt_text=text_for(p, "tiktok"), app_tt=p.opts.get("tt_modo") == "app")
 
 
 @app.route("/visto-bueno/<token>/video")
@@ -955,6 +1039,10 @@ def run_target(t, now=None, local=None):
         return True
     if t.platform not in social.publish_on():
         return fail("Publicar en esta red está apagado en Ajustes.")
+    if t.platform in MUST_ASK and post.ask != "ok":
+        return fail("Falta el visto bueno del cliente.")
+    if t in tt_live(post) and not t.choice.get("priv"):
+        return fail("El cliente no ha elegido quién ve el vídeo en TikTok: vuelve a pedirle el visto bueno.")
     if t.status == "pendiente" and not t.tries and now - post.publish_at > LATE:
         return fail("La web estaba parada a esa hora y no se ha publicado con retraso. Ponle otra hora.")
     tok = A.api_token_for(t.platform, t.handle)
@@ -973,6 +1061,7 @@ def run_target(t, now=None, local=None):
     ig = "?ig=" + ("recortar" if o.get("ig_fit") else "bandas") if t.platform == "instagram" and post.kind != "historia" else ""
     m = {"kind": post.kind, "caption": text_for(post, t.platform), "title": post.title, "link": post.link, "opts": o,
          "files": [Held(f, local, alt=(o.get("alt") or {}).get(str(f.id), ""), url=A.public_url(f"/publicar/foto/{f.key[:-4]}.jpg{ig}") if f.kind == "foto" else "") for f in files],
+         "handle": t.handle, "tt": t.choice if t in tt_live(post) else None,
          "cover": post.cover if post.cover_ok else None, "cover_ms": post.cover_ms, "cover_url": A.public_url(f"/publicar/{post.token}.jpg") if post.cover_ok else ""}
     try:
         r = SP.publish(t.platform, A.api_access(tok), tok.ext_id, m, st, save)

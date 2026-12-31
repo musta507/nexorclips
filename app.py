@@ -1202,6 +1202,8 @@ class SocialTarget(db.Model):
     comment_state = db.Column(db.String(10), default="")         # "" · pendiente · hecho · error
     comment_id = db.Column(db.String(120), default="")
     pinned = db.Column(db.Boolean, default=False)                # alguien ha marcado que ya lo fijó a mano
+    choice_js = db.Column(db.Text, default="")                   # TikTok: lo que eligió el dueño de la cuenta al dar el visto bueno (quién lo ve, si se puede comentar…)
+    choice = _json_dict("choice_js")
 
 
 class SocialText(db.Model):
@@ -1237,6 +1239,15 @@ class SocialShare(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     campaign_id = db.Column(db.Integer, db.ForeignKey("campaign.id"), nullable=False, unique=True)
     token = db.Column(db.String(32), unique=True, index=True, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class ConnectLink(db.Model):
+    """El enlace con el que un cliente conecta él mismo sus cuentas, sin entrar en la web (social_client.py)."""
+    id = db.Column(db.Integer, primary_key=True)
+    campaign_id = db.Column(db.Integer, db.ForeignKey("campaign.id"), nullable=False, unique=True)
+    token = db.Column(db.String(32), unique=True, index=True, nullable=False)
+    user_id = db.Column(db.Integer, nullable=True)               # quién del equipo lo creó: a su nombre quedan las conexiones
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
@@ -1605,7 +1616,7 @@ STAFF_PERMS = {
 # Cada persona del equipo entra con su Google y solo ve las secciones marcadas. Ajustes y Equipo son solo del técnico.
 TEAM_PERMS = {
     "resumen": ("Resumen", "Las cifras de todos los clientes", {"admin_home"}),
-    "clientes": ("Clientes", "Ver y editar los clientes y sus planes", {"admin_dists", "admin_dist", "admin_client_web", "admin_client_claude", "admin_find", "admin_ag_alerts"}),
+    "clientes": ("Clientes", "Ver y editar los clientes y sus planes", {"admin_dists", "admin_dist", "admin_client_web", "admin_client_claude", "admin_client_connect", "admin_find", "admin_ag_alerts"}),
     "cuentas": ("Cuentas", "Ver y añadir cuentas de los clientes", {"admin_ag_accounts", "admin_find"}),
     "informes": ("Informes", "Los enlaces de informe de cada cliente", {"admin_ag_reports"}),
     "respuestas": ("Mensajes", "Leer y contestar los comentarios y privados de las cuentas de los clientes",
@@ -8428,7 +8439,7 @@ def drop_social(camp_ids):
     posts = [p.id for p in SocialPost.query.filter(SocialPost.campaign_id.in_(camp_ids or [0]))]
     SocialTarget.query.filter(SocialTarget.post_id.in_(posts or [0])).delete(synchronize_session=False)
     SocialPost.query.filter(SocialPost.id.in_(posts or [0])).delete(synchronize_session=False)      # sus archivos los borra clean_files
-    for m in (SocialText, SocialNote, SocialShare, WebVisit, ClaudeCode, ClaudeLink):
+    for m in (SocialText, SocialNote, SocialShare, ConnectLink, WebVisit, ClaudeCode, ClaudeLink):
         m.query.filter(m.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
     AutoEvent.query.filter(AutoEvent.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
     SocialTalk.query.filter(SocialTalk.campaign_id.in_(camp_ids or [0])).delete(synchronize_session=False)
@@ -8525,14 +8536,14 @@ def dist_import_start(fn, *args):
     threading.Thread(target=fn, args=args, daemon=True, name="importar-cuenta").start()
 
 
-def dist_add_accounts(camp, pairs):
+def dist_add_accounts(camp, pairs, uid=None):
     n = 0
     for p, h in pairs:
         if p not in camp.platform_list:                # planes creados antes de que hubiera Facebook
             camp.platforms = ",".join(camp.platform_list + [p])
         if CampaignAccount.query.filter_by(campaign_id=camp.id, platform=p, handle=h).first():
             continue
-        acc = CampaignAccount(user_id=current_user.id, campaign_id=camp.id, platform=p, handle=h, status="aceptada",
+        acc = CampaignAccount(user_id=uid or current_user.id, campaign_id=camp.id, platform=p, handle=h, status="aceptada",
                               bio_verified=True, bio_status="Cuenta del cliente", decided_at=datetime.utcnow())
         db.session.add(acc)
         g.setdefault("dist_new", []).append(acc)     # al acabar la página se leen ya sus vídeos de 30 días (dist_scan_after)
@@ -10398,47 +10409,60 @@ def api_connect(platform):
     return redirect(official.auth_url(platform, state, api_redirect(platform), slot=slot, **({"extra": more} if more else {})))
 
 
-@app.route("/conectar/<platform>/vuelta")
-@login_required
-def api_callback(platform):
-    """Vuelta de la red: guardamos el permiso (cifrado) y, si es una cuenta de campaña, queda verificada."""
-    st = session.pop("api_state", None) or {}
-    back = st.get("next") or nets_home()
+class ConnectError(Exception):
+    """No se ha podido conectar una cuenta: el motivo, dicho para quien la conecta, y el color del aviso."""
+    def __init__(self, msg, cat="error"):
+        super().__init__(msg)
+        self.msg, self.cat = msg, cat
+
+
+def api_came_back(platform, st):
+    """Lo que trae la red al volver de dar permiso: (permiso, perfil, número de la cuenta, @). Si algo falla, ConnectError."""
     if platform not in official.SCOPES or st.get("p") != platform or not secrets.compare_digest(st.get("s", ""), request.args.get("state", "")):
-        flash("La conexión ha caducado. Vuelve a intentarlo.", "error")
-        return redirect(back)
+        raise ConnectError("La conexión ha caducado. Vuelve a intentarlo.")
     if not api_ready(platform):
-        flash(f"Muy pronto podrás conectar {official.LABELS[platform]}." + (" Mientras tanto, añade tus cuentas con el código en la bio." if CLIPPERS_ON else ""), "info")
-        return redirect(back)
+        raise ConnectError(f"Muy pronto podrás conectar {official.LABELS[platform]}." + (" Mientras tanto, añade tus cuentas con el código en la bio." if CLIPPERS_ON else ""), "info")
     if request.args.get("error") or not request.args.get("code"):
-        flash("No se ha conectado la cuenta: no se dio permiso.", "info")
-        return redirect(back)
+        raise ConnectError("No se ha conectado la cuenta: no se dio permiso.", "info")
     try:
         sb = {"slot": st["sb"]} if (st.get("sb") or 1) > 1 else {}
         tk = official.exchange_code(platform, request.args["code"], api_redirect(platform), **sb)
         granted = set((tk.get("scope") or "").replace(",", " ").split())
         if platform == "youtube" and tk.get("scope") and not set(official.SCOPES["youtube"]) <= granted:
             # Google deja desmarcar cada permiso: sin el de YouTube no podemos ver el canal
-            note_error("YouTube: el clipper no marcó todos los permisos", detail=f"concedidos={sorted(granted)}", kind="aviso")
-            flash("No se ha conectado YouTube: en la pantalla de Google hay que marcar las casillas de YouTube. "
-                  "Vuelve a pulsar «Conectar YouTube» y márcalas todas.", "info")
-            return redirect(back)
+            note_error("YouTube: no se marcaron todos los permisos", detail=f"concedidos={sorted(granted)}", kind="aviso")
+            raise ConnectError("No se ha conectado YouTube: en la pantalla de Google hay que marcar las casillas de YouTube. "
+                               "Vuelve a pulsar «Conectar YouTube» y márcalas todas.", "info")
         prof = official.profile(platform, tk["access"])
     except official.ApiError as e:
         log.warning("Fallo conectando %s: %s", platform, e)
         code = note_error(f"Fallo conectando {official.LABELS[platform]}", detail=str(e)[:600], kind="servidor")
         # los fallos que dependen de quien conecta (sin página de Facebook, sin Instagram unido) se le dicen tal cual
         why = str(e) if str(e).startswith("Instagram: ") else ""
-        flash((why.replace("Instagram: ", "No se ha conectado Instagram: ", 1) if why else
-               f"No hemos podido conectar tu {official.LABELS[platform]}. Inténtalo de nuevo en un rato.")
-              + (f" (código {code})" if code else ""), "error")
-        return redirect(back)
+        raise ConnectError((why.replace("Instagram: ", "No se ha conectado Instagram: ", 1) if why else
+                            f"No hemos podido conectar tu {official.LABELS[platform]}. Inténtalo de nuevo en un rato.")
+                           + (f" (código {code})" if code else "")) from e
     ext_id, handle = str(prof.get("id") or tk.get("open_id") or ""), viewcounter.clean_handle(prof.get("handle") or "")
     if not ext_id and platform == "youtube":
-        flash("Esa cuenta de Google no tiene canal de YouTube. Conecta la cuenta de Google donde está tu canal.", "info")
-        return redirect(back)
+        raise ConnectError("Esa cuenta de Google no tiene canal de YouTube. Conecta la cuenta de Google donde está tu canal.", "info")
     if not ext_id:
-        flash("La red no nos ha dicho qué cuenta es. Inténtalo de nuevo.", "error")
+        raise ConnectError("La red no nos ha dicho qué cuenta es. Inténtalo de nuevo.")
+    return tk, prof, ext_id, handle
+
+
+@app.route("/conectar/<platform>/vuelta")
+def api_callback(platform):
+    """Vuelta de la red: guardamos el permiso (cifrado) y, si es una cuenta de campaña, queda verificada."""
+    if (session.get("api_state") or {}).get("link"):       # la conecta el propio cliente con su enlace: no tiene sesión en la web
+        return social_client.came_back(platform, session.pop("api_state"))
+    if not current_user.is_authenticated:
+        return login_manager.unauthorized()
+    st = session.pop("api_state", None) or {}
+    back = st.get("next") or nets_home()
+    try:
+        tk, prof, ext_id, handle = api_came_back(platform, st)
+    except ConnectError as e:
+        flash(e.msg, e.cat)
         return redirect(back)
     camp = db.session.get(Campaign, st["cid"]) if st.get("cid") else None
     if camp and camp.status == DIST_STATUS:          # plan de distribución: las cuentas del cliente entran conectadas
@@ -10553,18 +10577,19 @@ def acc_title(name, handle):
     return name if name and (not handle or handle.isdigit()) else f"@{handle}"
 
 
-def plan_token(platform, f):
-    """Guarda el permiso de una cuenta. Si la conectó antes otra persona del equipo, vale el suyo; de fuera, None."""
-    tok = _store_api_token(platform, f["id"], f["handle"], f, f)
+def plan_token(platform, f, uid=None):
+    """Guarda el permiso de una cuenta. Si la conectó antes otra persona del equipo, vale el suyo; de fuera, None.
+    «uid»: la conecta el propio cliente con su enlace y queda a nombre de quien lo creó; vale siempre el permiso nuevo."""
+    tok = _store_api_token(platform, f["id"], f["handle"], f, f, uid)
     if tok:
         return tok
     tok = ApiToken.query.filter_by(platform=platform, ext_id=f["id"]).first()
     if not tok or not tok.user or not admin_can("admin_dist", tok.user):
         return None
-    if tok.status != "ok":                           # el suyo ya no vale: se queda con el nuevo
-        tok.user_id = current_user.id
+    if tok.status != "ok" or uid:                    # el suyo ya no vale: se queda con el nuevo
+        tok.user_id = uid or current_user.id
         db.session.flush()
-        tok = _store_api_token(platform, f["id"], f["handle"], f, f)
+        tok = _store_api_token(platform, f["id"], f["handle"], f, f, uid)
     return tok
 
 
@@ -10585,22 +10610,20 @@ def api_pick_renew(camp, platform, found):
     return len(found) - len(inside)
 
 
-def plan_connect(camp, platform, items):
-    """Mete en un plan las cuentas dadas (api_found) ya conectadas y trae sus vídeos de los últimos 30 días."""
+def plan_join(camp, platform, items, uid=None):
+    """Mete en un plan las cuentas dadas (api_found) ya conectadas y trae sus vídeos de los últimos 30 días.
+    Devuelve (las que han entrado, las que ya tenía otra persona de fuera del equipo)."""
     conns, busy = [], []
     for f in items:
-        tok = plan_token(platform, f)
+        tok = plan_token(platform, f, uid)
         if tok:
             conns.append((tok, f))
         else:
             busy.append(f)
-    if busy:
-        flash("No se ha añadido " + ", ".join(acc_title(f["name"], f["handle"]) for f in busy) +
-              ": ya está conectada por otra persona de fuera del equipo.", "error")
     if not conns:
         db.session.commit()
-        return
-    dist_add_accounts(camp, [(platform, f["handle"]) for _, f in conns])
+        return conns, busy
+    dist_add_accounts(camp, [(platform, f["handle"]) for _, f in conns], uid)
     db.session.flush()
     for t_, f in conns:                              # nombre y foto de la red (las páginas de Facebook solo tienen un número)
         acc_ = CampaignAccount.query.filter_by(campaign_id=camp.id, platform=platform, handle=f["handle"]).first()
@@ -10609,12 +10632,23 @@ def plan_connect(camp, platform, items):
                 acc_.display_name = f["name"]
             if t_.avatar_url and not acc_.avatar_ok:
                 acc_.avatar_url = t_.avatar_url
-        audit("cuenta_conectada", f"{official.LABELS[platform]} {acc_title(f['name'], f['handle'])} · plan {camp.artist}")
+        audit("cuenta_conectada", f"{official.LABELS[platform]} {acc_title(f['name'], f['handle'])} · plan {camp.artist}" + (" · con su enlace" if uid else ""))
     todo = [(f["handle"], t_.id) for t_, f in conns]
     db.session.commit()
     # 19 dic, Mustapha: al conectar, traer ya los vídeos de los últimos 30 días con sus cifras y la audiencia
     for h_, tid in todo:
         dist_import_start(dist_api_import, camp.id, platform, h_, tid)
+    return conns, busy
+
+
+def plan_connect(camp, platform, items):
+    """plan_join desde el panel: además lo cuenta en un aviso."""
+    conns, busy = plan_join(camp, platform, items)
+    if busy:
+        flash("No se ha añadido " + ", ".join(acc_title(f["name"], f["handle"]) for f in busy) +
+              ": ya está conectada por otra persona de fuera del equipo.", "error")
+    if not conns:
+        return
     names = ", ".join(acc_title(f["name"], f["handle"]) for _, f in conns)
     flash(f"{official.LABELS[platform]} conectado con la API: {names} "
           f"{'añadida' if len(conns) == 1 else f'añadidas ({len(conns)} cuentas)'} a {camp.artist}. "
@@ -10716,13 +10750,14 @@ def api_pick_done():
     return redirect(back)
 
 
-def _store_api_token(platform, ext_id, handle, prof, tk):
+def _store_api_token(platform, ext_id, handle, prof, tk, uid=None):
     """Guarda (cifrado) el permiso de una cuenta conectada. None si esa cuenta ya la conectó otra persona."""
+    uid = uid or current_user.id
     tok = ApiToken.query.filter_by(platform=platform, ext_id=ext_id).first()
-    if tok and tok.user_id != current_user.id:
+    if tok and tok.user_id != uid:
         return None
     if not tok:
-        tok = ApiToken(user_id=current_user.id, platform=platform, ext_id=ext_id)
+        tok = ApiToken(user_id=uid, platform=platform, ext_id=ext_id)
         db.session.add(tok)
     tok.handle, tok.avatar_url = handle, (prof.get("avatar") or "")[:1000]
     tok.access_enc, tok.status, tok.error = enc(tk["access"]), "ok", ""
@@ -10971,17 +11006,22 @@ def nets_home(platform=None):
     return url_for("admin_settings", red=platform, _anchor=f"red-{platform}" if platform else None)
 
 
+def drop_token(tok, how=""):
+    """Desconecta una cuenta: se borran su permiso y los datos de su audiencia."""
+    AudienceStat.query.filter_by(platform=tok.platform, handle=tok.handle, submission_id=None).delete()
+    audit("cuenta_desconectada", f"{official.LABELS[tok.platform]} @{tok.handle}{how}")
+    db.session.delete(tok)
+    db.session.commit()
+
+
 @app.route("/desconectar/<int:tid>", methods=["POST"])
 @login_required
 def api_disconnect(tid):
     tok = db.session.get(ApiToken, tid)
     if not tok or (tok.user_id != current_user.id and not current_user.is_admin):
         abort(404)
-    AudienceStat.query.filter_by(platform=tok.platform, handle=tok.handle, submission_id=None).delete()
     platform = tok.platform
-    audit("cuenta_desconectada", f"{official.LABELS[platform]} @{tok.handle}")
-    db.session.delete(tok)
-    db.session.commit()
+    drop_token(tok)
     flash("Cuenta desconectada. Sus datos de audiencia se han borrado; " + ("no se leerá nada de ella hasta que la vuelvas a conectar."
           if api_mode() == "solo" and not CLIPPERS_ON else "seguimos contando sus vistas como antes."), "ok")
     return redirect(nets_home(platform))
@@ -17931,6 +17971,7 @@ import social_agent  # noqa: E402,F401 — cómo aprende cada agente, el chat co
 import social_faces  # noqa: E402 — las fotos de perfil de quien escribe
 import social_inbox  # noqa: E402,F401 — «Mensajes»: todos los comentarios y privados, y contestar a mano o con IA
 import social_posts  # noqa: E402,F401 — «Publicaciones»: crear publicaciones y lo que las publica a su hora
+import social_client  # noqa: E402 — el cliente conecta sus cuentas con un enlace, sin entrar en la web
 import social_plan  # noqa: E402,F401 — «Publicaciones»: el calendario, las ideas, las listas automáticas, el perfil y el calendario del cliente
 import web_cliente  # noqa: E402 — qué vídeo trae clientes: el código que va en la web de cada cliente
 import claude_cliente  # noqa: E402 — el Claude de cada cliente: su código y lo que puede preguntar

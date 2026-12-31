@@ -54,7 +54,7 @@
 {# 20 dic, Mustapha: en el panel de prueba se llama «Cuentas» y, cerrado, enseña las 4 con más visitas (no una por red) #}
 {% set top_list = (sm.accounts|sort(attribute="views", reverse=True))[:4] if panel_nuevo() else sm.top %}
 <section class="card ds-accs">
-  <div class="ov-h ds-acc-h"><h3>{{ "Cuentas" if panel_nuevo() else "Top" }}</h3><button type="button" class="btn soft sm ds-plus" data-add-acc aria-label="Añadir cuentas" title="Añadir cuentas" aria-expanded="false">{{ icon("plus") }}</button></div>
+  <div class="ov-h ds-acc-h"><h3>{{ "Cuentas" if panel_nuevo() else "Top" }}</h3>{% if panel_nuevo() %}<button type="button" class="btn soft sm ds-cx" data-open="cx-link">{{ icon("link") }}Enlace del cliente</button>{% endif %}<button type="button" class="btn soft sm ds-plus" data-add-acc aria-label="Añadir cuentas" title="Añadir cuentas" aria-expanded="false">{{ icon("plus") }}</button></div>
   <div class="ds-addform" hidden>
     <form method="post" class="form-stack"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="cuentas">
       <div class="rows-in" data-rows="acc" data-api="{{ url_for('api_connect', platform='__RED__', cid=camp.id, next=url_for('admin_dist', did=camp.id)) }}"><textarea name="accounts" rows="3" placeholder="tiktok @cuenta&#10;instagram @otra&#10;facebook @pagina" aria-label="Cuentas"></textarea></div><button class="btn sm" style="align-self:flex-start">Añadir</button></form>
@@ -68,6 +68,12 @@
 
 
 
+{% if panel_nuevo() %}{% set cx = client_connect_url(camp.id) %}<dialog class="wd-dialog pn-dlg pl-dlg pl" id="cx-link" data-pl-share="{{ url_for('admin_client_connect') }}"><div class="pn-dlg-h"><h2>Que las conecte el cliente</h2><button type="button" class="pn-dlg-x" data-close aria-label="Cerrar">×</button></div>
+  <p class="muted">Un enlace para que conecte su TikTok y su YouTube, sin entrar en la web y sin darte la contraseña. Con él también puede desconectarlas.</p>
+  <input type="hidden" data-pl-did value="{{ camp.id }}">
+  <div class="pl-shu" data-pl-shu{% if not cx %} hidden{% endif %}><input readonly value="{{ cx }}" aria-label="Enlace para conectar cuentas"><button type="button" class="btn accent" data-pl-shcopy>Copiar</button></div>
+  <button type="button" class="btn accent" data-pl-shact="crear"{% if cx %} hidden{% endif %}>Crear el enlace</button>
+  <div class="so-acts" data-pl-shx{% if not cx %} hidden{% endif %}><button type="button" class="btn soft sm" data-pl-shact="cambiar">Cambiar el enlace</button><button type="button" class="btn soft sm" data-pl-shact="quitar">Quitar el enlace</button></div></dialog>{% endif %}
 {% if not panel_nuevo() %}{% include "_audience.html" %}{% endif %}
 
 <section>

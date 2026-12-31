@@ -6,6 +6,7 @@ Publicar va por pasos y cada paso se guarda (`save`): si la web se reinicia a mi
 - {"wait": segundos}                 → la red está procesando; se vuelve a mirar luego.
 - {"id": número, "url": enlace}      → publicado.
 - {"id": número, "draft": True}      → TikTok: el vídeo está en los borradores de la app y lo publica la persona.
+En TikTok hay dos maneras: directo a la cuenta, con lo que eligió su dueño al dar el visto bueno (m["tt"]), o a los borradores de la app.
 «m» es lo que se publica: kind (video · foto · carrusel · historia · texto), files [{kind, path, url, size, seconds, w, h, alt}], caption, title, link,
 cover (bytes JPEG), cover_url, cover_ms y opts (las opciones de cada red). Los vídeos se mandan directamente a la red; las fotos, Instagram las
 descarga de su enlace («url»), que no se puede adivinar.
@@ -27,11 +28,12 @@ TT = "https://open.tiktokapis.com/v2"
 
 # Permisos de más que hacen falta para publicar (los de leer están en official.SCOPES)
 SCOPES = {"instagram": ("instagram_content_publish",), "facebook": ("pages_manage_posts",),
-          "youtube": ("https://www.googleapis.com/auth/youtube.force-ssl",), "tiktok": ("video.upload",)}
+          "youtube": ("https://www.googleapis.com/auth/youtube.force-ssl",), "tiktok": ("video.upload", "video.publish")}
 KINDS = {"video": "Vídeo", "foto": "Foto", "carrusel": "Carrusel", "historia": "Historia", "texto": "Texto"}
 WHERE = {"instagram": ("video", "foto", "carrusel", "historia"), "facebook": tuple(KINDS), "youtube": ("video",), "tiktok": ("video",)}
 CAPTION = {"instagram": 2200, "facebook": 5000, "youtube": 4900, "tiktok": 2200}
-DAY = {"instagram": 100, "facebook": 30, "tiktok": 5}             # publicaciones por cuenta que admite cada red en 24 horas
+DAY = {"instagram": 100, "facebook": 30, "tiktok": 15}            # publicaciones por cuenta que admite cada red en 24 horas
+TT_DRAFTS = 5                                                     # en TikTok, cuando van a los borradores
 MAX_ITEMS = 20                                                    # fotos y vídeos de un carrusel
 TALL, WIDE = 4 / 5, 1.91                                          # lo más alto y lo más ancho que admite una foto en Instagram
 
@@ -514,32 +516,91 @@ def tt_chunks(size, part=32 * 1024 * 1024):
     return part, [(i * part, (i + 1) * part if i < n - 1 else size) for i in range(n)]
 
 
+TT_PRIV = {"PUBLIC_TO_EVERYONE": "Todo el mundo", "MUTUAL_FOLLOW_FRIENDS": "Amigos (os seguís los dos)", "FOLLOWER_OF_CREATOR": "Seguidores", "SELF_ONLY": "Solo tú"}
+TT_WHY = {      # fallos de TikTok que no se arreglan repitiendo, dichos en claro
+    "unaudited_client_can_only_post_to_private_accounts": "todavía no ha aprobado la app para publicar en abierto",
+    "spam_risk_too_many_posts": "esa cuenta ya ha publicado hoy todo lo que deja desde fuera",
+    "spam_risk_user_banned_from_posting": "no deja publicar a esa cuenta",
+    "reached_active_user_cap": "la app ha llegado hoy al máximo de cuentas que admite",
+    "privacy_level_option_mismatch": "esa cuenta ya no admite que lo vea quien se eligió. El cliente tiene que volver a dar el visto bueno",
+    "scope_not_authorized": "falta el permiso para publicar. Vuelve a conectar la cuenta",
+}
+
+
+def _tt(path, access, body, timeout=TIMEOUT):
+    """Una pregunta a la parte de publicar de TikTok. Devuelve su «data»."""
+    r = requests.post(f"{TT}/post/publish/{path}/", data=json.dumps(body), timeout=timeout,
+                      headers={"Authorization": f"Bearer {access}", "Content-Type": "application/json; charset=UTF-8"})
+    try:
+        e = (r.json() or {}).get("error") or {}
+    except (ValueError, AttributeError):
+        e = {}
+    if e.get("code") in TT_WHY:
+        raise Final(f"TikTok: {TT_WHY[e['code']]}.")
+    d = _check(r, "TikTok")
+    if e.get("code") not in (None, "", "ok"):
+        raise ApiError(f"TikTok: {e.get('message') or e['code']}")
+    return d.get("data") or {}
+
+
+def tt_creator(access, timeout=TIMEOUT):
+    """Lo que deja ahora mismo una cuenta de TikTok: su nombre, quién puede ver sus vídeos, qué tiene quitado y cuánto puede durar uno.
+    TikTok obliga a preguntarlo cada vez que se enseña la pantalla de publicar."""
+    d = _tt("creator_info/query", access, {}, timeout)
+    return {"name": d.get("creator_nickname") or d.get("creator_username") or "", "user": d.get("creator_username") or "",
+            "privs": [x for x in d.get("privacy_level_options") or [] if x in TT_PRIV], "off": [k for k in ("comment", "duet", "stitch") if d.get(f"{k}_disabled")],
+            "max": int(d.get("max_video_post_duration_sec") or 0)}
+
+
+def _tt_info(access, m):
+    """Cómo sale un vídeo publicado directamente: solo lo que eligió el dueño de la cuenta, y nunca algo que su cuenta ya no deje."""
+    c, now, secs = m["tt"], tt_creator(access), m["files"][0]["seconds"] or 0
+    if c.get("priv") not in now["privs"]:
+        raise Final(f"TikTok: {TT_WHY['privacy_level_option_mismatch']}.")
+    if now["max"] and secs > now["max"] + 0.5:
+        raise Final(f"TikTok: esa cuenta no admite vídeos de más de {_long(now['max'])}.")
+    return {"title": (c.get("text") or "")[:CAPTION["tiktok"]], "privacy_level": c["priv"], **{f"disable_{k}": k in now["off"] or not c.get(k) for k in ("comment", "duet", "stitch")},
+            "brand_organic_toggle": bool(c.get("mine")), "brand_content_toggle": bool(c.get("paid")), "is_aigc": bool(m["opts"].get("ia")),
+            **({"video_cover_timestamp_ms": m["cover_ms"]} if m.get("cover_ms") else {})}
+
+
 def _tiktok(access, account, m, st, save):
-    """A los borradores de TikTok: su API no deja publicar en público a una app sin auditar. La persona lo termina en la app."""
-    f0 = m["files"][0]
-    head = {"Authorization": f"Bearer {access}", "Content-Type": "application/json; charset=UTF-8"}
+    """Directo a la cuenta si su dueño ya eligió cómo sale (m["tt"]); si no, a los borradores de TikTok y la persona lo termina en la app."""
+    f0, live = m["files"][0], bool(m.get("tt"))
+    look = lambda: _tt("status/fetch", access, {"publish_id": st["pid"]})  # noqa: E731
+    if st.get("pid") and not st.get("sent"):                  # se cortó a mitad: si no llegó entero se empieza otra vez; si llegó, ya está saliendo
+        d = look()
+        if d.get("status") == "FAILED" or (d.get("status") == "PROCESSING_UPLOAD" and (d.get("uploaded_bytes") or 0) < f0["size"]):
+            st.pop("pid")
+        else:
+            st["sent"] = True
+        save(st)
     if not st.get("pid"):
         part, chunks = tt_chunks(f0["size"])
-        d = _post(f"{TT}/post/publish/inbox/video/init/", "TikTok", headers=head, data=json.dumps(
-            {"source_info": {"source": "FILE_UPLOAD", "video_size": f0["size"], "chunk_size": part, "total_chunk_count": len(chunks)}}))
-        if (d.get("error") or {}).get("code") not in (None, "", "ok"):
-            raise ApiError(f"TikTok: {d['error'].get('message') or d['error']['code']}")
-        pid, uri = d["data"]["publish_id"], d["data"]["upload_url"]
+        body = {"source_info": {"source": "FILE_UPLOAD", "video_size": f0["size"], "chunk_size": part, "total_chunk_count": len(chunks)}}
+        d = _tt("video/init" if live else "inbox/video/init", access, {"post_info": _tt_info(access, m), **body} if live else body)
+        st["pid"] = d["publish_id"]
+        save(st)                                              # antes de subir: con el vídeo entero TikTok lo publica solo, y no puede salir dos veces
         with open(f0["path"], "rb") as f:
             for a, b in chunks:
                 f.seek(a)
-                r = requests.put(uri, data=f.read(b - a), timeout=UP_TIMEOUT,
+                r = requests.put(d["upload_url"], data=f.read(b - a), timeout=UP_TIMEOUT,
                                  headers={"Content-Type": "video/mp4", "Content-Range": f"bytes {a}-{b - 1}/{f0['size']}"})
                 if r.status_code >= 400:
                     raise ApiError(f"TikTok: la subida se cortó ({r.status_code})")
-        st["pid"] = pid
+        st["sent"] = True
         save(st)
-    d = _post(f"{TT}/post/publish/status/fetch/", "TikTok", headers=head, data=json.dumps({"publish_id": st["pid"]})).get("data") or {}
-    s = d.get("status")
+    d = look()
+    s, ids = d.get("status"), d.get("publicaly_available_post_id") or []      # así, mal escrito, lo llama TikTok
     if s == "FAILED":
         _again(st, save, f"TikTok: {d.get('fail_reason') or 'no ha podido procesar el vídeo'}")
+    if s == "PUBLISH_COMPLETE" and live and not ids and m["tt"]["priv"] == "PUBLIC_TO_EVERYONE" and st.get("looks", 0) < 10:
+        st["looks"] = st.get("looks", 0) + 1                  # ya está: TikTok da el enlace al acabar de revisarlo
+        save(st)
+        return {"wait": 30}
     if s in ("SEND_TO_USER_INBOX", "PUBLISH_COMPLETE"):
-        return {"id": st["pid"], "url": "", "draft": s == "SEND_TO_USER_INBOX"}
+        return {"id": str(ids[0]) if ids else st["pid"], "url": f"https://www.tiktok.com/@{m['handle']}/video/{ids[0]}" if ids and m.get("handle") else "",
+                "draft": s == "SEND_TO_USER_INBOX"}
     return {"wait": 20}
 
 

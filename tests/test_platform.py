@@ -8884,6 +8884,23 @@ def _fid(c, raw, name="clip.mp4"):
     return _upload(c, raw, name, step=60000).get_json()["file"]["id"]
 
 
+CREATOR = {"name": "Ana López", "user": "ana", "privs": ["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "SELF_ONLY"], "off": ["duet"], "max": 600}
+
+
+def _client_ok(monkeypatch, pid, creator=CREATOR, **choice):
+    """El cliente da el visto bueno desde su enlace, eligiendo cómo sale en TikTok. Devuelve la página que ve después."""
+    import social_posts as P
+    monkeypatch.setattr(P.SP, "tt_creator", lambda access, timeout=0: dict(creator))
+    with A.app.app_context():
+        p = A.db.session.get(A.SocialPost, pid)
+        tok, tts = p.token, [t.id for t in P.tt_live(p)]
+    w = A.app.test_client()
+    with w.session_transaction() as s:
+        s["_csrf"] = "t"
+    choice = {"priv": "PUBLIC_TO_EVERYONE", "text": "Hola #reel", **choice}
+    return w.post("/visto-bueno/" + tok, data={"_csrf": "t", "act": "ok", **{f"tt{i}_{k}": v for i in tts for k, v in choice.items()}}, follow_redirects=True).get_data(as_text=True)
+
+
 def _when(days=1, hour="10:30"):
     return {"dia": f"{A._local() + timedelta(days=days):%Y-%m-%d}", "hora": hour}
 
@@ -8947,7 +8964,10 @@ def test_posts_from_upload_to_every_network(monkeypatch, tmp_path):
     assert c.post(u, data={"_csrf": "t", "mini": shot}).get_json()["ok"] and c.get(u).mimetype == "image/jpeg" and c.post(u, data={"_csrf": "t", "mini": shot}).status_code == 400
     form = dict(did=cid, acc=[str(x) for x in ids.values()], kind="video", files=str(r["id"]), caption="Hola #reel", porred="1", txt_facebook="Hola, Facebook",
                 first_comment="¿Dudas?", title="Mi short", act="programar", ig_collab="@ana", yt_priv="unlisted", ig_trial="cualquiera", ia="1", **_when())
-    assert "Publicación programada" in post(c, "/admin/publicaciones/nueva", **form).get_data(as_text=True)
+    assert "Falta el visto bueno del cliente" in post(c, "/admin/publicaciones/nueva", **form).get_data(as_text=True)      # con TikTok o YouTube, siempre
+    with A.app.app_context():
+        first = A.SocialPost.query.filter_by(campaign_id=cid).one().id
+    assert "Le has dado el visto bueno" in _client_ok(monkeypatch, first)
     calls = []
 
     def fake(platform, access, account, m, st, save):
@@ -9246,6 +9266,15 @@ class _Net:
                     return self.R({"upload_session_id": "s1", "video_id": "88", "start_offset": "0", "end_offset": self.size})
                 return self.R({"start_offset": self.size, "end_offset": self.size} if up == "transfer" else {"success": True})
             return self.R({"video_id": "77", "upload_url": "https://rupload.x.com/fb"} if up == "start" else {"success": True, "post_id": "p77"})
+        if "/creator_info/query" in url:
+            return self.R({"data": {"creator_nickname": "Ana López", "creator_username": "ana", "privacy_level_options": ["PUBLIC_TO_EVERYONE", "SELF_ONLY"], "duet_disabled": True,
+                                    "max_video_post_duration_sec": 600}, "error": {"code": "ok"}})
+        if url.endswith("/publish/video/init/"):
+            self.live = __import__("json").loads(k["data"])
+            return self.R({"data": {"publish_id": f"live{n}", "upload_url": "https://up.tiktok.com/1"}, "error": {"code": "ok"}})
+        if "/status/fetch" in url and getattr(self, "live", None):
+            up, self.looks = any(a == "PUT" for a, _u, _d in self.log), getattr(self, "looks", 0) + 1
+            return self.R({"data": {"status": "PUBLISH_COMPLETE", **({"publicaly_available_post_id": [7123]} if self.looks > 1 else {})} if up else {"status": "PROCESSING_UPLOAD", "uploaded_bytes": 0}, "error": {"code": "ok"}})
         if "/inbox/video/init" in url:
             return self.R({"data": {"publish_id": "pub1", "upload_url": "https://up.tiktok.com/1"}, "error": {"code": "ok"}})
         if "/status/fetch" in url:
@@ -9362,6 +9391,165 @@ def test_posts_facebook_youtube_and_tiktok_step_by_step(monkeypatch, tmp_path):
     assert r == {"id": "yt1", "url": "https://www.youtube.com/shorts/yt1"} and sum(a == "PUT" for a, u, d in net.log) == 1 and any("thumbnails" in u for a, u, d in net.log)
     r, st = _run_net(monkeypatch, tmp_path, _Net(), "tiktok", _what(tmp_path, "video"))
     assert r["draft"] and st["pid"] == "pub1"
+
+
+TT = {"text": "Mi texto", "priv": "PUBLIC_TO_EVERYONE", "comment": True, "duet": True, "stitch": False, "mine": True, "paid": False}
+
+
+def test_posts_tiktok_goes_straight_to_the_account_as_the_owner_chose(monkeypatch, tmp_path):
+    """Directo a TikTok: sale tal como lo eligió el dueño, nunca algo que su cuenta no deje, y no dos veces si se corta."""
+    import social_publish as SP
+    what = lambda **k: _what(tmp_path, "video", handle="ana", tt={**TT, **k}, opts={"ia": True}, cover_ms=1500)
+    inits = lambda net: sum(u.endswith("/publish/video/init/") for _a, u, _d in net.log)
+    net = _Net()
+    r, st = _run_net(monkeypatch, tmp_path, net, "tiktok", what())
+    assert r == {"id": "7123", "url": "https://www.tiktok.com/@ana/video/7123", "draft": False} and st["sent"] and inits(net) == 1
+    assert net.live["post_info"] == {"title": "Mi texto", "privacy_level": "PUBLIC_TO_EVERYONE", "disable_comment": False, "disable_duet": True, "disable_stitch": True,
+                                     "brand_organic_toggle": True, "brand_content_toggle": False, "is_aigc": True, "video_cover_timestamp_ms": 1500}
+    assert net.live["source_info"]["source"] == "FILE_UPLOAD"
+    net, put, cut = _Net(), _Net.put, [1]
+    net.put = lambda url, **k: cut.pop() and (_ for _ in ()).throw(A.requests.ReadTimeout("se cortó")) if cut else put(net, url, **k)
+    r, _ = _run_net(monkeypatch, tmp_path, net, "tiktok", what())                 # se corta subiendo: no llegó entero, se empieza otra vez
+    assert r["id"] == "7123" and inits(net) == 2 and sum(a == "PUT" for a, _u, _d in net.log) == 1
+    net = _Net("/status/fetch")
+    r, _ = _run_net(monkeypatch, tmp_path, net, "tiktok", what())                 # se corta después de subir: ya está saliendo, no se manda otra vez
+    assert r["id"] == "7123" and inits(net) == 1
+    for bad, say in (({"priv": "FOLLOWER_OF_CREATOR"}, "visto bueno"), ({"priv": ""}, "visto bueno")):
+        net = _Net()
+        with pytest.raises(SP.Final, match=say):
+            _run_net(monkeypatch, tmp_path, net, "tiktok", what(**bad))
+        assert not inits(net)
+    m = what()
+    m["files"][0]["seconds"] = 700
+    with pytest.raises(SP.Final, match="no admite vídeos"):
+        _run_net(monkeypatch, tmp_path, _Net(), "tiktok", m)
+    net = _Net()
+    monkeypatch.setattr(net, "post", lambda url, **k: net.R({"error": {"code": "unaudited_client_can_only_post_to_private_accounts", "message": "x"}}, 403))
+    with pytest.raises(SP.Final, match="todavía no ha aprobado la app"):
+        _run_net(monkeypatch, tmp_path, net, "tiktok", what())
+
+
+def test_posts_tiktok_owner_chooses_on_the_approval_page(monkeypatch, tmp_path):
+    """Lo que pide TikTok: nada marcado de antemano, sin elegir quién lo ve no se aprueba, y lo elegido es lo que sale."""
+    import social_posts as P
+    cid, ids = _posts_plan(monkeypatch, tmp_path, nets=("tiktok",))
+    _no_clippers(monkeypatch)
+    c = client_for("admin@test.com", panel="nuevo")
+    form = dict(did=cid, acc=str(ids["tiktok"]), kind="video", files=str(_fid(c, _mp4(front=True))), caption="Hola", **_when())
+    assert "visto bueno del cliente" in post(c, "/admin/publicaciones/nueva", act="ya", **form).get_data(as_text=True)      # publicar ya, nunca
+    with A.app.app_context():
+        p = A.SocialPost.query.filter_by(campaign_id=cid).one()
+        pid, tok, tid = p.id, p.token, p.targets[0].id
+        assert p.status == "borrador" and not p.ask
+    post(c, f"/admin/publicaciones/{pid}", act="programar", **form)
+    monkeypatch.setattr(P.SP, "tt_creator", lambda access, timeout=0: dict(CREATOR))
+    page = A.app.test_client().get("/visto-bueno/" + tok).get_data(as_text=True)
+    assert "Ana López" in page and ">Todo el mundo<" in page and ">Seguidores<" not in page and "music-usage-confirmation" in page
+    box = page[page.index("data-tt"):page.index("</fieldset>")]
+    assert " checked" not in box and " selected" not in box and re.search(r'name="tt\d+_duet"[^>]* disabled', box) and '<option value="">Elige una opción' in box
+    ask = lambda: A.db.session.get(A.SocialPost, pid).ask
+    for bad, say in (({"priv": ""}, "Elige quién puede ver"), ({"priv": "FOLLOWER_OF_CREATOR"}, "Elige quién puede ver"), ({"promo": "1"}, "promociona tu marca"),
+                     ({"promo": "1", "paid": "1", "priv": "SELF_ONLY"}, "colaboración pagada")):
+        page = _client_ok(monkeypatch, pid, text="Texto del cliente", **bad)
+        assert say in page and "Texto del cliente" in page, bad                 # se queda en la página, con lo que ya había escrito
+        with A.app.app_context():
+            assert ask() == "pedido" and not A.db.session.get(A.SocialTarget, tid).choice
+    post(c, f"/admin/publicaciones/{pid}/accion", act="visto")                  # nadie del equipo lo da por él
+    with A.app.app_context():
+        assert ask() == "pedido"
+        assert "elegir quién puede ver" in P.client_says(A.db.session.get(A.SocialPost, pid), True, "")
+        A.db.session.rollback()
+    page = _client_ok(monkeypatch, pid, text="Texto del cliente", comment="1", duet="1", promo="1", paid="1")
+    assert "Le has dado el visto bueno" in page and "unos minutos" in page
+    with A.app.app_context():
+        got = A.db.session.get(A.SocialTarget, tid).choice
+        assert ask() == "ok" and got == {"text": "Texto del cliente", "priv": "PUBLIC_TO_EVERYONE", "comment": True, "duet": False, "stitch": False, "mine": False, "paid": True}
+        seen, at = [], A.db.session.get(A.SocialPost, pid).publish_at
+    monkeypatch.setattr(P.SP, "publish", lambda p, a, acc, m, st, save: seen.append((m["tt"], m["handle"])) or {"id": "9", "url": "https://x.com/9"})
+    post(c, f"/admin/publicaciones/{pid}", act="programar", **{**form, "caption": "Otra cosa"})      # si se cambia algo, se vuelve a pedir
+    with A.app.app_context():
+        assert ask() == "pedido" and not A.db.session.get(A.SocialTarget, tid).choice
+    _client_ok(monkeypatch, pid)
+    with A.app.app_context():
+        P.run_posts(at + timedelta(seconds=5))
+        assert seen and seen[0][0]["priv"] == "PUBLIC_TO_EVERYONE" and A.db.session.get(A.SocialPost, pid).status == "publicada"
+
+
+def test_posts_tiktok_drafts_and_when_tiktok_does_not_answer(monkeypatch, tmp_path):
+    import social_posts as P
+    cid, ids = _posts_plan(monkeypatch, tmp_path, nets=("tiktok",))
+    _no_clippers(monkeypatch)
+    c = client_for("admin@test.com", panel="nuevo")
+    form = dict(did=cid, acc=str(ids["tiktok"]), kind="video", files=str(_fid(c, _mp4(front=True))), caption="Hola", act="programar")
+    post(c, "/admin/publicaciones/nueva", **form, **_when(hour="10:30"))
+    post(c, "/admin/publicaciones/nueva", **form, tt_modo="app", **_when(hour="12:30"))
+    with A.app.app_context():
+        a, b = [(p.id, p.token, p.publish_at) for p in A.SocialPost.query.filter_by(campaign_id=cid).order_by(A.SocialPost.publish_at)]
+
+    def down(*_a, **_k):
+        raise A.official.ApiError("TikTok (500)")
+    monkeypatch.setattr(P.SP, "tt_creator", down)
+    page = A.app.test_client().get("/visto-bueno/" + a[1]).get_data(as_text=True)
+    assert "TikTok no responde" in page and re.search(r'value="ok" disabled', page)
+    page = A.app.test_client().get("/visto-bueno/" + b[1]).get_data(as_text=True)      # a los borradores: no hay nada que elegir aquí
+    assert "como borrador" in page and "Quién puede ver" not in page and "TikTok no responde" not in page
+    seen = []
+    monkeypatch.setattr(P.SP, "publish", lambda p, _a, acc, m, st, save: seen.append(m["tt"]) or {"id": "9", "url": "", "draft": True})
+    with A.app.app_context():
+        P.run_posts(a[2] + timedelta(seconds=5))
+        t = A.db.session.get(A.SocialPost, a[0]).targets[0]
+        assert t.status == "error" and "visto bueno" in t.error and not seen      # sin el sí del cliente no sale
+    assert "Falta el visto bueno" in post(c, f"/admin/publicaciones/{a[0]}/accion", act="reintentar").get_data(as_text=True)
+    _client_ok(monkeypatch, b[0])
+    with A.app.app_context():
+        P.run_posts(b[2] + timedelta(seconds=5))
+        assert seen == [None] and A.db.session.get(A.SocialPost, b[0]).targets[0].status == "en_app"
+
+
+def test_client_connects_own_accounts_with_a_private_link(monkeypatch, tmp_path):
+    """El enlace privado: el cliente conecta y quita su TikTok y su YouTube sin sesión, y solo los suyos."""
+    cid, ids = _social_plan(monkeypatch, tmp_path, nets=("instagram",))
+    _no_clippers(monkeypatch)
+    monkeypatch.setattr(A, "api_ready", lambda p: True)
+    monkeypatch.setattr(A, "dist_import_start", lambda *a, **k: None)
+    monkeypatch.setattr(A.official, "auth_url", lambda platform, state, uri, slot=1, extra=(): f"https://red.example/{platform}?state={state}&extra={','.join(extra or ())}")
+    monkeypatch.setattr(A.official, "exchange_code", lambda *a, **k: {"access": "tok-nuevo", "refresh": "r", "expires": 3600, "scope": "", "open_id": "tt-9"})
+    monkeypatch.setattr(A.official, "profile", lambda platform, access: {"id": "tt-9", "handle": "lucia", "name": "Lucía"})
+    c = client_for("admin@test.com", panel="nuevo")
+    do = lambda act: c.post("/admin/clientes/enlace-conectar", data={"_csrf": "t", "did": cid, "act": act}).get_json()["url"]
+    page = c.get(f"/admin/clientes/{cid}").get_data(as_text=True) if c.get(f"/admin/clientes/{cid}").status_code == 200 else c.get(f"/admin/distribucion/{cid}").get_data(as_text=True)
+    assert "Que las conecte el cliente" in page
+    u = do("crear")
+    assert do("crear") == u and re.search(r"/conecta/[a-f0-9]{32}$", u)
+    path = u[u.index("/conecta/"):]
+    w = A.app.test_client()
+    with w.session_transaction() as s:
+        s["_csrf"] = "t"
+    page = w.get(path).get_data(as_text=True)
+    assert "Conectar TikTok" in page and "Conectar YouTube" in page and "Instagram" not in page and "noindex" in page and "Publicamos" not in page
+    assert w.get("/conecta/" + "a" * 32).status_code == 404 and w.get(path + "/instagram").status_code == 404
+    state = lambda r: re.search(r"state=([^&]+)", r.headers["Location"])[1]
+    r = w.get(path + "/tiktok")
+    assert r.headers["Location"].endswith("extra=")                              # publicar está apagado: ese permiso ni se pide
+    assert "caducado" in w.get("/conectar/tiktok/vuelta?code=x&state=otro", follow_redirects=True).get_data(as_text=True)
+    r = w.get(path + "/tiktok")
+    page = w.get(f"/conectar/tiktok/vuelta?code=x&state={state(r)}", follow_redirects=True).get_data(as_text=True)
+    assert "TikTok conectado" in page and "@lucia" in page and "Desconectar" in page
+    with A.app.app_context():
+        t = A.ApiToken.query.filter_by(platform="tiktok", ext_id="tt-9").one()
+        tid, admin = t.id, A.User.query.filter_by(email="admin@test.com").one().id
+        assert t.user_id == admin and A.CampaignAccount.query.filter_by(campaign_id=cid, platform="tiktok", handle="lucia").one().status == "aceptada"
+        A.set_setting("social_publicar", "tiktok")
+        other = A.api_token_for("instagram", A.db.session.get(A.CampaignAccount, ids["instagram"]).handle).id
+        A.db.session.commit()
+    assert "video.publish" in w.get(path + "/tiktok").headers["Location"] and "Publicamos solo los vídeos que tú apruebes" in w.get(path).get_data(as_text=True)
+    assert w.post(path + "/quitar", data={"_csrf": "t", "tid": other}).status_code == 404      # solo las de su enlace
+    assert "ya no está conectada" in w.post(path + "/quitar", data={"_csrf": "t", "tid": tid}, follow_redirects=True).get_data(as_text=True)
+    with A.app.app_context():
+        assert not A.db.session.get(A.ApiToken, tid) and A.db.session.get(A.ApiToken, other)
+    assert w.get("/conectar/tiktok/vuelta?code=x&state=y").status_code in (302, 401)      # sin enlace ni sesión, a la entrada
+    new = do("cambiar")
+    assert new != u and w.get(path).status_code == 404 and do("quitar") == "" and w.get(new[new.index("/conecta/"):]).status_code == 404
 
 
 def test_posts_go_away_with_the_client(monkeypatch, tmp_path):

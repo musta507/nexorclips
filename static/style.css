@@ -5129,6 +5129,10 @@ body.page-hub .page{padding-block:0;gap:0}
 .ds-all-list{border-top:0;margin-top:0}
 .ds-acc-h{display:flex;align-items:center;justify-content:space-between}
 .ds-plus{width:32px;padding:0;justify-content:center}
+.ds-acc-h:has(.ds-cx){gap:8px}
+.ds-acc-h h3{flex:none}
+.ds-cx{margin-left:auto}
+@media (max-width:359px){.ds-cx svg{display:none} .ds-acc-h .btn.ds-cx{padding-inline:10px!important}}
 .ds-plus svg{width:16px;height:16px;transition:transform .2s}
 .ds-plus.on svg{transform:rotate(45deg)}
 .ds-addform{padding:4px 0 14px;border-bottom:1px solid var(--line);margin-bottom:4px}
@@ -6230,7 +6234,42 @@ table.rt tbody tr.cd-row.mc-more > td{padding:14px!important;cursor:default}
 .so-vb img{background:var(--soft)}
 .so-vb .so-cap{margin:0}
 .so-vb .so-vbs{display:block}
-.so-vbf{margin:0}
+.so-vbf{margin:0;display:flex;flex-direction:column;gap:14px}
+/* TikTok en el visto bueno, y la página para conectar cuentas */
+.tt{margin:0;min-width:0}
+.tt-h{display:flex;align-items:center;gap:12px}
+.tt-h > i{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:12px}
+.tt-h > i svg{width:22px;height:22px}
+.tt-h > i.ps-k-tiktok{background:#0e0e0e;color:#fff}
+.tt-h > i.ps-k-youtube{background:#f00;color:#fff}
+.so-vb .btn.accent{background:linear-gradient(180deg,#4d7bf8,#3566f0);border-color:transparent;color:#fff}
+.so-vb .btn.accent:disabled{opacity:.45;cursor:default}
+.so-vb input[type=checkbox]{accent-color:#3566f0}
+.tt-h span{min-width:0;display:flex;flex-direction:column;line-height:1.3;overflow-wrap:anywhere}
+.tt-h small,.tt-h em{font-size:13px;font-style:normal;color:var(--muted)}
+.tt-h b{font-size:16px}
+.so-vb .tt select,.so-vb .tt textarea{width:100%}
+.tt-g{display:flex;flex-direction:column}
+.tt-g .label{margin-bottom:2px}
+.tt-ck{display:flex;align-items:flex-start;gap:12px;padding:11px 0;cursor:pointer}
+.tt-ck input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent)}
+.tt-ck span{min-width:0;line-height:1.35}
+.tt-ck b{font-size:15px;font-weight:500}
+.tt-ck small{display:block;margin-top:2px;font-size:13px;color:var(--muted)}
+.tt-ck.off{opacity:.55;cursor:default}
+.tt-pr{border-top:1px solid var(--line);padding-top:4px}
+.tt-mas{display:none;padding-left:32px}
+.tt-pr:has([name$=_promo]:checked) .tt-mas{display:block}
+.tt-ok{margin:0;font-size:13px;line-height:1.5;color:var(--muted)}
+.tt-no{margin:0;font-size:14px;font-weight:600;color:var(--bad,#c0392b)}
+.cx-l{margin:0;padding-left:18px;font-size:14px;line-height:1.55;color:var(--muted)}
+.cx-c{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;padding:10px 0;border-top:1px solid var(--line)}
+.cx-c > span{min-width:0;overflow-wrap:anywhere}
+.cx-c small{display:block;font-size:13px;color:var(--muted)}
+.cx-q > summary{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:500;color:var(--muted);cursor:pointer;list-style:none}
+.cx-q > summary::-webkit-details-marker{display:none}
+.cx-q[open]{flex-basis:100%}
+.cx-q p{margin:0 0 10px;font-size:14px;color:var(--muted)}
 .so-vbc > summary{padding:12px;text-align:center;font-weight:600;cursor:pointer;list-style:none}
 .so-vbc > summary::-webkit-details-marker{display:none}
 .so-vbc form{padding-top:8px}

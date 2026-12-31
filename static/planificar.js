@@ -106,7 +106,7 @@
 
   function columna(n) { qa("[data-pl-col]").forEach(function (b) { b.classList.toggle("on", b.dataset.plCol === String(n)); }); qa(".pl-col").forEach(function (c) { c.classList.toggle("on", c.dataset.col === String(n)); }); }
   function enlace(d, url) { q("[data-pl-shu] input", d).value = url; q("[data-pl-shu]", d).hidden = q("[data-pl-shx]", d).hidden = !url; q("[data-pl-shact=crear]", d).hidden = !!url; }
-  function comparte(d, act) { manda(d.dataset.plShare, { act: act, did: q("#pl-sh-c", d).value }).then(function (j) { if (!j.ok) return; enlace(d, j.url); if (act !== "crear") aviso(act === "quitar" ? "El enlace ya no funciona." : "Enlace nuevo. El de antes ya no funciona.", "ok"); }); }
+  function comparte(d, act) { manda(d.dataset.plShare, { act: act, did: q("[data-pl-did]", d).value }).then(function (j) { if (!j.ok) return; enlace(d, j.url); if (act !== "crear") aviso(act === "quitar" ? "El enlace ya no funciona." : "Enlace nuevo. El de antes ya no funciona.", "ok"); }); }
 
   // ---------- arrastrar: ideas entre columnas ----------
   var cojo = null;

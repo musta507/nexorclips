@@ -589,7 +589,7 @@ def t_schedule(a):
     db.session.commit()
     out = _post(post)
     if any(t.platform == "tiktok" for t in post.targets):
-        out["tiktok"] = "En TikTok el vídeo llega a los borradores de la app: lo termina una persona."
+        out["tiktok"] = "Al dar el visto bueno, el cliente elige quién lo ve en TikTok." if P.tt_live(post) else "En TikTok el vídeo llega a los borradores de la app: lo termina una persona."
     if post.ask == "pedido":
         out["siguiente_paso"] = "No saldrá hasta que el cliente dé el visto bueno en «enlace_para_el_cliente». Ese enlace lo manda la persona."
     return out
@@ -659,7 +659,7 @@ TOOLS = {
     "enlace_para_subir": (t_upload, "admin_post_upload", 1, "Subir un archivo del ordenador", "Da un enlace de una hora para subir desde la terminal un vídeo o una foto que está en el ordenador.", {}, []),
     "programar": (t_schedule, "admin_post", 2, "Programar una publicación",
                   "Pone en hora un borrador, o cambia el día y la hora de una ya programada. Sale sola en las cuentas REALES del cliente: antes hay que enseñar a la persona el cliente, las cuentas, el texto, el día y la hora, y que diga que sí.",
-                  {"id": PID, "dia": DAY, "hora": HOUR, "pedir_visto_bueno": {"type": "boolean", "description": "true: no sale hasta que el cliente la apruebe en un enlace"}}, ["id", "dia", "hora"]),
+                  {"id": PID, "dia": DAY, "hora": HOUR, "pedir_visto_bueno": {"type": "boolean", "description": "true: no sale hasta que el cliente la apruebe en un enlace. En TikTok y YouTube es siempre así"}}, ["id", "dia", "hora"]),
     "quitar_programacion": (t_unschedule, "admin_post", 2, "Quitar de la programación", "Una publicación programada vuelve a ser borrador y no sale.", {"id": PID}, ["id"]),
     **E.TOOLS,
 }
