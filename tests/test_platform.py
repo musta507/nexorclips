@@ -7689,7 +7689,7 @@ def test_agent_works_alone_with_pace_and_no_repeats(monkeypatch, tmp_path):
         text = dict(out["dm"])["c1"]
         assert text.startswith("Hola, @pepe. Se reserva aquí: ") and "/r/" in text and "Mensaje automático de @" in text
         AU.answer(now + timedelta(minutes=2))
-        assert len(out["reply"]) == 1                                      # aún no han pasado los 10 minutos
+        assert len(out["reply"]) == 1                                      # aún no ha pasado el rato (de 2 a 8 minutos, al azar)
         AU.scan(now, force=True); AU.think(now); AU.answer(now + timedelta(minutes=14))
         assert len(out["reply"]) == 2 and len(out["dm"]) == 2 and len(asked) == 3 and all(t.endswith("🤖") for _i, t in out["reply"])
         assert AU.scan(now, force=True) == 0
@@ -8146,8 +8146,8 @@ def test_agent_obeys_when_you_talk_to_it(monkeypatch, tmp_path):
         with A.app.app_context():
             ag = A.db.session.get(A.AutoAgent, aid)
             m = A.AgentMsg.query.filter_by(agent_id=aid).order_by(A.AgentMsg.id.desc()).first()
-            return {"orders": ag.orders, "facts": [f["t"] for f in ag.knows], "links": ag.links, "on": ag.on, "until": ag.stop_until, "every": ag.every_min,
-                    "max": ag.max_day, "hours": (ag.hour_from, ag.hour_to), "n": len(AU.accounts(ag)), "asks": ag.asks, "text": m.text, "done": m.done, "live": bool(AU.live())}
+            return {"orders": ag.orders, "facts": [f["t"] for f in ag.knows], "links": ag.links, "on": ag.on, "until": ag.stop_until, "every": (ag.gap_from, ag.gap_to),
+                    "max": ag.day_limit, "hours": (ag.hour_from, ag.hour_to), "n": len(AU.accounts(ag)), "asks": ag.asks, "text": m.text, "done": m.done, "live": bool(AU.live())}
     r = tell("no digas precios", "Hecho.", {"que": "orden", "valor": "No digas precios."})
     assert r["orders"] == [ORDER, "No digas precios."] and "Orden: No digas precios." in r["done"]
     assert r["asks"] == ["¿Atiende los sábados?", "¿Tiene oficina?"]
@@ -8166,7 +8166,10 @@ def test_agent_obeys_when_you_talk_to_it(monkeypatch, tmp_path):
     assert r["links"] == [{"n": "reservar", "u": "https://marta-demo.com/nueva"}]
     # números con tope y cuentas
     r = tell("más deprisa", "Hecho.", {"que": "minutos", "numero": 1}, {"que": "max_dia", "numero": 9999}, {"que": "horario", "valor": "8-20"}, {"que": "cuenta", "numero": 1, "valor": "no"})
-    assert r["every"] == 5 and r["max"] == 200 and r["hours"] == (8, 20) and r["n"] == 1
+    assert r["every"] == (2, 4) and r["max"] == 300 and r["hours"] == (8, 20) and r["n"] == 1        # topes: ni cada minuto ni sin límite
+    r = tell("de 3 a 12 minutos", "Hecho.", {"que": "minutos", "valor": "3-12"}, {"que": "max_dia", "numero": 120})
+    assert r["every"] == (3, 12) and r["max"] == 120 and "de 3 a 12 minutos al azar" in str(r["done"])
+    assert tell("cada 10 minutos", "Hecho.", {"que": "minutos", "numero": 10})["every"] == (5, 15)      # un número suelto: al azar alrededor de él
     # parar y seguir
     day = (A._local(A.datetime.utcnow()) + timedelta(days=2)).strftime("%Y-%m-%dT09:00")
     r = tell("para dos días", "Paro.", {"que": "parar", "valor": day})
@@ -11407,6 +11410,18 @@ def test_entry_recover_and_unsubscribe_share_the_new_look(monkeypatch):
     assert mine.post("/cuenta/correos", data={"_csrf": "t", "on": "1"}).headers["Location"].endswith("/")
     with A.app.app_context():
         assert not A.User.query.filter_by(email="admin@test.com").one().email_off
+
+
+def test_auto_replies_wait_a_random_while():
+    """31 dic, Mustapha: «mejor deja más límite y hazlo aleatorio, no siempre 10 min»."""
+    from types import SimpleNamespace as N
+    AU, ag = A.social_auto if hasattr(A, "social_auto") else __import__("social_auto"), N(id=1, gap_from=2, gap_to=8)
+    waits = [AU.gap(ag, N(id=i)) / 60 for i in range(400)]
+    assert all(2 <= w <= 8 for w in waits) and len({round(w, 1) for w in waits}) > 50
+    assert min(waits) < 2.3 and max(waits) > 7.7 and 4.6 < sum(waits) / 400 < 5.4
+    assert AU.gap(ag, N(id=7)) == AU.gap(ag, N(id=7))                       # mirar otra vez no lo cambia
+    col = A.AutoAgent.__table__.c
+    assert (col.gap_from.default.arg, col.gap_to.default.arg, col.day_limit.default.arg) == (2, 8, 150)
 
 
 def test_new_web_texts_do_not_talk_about_clippers(monkeypatch):

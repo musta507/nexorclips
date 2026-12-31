@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 31 dic 2026, 12:54 · Claude Code
+- **Agente de Mensajes: más respuestas y a ratos al azar** (Mustapha: «mejor deja más límite y hazlo aleatorio, no siempre 10 min»). Entre dos respuestas públicas de una cuenta pasan de 2 a 8 minutos, cada vez distinto (antes, unos 10), y el tope sube de 60 a 150 al día. Hablándole al agente se cambia: de 2 minutos en adelante y hasta 300 al día. Vale para todos los clientes. Los privados siguen igual: enseguida, hasta 60 por hora.
+- Sigue apagado y sin instrucciones en todos los clientes. Sin probar con gente real.
+- Por dentro: `AutoAgent.gap_from`, `gap_to` y `day_limit` (sustituyen a `every_min` y `max_day`, que ya no se usan).
+
 ### 31 dic 2026, 03:15 · Claude Code
 - **La parte de los clippers vuelve a estar abierta al público, tal cual estaba**, con una función nueva: **«Programar»** (Mustapha: «vuelve a poner la parte de clippers y una función para programar contenido, así es para el público»; «sí, pero tal cual como estaba antes»). Comparadas 22 páginas con la versión de justo antes de cerrarla: iguales, salvo la pastilla «Programar». Se queda abierta también después de que TikTok apruebe.
 - **«Programar»** (Mis clips → Programar, `clipper_posts.py`): cada clipper conecta su TikTok o su YouTube, sube un vídeo, elige día y hora (en su hora local) y sale solo. En TikTok lleva todo lo que piden: nombre de la cuenta, vista previa, privacidad sin nada elegido, comentarios, dúos y Stitch apagados, contenido comercial y permiso de la música. Topes: 30 pendientes, 40 al día (5 en YouTube), hasta 60 días antes. Cada uno ve solo lo suyo y nunca se mezcla con las publicaciones del equipo.

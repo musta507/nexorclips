@@ -480,8 +480,8 @@ Tipos de cambio ("que") y qué lleva cada uno. Lo que no se use va vacío, o 0 e
 - "parar": dejas de contestar. "valor": hasta cuándo, como 2027-01-04T09:00 en hora de España, o vacío si no dice hasta cuándo. Un día sin hora es a las 09:00.
 - "seguir": vuelves a contestar.
 - "horario": a qué horas contestas en público. "valor": como 9-23.
-- "max_dia": "numero": respuestas públicas al día en cada cuenta, de 1 a 200.
-- "minutos": "numero": minutos entre dos respuestas públicas de la misma cuenta, de 5 a 240.
+- "max_dia": "numero": respuestas públicas al día en cada cuenta, de 1 a 300.
+- "minutos": cuánto pasa entre dos respuestas públicas de la misma cuenta. Siempre es al azar entre dos números. "valor": como 2-8, de 2 a 240. Si solo dice un número, ponlo en "numero".
 - "cuenta": "numero": el de la cuenta. "valor": si o no, según si contestas en ella.
 - "comentarios", "privados", "robot": "valor": si o no. "robot" es el 🤖 que llevan tus comentarios.
 - "leer": leer su web y sus vídeos, solo si te lo piden con esas palabras o parecidas. "valor": la dirección, si da otra.

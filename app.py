@@ -1117,8 +1117,9 @@ class AutoAgent(db.Model):
     dms = db.Column(db.Boolean, default=True)                    # escribe por privado
     robot = db.Column(db.Boolean, default=True)                  # pone 🤖 al final de los comentarios
     ai_model = db.Column(db.String(10), default="")              # con qué Claude funciona (social_ia.MODELS); vacío = el de Ajustes
-    every_min = db.Column(db.Integer, default=10)                # minutos entre dos respuestas públicas de la misma cuenta
-    max_day = db.Column(db.Integer, default=60)                  # respuestas públicas al día en cada cuenta
+    gap_from = db.Column(db.Integer, default=2)                  # entre dos respuestas públicas de la misma cuenta pasa un rato al azar:
+    gap_to = db.Column(db.Integer, default=8)                    # de gap_from a gap_to minutos
+    day_limit = db.Column(db.Integer, default=150)               # respuestas públicas al día en cada cuenta
     hour_from = db.Column(db.Integer, default=9)
     hour_to = db.Column(db.Integer, default=23)
     exam_js = db.Column(db.Text, default="")                     # ya no se usa (el examen se quitó el 29 dic): forget_people lo vacía

@@ -8,13 +8,14 @@ que contestar, la IA decide y escribe (think) y sale al ritmo puesto (answer). N
 
 Reglas para no poner en riesgo las cuentas (no quitarlas):
 - Todo nace apagado y solo se contesta lo escrito después de encenderlo.
-- Respuestas públicas separadas (por defecto 10 minutos, con algo de azar) y con tope al día.
+- Respuestas públicas separadas por un rato al azar (de serie, de 2 a 8 minutos) y con tope al día (de serie, 150).
 - Una respuesta por persona y vídeo. Nunca dos veces el mismo comentario.
 - Si la red avisa de abuso, esa cuenta se para sola un día y el panel lo dice.
 - No se pide seguir, dar me gusta ni comentar para recibir algo: las normas de Meta lo prohíben.
 - Se calla en una conversación si ya ha escrito alguien del equipo, y su primer privado siempre dice que es automático.
 """
 import hashlib
+import random
 import re
 import secrets
 import time
@@ -372,8 +373,10 @@ def think(now=None):
 
 # ---------------------------------------------------------------- 3) contestar
 def gap(ag, ev):
-    """Segundos hasta la siguiente respuesta pública: lo puesto, con un 30 % arriba o abajo para que no sea siempre igual."""
-    return max(1, ag.every_min or 10) * 60 * (0.7 + (ev.id * 7919 % 61) / 100)
+    """Segundos hasta la siguiente respuesta pública: al azar entre los minutos puestos (31 dic, Mustapha: «aleatoria, no siempre 10 min»).
+    Sale del número de la última, así no cambia cada vez que se mira."""
+    a = max(1, ag.gap_from or 2)
+    return random.Random(f"{ag.id}:{ev.id}").uniform(a, max(a, ag.gap_to or 8)) * 60
 
 
 def in_hours(ag, now):
@@ -464,7 +467,7 @@ def answer(now=None):
                 e.reply_state, e.dm_state, e.dm_text = "pensar", "error", ""
                 db.session.commit()
                 continue
-            if e.dm_state == "espera" or not in_hours(ag, now) or today >= (ag.max_day or 60):
+            if e.dm_state == "espera" or not in_hours(ag, now) or today >= (ag.day_limit or 150):
                 continue
             if last and last.reply_at and (now - last.reply_at).total_seconds() < gap(ag, last):
                 break

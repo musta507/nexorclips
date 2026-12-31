@@ -39,8 +39,9 @@ Todavía no tengo instrucciones, así que de momento no contesto a nadie. Cuént
 
 No hace falta que me lo digas todo de una vez: puedes volver aquí cuando quieras y lo vamos ajustando."""
 BUSY_MAX = timedelta(minutes=10)
+DAY_TOP, GAP_LOW = 300, 2                 # lo más que se le puede pedir: respuestas públicas al día y minutos entre ellas
 ASK_MANY = "Has hablado mucho rato seguido con él. Espera un poco."
-KEEP = ("knows_js", "asks_js", "orders_js", "links_js", "tone", "off", "comments", "dms", "robot", "every_min", "max_day", "hour_from", "hour_to", "on", "stop_until")
+KEEP = ("knows_js", "asks_js", "orders_js", "links_js", "tone", "off", "comments", "dms", "robot", "gap_from", "gap_to", "day_limit", "hour_from", "hour_to", "on", "stop_until")
 DAYS_ES = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 
 
@@ -341,7 +342,7 @@ def situation(ag, now=None):
          "cuentas": [f"{i}. {AU.shown(a)} ({official.LABELS[a.platform]}): {'contesto' if a.id in on else 'no contesto'}" for i, a in enumerate(AU.client_accounts(ag.campaign_id), 1)],
          "contesto_comentarios": yes(ag.comments), "escribo_privados": yes(ag.dms), "robot": yes(ag.robot),
          "modelo": f"Claude {social_ia.model(ag.ai_model)['model']}. Lo cambia el equipo en el desplegable de debajo de este chat, no tú",
-         "horario_en_publico": f"{ag.hour_from}-{ag.hour_to}", "respuestas_publicas_al_dia_por_cuenta": ag.max_day, "minutos_entre_respuestas_publicas": ag.every_min,
+         "horario_en_publico": f"{ag.hour_from}-{ag.hour_to}", "respuestas_publicas_al_dia_por_cuenta": ag.day_limit, "minutos_entre_respuestas_publicas": f"al azar, de {ag.gap_from} a {ag.gap_to}",
          "numeros": {"hoy": row(AU.numbers(ids, day_start(now))), "ultimos_7_dias": since(7), "ultimos_30_dias": since(30)},
          "videos_de_30_dias": [{"video": v.get("title") or v["url"] or v["media"], "red": official.LABELS[v["platform"]], **row(v)} for v in AU.numbers(ids, media=True)[:10]],
          "lo_ultimo": [{"dijo": safe(e.text, 160), "contesté": safe(e.reply_text or e.dm_text, 200), "nota": e.note or ""} for e in
@@ -445,11 +446,17 @@ def apply(ag, changes, said, now=None):
             ag.hour_from, ag.hour_to = int(m[1]), int(m[2])
             done.append(f"En público, de {ag.hour_from}:00 a {ag.hour_to}:00")
         elif what == "max_dia" and n:
-            ag.max_day = min(max(n, 1), 200)
-            done.append(f"Como mucho {ag.max_day} respuestas públicas al día en cada cuenta")
-        elif what == "minutos" and n:
-            ag.every_min = min(max(n, 5), 240)
-            done.append(f"{ag.every_min} minutos entre respuestas públicas")
+            ag.day_limit = min(max(n, 1), DAY_TOP)
+            done.append(f"Como mucho {ag.day_limit} respuestas públicas al día en cada cuenta")
+        elif what == "minutos":
+            m = re.fullmatch(r"(\d{1,3})\s*(?:-|a|y)\s*(\d{1,3})", val)
+            if not m and not n:
+                bad.append("Dime de cuántos a cuántos minutos.")
+                continue
+            a, b = sorted((int(m[1]), int(m[2]))) if m else (n // 2, n + n // 2)     # un solo número: al azar alrededor de él
+            ag.gap_from = min(max(a, GAP_LOW), 240)
+            ag.gap_to = min(max(b, ag.gap_from + 2), 360)                            # nunca siempre lo mismo
+            done.append(f"Entre respuestas públicas, de {ag.gap_from} a {ag.gap_to} minutos al azar")
         elif what == "cuenta":
             accs = AU.client_accounts(ag.campaign_id)
             if _pick(accs, n):
