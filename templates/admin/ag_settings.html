@@ -69,6 +69,9 @@
   <form method="post" action="{{ url_for('admin_ag_data') }}" class="st-perm">{{ csrf() }}<input type="hidden" name="act" value="publicar">
     {% for n in nets|sort(attribute="label") %}<label><input type="checkbox" name="red" value="{{ n.key }}"{% if n.key in pub.on %} checked{% endif %}><span><b>{{ n.label }}</b><small>{{ pub.need[n.key]|join(", ") }}</small></span></label>{% endfor %}
     <button class="btn soft">Guardar</button></form>
+  <form method="post" action="{{ url_for('admin_ag_data') }}" class="st-perm">{{ csrf() }}<input type="hidden" name="act" value="prueba">
+    <span class="st-tope"><label for="pr-c">Cuenta de prueba de «Programar»</label><input id="pr-c" type="email" name="correo" value="{{ trial }}" placeholder="correo" autocomplete="off"></span>
+    <button class="btn soft">Guardar</button></form>
   {% endcall %}
   {% call row("bulb", "IA de las respuestas", ("Hoy lleva " ~ "%.2f"|format(ia.today) ~ " $ y este mes " ~ "%.2f"|format(ia.month) ~ " $. Al llegar al tope del día, se para sola. Cada agente puede usar otro modelo: se elige debajo de su chat.") if ia.ready else "Falta la clave de Claude (ANTHROPIC_API_KEY). Cuesta dinero por cada respuesta.", True) %}
   <form method="post" action="{{ url_for('admin_ag_data') }}" class="st-perm">{{ csrf() }}<input type="hidden" name="act" value="ia">

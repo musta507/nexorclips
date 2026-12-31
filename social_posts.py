@@ -57,8 +57,9 @@ T_STATUS = {"pendiente": "Esperando su hora", "publicando": "Subiendo", "publica
 EVERY = ((0, "No repetir"), (1, "Cada día"), (7, "Cada semana"), (14, "Cada dos semanas"), (28, "Cada cuatro semanas"))
 TEXTS = {"ig_collab": 120, "ig_tags": 400, "ig_poll": 120, "ig_audio": 80, "yt_tags": 400,       # opciones que son texto, con su largo
          "ig_song": 40, "ig_song_name": 160, "ig_song_vol": 3, "ig_video_vol": 3}               # la canción de Instagram: su número, cómo se llama y cuánto suena cada cosa
-PICKS = {"tt_modo": ("app",), "ig_trial": ("mano", "auto"), "ig_fit": ("recortar",), "yt_priv": ("unlisted", "private")}      # las que son una elección; lo demás, lo normal
+PICKS = {**({"tt_modo": ("app",)} if SP.DRAFTS else {}), "ig_trial": ("mano", "auto"), "ig_fit": ("recortar",), "yt_priv": ("unlisted", "private")}      # las que son una elección; lo demás, lo normal
 MARKS = ("ig_nofeed", "yt_kids", "yt_callado", "ia", "pago")                                                 # las que se marcan
+NO_COMMENT = ("tiktok", "youtube")                                                                           # sin primer comentario: TikTok no deja y en YouTube pide un permiso de más
 MUST_ASK = ("tiktok", "youtube")                                                                             # sin el visto bueno del cliente, no sale
 TMP = os.path.join(tempfile.gettempdir(), "clipprofit-publicar")
 
@@ -437,7 +438,7 @@ def check_post(post, accounts, at=None):
             out.append("YouTube necesita un título.")
     for a in accounts:
         ok, why = account_state(a, "publish") if a.platform in social.publish_on() else (False, "publicar está apagado en Ajustes")
-        if ok and post.first_comment and kind != "historia" and a.platform != "tiktok":
+        if ok and post.first_comment and kind != "historia" and a.platform not in NO_COMMENT:
             ok, why = account_state(a, "comment")
             why = f"para poner el primer comentario, {why[0].lower() + why[1:]}" if why else ""
         if ok and at and a.platform in SP.DAY:
@@ -476,7 +477,7 @@ def schedule(post, at, same=False):
             st = json.loads(t.state or "{}")
             st.pop("try", None)                              # lo ha mirado una persona y ha decidido repetir
             t.status, t.next_at, t.tries, t.error, t.started_at, t.state = "pendiente", at, 0, "", None, json.dumps(st)
-            t.comment_state = "pendiente" if post.first_comment and t.platform != "tiktok" and post.kind != "historia" else ""
+            t.comment_state = "pendiente" if post.first_comment and t.platform not in NO_COMMENT and post.kind != "historia" else ""
 
 
 def new_post(camp, uid=None):
@@ -1005,7 +1006,7 @@ def target_name(t):
     return who(acc) if acc else f"@{t.handle}"
 
 
-app.jinja_env.globals.update(target_name=target_name, NETS=official.LABELS)
+app.jinja_env.globals.update(target_name=target_name, NETS=official.LABELS, tt_drafts=SP.DRAFTS)
 
 
 # ---------------------------------------------------------------- publicar a su hora
@@ -1051,7 +1052,7 @@ def run_target(t, now=None, local=None, tok=None):
     def fail(msg):
         t.status, t.error, t.done_at = "error", msg[:400], now
         return True
-    if t.platform not in social.publish_on():
+    if t.platform not in social.publish_on() and not (isinstance(t, ClipperPost) and clipper_posts.trying(t.user_id)):
         return fail("Publicar en esta red está apagado en Ajustes.")
     if t.platform in MUST_ASK and post.ask != "ok":
         return fail("Falta el visto bueno del cliente.")

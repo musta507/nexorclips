@@ -10458,7 +10458,11 @@ def api_connect(platform):
     plan = db.session.get(Campaign, request.args.get("cid", type=int) or 0)
     # contestar, solo en cuentas de clientes. Publicar, también quien conecta la suya desde «Programar» o ya la tenía así
     own = clippers_here() and (request.args.get("para") == "programar" or clipper_posts.has_permit(current_user.id, platform))
-    more = social.connect_extra(platform, plan if plan_can_connect(plan) else None, own=own)
+    trial = own and clipper_posts.trying(current_user.id)
+    if trial and platform == "tiktok" and all(official.tiktok_keys(official.TT_TEST)):      # el permiso sin aprobar solo existe en la sandbox
+        slot = session["api_state"]["sb"] = official.TT_TEST
+        session.modified = True
+    more = social.connect_extra(platform, plan if plan_can_connect(plan) else None, own=own, trial=trial)
     return redirect(official.auth_url(platform, state, api_redirect(platform), slot=slot, **({"extra": more} if more else {})))
 
 
@@ -14010,6 +14014,7 @@ def ag_settings():
                            team_n=User.query.filter(User.team_perms != "", User.team_perms.isnot(None), User.is_admin.is_(False)).count(),
                            soc={"on": social.asks(), "need": {n: [x.rsplit("/", 1)[-1] for x in social.social_api.extra_scopes(n)] for n in social.ASK}},
                            pub={"on": social.publish_on(), "need": {n: [x.rsplit("/", 1)[-1] for x in social.social_publish.scopes(n)] for n in social.NETS}},
+                           trial=clipper_posts.trial_mail(),
                            ia=social_ia.info(),
                            demo_on=STAGING and Campaign.query.filter_by(status=DIST_STATUS).count() > 0,
                            can_demo=STAGING, refresh_at=REFRESH_AT)
@@ -14059,6 +14064,17 @@ def admin_ag_data():
         db.session.commit()
         flash("Guardado. Las cuentas que ya estaban conectadas hay que volver a conectarlas para que den el permiso de publicar." if on
               else "Guardado: desde el panel no se publica nada.", "ok")
+        return redirect(url_for("admin_settings", _anchor="publicar"))
+    if act == "prueba":                                     # 31 dic: una cuenta de clipper que ve «Programar» encendido, para el vídeo de las revisiones
+        mail = request.form.get("correo", "").strip().lower()
+        who = User.query.filter(db.func.lower(User.email) == mail).first() if mail else None
+        if mail and not who:
+            flash("Ese correo no tiene cuenta en la web: entra antes con él.", "error")
+            return redirect(url_for("admin_settings", _anchor="publicar"))
+        set_setting("programar_prueba", str(who.id) if who else "")
+        audit("programar_prueba", f"#{who.id}" if who else "ninguna")
+        db.session.commit()
+        flash("Guardado: solo esa cuenta puede programar." if who else "Guardado: ya no hay cuenta de prueba.", "ok")
         return redirect(url_for("admin_settings", _anchor="publicar"))
     if act == "ia":                                         # qué IA escribe las respuestas y cuánto puede gastar al día
         social_ia.save(request.form)

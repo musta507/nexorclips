@@ -9483,7 +9483,10 @@ def test_posts_tiktok_owner_chooses_on_the_approval_page(monkeypatch, tmp_path):
 
 
 def test_posts_tiktok_drafts_and_when_tiktok_does_not_answer(monkeypatch, tmp_path):
+    """Los borradores de TikTok están quitados (31 dic: «nada de borradores»); el motor sigue por si vuelven a hacer falta."""
     import social_posts as P
+    assert "tt_modo" not in P.PICKS and not P.SP.DRAFTS
+    monkeypatch.setattr(P, "PICKS", {**P.PICKS, "tt_modo": ("app",)})
     cid, ids = _posts_plan(monkeypatch, tmp_path, nets=("tiktok",))
     _no_clippers(monkeypatch)
     c = client_for("admin@test.com", panel="nuevo")
@@ -11606,6 +11609,40 @@ def test_clippers_schedule_waits_until_a_net_is_on(monkeypatch, tmp_path):
         assert p.status == "error" and "parado" in p.error                          # si se apaga, no sale, y se le dice
         assert A.Notice.query.filter_by(user_id=p.user_id).filter(A.Notice.body.contains("parado")).count() == 1
     assert "parado ahora mismo" in c.get("/programar").get_data(as_text=True)
+
+
+def test_schedule_trial_is_only_for_one_account(monkeypatch, tmp_path):
+    """31 dic: TikTok y Google piden un vídeo con la función en marcha antes de dar el permiso. Solo la ve la cuenta de prueba, con las claves de la sandbox."""
+    import clipper_posts as K
+    c, ids = _clip_env(monkeypatch, tmp_path, on=())
+    other = client_for("otro@test.com", verify=False)
+    with A.app.app_context():
+        mail = A.db.session.get(A.User, A.db.session.get(A.ApiToken, ids["tiktok"]).user_id).email
+    monkeypatch.setattr(A.official, "TIKTOK_CLIENT_KEY", "k1"); monkeypatch.setattr(A.official, "TIKTOK_CLIENT_SECRET", "s1")
+    monkeypatch.setenv("TIKTOK_CLIENT_KEY_TEST", "kt"); monkeypatch.setenv("TIKTOK_CLIENT_SECRET_TEST", "st")
+    assert A.official.tiktok_slots() == [1]                                        # a nadie se le pregunta en qué sandbox está
+    admin = client_for("admin@test.com", panel="nuevo")
+    assert "no tiene cuenta" in post(admin, "/admin/ajustes/datos", act="prueba", correo="nadie@test.com").get_data(as_text=True)
+    assert "solo esa cuenta" in post(admin, "/admin/ajustes/datos", act="prueba", correo=mail.upper()).get_data(as_text=True)
+    assert mail in admin.get("/admin/ajustes").get_data(as_text=True)
+    assert "Muy pronto" not in c.get("/programar").get_data(as_text=True) and other.get("/programar").get_data(as_text=True).count("Muy pronto") == 2
+    go = c.get("/conectar/tiktok?para=programar").headers["Location"]
+    assert "client_key=kt" in go and "video.publish" in go and "video.upload" not in go
+    with c.session_transaction() as s:
+        assert s["api_state"]["sb"] == A.official.TT_TEST
+    assert "youtube.upload" in c.get("/conectar/youtube?para=programar").headers["Location"]
+    go = other.get("/conectar/tiktok?para=programar").headers["Location"]
+    assert "client_key=k1" in go and "video.publish" not in go and "youtube.upload" not in other.get("/conectar/youtube?para=programar").headers["Location"]
+    fid = _clip_up(c)["file"]["id"]
+    assert not _clip_up(other)["ok"]
+    post(c, "/programar/nueva", **_clip_form("tiktok", ids["tiktok"], fid))
+    monkeypatch.setattr(K.P.SP, "publish", lambda *a: {"id": "9", "url": "https://x.com/9"})
+    with A.app.app_context():
+        p = A.ClipperPost.query.filter_by(file_id=fid).one()
+        K.run_clips(p.publish_at + timedelta(seconds=5))
+        assert p.status == "publicada", p.error
+    post(admin, "/admin/ajustes/datos", act="prueba", correo="")
+    assert c.get("/programar").get_data(as_text=True).count("Muy pronto") == 2
 
 
 def test_clippers_posts_disconnect_limits_and_cleaning(monkeypatch, tmp_path):

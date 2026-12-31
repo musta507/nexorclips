@@ -33,10 +33,11 @@ def publish_on():
     return [n for n in (get_setting("social_publicar") or "").split(",") if n in NETS]
 
 
-def connect_extra(platform, camp, own=False):
-    """Permisos de más al conectar una cuenta de un cliente. A los clippers solo se les pide el de publicar, y solo si van a usar «Programar» (own)."""
+def connect_extra(platform, camp, own=False, trial=False):
+    """Permisos de más al conectar una cuenta de un cliente. A los clippers solo se les pide el de publicar, y solo si van a usar «Programar» (own).
+    trial: la cuenta de prueba, que lo ve encendido antes que nadie."""
     if camp is None:
-        return tuple(social_publish.scopes(platform)) if own and platform in publish_on() and platform in OWN_NETS else ()
+        return tuple(social_publish.scopes(platform)) if own and (trial or platform in publish_on()) and platform in OWN_NETS else ()
     both = (social_api.extra_scopes(platform) if platform in asks() else []) + (list(social_publish.scopes(platform)) if platform in publish_on() else [])
     return tuple(dict.fromkeys(both))
 

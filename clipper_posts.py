@@ -38,9 +38,21 @@ LONG = "Esta cuenta no admite vídeos tan largos: elige uno más corto."
 
 
 # ---------------------------------------------------------------- cuentas y permisos
+def trying(uid):
+    """¿Es la cuenta de prueba? (Ajustes → «Publicar desde el panel»). Ve «Programar» encendido antes que nadie: TikTok y Google piden un vídeo
+    con la función en marcha antes de dar el permiso, y Google dice que se grabe así, sin enseñárselo a los demás."""
+    return bool(uid) and A.get_setting("programar_prueba", "") == str(uid)
+
+
+def trial_mail():
+    uid = A.get_setting("programar_prueba", "")
+    u = db.session.get(A.User, int(uid)) if uid.isdigit() else None
+    return u.email if u else ""
+
+
 def nets_on():
     """Redes donde ya se puede programar."""
-    on = social.publish_on()
+    on = NETS if trying(current_user.id) else social.publish_on()
     return [n for n in NETS if n in on and A.api_ready(n)]
 
 
@@ -244,7 +256,7 @@ def step(p, now, files):
     """Da un paso en una publicación. Al terminar mal, se avisa a su dueño en la campanita."""
     user, tok = db.session.get(A.User, p.user_id), db.session.get(ApiToken, p.token_id or 0)
     bad = ("Tu cuenta está bloqueada." if not user or user.is_banned else f"Publicar en {official.LABELS[p.platform]} está parado ahora mismo."
-           if not A.CLIPPERS_ON or p.platform not in social.publish_on() else LOST if not usable(tok) or tok.user_id != p.user_id else "")
+           if not A.CLIPPERS_ON or p.platform not in social.publish_on() and not trying(p.user_id) else LOST if not usable(tok) or tok.user_id != p.user_id else "")
     if bad:
         p.status, p.error, p.done_at = "error", bad, now
     else:

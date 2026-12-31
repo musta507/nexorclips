@@ -15,6 +15,13 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 31 dic 2026, 15:55 · Claude Code
+- **Cuenta de prueba de «Programar»** (Mustapha: «solicita las apis»). TikTok y Google piden un vídeo con la función en marcha antes de dar el permiso. En Ajustes → «Publicar desde el panel» se pone el correo de UNA cuenta: solo ella ve «Programar» encendido y solo a ella se le pide el permiso de publicar. Vacío (como nace), todo sigue igual y los demás ven «Muy pronto».
+- En TikTok, esa cuenta usa las claves de la sandbox (`TIKTOK_CLIENT_KEY_TEST` y `TIKTOK_CLIENT_SECRET_TEST` en Railway, **sin poner todavía**); el resto, las de siempre.
+- **Permisos al mínimo:** en TikTok solo `video.publish` y en YouTube solo `youtube.upload` (antes `video.upload` y `youtube.force-ssl`). Por eso, en Publicaciones del panel: fuera «A los borradores» de TikTok (ya no lo quería) y el primer comentario no sale en YouTube, se pone a mano.
+- Borradas del panel las 14 reservas de prueba de la lista de Mustapha (fichas 18 a 31, con su sí). En GoHighLevel siguen.
+- Sin enviar ninguna solicitud. Sin publicar nada de verdad.
+
 ### 31 dic 2026, 15:44 · Claude Code
 - **Clippers: fuera la frase «Tus clips se añaden solos cada día a las 3:00»** de Mis clips y «Tus clips se suben solos» de cada campaña (Mustapha). En la campaña queda «Publica en tu cuenta verificada. Tus clips y sus vistas salen en Mis clips».
 - La web sigue haciendo lo mismo. La casilla para apagarlo y su explicación siguen dentro de «Añadir por enlace», y los términos (5.3) lo siguen contando.

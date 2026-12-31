@@ -28,7 +28,9 @@ TT = "https://open.tiktokapis.com/v2"
 
 # Permisos de más que hacen falta para publicar (los de leer están en official.SCOPES)
 SCOPES = {"instagram": ("instagram_content_publish",), "facebook": ("pages_manage_posts",),
-          "youtube": ("https://www.googleapis.com/auth/youtube.force-ssl",), "tiktok": ("video.upload", "video.publish")}
+          "youtube": ("https://www.googleapis.com/auth/youtube.upload",), "tiktok": ("video.publish",)}      # lo mínimo: es lo que miran al revisar la app (31 dic)
+YT_ALL = "https://www.googleapis.com/auth/youtube.force-ssl"        # el de contestar comentarios: también deja subir
+DRAFTS = "video.upload" in SCOPES["tiktok"]                          # TikTok a los borradores de la app: Mustapha no los quiere (31 dic: «nada de borradores»)
 KINDS = {"video": "Vídeo", "foto": "Foto", "carrusel": "Carrusel", "historia": "Historia", "texto": "Texto"}
 WHERE = {"instagram": ("video", "foto", "carrusel", "historia"), "facebook": tuple(KINDS), "youtube": ("video",), "tiktok": ("video",)}
 CAPTION = {"instagram": 2200, "facebook": 5000, "youtube": 4900, "tiktok": 2200}
@@ -50,8 +52,8 @@ def scopes(platform):
 
 def can(platform, given):
     """¿Deja esta conexión publicar? «given»: los permisos que se dieron al conectar."""
-    need = scopes(platform)
-    return bool(need) and set(need) <= set(given or ())
+    need, given = scopes(platform), set(given or ())
+    return bool(need) and (set(need) <= given or platform == "youtube" and YT_ALL in given)
 
 
 def _long(n):

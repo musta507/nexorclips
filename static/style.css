@@ -5786,6 +5786,8 @@ table.rt tbody tr.cd-row.mc-more > td{padding:14px!important;cursor:default}
 .st-tope{display:flex;align-items:center;gap:10px}
 .st-tope label{display:block;font-size:14px}
 .st-tope input{width:84px!important}
+.st-tope:has(input[type=email]){flex-wrap:wrap;width:100%}
+.st-tope input[type=email]{width:260px!important;max-width:100%}
 
 /* Mensajes (29 dic, diseño 1): arriba si la IA contesta, una barra para pasar de comentarios a privados y, de cada persona, lo que escribe y lo que se le contesta */
 .ib-cli{margin:0;min-width:0}

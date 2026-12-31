@@ -24,12 +24,15 @@ TIKTOK_CLIENT_SECRET = os.environ.get("TIKTOK_CLIENT_SECRET", "")
 # la 1 en TIKTOK_CLIENT_KEY/SECRET y las demás en TIKTOK_CLIENT_KEY_2/SECRET_2 … _5. El permiso de renovar se guarda
 # con «sbN|» delante para saber con qué claves renovarlo; leer vídeos no necesita las claves.
 TT_SLOT_MAX = 5
+TT_TEST = 9               # la sandbox de probar permisos sin aprobar (31 dic): solo la usa la cuenta de prueba de «Programar»
 
 
 def tiktok_keys(slot=1):
     """(clave, secreto) de la sandbox «slot»; vacío si no está puesta."""
     if int(slot or 1) <= 1:
         return TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET
+    if int(slot) == TT_TEST:
+        return os.environ.get("TIKTOK_CLIENT_KEY_TEST", ""), os.environ.get("TIKTOK_CLIENT_SECRET_TEST", "")
     return os.environ.get(f"TIKTOK_CLIENT_KEY_{int(slot)}", ""), os.environ.get(f"TIKTOK_CLIENT_SECRET_{int(slot)}", "")
 
 

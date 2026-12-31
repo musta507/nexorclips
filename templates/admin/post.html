@@ -82,7 +82,7 @@
     </div>
 
     <div class="np-ops" data-np-ops>
-      <button type="button" class="np-op" data-open="np-com" data-so-net="instagram facebook youtube" data-so-kind="video foto carrusel texto">{{ es.casilla("chat", "Primer comentario", "com", "Se pone solo al publicar") }}{{ icon("chev") }}</button>
+      <button type="button" class="np-op" data-open="np-com" data-so-net="instagram facebook" data-so-kind="video foto carrusel texto">{{ es.casilla("chat", "Primer comentario", "com", "Se pone solo al publicar") }}{{ icon("chev") }}</button>
       <label class="np-op" data-np-propio>{{ es.casilla("edit", "Texto distinto en cada red", "red", "Cada red con el suyo") }}{{ es.inter("porred", own, "data-so-porred") }}</label>
       {% if musica %}<button type="button" class="np-op" data-open="{{ 'np-cancion' if o.get('ig_song') else 'pl-musica' }}" data-np-son data-so-net="instagram" data-so-kind="video">{{ es.casilla("music", "Canción", "son", o.get("ig_song_name") or "Ninguna") }}{{ icon("chev") }}</button>{% endif %}
       <button type="button" class="np-op" data-open="np-mas">{{ es.casilla("sliders", "Más opciones", "mas", "Etiquetas del calendario") }}{{ icon("chev") }}</button>
@@ -135,8 +135,8 @@
       <div class="field np-to2" data-so-net="youtube" data-so-kind="video" data-np-op="Etiquetas de YouTube"><label for="so-yt">Etiquetas</label><input id="so-yt" name="yt_tags" maxlength="400" value="{{ o.get('yt_tags', '') }}" placeholder="una, otra" autocomplete="off"></div>
       <div class="field np-to2" data-so-net="youtube" data-so-kind="video" data-np-op="Quién lo ve"><label for="so-pr">Quién lo ve</label><select id="so-pr" name="yt_priv"><option value="">Todos</option><option value="unlisted"{% if o.get("yt_priv") == "unlisted" %} selected{% endif %}>Solo con el enlace</option><option value="private"{% if o.get("yt_priv") == "private" %} selected{% endif %}>Privado</option></select></div>
       {{ marca("yt_kids", "Es para niños", "youtube", "video", "Para niños") }}{{ marca("yt_callado", "No avisar a los suscriptores", "youtube", "video", "Sin avisar") }}</div></div>
-    <div class="np-gr" data-np-gr><h3><i class="ps-k-tiktok">{{ icon("tiktok") }}</i>TikTok</h3><div class="np-fs">
-      <div class="field np-to2" data-so-net="tiktok" data-so-kind="video" data-np-op="A los borradores"><label for="so-tt">Cómo sale</label><select id="so-tt" name="tt_modo"><option value="">Se publica sola a su hora</option><option value="app"{% if o.get("tt_modo") == "app" %} selected{% endif %}>Llega a los borradores de la app</option></select><span class="hint">Quién lo ve y si se puede comentar lo elige el cliente al dar el visto bueno.</span></div></div></div>
+    {% if tt_drafts %}<div class="np-gr" data-np-gr><h3><i class="ps-k-tiktok">{{ icon("tiktok") }}</i>TikTok</h3><div class="np-fs">
+      <div class="field np-to2" data-so-net="tiktok" data-so-kind="video" data-np-op="A los borradores"><label for="so-tt">Cómo sale</label><select id="so-tt" name="tt_modo"><option value="">Se publica sola a su hora</option><option value="app"{% if o.get("tt_modo") == "app" %} selected{% endif %}>Llega a los borradores de la app</option></select><span class="hint">Quién lo ve y si se puede comentar lo elige el cliente al dar el visto bueno.</span></div></div></div>{% endif %}
     <div class="np-gr" data-np-gr><h3>Avisos que pone la red</h3><div class="np-fs">{{ marca("ia", "Está hecho con IA", "instagram facebook youtube tiktok", "video foto carrusel", "Hecho con IA") }}{{ marca("pago", "Es una colaboración pagada", "instagram youtube", "video foto carrusel", "Colaboración pagada") }}</div></div>
     <div class="np-gr" data-np-alts hidden><h3>Descripción para quien no ve</h3><div class="np-fs np-al" data-so-alts></div></div>
     {{ chips() }}{% endcall %}
