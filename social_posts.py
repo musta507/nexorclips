@@ -39,7 +39,7 @@ import social_api
 import social_auto
 import social_ia
 import social_publish as SP
-from app import (AutoAgent, CampaignAccount, SocialFile, SocialLabel, SocialNote, SocialPost, SocialTarget, SocialText, Submission, admin_required, app, audit, db,
+from app import (AutoAgent, CampaignAccount, ClipperPost, SocialFile, SocialLabel, SocialNote, SocialPost, SocialTarget, SocialText, Submission, admin_required, app, audit, db,
                  get_setting, log, set_setting, test_panel_only)
 from social import NETS, account_state, nice_error, plan_or_404
 
@@ -195,12 +195,14 @@ def _shot(text):
         return b""
 
 
-def save_file(path, name, uid=None):
-    """Comprueba un archivo que ya está en el disco, lo deja como piden las redes y lo guarda. Devuelve SocialFile."""
+def save_file(path, name, uid=None, clip=False):
+    """Comprueba un archivo que ya está en el disco, lo deja como piden las redes y lo guarda. Devuelve SocialFile. «clip»: es de un clipper (solo vídeos)."""
     with open(path, "rb") as f:
         head = f.read(16)
     use, info, small = path, None, None             # la miniatura de un vídeo llega después: la saca el navegador
     if head[4:8] != b"ftyp":
+        if clip:
+            raise ValueError("Ese archivo no es un vídeo MP4 o MOV.")
         with open(path, "rb") as f:
             img = _image(f.read()) if os.path.getsize(path) <= 40 * 1024 * 1024 else None
         if not img:
@@ -224,7 +226,7 @@ def save_file(path, name, uid=None):
     key = secrets.token_hex(16) + (".jpg" if info["kind"] == "foto" else ".mp4")
     try:
         file_put(key, use)
-        f = SocialFile(key=key, name=(name or "archivo")[:200], size=os.path.getsize(use), created_by=uid, mini=_jpg(small, 82) if small else None, **info)
+        f = SocialFile(key=key, name=(name or "archivo")[:200], size=os.path.getsize(use), created_by=uid, clip=clip, mini=_jpg(small, 82) if small else None, **info)
     finally:
         if use != path:
             os.remove(use)
@@ -243,6 +245,10 @@ def shown(f):
 @admin_required
 @test_panel_only
 def admin_post_upload():
+    return take_part(shown)
+
+
+def take_part(show, clip=False):
     """El archivo llega a trozos (el servidor no acepta más de 8 MB de una vez). El último trozo lo comprueba y lo guarda."""
     def no(msg, code=400):
         return jsonify(ok=False, error=msg), code
@@ -268,7 +274,7 @@ def admin_post_upload():
     if at + len(raw) < size:
         return jsonify(ok=True, desde=at + len(raw))
     try:
-        f = save_file(path, form.get("nombre", ""), current_user.id)
+        f = save_file(path, form.get("nombre", ""), current_user.id, clip)
     except ValueError as e:
         return no(str(e))
     except Exception as e:  # noqa: BLE001
@@ -279,7 +285,7 @@ def admin_post_upload():
             os.remove(path)
         except OSError:
             pass
-    return jsonify(ok=True, file=shown(f))
+    return jsonify(ok=True, file=show(f))
 
 
 @app.route("/admin/publicaciones/mini/<int:fid>", methods=["GET", "POST"])
@@ -288,6 +294,10 @@ def admin_post_upload():
 def admin_post_mini(fid):
     """La miniatura de un archivo. La de un vídeo la saca el navegador, ya subido, y la manda aquí una vez."""
     f = db.session.get(SocialFile, fid, options=[db.undefer(SocialFile.mini)])
+    return mini_of(None if f and f.clip else f)                          # lo que sube un clipper en «Programar» no lo ve el equipo
+
+
+def mini_of(f):
     if request.method == "POST":
         img = _image(_shot(request.form.get("mini")) or b"") if f and f.kind == "video" and not f.mini else None
         if not img:
@@ -358,7 +368,8 @@ def _watch(f):
 @admin_required
 @test_panel_only
 def admin_post_video(fid):
-    return _watch(db.session.get(SocialFile, fid))
+    f = db.session.get(SocialFile, fid)
+    return _watch(None if f and f.clip else f)
 
 
 # ---------------------------------------------------------------- crear y editar
@@ -366,10 +377,10 @@ def text_for(post, net):
     return ((post.texts.get(net) or "").strip() or (post.caption or "").strip()) if post.kind != "historia" else ""
 
 
-def when_utc(day, hour):
-    """Día y hora de España (del formulario) → UTC. None si no son válidos."""
+def when_utc(day, hour, tz=None):
+    """Día y hora de España (del formulario), o de otra zona → UTC. None si no son válidos."""
     try:
-        loc = datetime.strptime(f"{day} {hour}", "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo(A.APP_TZ))
+        loc = datetime.strptime(f"{day} {hour}", "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo(tz or A.APP_TZ))
     except (ValueError, TypeError):
         return None
     return loc.astimezone(timezone.utc).replace(tzinfo=None)
@@ -476,7 +487,7 @@ def new_post(camp, uid=None):
 
 def _files_from(text, top=SP.MAX_ITEMS):
     ids = [int(x) for x in (text or "").split(",") if x.isdigit()][:top]
-    have = {f.id for f in SocialFile.query.filter(SocialFile.id.in_(ids or [0]))}
+    have = {f.id for f in SocialFile.query.filter(SocialFile.id.in_(ids or [0]), SocialFile.clip.isnot(True))}
     return [i for i in dict.fromkeys(ids) if i in have]
 
 
@@ -889,25 +900,28 @@ TT_BAD = "TikTok no responde ahora mismo. Vuelve a cargar esta página en un min
 
 def tt_accounts(p):
     """Lo que TikTok deja ahora en cada cuenta donde va a salir: [{t, c: su cuenta, bad: por qué no se puede}]. Se le pregunta cada vez, como pide TikTok."""
-    out, secs = [], max([f.seconds or 0 for f in files_of(p)] or [0])
-    for t in tt_live(p):
-        x = {"t": t, "c": {"name": f"@{t.handle}", "user": t.handle, "privs": [], "off": [], "max": 0}, "bad": ""}
-        tok = A.api_token_for(t.platform, t.handle)
-        try:
-            if not tok or not SP.can(t.platform, tok.scope_set):
-                raise SP.Final("Hay que volver a conectar esta cuenta. Díselo a tu equipo.")
-            x["c"] = SP.tt_creator(A.api_access(tok), 8)
-            if x["c"]["max"] and secs > x["c"]["max"] + 0.5:
-                x["bad"] = "Esta cuenta no admite vídeos tan largos. Díselo a tu equipo."
-            elif not x["c"]["privs"]:
-                x["bad"] = TT_BAD
-        except SP.Final as e:
-            x["bad"] = str(e)
-        except (official.ApiError, requests.RequestException) as e:
-            log.warning("TikTok no dice cómo está @%s: %s", t.handle, nice_error(e))
+    secs = max([f.seconds or 0 for f in files_of(p)] or [0])
+    return [tt_ask(t, A.api_token_for(t.platform, t.handle), secs, "Hay que volver a conectar esta cuenta. Díselo a tu equipo.",
+                   "Esta cuenta no admite vídeos tan largos. Díselo a tu equipo.") for t in tt_live(p)]
+
+
+def tt_ask(t, tok, secs, lost, long):
+    """Una cuenta de TikTok, preguntada ahora: {t, c, bad}. «lost» y «long»: qué se dice si no hay permiso o si el vídeo no le cabe."""
+    x = {"t": t, "c": {"name": f"@{t.handle}", "user": t.handle, "privs": [], "off": [], "max": 0}, "bad": ""}
+    try:
+        if not tok or not SP.can(t.platform, tok.scope_set):
+            raise SP.Final(lost)
+        x["c"] = SP.tt_creator(A.api_access(tok), 8)
+        if x["c"]["max"] and secs > x["c"]["max"] + 0.5:
+            x["bad"] = long
+        elif not x["c"]["privs"]:
             x["bad"] = TT_BAD
-        out.append(x)
-    return out
+    except SP.Final as e:
+        x["bad"] = str(e)
+    except (official.ApiError, requests.RequestException) as e:
+        log.warning("TikTok no dice cómo está @%s: %s", t.handle, nice_error(e))
+        x["bad"] = TT_BAD
+    return x
 
 
 def tt_choose(x, form):
@@ -1030,8 +1044,8 @@ class Held(dict):
         return self["path"]
 
 
-def run_target(t, now=None, local=None):
-    """Da un paso en una cuenta. Devuelve True si ha terminado (bien o mal)."""
+def run_target(t, now=None, local=None, tok=None):
+    """Da un paso en una cuenta. Devuelve True si ha terminado (bien o mal). «tok»: la conexión de un clipper, que es solo suya."""
     now, local, post = now or datetime.utcnow(), {} if local is None else local, t.post
 
     def fail(msg):
@@ -1045,7 +1059,9 @@ def run_target(t, now=None, local=None):
         return fail("El cliente no ha elegido quién ve el vídeo en TikTok: vuelve a pedirle el visto bueno.")
     if t.status == "pendiente" and not t.tries and now - post.publish_at > LATE:
         return fail("La web estaba parada a esa hora y no se ha publicado con retraso. Ponle otra hora.")
-    tok = A.api_token_for(t.platform, t.handle)
+    if not tok:                                            # el permiso que da un clipper en «Programar» no vale para las publicaciones del equipo
+        tok = A.api_token_for(t.platform, t.handle)
+        tok = None if tok and clipper_posts.only_theirs(tok) else tok
     if not tok or not SP.can(t.platform, tok.scope_set):
         return fail("Hay que volver a conectar la cuenta y dar permiso para publicar.")
     files = files_of(post)
@@ -1155,6 +1171,9 @@ def clean_files(now=None):
     for p in SocialPost.query.options(selectinload(SocialPost.targets)) if old else ():
         if p.status in ("borrador", "programada", "publicando") or any((t.done_at or p.created_at) > now - timedelta(days=KEEP_DAYS) for t in p.targets):
             keep.update(p.files)
+    for p in ClipperPost.query if old else ():
+        if p.status in ("pendiente", "publicando") or (p.done_at or p.created_at) > now - timedelta(days=KEEP_DAYS):
+            keep.add(p.file_id)
     for f in old:
         if f.id not in keep and file_del(f.key):
             f.gone_at = now
@@ -1169,3 +1188,6 @@ def _daily_clean():
         set_setting("social_clean", day)
         db.session.commit()
         clean_files()
+
+
+import clipper_posts  # noqa: E402 — al final: usa todo lo de arriba

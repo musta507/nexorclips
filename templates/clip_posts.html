@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Programar · {{ APP_NAME }}{% endblock %}
+{% block content %}
+{# «Programar» de los clippers (31 dic): sus cuentas, lo que tiene en cola y lo que ya ha salido. Cada uno ve solo lo suyo #}
+<h1 class="sr-only">Programar</h1>
+{% include "_mc_tabs.html" %}
+{% macro row(p, live) %}
+<li class="pg-row">
+  <span class="pg-pic">{% if p.file_id in pics %}<img src="{{ url_for('clip_post_mini', fid=p.file_id) }}" alt="" loading="lazy">{% else %}{{ icon("film") }}{% endif %}<i class="ps-k-{{ p.platform }}">{{ icon(p.platform) }}</i></span>
+  <div class="pg-tx"><b>{{ p.title or p.caption or "Sin texto" }}</b><small>@{{ p.handle }} · <time datetime="{{ p.publish_at|iso }}" data-local data-local-short>{{ p.publish_at|cuando }}</time></small>{% if p.error %}<small class="pg-err">{{ p.error }}</small>{% endif %}</div>
+  <span class="status {{ ST[p.status][1] }}">{{ ST[p.status][0] }}</span>
+  <div class="pg-acts">
+    {% if p.status == "publicada" and p.url %}<a class="btn sm soft" href="{{ p.url }}" target="_blank" rel="noopener">Ver</a>{% endif %}
+    {% if p.status in ("pendiente", "error") and on %}<a class="btn sm soft" href="{{ url_for('clip_post', pid=p.id) }}">Editar</a>{% endif %}
+    {% if p.status != "publicando" %}<details class="rowmenu"><summary class="mc-btn" aria-label="Más opciones" title="Más opciones">⋯</summary><div class="rowmenu-list" role="menu">
+      {% if p.file_id in kept and on %}<a role="menuitem" href="{{ url_for('clip_post', de=p.id) }}">{{ icon("repeat") }} Usar el vídeo otra vez</a>{% endif %}
+      <form method="post" action="{{ url_for('clip_post_del', pid=p.id) }}"{% if live %} data-confirm="¿Quitar esta publicación? No se publicará."{% endif %}><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button role="menuitem">{{ icon("trash") }} Quitar</button></form>
+    </div></details>{% endif %}
+  </div>
+</li>
+{% endmacro %}
+
+<section class="card pg-accs">
+  <div class="pg-h"><h2>Tus cuentas</h2>{% if ready and wait %}<a class="btn sm accent" href="{{ url_for('clip_post') }}">{{ icon("plus") }} Programar vídeo</a>{% endif %}</div>
+  <ul class="pg-nets">
+  {% for n in nets %}
+    {% set mine = toks|selectattr("platform", "equalto", n)|list %}
+    {% for t in mine if n in on %}<li><i class="ps-k-{{ n }}">{{ icon(n) }}</i><span><b>@{{ t.handle }}</b><small>{{ OFFICIAL.LABELS[n] }}{% if not usable(t) %} · {{ "Permiso caducado" if t.status != "ok" else "Falta un permiso" }}{% endif %}</small></span>{% if not usable(t) %}<a class="btn sm soft" href="{{ url_for('api_connect', platform=n, para='programar', next=url_for('clip_posts')) }}" data-turbo="false">Dar permiso</a>{% endif %}</li>{% endfor %}
+    {% if n not in on %}<li class="off"><i class="ps-k-{{ n }}">{{ icon(n) }}</i><span><b>{{ OFFICIAL.LABELS[n] }}</b><small>Muy pronto podrás programar aquí</small></span></li>
+    {% else %}<li><i class="pg-more">{{ icon("plus") }}</i><span><b>{{ "Añadir otra" if mine else OFFICIAL.LABELS[n] }}</b><small>{{ OFFICIAL.LABELS[n] if mine else "Conéctala para programar tus vídeos" }}</small></span><a class="btn sm soft" href="{{ url_for('api_connect', platform=n, para='programar', next=url_for('clip_posts')) }}" data-turbo="false">Conectar</a></li>{% endif %}
+  {% endfor %}
+  </ul>
+</section>
+
+{% if wait %}<section class="pg-list"><h2>Programados</h2><ul class="card pg-rows">{% for p in wait %}{{ row(p, True) }}{% endfor %}</ul></section>
+{% elif on %}<div class="card empty"><h3>No tienes nada programado</h3><p class="muted">Sube un vídeo, elige el día y la hora, y se publica solo en tu cuenta.</p>{% if ready %}<a class="btn accent" href="{{ url_for('clip_post') }}">Programar vídeo</a>{% endif %}</div>{% endif %}
+{% if done %}<section class="pg-list"><h2>Anteriores</h2><ul class="card pg-rows">{% for p in done %}{{ row(p, False) }}{% endfor %}</ul></section>{% endif %}
+{% endblock %}

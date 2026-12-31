@@ -1,0 +1,5 @@
+{# Mis clips | Programar: las dos partes de «Mis clips» (31 dic) #}
+<nav class="seg mc-tabs" id="pn-mc" data-pill-nav data-turbo-permanent aria-label="Mis clips">
+  <a class="{% if ep == 'my_clips' %}on{% endif %}" href="{{ url_for('my_clips') }}">Mis clips</a>
+  <a class="{% if ep != 'my_clips' %}on{% endif %}" href="{{ url_for('clip_posts') }}">Programar</a>
+</nav>

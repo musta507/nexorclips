@@ -158,9 +158,9 @@ PAYOUT_DAYS = int(os.environ.get("PAYOUT_DAYS", "7"))          # plazo de pago q
 ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("ADMIN_EMAIL", "").split(",") if e.strip()}          # dueños: todo
 REVIEWER_EMAILS = {e.strip().lower() for e in os.environ.get("REVIEWER_EMAILS", "").split(",") if e.strip()}   # revisan clips y solicitudes
 SUPPORT_EMAILS = {e.strip().lower() for e in os.environ.get("SUPPORT_EMAILS", "").split(",") if e.strip()}     # atienden mensajes
-# 30 dic (Mustapha: «quiero que quites la parte de clippers en la web y que empiece con un título de ClipProfit Team con un
-# login y directo al panel»): la web es solo la herramienta del equipo. CLIPPERS=1 vuelve a poner la web de antes (lo usan sus pruebas).
-CLIPPERS_ON = os.environ.get("CLIPPERS", "").strip() == "1"
+# 31 dic (Mustapha: «vuelve a poner la parte de clippers… tal cual como estaba antes»): la parte pública de los clippers está abierta. El panel nuevo
+# del equipo sigue sin nada de ella (clippers_here) y con su entrada «ClipProfit Team» en /equipo. CLIPPERS=0 la cierra otra vez, como el 30 dic.
+CLIPPERS_ON = os.environ.get("CLIPPERS", "1").strip() != "0"
 ADMIN_ROLES = {"owner": "Dueño", "reviewer": "Revisor", "support": "Soporte"}
 # Panel técnico (claves, errores, Apify, Whop, copias…): solo estos correos. Vacío = cualquier dueño (hasta configurarlo)
 TECH_EMAILS = {e.strip().lower() for e in os.environ.get("TECH_EMAILS", "").split(",") if e.strip()}
@@ -1149,6 +1149,7 @@ class SocialFile(db.Model):
     height = db.Column(db.Integer, default=0)
     mini = db.deferred(db.Column(db.LargeBinary, nullable=True)) # una copia pequeña, para el calendario
     created_by = db.Column(db.Integer, nullable=True)
+    clip = db.Column(db.Boolean, default=False)                  # lo subió un clipper en «Programar»: solo lo ve y lo usa quien lo subió
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
     gone_at = db.Column(db.DateTime, nullable=True)              # ya borrado de Bunny
 
@@ -1204,6 +1205,36 @@ class SocialTarget(db.Model):
     pinned = db.Column(db.Boolean, default=False)                # alguien ha marcado que ya lo fijó a mano
     choice_js = db.Column(db.Text, default="")                   # TikTok: lo que eligió el dueño de la cuenta al dar el visto bueno (quién lo ve, si se puede comentar…)
     choice = _json_dict("choice_js")
+
+
+class ClipperPost(db.Model):
+    """Un vídeo que un clipper deja programado en una cuenta suya («Programar», clipper_posts.py). Solo lo ve quien lo creó. Tiene los mismos nombres que
+    SocialPost y SocialTarget a la vez, para que salga con el mismo motor (social_posts.run_target)."""
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    token_id = db.Column(db.Integer, nullable=True, index=True)  # la cuenta conectada (ApiToken); vacío si la desconectó
+    platform = db.Column(db.String(20), nullable=False)
+    handle = db.Column(db.String(100), nullable=False)
+    file_id = db.Column(db.Integer, nullable=False)              # SocialFile
+    title = db.Column(db.String(100), default="")                # YouTube
+    caption = db.Column(db.Text, default="")
+    opts_js = db.Column(db.Text, default="")                     # YouTube: quién lo ve, si es para niños…; en las dos, si está hecho con IA
+    choice_js = db.Column(db.Text, default="")                   # TikTok: lo que elige su dueño (quién lo ve, comentarios, si promociona algo)
+    tz = db.Column(db.String(60), default="")                    # su zona horaria: las horas se le enseñan en la suya
+    publish_at = db.Column(db.DateTime, nullable=False, index=True)
+    status = db.Column(db.String(12), default="pendiente", index=True)  # pendiente · publicando · publicada · error
+    state = db.Column(db.Text, default="{}")
+    next_at = db.Column(db.DateTime, nullable=True, index=True)
+    started_at = db.Column(db.DateTime, nullable=True)
+    tries = db.Column(db.Integer, default=0)
+    ext_id = db.Column(db.String(120), default="")
+    url = db.Column(db.String(500), default="")
+    error = db.Column(db.String(400), default="")
+    done_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    opts, choice = _json_dict("opts_js"), _json_dict("choice_js")
+    kind, ask, link, token, cover, cover_ok, cover_ms, texts = "video", "ok", "", "", None, False, 0, {}
+    files, post, targets, post_id = (property(lambda self: [self.file_id]), property(lambda self: self), property(lambda self: [self]), property(lambda self: self.id))
 
 
 class SocialText(db.Model):
@@ -3571,7 +3602,7 @@ def api_failed(tok, e):
         tok.status = "caducado"
         notify_user(tok.user_id, "conexion", f"Vuelve a conectar tu {official.LABELS[tok.platform]}",
                     f"El permiso de @{tok.handle} ha caducado. Mientras tanto seguimos contando tus vistas, pero conéctala otra vez.",
-                    "/cuenta#redes" if CLIPPERS_ON else "/admin/cuentas")
+                    "/admin/cuentas" if panel_user(db.session.get(User, tok.user_id)) or not CLIPPERS_ON else "/cuenta#redes")
     db.session.commit()
 
 
@@ -4996,7 +5027,7 @@ ONLINE_FOR = 300      # si entró hace menos de esto, sale «En línea»
 
 
 # Las pantallas de los clippers y del panel antiguo (también los Ajustes de cada usuario, /cuenta: 30 dic, Mustapha «quita todo de la web
-# anterior»). Cerradas: con un enlace viejo se acaba en la entrada (o en el panel).
+# anterior»). Cerradas para quien usa el panel nuevo: con un enlace viejo se acaba en el panel. Los clippers sí las abren (31 dic).
 CLIPPER_PAGES = frozenset("""
     campaigns_page join_whatsapp clips_auto campaign post_like post_comment delete_comment post_image campaign_waitlist join_campaign
     add_campaign_account verify_bio remove_account bio_state my_clips delete_clip ranking_page onboarding earnings withdraw use_invite
@@ -5011,6 +5042,7 @@ CLIPPER_PAGES = frozenset("""
     admin_notify admin_auto_notices admin_inbox admin_chat admin_chat_poll admin_campaign_account admin_campaign_member admin_demo
     admin_my_demo admin_delete_my_data admin_delete_test_users admin_vapid_keys
     account net_videos set_theme admin_activity admin_activity_delete admin_find
+    clip_posts clip_post clip_post_del clip_post_upload clip_post_mini clip_post_video
 """.split())
 NO_ACCESS_MSG = "Esta cuenta no tiene acceso. Pide a quien lleva el equipo que te añada."
 
@@ -5025,16 +5057,24 @@ def live_statuses():
     return ("activa", DIST_STATUS) if CLIPPERS_ON else (DIST_STATUS,)
 
 
+def clippers_here():
+    """¿Se enseña aquí la parte de los clippers? En toda la web menos en el panel nuevo del equipo, que se queda sin nada de ella (31 dic).
+    El técnico la lleva desde «Panel antiguo», en el menú de su foto."""
+    return CLIPPERS_ON and not panel_nuevo()
+
+
 @app.before_request
 def _only_team():
-    """La web es solo del equipo: lo de los clippers no se abre ni con el enlace, y a quien no es del equipo se le cierra la sesión."""
-    if CLIPPERS_ON or request.endpoint in ("static", "favicon", "health"):
+    """Quien usa el panel nuevo no abre lo de los clippers ni con el enlace. Con la parte de clippers cerrada (CLIPPERS=0), nadie, y a quien no
+    es del equipo se le cierra la sesión."""
+    if request.endpoint in ("static", "favicon", "health"):
         return None
-    if request.endpoint in CLIPPER_PAGES:
+    if request.endpoint in CLIPPER_PAGES and not clippers_here() and not (CLIPPERS_ON and (
+            request.endpoint == "admin_panel_test" or not current_user.is_authenticated)):
         if request.method not in ("GET", "HEAD"):
             abort(404)
         return redirect(LANDING_URL if request.endpoint in ("launch", "launch_thanks") else url_for("index"))
-    if current_user.is_authenticated and not panel_user(current_user):
+    if not CLIPPERS_ON and current_user.is_authenticated and not panel_user(current_user):
         session.clear()
         logout_user()                       # después de vaciar la sesión: así también borra la cookie de «recordarme»
     return None
@@ -5093,7 +5133,7 @@ ONBOARDING_FREE = {"onboarding", "logout", "static", "terms", "privacy", "legal_
 _BOOT = time.time()                                       # cuándo arrancó este proceso (Panel técnico → Salud)
 STAT_SKIP = {"static", "health", "notices", "support_poll", "browser_error", "clip_cover", "account_photo", "cover",
              "avatar", "landing_cover", "report_photo", "report_videos_list", "ghl_hook", "admin_inbox_photo",
-             "admin_movil_equipo", "admin_movil_foto", "admin_movil_copia", "admin_post_mini", "admin_post_video", "post_cover", "post_photo", "post_ok_video", "admin_post_upload", "mcp", "mcp_client", "claude_upload", "web_script", "web_event"}   # archivos y consultas automáticas: no cuentan como páginas
+             "admin_movil_equipo", "admin_movil_foto", "admin_movil_copia", "admin_post_mini", "admin_post_video", "clip_post_mini", "clip_post_video", "clip_post_upload", "post_cover", "post_photo", "post_ok_video", "admin_post_upload", "mcp", "mcp_client", "claude_upload", "web_script", "web_event"}   # archivos y consultas automáticas: no cuentan como páginas
 _stat, _stat_lock = {"hour": None, "flushed": 0.0, "n": {}}, threading.Lock()
 
 
@@ -5233,7 +5273,7 @@ def http_error(e):
     elif e.code >= 400 and request.endpoint != "static":
         note_error(f"{e.code} {e.description or e.name}"[:200], kind="pagina", http_code=e.code)
     title, body = ERROR_TEXT.get(e.code, (e.name, e.description or ""))
-    if e.code == 404 and not CLIPPERS_ON:
+    if e.code == 404 and not clippers_here():
         body = "Puede que el enlace esté mal o que ya no exista."
     return render_template("error.html", code=e.code, title=title, body=body), e.code
 
@@ -5578,7 +5618,7 @@ def static_url(filename):
 
 @app.context_processor
 def inject_globals():
-    return {"csrf_token": csrf_token, "CLIPPERS_ON": CLIPPERS_ON, "api_pick_view": api_pick_view, "DARK_MODE": DARK_MODE, "REQUIRE_CREATOR": REQUIRE_CREATOR, "admin_can": admin_can, "team_keys": team_keys, "legal_info": legal_info, "LEGAL_FIELDS": LEGAL_FIELDS, "LEGAL_UPDATED": LEGAL_UPDATED, "SENTRY_ON": bool(SENTRY_DSN), "site_verify": site_verify, "camp_admin_url": camp_admin_url, "is_tech": is_tech, "panel_nuevo": panel_nuevo, "pulido_on": pulido_on, "pulido_aqui": pulido_aqui, "ag_alert_count": ag_alert_count, "CLIPPER_WITHDRAW": CLIPPER_WITHDRAW, "storage_ready": storage_ready, "BACKUP_AT": BACKUP_AT, "staff_keys": staff_keys, "staff_home_url": staff_home_url, "bell_data": bell_data, "wallet_ready": wallet_ready, "ADMIN_ROLES": ADMIN_ROLES, "static_url": static_url, "APP_NAME": APP_NAME, "CUR": CURRENCY, "CUR_CODE": CURRENCY_CODE,
+    return {"csrf_token": csrf_token, "CLIPPERS_ON": clippers_here(), "CLIPPERS_OPEN": CLIPPERS_ON, "api_pick_view": api_pick_view, "DARK_MODE": DARK_MODE, "REQUIRE_CREATOR": REQUIRE_CREATOR, "admin_can": admin_can, "team_keys": team_keys, "legal_info": legal_info, "LEGAL_FIELDS": LEGAL_FIELDS, "LEGAL_UPDATED": LEGAL_UPDATED, "SENTRY_ON": bool(SENTRY_DSN), "site_verify": site_verify, "camp_admin_url": camp_admin_url, "is_tech": is_tech, "panel_nuevo": panel_nuevo, "pulido_on": pulido_on, "pulido_aqui": pulido_aqui, "ag_alert_count": ag_alert_count, "CLIPPER_WITHDRAW": CLIPPER_WITHDRAW, "storage_ready": storage_ready, "BACKUP_AT": BACKUP_AT, "staff_keys": staff_keys, "staff_home_url": staff_home_url, "bell_data": bell_data, "wallet_ready": wallet_ready, "ADMIN_ROLES": ADMIN_ROLES, "static_url": static_url, "APP_NAME": APP_NAME, "CUR": CURRENCY, "CUR_CODE": CURRENCY_CODE,
             "PLATFORMS": PLATFORMS, "cover_src": cover_src, "chan_icon": chan_icon, "cover_meta": cover_meta, "min_pay": min_pay, "MIN_WITHDRAW": MIN_WITHDRAW,
             "PAYOUT_METHODS": PAYOUT_METHODS, "PAYOUT_AVAILABLE": PAYOUT_AVAILABLE, "USDT_METHOD": USDT_METHOD, "WHOP_METHOD": WHOP_METHOD, "WHOP_CLIENT_ID": WHOP_CLIENT_ID, "WHOP_AUTO_MAX": WHOP_AUTO_MAX, "whop_enabled": whop_enabled, "account_verified": account_verified, "profile_url": profile_url, "CATEGORIES": CATEGORIES, "CATEGORY_ONE": CATEGORY_ONE,
             "LOGO_MAIN": LOGO_MAIN, "LOGO_SUB": LOGO_SUB, "SUPPORT_EMAIL": SUPPORT_EMAIL,
@@ -5783,11 +5823,20 @@ def safe_next(nxt):
     return nxt if nxt.startswith("/") and not nxt.startswith("//") and "\\" not in nxt else url_for("index")
 
 
+TEAM_PATHS = ("/admin", "/claude/")                              # a quien se le caduca la sesión aquí le sale la entrada del equipo
+
+
+@app.route("/equipo")
+def team_login():
+    """La entrada del equipo, «ClipProfit Team». La de los clippers es /login."""
+    return login(team=True)
+
+
 @app.route("/login")
-def login():
+def login(team=False):
     if current_user.is_authenticated:
         return redirect(url_for("index"))
-    if not CLIPPERS_ON:
+    if team or not CLIPPERS_ON or safe_next(request.args.get("next")).startswith(TEAM_PATHS):
         return render_template("entrar.html", google_ready=bool(GOOGLE_CLIENT_ID), dev_login=DEV_LOGIN, mail_ready=mail_ready(),
                                password_login=PASSWORD_LOGIN, form_email=session.pop("form_email", ""))
     mode = "registro" if request.args.get("modo") == "registro" else "entrar"
@@ -6012,7 +6061,7 @@ def recover():
         # Siempre el mismo mensaje: no se dice si el correo existe o no
         flash("Si ese correo tiene una cuenta con contraseña, te hemos enviado un enlace para cambiarla. Mira también en spam.", "ok")
         return redirect(url_for("login"))
-    return render_template("recover.html", step="pedir")
+    return render_template("recover_clip.html" if CLIPPERS_ON else "recover.html", step="pedir")
 
 
 @app.route("/recuperar/<token>", methods=["GET", "POST"])
@@ -6033,7 +6082,7 @@ def recover_set(token):
         db.session.commit()
         flash("Contraseña cambiada. Ya puedes entrar.", "ok")
         return redirect(url_for("login"))
-    return render_template("recover.html", step="nueva", token=token)
+    return render_template("recover_clip.html" if CLIPPERS_ON else "recover.html", step="nueva", token=token)
 
 
 # Solo Google (Mustapha, 23 nov): correo y contraseña apagados en la web real; PASSWORD_LOGIN=1 en Railway los vuelve a poner.
@@ -6141,7 +6190,7 @@ def confirm_pending():
             send_confirm_mail(current_user)
             flash("Te hemos enviado otro enlace. Mira también en spam.", "ok")
         return redirect(url_for("confirm_pending"))
-    return render_template("confirm.html", step="pending")
+    return render_template("confirm_clip.html" if clippers_here() else "confirm.html", step="pending")
 
 
 @app.route("/confirmar/<token>")
@@ -6190,7 +6239,7 @@ def mail_unsubscribe(token):
         db.session.commit()
     if request.method == "POST":                     # «un clic» de Gmail y Outlook (List-Unsubscribe-Post)
         return ("", 204)
-    return render_template("confirm.html", step="baja", mine=current_user.is_authenticated and current_user.id == user.id)
+    return render_template("confirm_clip.html" if CLIPPERS_ON and not panel_user(user) else "confirm.html", step="baja", mine=current_user.is_authenticated and current_user.id == user.id)
 
 
 @app.route("/cuenta/correos", methods=["POST"])
@@ -6201,7 +6250,7 @@ def mail_prefs():
     db.session.commit()
     if request.headers.get("X-Requested-With") == "fetch":
         return ("", 204)
-    if not CLIPPERS_ON:                              # se vuelven a poner desde la página de la baja: ya no hay Ajustes de usuario
+    if not clippers_here():                          # se vuelven a poner desde la página de la baja: el equipo no tiene Ajustes de usuario
         flash("Ya no te mandaremos avisos por correo." if current_user.email_off else "Avisos por correo activados.", "ok")
         return redirect(url_for("index"))
     return redirect(url_for("account", _anchor="cuenta"))
@@ -6322,9 +6371,10 @@ def login_dev():
 
 @app.route("/salir")
 def logout():
+    to = "team_login" if CLIPPERS_ON and panel_nuevo() else "index"      # el equipo vuelve a su entrada; los clippers, a la portada
     session.clear()
     logout_user()        # después de vaciar la sesión: así también borra la cookie de «recordarme»
-    resp = redirect(url_for("index"))
+    resp = redirect(url_for(to))
     resp.delete_cookie(app.config.get("REMEMBER_COOKIE_NAME", "remember_token"))
     return resp
 
@@ -6347,8 +6397,8 @@ LEGAL_DEFAULT = {"owner": "Daxia Normativas, S.L.", "trade_name": "ClipProfit Hi
                  "address": "Calle Pedro María Ric, 21, bajo dcha., 50008 Zaragoza", "email": "marketing@daxia.es",
                  "registry": "Registro Mercantil de Zaragoza, tomo 3772, libro 0, folio 116, hoja Z-50025"}
 # Versión de los Términos que acepta cada cuenta nueva con la casilla (se guarda en User.terms_version).
-TERMS_VERSION = "2026-12-30"
-LEGAL_UPDATED = "30 de diciembre de 2026"
+TERMS_VERSION = "2026-12-31"
+LEGAL_UPDATED = "31 de diciembre de 2026"
 
 
 def legal_info():
@@ -6500,7 +6550,7 @@ def resize_cover(data, size):
 @app.route("/")
 def index():
     if not current_user.is_authenticated:
-        return landing() if CLIPPERS_ON else login()         # la web empieza en la entrada del equipo (30 dic, Mustapha)
+        return landing() if CLIPPERS_ON else login()         # la portada de los clippers; la entrada del equipo está en /equipo (31 dic)
     if panel_nuevo():                             # panel nuevo (18 dic): la web es la herramienta de la agencia
         if not current_user.is_admin and team_keys(current_user) and not admin_can("admin_home"):
             return redirect(staff_home_url())     # equipo sin «Resumen»: a su primera sección, no a un 403
@@ -10397,7 +10447,7 @@ def api_connect(platform):
         slots = official.tiktok_slots()
         slot = request.args.get("sb", type=int) or 0
         if len(slots) > 1 and slot not in slots:
-            args = {k: v for k, v in request.args.items() if k in ("next", "cid")}
+            args = {k: v for k, v in request.args.items() if k in ("next", "cid", "para")}
             return render_template("tt_sandbox.html", slots=slots, args=args,
                                    back=(safe_next(nxt) if nxt else nets_home()))
         slot = slot if slot in slots else 1
@@ -10405,7 +10455,9 @@ def api_connect(platform):
     session["api_state"] = {"s": state, "p": platform, "next": safe_next(nxt) if nxt else "",   # sin «next»: nets_home()
                             "cid": request.args.get("cid", type=int), "sb": slot}   # cid: desde «Añadir cuenta» de una campaña
     plan = db.session.get(Campaign, request.args.get("cid", type=int) or 0)
-    more = social.connect_extra(platform, plan if plan_can_connect(plan) else None)      # contestar: solo en cuentas de clientes
+    # contestar, solo en cuentas de clientes. Publicar, también quien conecta la suya desde «Programar» o ya la tenía así
+    own = clippers_here() and (request.args.get("para") == "programar" or clipper_posts.has_permit(current_user.id, platform))
+    more = social.connect_extra(platform, plan if plan_can_connect(plan) else None, own=own)
     return redirect(official.auth_url(platform, state, api_redirect(platform), slot=slot, **({"extra": more} if more else {})))
 
 
@@ -10421,7 +10473,7 @@ def api_came_back(platform, st):
     if platform not in official.SCOPES or st.get("p") != platform or not secrets.compare_digest(st.get("s", ""), request.args.get("state", "")):
         raise ConnectError("La conexión ha caducado. Vuelve a intentarlo.")
     if not api_ready(platform):
-        raise ConnectError(f"Muy pronto podrás conectar {official.LABELS[platform]}." + (" Mientras tanto, añade tus cuentas con el código en la bio." if CLIPPERS_ON else ""), "info")
+        raise ConnectError(f"Muy pronto podrás conectar {official.LABELS[platform]}." + (" Mientras tanto, añade tus cuentas con el código en la bio." if clippers_here() else ""), "info")
     if request.args.get("error") or not request.args.get("code"):
         raise ConnectError("No se ha conectado la cuenta: no se dio permiso.", "info")
     try:
@@ -10479,7 +10531,7 @@ def api_callback(platform):
         return redirect(back)
     tok = _store_api_token(platform, ext_id, handle, prof, tk)
     if not tok:
-        flash(f"La cuenta @{handle} ya está conectada por otro clipper. Si es tuya, escríbenos." if CLIPPERS_ON
+        flash(f"La cuenta @{handle} ya está conectada por otro clipper. Si es tuya, escríbenos." if clippers_here()
               else f"La cuenta @{handle} ya la ha conectado otra persona.", "error")
         return redirect(back)
     # 19 dic, Mustapha: con un perfil de Facebook se conectan TODAS sus páginas (o todos los Instagram unidos a ellas)
@@ -10525,7 +10577,7 @@ def api_callback(platform):
         handle = ", @".join(h_ for _, h_ in conns)
     db.session.commit()
     flash(f"{official.LABELS[platform]} conectado: @{handle}." + (added or (" Cuenta verificada en tu campaña." if n else "")), "ok")
-    if CLIPPERS_ON and not st.get("next"):   # conectada desde Ajustes: vuelve ahí con «Ver tus vídeos» de esa cuenta ya abierto
+    if clippers_here() and not st.get("next"):   # conectada desde Ajustes: vuelve ahí con «Ver tus vídeos» de esa cuenta ya abierto
         return redirect(url_for("account", abrir=tok.id, _anchor="redes"))
     return redirect(back)
 
@@ -10999,7 +11051,7 @@ def clip_net(sid):
 def nets_home(platform=None):
     """A dónde se vuelve después de conectar o desconectar una cuenta: Ajustes del panel (la lista de esa red) o, a quien no
     abre los Ajustes, su primera pantalla. Con la web de los clippers, sus Ajustes de usuario."""
-    if CLIPPERS_ON:
+    if clippers_here():
         return url_for("account", _anchor="redes")
     if not admin_can("admin_settings"):
         return staff_home_url()
@@ -11010,6 +11062,7 @@ def drop_token(tok, how=""):
     """Desconecta una cuenta: se borran su permiso y los datos de su audiencia."""
     AudienceStat.query.filter_by(platform=tok.platform, handle=tok.handle, submission_id=None).delete()
     audit("cuenta_desconectada", f"{official.LABELS[tok.platform]} @{tok.handle}{how}")
+    clipper_posts.forget(tok)
     db.session.delete(tok)
     db.session.commit()
 
@@ -11023,7 +11076,7 @@ def api_disconnect(tid):
     platform = tok.platform
     drop_token(tok)
     flash("Cuenta desconectada. Sus datos de audiencia se han borrado; " + ("no se leerá nada de ella hasta que la vuelvas a conectar."
-          if api_mode() == "solo" and not CLIPPERS_ON else "seguimos contando sus vistas como antes."), "ok")
+          if api_mode() == "solo" and not clippers_here() else "seguimos contando sus vistas como antes."), "ok")
     return redirect(nets_home(platform))
 
 
@@ -11658,7 +11711,7 @@ def health_data():
     except ValueError:
         yst = {}
     live = Submission.query.filter(Submission.status != "rechazado")
-    if not CLIPPERS_ON:                                         # solo los vídeos de los clientes: los demás ya no se leen
+    if not clippers_here():                                     # en el panel del equipo, solo los vídeos de los clientes
         live = live.filter(Submission.campaign_id.in_(db.session.query(Campaign.id).filter(Campaign.status == DIST_STATUS)))
     per = []
     for p, label in PLATFORMS.items():
@@ -11679,7 +11732,7 @@ def health_data():
     elif passed and not run.get("done"):
         rs, rmsg = "warn", "La lectura de hoy aún no ha terminado"
     elif bad_clips:
-        rs, rmsg = "warn", f"{bad_clips} {'clips' if CLIPPERS_ON else 'vídeos'} no se pudieron leer"
+        rs, rmsg = "warn", f"{bad_clips} {'clips' if clippers_here() else 'vídeos'} no se pudieron leer"
     else:
         rs, rmsg = "ok", "Al día"
     D["read"] = {"state": rs, "msg": rmsg, "done": bool(run.get("done")), "tries": run["tries"], "at": REFRESH_AT,
@@ -11689,7 +11742,7 @@ def health_data():
     D["read"]["used_pct"] = min(100, round(100 * D["read"]["used"] / D["read"]["max"])) if D["read"]["max"] > 0 else 0
 
     # --- dinero
-    crs = creators_overview() if CLIPPERS_ON and creators_on() else []
+    crs = creators_overview() if clippers_here() and creators_on() else []
     last_paid = dict(db.session.query(Payout.creator_id, db.func.max(Payout.paid_at)).filter(Payout.status == "pagado")
                      .group_by(Payout.creator_id).all())
     for r in crs:
@@ -11697,7 +11750,7 @@ def health_data():
         r["state"] = ("bad" if r["missing"] or (r["owed"] and r["balance"] is None) else
                       "warn" if r["balance"] is not None and r["owed"] and r["balance"] < r["owed"] * 1.2 else "ok")
     main_owed = creator_owed(None)
-    main_bal, main_err = whop_balance(None) if CLIPPERS_ON and WHOP_API_KEY and whop_company_id() else (None, "")
+    main_bal, main_err = whop_balance(None) if clippers_here() and WHOP_API_KEY and whop_company_id() else (None, "")
     pend = Payout.query.filter(Payout.status.in_(("solicitado", "procesando")))
     failed = Payout.query.filter(Payout.error != "", Payout.created_at >= week_ago).count()
     active = Campaign.query.filter(Campaign.status == "activa")
@@ -11783,7 +11836,7 @@ def health_data():
         ("APIs oficiales de redes", "ok" if len(apis_ok) == 4 else "warn" if apis_ok else "off",
          ("Puestas: " + ", ".join(apis_ok)) if apis_ok else "Ninguna todavía (se leen con Apify y yt-dlp)"),
     ]
-    D["services"] = [{"name": a, "state": b, "text": c} for a, b, c in svc if CLIPPERS_ON or "Whop" not in a]
+    D["services"] = [{"name": a, "state": b, "text": c} for a, b, c in svc if clippers_here() or "Whop" not in a]
     must = [x for x in D["services"] if x["name"] in ("Google (entrar)", "Whop principal", "App de Whop (creadores)", "Apify (vistas)")]
     n_ok = sum(1 for x in D["services"] if x["state"] == "ok")
 
@@ -11794,11 +11847,11 @@ def health_data():
                  "info": ("Lleva las tareas de abajo · mira cada 10 min" if tick and now - tick < timedelta(minutes=25)
                           else "¡Parado! Sin él no se hace nada automático" if tick else "Solo funciona en la web real"),
                  "last": tick, "next": "Cada 10 min"})
-    for key, name, nxt in (("lectura", "Lectura diaria de vistas y reparto" if CLIPPERS_ON else "Lectura diaria de vistas", f"Cada día {REFRESH_AT}"),
+    for key, name, nxt in (("lectura", "Lectura diaria de vistas y reparto" if clippers_here() else "Lectura diaria de vistas", f"Cada día {REFRESH_AT}"),
                            ("saldos", "Comprobar saldos de los creadores", "Tras la lectura"),
                            ("ytdlp", "Comprobación de yt-dlp", " · ".join(YTDLP_CHECK_AT)),
                            ("historial", "Resumir historial de vistas antiguo", "Una vez por semana")):
-        if key == "saldos" and not CLIPPERS_ON:
+        if key == "saldos" and not clippers_here():
             continue
         j = job_info(key)
         jobs.append({"name": name, "state": ("ok" if j.get("ok") else "bad") if j else "off", "info": j.get("info") or "Aún no se ha hecho",
@@ -11808,7 +11861,7 @@ def health_data():
                  "state": ("ok" if jc.get("ok") else "bad") if jc and storage_ready() else "off",
                  "info": (jc.get("info") or "Aún no se ha hecho") if storage_ready() else "Apagado: faltan BUNNY_STORAGE_ZONE y BUNNY_STORAGE_KEY",
                  "last": _iso(jc.get("at")), "secs": jc.get("secs"), "next": f"Cada día {BACKUP_AT}" if storage_ready() else "—"})
-    if CLIPPERS_ON:
+    if clippers_here():
         jobs.append({"name": "Copias de vídeo (Bunny)", "state": "ok" if bunny_ready() else "off",
                  "info": "Copia los clips que llegan a revisión" if bunny_ready() else "Apagado: falta la clave", "last": None,
                  "next": "Cada 10 min" if bunny_ready() else "—"})
@@ -11869,7 +11922,7 @@ def health_data():
         ("ok" if bunny_ready() else "warn", "Vídeos de verificación (Bunny)",
          "Puesto" if bunny_ready() else "Sin Bunny los vídeos de estadísticas no se guardan", "", ""),
     ]
-    old = () if CLIPPERS_ON else ("Whop principal conectado", "App de Whop en la cuenta de ClipProfit", "Datos de demostración borrados",
+    old = () if clippers_here() else ("Whop principal conectado", "App de Whop en la cuenta de ClipProfit", "Datos de demostración borrados",
                                   "Todas las campañas activas con creador", "Vídeos de verificación (Bunny)")
     D["checklist"] = [{"state": a, "title": b, "text": c, "link": d, "url": e} for a, b, c, d, e in chk if b not in old]
     D["check_ok"] = sum(1 for x in D["checklist"] if x["state"] == "ok")
@@ -11890,7 +11943,7 @@ def health_data():
                                          f"{sum(1 for x in D['services'] if x['state'] in ('warn', 'off'))} sin poner o a medias"
                                          if any(x["state"] in ("warn", "off") for x in D["services"]) else "") if t) or "Todos bien"},
     ]
-    if not CLIPPERS_ON:
+    if not clippers_here():
         lights = [x for x in lights if x["name"] != "Pagos"]
     D["lights"] = lights
     issues = [f"{x['name']}: {x['text']}" for x in lights if x["state"] in ("warn", "bad")]
@@ -11925,7 +11978,7 @@ def settings_url(anchor):
 @admin_required
 def admin_settings(app_test=None):
     # el Panel técnico (salud, errores, copias, notas) solo lo abre el técnico y no sale en ningún menú (30 dic): /admin/ajustes?tecnico=1
-    if panel_nuevo() and (CLIPPERS_ON or STAGING or not (is_tech() and request.args.get("tecnico") == "1")):
+    if panel_nuevo() and (STAGING or not (is_tech() and request.args.get("tecnico") == "1")):
         return ag_settings()
     whop = {"key": bool(WHOP_API_KEY), "company": whop_company_id() if WHOP_API_KEY else "",
             "error": _whop_company.get("error", ""), "from_env": bool(WHOP_COMPANY_ID)}
@@ -12795,7 +12848,7 @@ def owed_total():
 def tech_alerts():
     """Avisos técnicos para el panel técnico: [(nivel, título, texto)]. Nivel: error · aviso."""
     out = []
-    if CLIPPERS_ON and creators_on():
+    if clippers_here() and creators_on():
         try:
             short = json.loads(get_setting("creators_short_list", "[]") or "[]")
         except ValueError:
@@ -12803,7 +12856,7 @@ def tech_alerts():
         if short:
             out.append(("error", "A algún creador no le llega el saldo de Whop", " · ".join(short[:5]) +
                         ". Sus retiros se quedan esperando hasta que meta saldo."))
-    lonely = Campaign.query.filter(Campaign.status == "activa", Campaign.creator_id.is_(None)).count() if CLIPPERS_ON else 0
+    lonely = Campaign.query.filter(Campaign.status == "activa", Campaign.creator_id.is_(None)).count() if clippers_here() else 0
     if lonely:
         out.append(("aviso", f"{lonely} {'campaña activa' if lonely == 1 else 'campañas activas'} sin creador",
                     "Se pagarían desde la cuenta principal. En cada campaña, elige en «Paga desde el Whop de» qué creador paga."))
@@ -12831,8 +12884,8 @@ def tech_alerts():
     li_ = legal_info()
     if not (li_["owner"] and li_["nif"] and li_["address"]):
         out.append(("aviso", "Faltan los datos del aviso legal", "En España la web tiene que decir quién es el titular (nombre, NIF y domicilio). Ponlos en Panel técnico → Datos."))
-    if not CLIPPERS_ON:
-        pass                                                    # sin clippers no se paga nada por Whop
+    if not clippers_here():
+        pass                                                    # al equipo no se le paga nada por Whop
     elif not WHOP_API_KEY:
         out.append(("error", "Falta la clave de Whop", "Sin WHOP_API_KEY los clippers no pueden cobrar."))
     elif whop_company_id():
@@ -14816,7 +14869,7 @@ def admin_find():
                 clip = None
         # 21 dic (auditoría): quien no puede abrir la ficha de un clipper (Equipo con «Clientes» o «Cuentas») no ve
         # usuarios, correos ni clips en el buscador; y las cuentas de un plan «solo lo veo yo» no salen a los demás
-        people_ok = CLIPPERS_ON and admin_can("admin_clipper")
+        people_ok = clippers_here() and admin_can("admin_clipper")
         if not people_ok:
             clip = None
         else:
@@ -14830,11 +14883,11 @@ def admin_find():
                                 .options(joinedload(CampaignAccount.user), joinedload(CampaignAccount.campaign))
                                 .order_by(CampaignAccount.handle).limit(24).all()) if a.user_id not in seen][:12]
         if admin_can("admin_campaign") or admin_can("admin_dists"):
-            by_acc = [] if CLIPPERS_ON else [cid for (cid,) in db.session.query(CampaignAccount.campaign_id)      # por la @ de una de sus cuentas
+            by_acc = [] if clippers_here() else [cid for (cid,) in db.session.query(CampaignAccount.campaign_id)      # por la @ de una de sus cuentas
                                              .filter(db.func.lower(CampaignAccount.handle).like(like)).distinct().limit(50)]
             q_ = Campaign.query.filter(db.or_(db.func.lower(Campaign.song).like(like), db.func.lower(Campaign.artist).like(like),
                                               Campaign.id.in_(by_acc)))
-            camps = (dist_visible(q_ if CLIPPERS_ON else q_.filter(Campaign.status == DIST_STATUS))
+            camps = (dist_visible(q_ if clippers_here() else q_.filter(Campaign.status == DIST_STATUS))
                      .order_by(Campaign.created_at.desc()).limit(12).all())
     total = len(users) + len(camps) + len(accs) + (1 if clip else 0)
     people = {u.id for u in users} | {a.user_id for a in accs}
@@ -14986,7 +15039,7 @@ def delete_user_account(user):
         ViewSnapshot.query.filter(ViewSnapshot.submission_id.in_(sub_ids)).delete(synchronize_session=False)
         AudienceStat.query.filter(AudienceStat.submission_id.in_(sub_ids)).delete(synchronize_session=False)
     for model in (Submission, Payout, CampaignAccount, CampaignMember, CampaignWaitlist, Message, Notice, PushSub, LessonProgress,
-                  PostComment, PostLike, CampaignMod, CampMessage, IgnoredClip, ApiToken, ClaudeLink, MovilPhone, MovilTask, MovilCopy, MovilLock, MovilShot):
+                  PostComment, PostLike, CampaignMod, CampMessage, IgnoredClip, ApiToken, ClipperPost, ClaudeLink, MovilPhone, MovilTask, MovilCopy, MovilLock, MovilShot):
         model.query.filter_by(user_id=user.id).delete(synchronize_session=False)
     CampMessage.query.filter_by(sender_id=user.id).update({"sender_id": None}, synchronize_session=False)
     Post.query.filter_by(author_id=user.id).update({"author_id": None}, synchronize_session=False)
@@ -15092,7 +15145,7 @@ MAX_MESSAGES_HOUR = int(os.environ.get("MAX_MESSAGES_HOUR", "30"))
 
 def unread_messages():
     """Mensajes sin leer para el usuario actual (para el aviso del menú)."""
-    if not CLIPPERS_ON or not current_user.is_authenticated:          # el chat de soporte era de los clippers
+    if not clippers_here() or not current_user.is_authenticated:      # el chat de soporte era de los clippers
         return 0
     if current_user.is_admin:
         return panel_counts()["unread"]
@@ -16245,7 +16298,7 @@ def admin_vapid_keys():
 
 
 BELL_ICONS = {"clip_nuevo": "film", "inactividad": "clock", "mod": "users", "estadisticas": "film", "clip_aprobado": "ok", "clip_rechazado": "x", "campana_nueva": "flag", "plazas": "users", "retiro": "cash",
-              "mensaje": "chat", "anuncio": "megaphone", "destacado": "megaphone", "llamada": "bell"}
+              "mensaje": "chat", "anuncio": "megaphone", "destacado": "megaphone", "llamada": "bell", "publicacion": "cal"}
 
 
 def _bell_img(camp):
@@ -17971,6 +18024,7 @@ import social_agent  # noqa: E402,F401 — cómo aprende cada agente, el chat co
 import social_faces  # noqa: E402 — las fotos de perfil de quien escribe
 import social_inbox  # noqa: E402,F401 — «Mensajes»: todos los comentarios y privados, y contestar a mano o con IA
 import social_posts  # noqa: E402,F401 — «Publicaciones»: crear publicaciones y lo que las publica a su hora
+import clipper_posts  # noqa: E402 — «Programar» de los clippers: cada uno, sus vídeos en sus cuentas
 import social_client  # noqa: E402 — el cliente conecta sus cuentas con un enlace, sin entrar en la web
 import social_plan  # noqa: E402,F401 — «Publicaciones»: el calendario, las ideas, las listas automáticas, el perfil y el calendario del cliente
 import web_cliente  # noqa: E402 — qué vídeo trae clientes: el código que va en la web de cada cliente

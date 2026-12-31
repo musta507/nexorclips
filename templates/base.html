@@ -21,7 +21,7 @@
       <nav class="tabs tabs-ico" id="pn-top" data-pill-nav data-turbo-permanent aria-label="Secciones">
         <a class="tab {% if ep in ['index', 'ranking_page'] %}on{% endif %}" href="{{ url_for('index') }}" {% if ep in ['index', 'ranking_page'] %}aria-current="page"{% endif %}>{{ icon("home") }}{{ icon("home_f") }}Inicio</a>
         <a class="tab {% if ep in ['campaigns_page', 'campaign'] %}on{% endif %}" href="{{ url_for('campaigns_page') }}" {% if ep in ['campaigns_page', 'campaign'] %}aria-current="page"{% endif %}>{{ icon("flag") }}{{ icon("flag_f") }}Campañas</a>
-        <a class="tab {% if ep == 'my_clips' %}on{% endif %}" href="{{ url_for('my_clips') }}" {% if ep == 'my_clips' %}aria-current="page"{% endif %}>{{ icon("film") }}{{ icon("film_f") }}Mis clips</a>
+        <a class="tab {% if ep in ['my_clips', 'clip_posts', 'clip_post'] %}on{% endif %}" href="{{ url_for('my_clips') }}" {% if ep in ['my_clips', 'clip_posts', 'clip_post'] %}aria-current="page"{% endif %}>{{ icon("film") }}{{ icon("film_f") }}Mis clips</a>
         <a class="tab {% if ep == 'earnings' %}on{% endif %}" href="{{ url_for('earnings') }}" {% if ep == 'earnings' %}aria-current="page"{% endif %}>{{ icon("wallet") }}{{ icon("wallet_f") }}Ganancias</a>
         <a class="tab {% if ep in ['courses', 'course', 'lesson'] %}on{% endif %}" href="{{ url_for('courses') }}" {% if ep in ['courses', 'course', 'lesson'] %}aria-current="page"{% endif %}>{{ icon("cap") }}{{ icon("cap_f") }}Formación</a>
       </nav>
@@ -59,7 +59,7 @@
             <span class="pm-id"><b>{{ current_user.name }}</b><small>{{ current_user.email }}</small></span>
           </{{ "a" if CLIPPERS_ON else "div" }}>
           {% if not CLIPPERS_ON %}
-          <div class="pm-group"><a href="{{ url_for('logout') }}" data-turbo="false">{{ icon("exit") }} Cerrar sesión</a></div>
+          <div class="pm-group">{% if CLIPPERS_OPEN and is_tech() and not STAGING %}<a href="{{ url_for('admin_panel_test', antiguo=1) }}" data-turbo="false">{{ icon("pulse") }} Panel antiguo</a>{# 31 dic: desde ahí el técnico lleva las campañas y los clippers #}{% endif %}<a href="{{ url_for('logout') }}" data-turbo="false">{{ icon("exit") }} Cerrar sesión</a></div>
           {% else %}
           {% set PNM = panel_nuevo() %}{# 21 dic (auditoría): en el panel de la agencia sobran el saldo, Ganancias, Ranking y Soporte del clipper #}
           {% if not PNM %}<a class="pm-bal" href="{{ url_for('earnings') }}"><span>{{ "Saldo disponible" if CLIPPER_WITHDRAW else "Por cobrar" }}</span><b class="tnum">{{ my_available()|earn }}</b></a>{% endif %}

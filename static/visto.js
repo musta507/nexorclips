@@ -16,6 +16,7 @@
       if (promo && !mia && !otra) falta = falta || "Di si promociona tu marca, a otra marca o las dos cosas.";
       if (!p.value) falta = falta || "Elige quién puede ver el vídeo.";
     });
+    var v = q("[name=video]", f); if (v && !v.value) falta = falta || "Sube el vídeo.";      // «Programar» de los clippers
     b.disabled = !!falta; b.title = falta === "no" ? "" : falta;
   }
   function todo() { Array.prototype.forEach.call(document.querySelectorAll("[data-visto]"), mira); }

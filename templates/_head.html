@@ -1,12 +1,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="{{ APP_NAME }}: gestión de redes sociales para creadores. Publicaciones, comentarios, resultados e informes en un solo sitio.">
+  {% set clip_web = CLIPPERS_ON and not del_equipo and request.endpoint not in ("report", "post_ok", "posts_shared", "client_connect", "claude_permiso") %}{# lo que ve un cliente o el equipo no habla de cobrar por visitas #}
+  <meta name="description" content="{{ APP_NAME }}: {{ "gana dinero haciendo clips de los creadores hispanos más grandes y cobra por cada 1.000 visitas." if clip_web else "gestión de redes sociales para creadores. Publicaciones, comentarios, resultados e informes en un solo sitio." }}">
   <meta name="theme-color" content="#ffffff">
   {% set sv = site_verify() %}{% if sv.google %}<meta name="google-site-verification" content="{{ sv.google }}">
   {% endif %}{% if sv.meta %}<meta name="facebook-domain-verification" content="{{ sv.meta }}">
   {% endif %}
-  <meta property="og:title" content="{{ APP_NAME }}">
-  <meta property="og:description" content="Gestión de redes sociales para creadores: publicaciones, resultados e informes.">
+  <meta property="og:title" content="{{ APP_NAME }}{{ " · Cobra por cada visita" if clip_web }}">
+  <meta property="og:description" content="{{ "Elige una campaña, publica clips y cobra por las visitas que consigas." if clip_web else "Gestión de redes sociales para creadores: publicaciones, resultados e informes." }}">
   <meta property="og:type" content="website">
   <link rel="icon" href="{{ url_for('static', filename='logo.svg') }}" type="image/svg+xml">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-180.png') }}">

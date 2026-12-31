@@ -1,22 +1,8 @@
 {% extends "_plain.html" %}
-{% from "_icons.html" import icon %}
+{% from "_tiktok.html" import tiktok %}
 {% block title %}Visto bueno · {{ APP_NAME }}{% endblock %}
 {% block extra_head %}<meta name="robots" content="noindex"><script src="{{ static_url('visto.js') }}" defer></script>{% endblock %}
 {% block content %}
-{# Una cuenta de TikTok: lo que TikTok obliga a preguntar a su dueño antes de publicar (31 dic). Nada viene marcado, y lo que su cuenta no deja sale apagado #}
-{% macro si(k, n, text, hint="", off=False) %}<label class="tt-ck{% if off %} off{% endif %}"><input type="checkbox" name="{{ k }}{{ n }}" value="1"{% if off %} disabled{% elif f.get(k ~ n) %} checked{% endif %}><span><b>{{ text }}</b>{% if hint %}<small>{{ hint }}</small>{% endif %}</span></label>{% endmacro %}
-{% macro tiktok(x) %}{% set k = "tt" ~ x.t.id ~ "_" %}<fieldset class="card tt" data-tt>
-  <legend class="sr-only">Publicar en TikTok como {{ x.c.name }}</legend>
-  <div class="tt-h"><i class="ps-k-tiktok">{{ icon("tiktok") }}</i><span><small>Se publica en TikTok como</small><b>{{ x.c.name }}</b>{% if x.c.user and x.c.user != x.c.name|replace("@", "") %}<em>@{{ x.c.user }}</em>{% endif %}</span></div>
-  {% if x.bad %}<p class="tt-no" role="alert">{{ x.bad }}</p>{% else %}
-  <div class="field"><label for="{{ k }}text">Texto</label><textarea id="{{ k }}text" name="{{ k }}text" rows="4" maxlength="2200">{{ f.get(k ~ "text", tt_text) }}</textarea></div>
-  <div class="field"><label for="{{ k }}priv">Quién puede ver el vídeo</label><select id="{{ k }}priv" name="{{ k }}priv" required data-tt-priv data-no-chips data-native><option value="">Elige una opción</option>{% for p_ in x.c.privs %}<option value="{{ p_ }}"{% if f.get(k ~ "priv") == p_ %} selected{% endif %}>{{ priv[p_] }}</option>{% endfor %}</select><span class="hint" data-tt-solo hidden>Una colaboración pagada no se puede publicar solo para ti.</span></div>
-  <div class="tt-g"><span class="label">Qué pueden hacer los demás</span>{{ si(k, "comment", "Comentar", "Lo tienes apagado en TikTok" if "comment" in x.c.off else "", "comment" in x.c.off) }}{{ si(k, "duet", "Hacer dúos", "Lo tienes apagado en TikTok" if "duet" in x.c.off else "", "duet" in x.c.off) }}{{ si(k, "stitch", "Usar un trozo en su vídeo (Stitch)", "Lo tienes apagado en TikTok" if "stitch" in x.c.off else "", "stitch" in x.c.off) }}</div>
-  <div class="tt-g tt-pr">{{ si(k, "promo", "Este vídeo promociona algo", "Una marca, un producto o un servicio, tuyo o de otros") }}
-    <div class="tt-mas">{{ si(k, "mine", "Tu marca", "Te promocionas a ti o a tu negocio. Saldrá como «Contenido promocional».") }}{{ si(k, "paid", "La marca de otro", "Es una colaboración pagada. Saldrá como «Colaboración pagada».") }}
-      <p class="hint" data-tt-falta hidden>Di si promociona tu marca, a otra marca o las dos cosas.</p></div></div>
-  <p class="tt-ok">Al publicarlo aceptas <span data-tt-marca hidden>la <a class="link" href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noopener">Política de contenido de marca</a> y </span>la <a class="link" href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Confirmación de uso de música</a> de TikTok.</p>{% endif %}
-</fieldset>{% endmacro %}
 {# Lo que ve el cliente con el enlace que se le manda: la publicación y dos botones (29 dic). Sin entrar en la web #}
 <div class="so-vb">
   {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="flash {{ cat }}" role="status">{{ m }}</div>{% endfor %}{% endwith %}
@@ -32,7 +18,7 @@
   {% if not late %}
   {% if p.ask == "ok" %}<div class="card so-vbs"><b>Le has dado el visto bueno.</b> Saldrá a su hora.{% if "tiktok" in nets %}{% if app_tt %} En TikTok te llegará como borrador: se termina de publicar desde la app.{% else %} En TikTok puede tardar unos minutos en verse.{% endif %}{% endif %}</div>
   {% elif p.ask == "cambios" %}<div class="card so-vbs"><b>Has pedido cambios.</b> «{{ p.ask_note }}»</div>{% endif %}
-  {% if p.ask != "ok" %}<form method="post" class="so-vbf" data-visto><input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% for x in tts %}{{ tiktok(x) }}{% endfor %}
+  {% if p.ask != "ok" %}<form method="post" class="so-vbf" data-visto><input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% for x in tts %}{{ tiktok(x, f, priv, tt_text) }}{% endfor %}
     {% if app_tt and "tiktok" in nets %}<p class="tt-ok">En TikTok te llegará como borrador: se termina de publicar desde la app.</p>{% endif %}
     <button class="btn accent block" name="act" value="ok"{% if tts|selectattr("bad")|list %} disabled{% endif %}>Me gusta, publicadla</button></form>{% endif %}
   <details class="so-vbc"><summary>{{ "Pedir cambios" if p.ask != "cambios" else "Cambiar lo que pedí" }}</summary>

@@ -77,7 +77,7 @@
     {# Las cuentas de los clientes se conectan en su ficha; aquí solo salen las que esta persona tenga conectadas, para poder quitarlas #}
     {% if CLIPPERS_ON or tokens %}
     <section id="redes" class="card set-sec">
-      <header><h2>Redes conectadas</h2>{% if CLIPPERS_ON %}<p class="small muted">Conecta tus cuentas con la API oficial de cada red: se verifican al momento (sin código en la bio) y tus vistas se cuentan directamente de la red. Solo podemos leer, nunca publicar.</p>{% endif %}</header>
+      <header><h2>Redes conectadas</h2>{% if CLIPPERS_ON %}<p class="small muted">Conecta tus cuentas con la API oficial de cada red: se verifican al momento (sin código en la bio) y tus vistas se cuentan directamente de la red. Solo leemos tus cifras; únicamente se publica lo que tú programas en «Programar».</p>{% endif %}</header>
       {% if tokens %}<div class="set-rows">{% for t in tokens %}
         <div class="set-row api-row"><span class="api-acc"><span class="acc-pl p-{{ t.platform }}">{{ icon(t.platform) }}</span><b>@{{ t.handle }}</b>{% if t.status != 'ok' %}<span class="status rechazado">Hay que volver a conectarla</span>{% else %}<span class="status aprobado">Conectada</span>{% endif %}</span>
           <span class="inline" style="gap:6px">{% set cid = client_of.get((t.platform, (t.handle or "")|lower)) %}{% if t.status != 'ok' and api_ready(t.platform) and (CLIPPERS_ON or cid) %}<a class="btn sm accent" href="{{ url_for('api_connect', platform=t.platform, cid=cid, next=None if CLIPPERS_ON else url_for('account', _anchor='redes')) }}" data-turbo="false">Reconectar</a>{% endif %}

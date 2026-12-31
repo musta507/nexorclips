@@ -15,6 +15,16 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 31 dic 2026, 03:15 · Claude Code
+- **La parte de los clippers vuelve a estar abierta al público, tal cual estaba**, con una función nueva: **«Programar»** (Mustapha: «vuelve a poner la parte de clippers y una función para programar contenido, así es para el público»; «sí, pero tal cual como estaba antes»). Comparadas 22 páginas con la versión de justo antes de cerrarla: iguales, salvo la pastilla «Programar». Se queda abierta también después de que TikTok apruebe.
+- **«Programar»** (Mis clips → Programar, `clipper_posts.py`): cada clipper conecta su TikTok o su YouTube, sube un vídeo, elige día y hora (en su hora local) y sale solo. En TikTok lleva todo lo que piden: nombre de la cuenta, vista previa, privacidad sin nada elegido, comentarios, dúos y Stitch apagados, contenido comercial y permiso de la música. Topes: 30 pendientes, 40 al día (5 en YouTube), hasta 60 días antes. Cada uno ve solo lo suyo y nunca se mezcla con las publicaciones del equipo.
+- **TikTok y YouTube siguen apagados para publicar** (Ajustes): en «Programar» sale «Muy pronto». Nunca se ha publicado nada de verdad.
+- **El panel del equipo no cambia.** Entrada del equipo: `/equipo`. El técnico lleva campañas, clips y pagos de clippers desde el menú del perfil → «Panel antiguo». Quien usa el panel nuevo no ve ni abre nada de clippers.
+- **Textos legales** con las dos partes: privacidad (2.7 nuevo), términos (10 y 15), cookies, aviso legal y eliminación de datos. «Cuenta → Redes conectadas» ya no dice «nunca publicar», porque ahora publica lo que uno programa.
+- **Dinero:** si hay campañas de clippers activas, Apify vuelve a leer sus vistas cada noche, con el tope diario de siempre (800 resultados, unos 3,20 $). «Programar» gasta Bunny; los vídeos se borran a los siete días.
+- `CLIPPERS=0` en las variables la vuelve a cerrar.
+- **Solicitud de TikTok: guardada y sin enviar.** Su texto habla de la web de ayer (solo clientes con enlace privado): hay que reescribirlo antes de enviarla y grabar un vídeo nuevo.
+
 ### 31 dic 2026, 01:55 · Claude Code
 - **TikTok: publicación automática, no borradores** (Mustapha: «quiero que se pueda subir solo, nada de borradores»). Anula la entrada de abajo: en la solicitud vuelve la publicación directa con `video.publish`. Guardada y **sin enviar**. Sin tocar código.
 - El texto cuenta lo que ya hace la web: el equipo prepara los vídeos; el cliente conecta su TikTok con su enlace, aprueba cada vídeo y sale solo a su hora. **Para que sea verdad, en TikTok hay que trabajar así**: ahí no debe conectar el equipo por el cliente ni aprobar por él. Falta decidir si se quita TikTok del «+» de la ficha.

@@ -6,6 +6,7 @@
 {% block title %}Mis clips · {{ APP_NAME }}{% endblock %}
 {% block content %}
 <h1 class="sr-only">Mis clips</h1>
+{% include "_mc_tabs.html" %}
 
 {% if camps %}
 {% from "_clip_add.html" import clip_add with context %}{{ clip_add(camps, url_for('my_clips'), url_for('my_clips')) }}

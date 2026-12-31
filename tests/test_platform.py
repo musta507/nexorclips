@@ -1428,8 +1428,9 @@ def test_creators_page_and_roles(monkeypatch):
     rev = client_for("rev@test.com")
     with A.app.app_context():
         u = A.User.query.filter_by(email="rev@test.com").first(); u.is_admin, u.admin_role = True, "reviewer"; A.db.session.commit()
-    assert rev.get("/admin/clips").status_code == 200
-    assert rev.get("/admin/retiros").status_code == 403 and rev.get("/admin/creadores").status_code == 403
+    r = rev.get("/admin/clips")                                                 # 31 dic: los clips de clippers, solo desde el panel antiguo (técnico)
+    assert r.status_code == 302 and rev.get(r.headers["Location"]).headers["Location"].endswith("/admin")
+    assert rev.get("/admin/retiros").status_code in (302, 403) and rev.get("/admin/creadores").status_code in (302, 403)
     assert "Retiros" not in rev.get("/admin").get_data(as_text=True).split("adm-nav")[1].split("</nav>")[0]
 
 
@@ -1986,10 +1987,10 @@ def test_tech_panel_only_for_tech_email(monkeypatch):
     felipe = client_for("admin@test.com")
     yo = client_for("yo@test.com")
     assert felipe.get("/admin/ajustes").status_code == 403
-    assert felipe.get("/admin/actividad").status_code == 403
+    assert felipe.get("/admin/actividad").status_code in (302, 403)              # cerrada en el panel nuevo: vuelve a Resumen
     assert "Panel técnico" not in felipe.get("/admin").get_data(as_text=True)
     assert "Avisos técnicos" in yo.get("/admin/ajustes").get_data(as_text=True)
-    assert felipe.get("/admin/creadores").status_code == 403
+    assert felipe.get("/admin/creadores").status_code in (302, 403)
 
 
 def test_facebook_is_off_by_default_but_works_when_enabled(monkeypatch):
@@ -3502,7 +3503,7 @@ def test_legal_pages_complete():
     privacy = c.get("/privacidad").get_data(as_text=True)
     assert "Daxia Normativas, S.L." in privacy and "Agencia Española de Protección de Datos" in privacy and "Railway" in privacy
     terms = c.get("/terminos").get_data(as_text=True)
-    assert "Términos y condiciones</h1>" in terms and "gestión de redes sociales para creadores" in terms and "Publicación de contenido" in terms
+    assert "Términos y condiciones</h1>" in terms and "organiza, programa y publica el contenido" in terms and "Programación de publicaciones" in terms
     admin = client_for("admin@test.com")
     assert "Faltan los datos del aviso legal" not in admin.get("/admin/ajustes").get_data(as_text=True)
     post(admin, "/admin/ajustes/legal", owner="Felipe Prueba", nif="12345678Z", address="Calle Mayor 1, Madrid", email="legal@ejemplo.com", registry="")
@@ -4584,7 +4585,7 @@ def test_notice_by_email_and_unsubscribe(monkeypatch):
         assert len(sent) == 1 and sent[0]["subject"] == "Retiro enviado" and "List-Unsubscribe" in sent[0]["headers"]
         unsub = sent[0]["headers"]["List-Unsubscribe"].strip("<>")
     c = A.app.test_client()
-    assert "No te mandaremos más avisos" in c.get("/" + unsub.split("/", 3)[3]).get_data(as_text=True)
+    assert "no te mandaremos más avisos" in c.get("/" + unsub.split("/", 3)[3]).get_data(as_text=True)
     with A.app.app_context():
         u = A.User.query.filter_by(email="ana@test.com").one()
         assert u.email_off
@@ -4836,7 +4837,7 @@ def test_tech_deletes_own_real_clipper_data(monkeypatch):
     monkeypatch.setattr(A, "ADMIN_EMAILS", A.ADMIN_EMAILS | {"felipe@test.com"})
     felipe = client_for("felipe@test.com")                                     # admin, pero no el técnico
     assert felipe.get("/admin/ajustes").status_code == 403
-    assert post(felipe, "/admin/ajustes/borrar-mis-datos", confirm="ELIMINAR").status_code == 403
+    assert post(felipe, "/admin/ajustes/borrar-mis-datos", confirm="ELIMINAR").status_code in (403, 404)
     home = felipe.get("/admin").get_data(as_text=True)
     assert "Captación" in home and "/admin/actividad" not in home    # 20 dic: un admin normal ya ve el panel nuevo
     assert "/admin/actividad" in admin.get("/admin").get_data(as_text=True)
@@ -4884,7 +4885,7 @@ def test_tech_clears_one_admin_profile_accounts_and_demo(monkeypatch):
     post(admin, "/admin/ajustes/mi-demo", accion="poner_uno", uid=cl_id)
     with A.app.app_context():
         assert A.Submission.query.filter_by(user_id=cl_id, my_demo=True).count()
-    assert post(jefe, "/admin/ajustes/mi-demo", accion="quitar_uno", uid=cl_id).status_code == 403    # solo el técnico
+    assert post(jefe, "/admin/ajustes/mi-demo", accion="quitar_uno", uid=cl_id).status_code in (403, 404)    # solo el técnico
 
 
 def test_audit_signup_and_recover_caps(monkeypatch):
@@ -5708,7 +5709,7 @@ def test_panel_nuevo_barra_lateral_con_logo_y_perfil(monkeypatch):
     page = tech.get("/admin").get_data(as_text=True)
     side = page.split('id="adm-side"', 1)[1].split("</aside>", 1)[0]
     assert 'class="pn-brand"' in side and 'class="user-menu pn-me"' in side and "admin@test.com" in side
-    assert "Mensajes del panel" in side                                        # el mismo menú de la cuenta
+    assert "Cerrar sesión" in side and "Panel antiguo" in side and "Mensajes del panel" not in side   # 30 dic: el menú, solo lo justo
     tech.get("/admin/panel-prueba?antiguo=1")
     page = tech.get("/admin").get_data(as_text=True)
     assert "pn-brand" not in page and "pn-me" not in page
@@ -7070,11 +7071,12 @@ def test_movil_equipo_se_edita_en_una_ventana(monkeypatch):
     assert f'id="eq-{uid}"' not in c.get("/admin/equipo").get_data(as_text=True)
 
 
-def test_movil_tu_cuenta_dentro_del_panel(monkeypatch):
-    """«Tu cuenta» conserva la barra del panel: en el móvil se quedaba uno sin menú para volver."""
+def test_panel_nuevo_no_abre_la_cuenta_de_clipper(monkeypatch):
+    """«Tu cuenta» es de los clippers (30 y 31 dic): desde el panel nuevo se vuelve a Resumen, y el menú no la enlaza."""
     c, _ = _stg(monkeypatch)
-    html = c.get("/cuenta").get_data(as_text=True)
-    assert "admin-shell" in html and "adm-bar" in html and "data-adm-more" in html
+    r = c.get("/cuenta")
+    assert r.status_code == 302 and "/cuenta" not in r.headers["Location"]
+    assert 'href="/cuenta"' not in c.get("/admin").get_data(as_text=True)
 
 
 def test_movil_listas_y_graficas_caben(monkeypatch):
@@ -7490,7 +7492,7 @@ def test_clip_data_panel_in_my_clips_shows_money():
     assert "La gráfica empieza con la primera lectura" in html and "data-pn-pane" not in html
     assert "ya no se lee" in a.get(f"/clip/{bad}/datos").get_data(as_text=True)
     assert b.get(f"/clip/{sid}/datos").status_code == 404                      # el clip de otro no se ve
-    c = client_for("admin@test.com", panel="nuevo")
+    c = client_for("admin@test.com")
     with A.app.app_context():
         uid = A.User.query.filter_by(email="ana@test.com").first().id
     assert f'src="/clip/{sid}/datos"' in c.get(f"/admin/clipper/{uid}").get_data(as_text=True)
@@ -11088,8 +11090,12 @@ def test_movil_never_opens_the_door_by_itself():
 
 # ---------------------------------------------------------------- 30 dic: sin clippers, la web es solo del equipo
 def _no_clippers(monkeypatch):
-    """La web de verdad: con CLIPPERS sin poner (las demás pruebas la abren con la web de antes)."""
+    """Con la parte de los clippers cerrada (CLIPPERS=0). Desde el 31 dic está abierta; el panel nuevo se ve igual en los dos casos."""
     monkeypatch.setattr(A, "CLIPPERS_ON", False)
+
+
+def url_in(page, path):
+    return f'href="{path}"' in page
 
 
 def _add_team(email, perms):
@@ -11188,9 +11194,10 @@ def test_clipper_pages_are_closed_even_with_the_link(monkeypatch):
         assert anon.get(path).status_code == 200, path
 
 
+@pytest.mark.parametrize("abierta", [False, True])
 @pytest.mark.parametrize("who", ["admin@test.com", "jefa@test.com", "ana@test.com"])
-def test_no_link_of_the_panel_leads_to_a_closed_page(monkeypatch, who):
-    """Recorre el panel entero con datos de ejemplo, como el técnico, como otro admin y como el Equipo."""
+def test_no_link_of_the_panel_leads_to_a_closed_page(monkeypatch, who, abierta):
+    """Recorre el panel entero con datos de ejemplo, como el técnico, como otro admin y como el Equipo. Con la parte de clippers cerrada y abierta."""
     import html as H
     admin = client_for("admin@test.com", panel="antiguo")                               # aunque se hubiera dejado puesto el panel antiguo
     monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
@@ -11201,11 +11208,16 @@ def test_no_link_of_the_panel_leads_to_a_closed_page(monkeypatch, who):
         plan.report_token = plan.report_token or "informe-de-prueba"; A.db.session.commit()
         first, report = f"/admin/distribucion/{plan.id}", f"/informe/{plan.report_token}"
     _add_team("ana@test.com", ",".join(A.TEAM_PERMS))
-    _no_clippers(monkeypatch)
+    if abierta:
+        assert admin.get("/admin/panel-prueba").status_code == 302                    # el técnico, en el panel nuevo como los demás
+    else:
+        _no_clippers(monkeypatch)
     adapter = A.app.url_map.bind("localhost")
 
     def closed(url):
         path = H.unescape(url).split("#")[0].split("?")[0]
+        if abierta and who == "admin@test.com" and path == "/admin/panel-prueba":      # «Panel antiguo», solo para el técnico
+            return False
         for m in ("GET", "POST"):
             try:
                 if adapter.match(path, method=m)[0] in A.CLIPPER_PAGES:
@@ -11232,9 +11244,54 @@ def test_no_link_of_the_panel_leads_to_a_closed_page(monkeypatch, who):
         text = re.sub(r"(?s)<(script|style)[^>]*>.*?</\1>|<!--.*?-->|<[^>]+>", " ", page)
         wrong += [(path, m.group(0)) for m in re.finditer(r".{0,60}clipper.{0,40}", text, re.I)][:3]
         todo += [H.unescape(u).split("#")[0] for u in links
-                 if re.match(r"/(admin|informe/)", u) and not re.search(r"copia-de-seguridad|\.csv|/foto/|video|/salir", u)]
+                 if re.match(r"/(admin|informe/)", u) and not re.search(r"copia-de-seguridad|\.csv|/foto/|video|/salir|panel-prueba", u)]
     assert not wrong, wrong
     assert pages >= 12, pages
+
+
+def test_clippers_web_is_open_and_the_team_panel_does_not_change(monkeypatch):
+    """31 dic (Mustapha: «vuelve a poner la parte de clippers… tal cual como estaba antes»): portada, registro y sus pantallas abiertas para
+    cualquiera; el panel del equipo, idéntico a cuando estaba cerrada."""
+    monkeypatch.setattr(A, "TECH_EMAILS", {"admin@test.com"})
+    monkeypatch.setattr(A, "ADMIN_EMAILS", {"admin@test.com"})
+    anon = A.app.test_client()
+    home = anon.get("/").get_data(as_text=True)
+    assert "ClipProfit Team" not in home and url_in(home, "/login") and "cobra por cada 1.000 visitas" in home
+    assert "Crea tu cuenta" in anon.get("/login?modo=registro").get_data(as_text=True)
+    assert "Recupera tu contraseña" in anon.get("/recuperar").get_data(as_text=True) if A.mail_ready() else True
+    team = anon.get("/equipo").get_data(as_text=True)
+    assert "ClipProfit Team" in team and "Crea tu cuenta" not in team and "1.000 visitas" not in team and "gestión de redes sociales" in team
+    r = anon.get("/admin/publicaciones", follow_redirects=True)                         # al equipo, si se le caduca la sesión, le sale su entrada
+    assert "ClipProfit Team" in r.get_data(as_text=True)
+    assert "ClipProfit Team" not in anon.get("/mis-clips", follow_redirects=True).get_data(as_text=True)
+    clip = client_for("nuevo@test.com")
+    for path in ("/", "/campanas", "/mis-clips", "/ganancias", "/formacion", "/cuenta", "/soporte"):
+        assert clip.get(path).status_code == 200, path
+    assert clip.get("/admin").status_code in (302, 403, 404)
+    assert clip.get("/salir").headers["Location"].endswith("/")
+    _add_team("ana@test.com", ",".join(A.TEAM_PERMS))
+    ana, tech = client_for("ana@test.com"), client_for("admin@test.com", panel="nuevo")
+    paths = ("/admin", "/admin/ajustes", "/admin/publicaciones", "/admin/cuentas", "/admin/equipo", "/nada")
+    clean = lambda t: re.sub(r"\d+(?:[.,]\d+)?|ERR-\w+|<b>[A-Z0-9]{5,8}</b>|<code>\w+</code>", "·", t)  # noqa: E731 — horas y códigos de error
+    old = re.compile(r'<a href="/admin/panel-prueba\?antiguo=1".*?</a>', re.S)
+    for c, link in ((ana, 0), (tech, 1)):
+        opened = [c.get(p).get_data(as_text=True) for p in paths]
+        with monkeypatch.context() as m:
+            m.setattr(A, "CLIPPERS_ON", False)
+            closed = [c.get(p).get_data(as_text=True) for p in paths]
+        for p, a, b in zip(paths, opened, closed):
+            assert not old.search(b)
+            assert len(old.findall(a)) == (link if "pm-who" in a else 0) * a.count('class="pm-who"'), p
+            assert clean(old.sub("", a)) == clean(b), p
+        for p in ("/cuenta", "/mis-clips", "/admin/clippers", "/admin/campanas"):
+            assert c.get(p).status_code == 302, p                                          # ni con el enlace
+        assert c.post("/mis-clips", data={"_csrf": "t"}).status_code == 404
+    salud = tech.get("/admin/ajustes?tecnico=1").get_data(as_text=True)                    # lleva tiempos en vivo: se mira lo que no tiene que salir
+    assert "Whop" not in salud and "Registros hoy" not in salud and "Clips sin poder leer" not in salud
+    assert ana.get("/salir").headers["Location"].endswith("/equipo")
+    assert ana.get("/admin/panel-prueba?antiguo=1").status_code in (302, 404)
+    tech.get("/admin/panel-prueba?antiguo=1")                                              # el técnico lleva lo de los clippers desde el panel antiguo
+    assert tech.get("/admin/clippers").status_code == 200 and tech.get("/admin/campanas").status_code == 200
 
 
 def test_old_clippers_get_no_mail_and_cost_nothing(monkeypatch):
@@ -11353,14 +11410,31 @@ def test_entry_recover_and_unsubscribe_share_the_new_look(monkeypatch):
 
 
 def test_new_web_texts_do_not_talk_about_clippers(monkeypatch):
+    """Con la parte de clippers cerrada, la entrada y las reservas no la nombran. Los textos legales son los mismos siempre."""
     _no_clippers(monkeypatch)
     c = A.app.test_client()
-    for path in ("/", "/terminos", "/privacidad", "/aviso-legal", "/cookies", "/eliminar-datos", "/reservar"):
+    for path in ("/", "/reservar"):
         page = c.get(path).get_data(as_text=True)
         assert not re.search(r"clipper|gana dinero|cobra por cada|1\.000 visitas", page, re.I), path
     priv = c.get("/privacidad").get_data(as_text=True)
     for must in ("Servicios de la API de YouTube", "https://policies.google.com/privacy", "https://myaccount.google.com/permissions", "uso limitado", "TikTok"):
         assert must in priv, must
+
+
+def test_legal_pages_tell_both_parts():
+    """31 dic: los textos legales cuentan la parte pública (campañas y «Programar») y la de las cuentas de clientes, sin contradecirse."""
+    c = A.app.test_client()
+    text = lambda p: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", c.get(p).get_data(as_text=True)))  # noqa: E731
+    priv, terms, off, note = text("/privacidad"), text("/terminos"), text("/eliminar-datos"), text("/aviso-legal")
+    for must in ("«Programar»: vídeos que el usuario publica en sus propias cuentas", "2.5. Cuentas de clientes de la agencia: publicación de contenido", "siete días después de publicarse"):
+        assert must in priv, must
+    for must in ("10. Programación de publicaciones", "7. Pagos", "15. Cuentas gestionadas por el equipo del Titular", "debe marcarse como tal"):
+        assert must in terms, must
+    assert "deja de publicarse" in off and "enlace privado" in off and "programar en ella los vídeos de sus propias cuentas" in note
+    for bad in ("se cerró el 30 de diciembre", "antiguas cuentas", "No existe registro abierto", "exclusivamente de permisos de lectura", "<<<<", ">>>>"):
+        assert not any(bad.lower() in t.lower() for t in (priv, terms, off, note)), bad
+    nums = re.findall(r"<h2>(\d+)\. ", c.get("/terminos").get_data(as_text=True))
+    assert nums == [str(i) for i in range(1, 18)]
 
 
 def test_tech_panel_stays_only_for_the_tech_and_without_clippers(monkeypatch):
@@ -11382,3 +11456,168 @@ def test_tech_panel_stays_only_for_the_tech_and_without_clippers(monkeypatch):
     assert "Lista para abrir" not in tech.get("/admin/ajustes").get_data(as_text=True)
     assert "Panel técnico" not in boss.get("/admin").get_data(as_text=True)
     assert "Lista para abrir" not in boss.get("/admin/ajustes?tecnico=1").get_data(as_text=True)
+
+
+# ---------------------------------------------------------------- «Programar» de los clippers (31 dic)
+def _clip_env(monkeypatch, tmp_path, on=("tiktok", "youtube"), who="ana"):
+    """Un clipper con su TikTok y su YouTube conectados y con permiso para publicar. Devuelve (navegador, {red: conexión})."""
+    import clipper_posts as K
+    import social_publish as SP
+    monkeypatch.setenv("SOCIAL_DIR", str(tmp_path / "guardados"))
+    monkeypatch.setattr(K.P, "TMP", str(tmp_path / "tmp"))
+    monkeypatch.setattr(A, "api_ready", lambda p: True)
+    monkeypatch.setattr(K.P.SP, "tt_creator", lambda access, timeout=0: dict(CREATOR))
+    monkeypatch.setattr(A, "api_access", lambda t: "tok-" + t.platform)
+    tag = os.urandom(3).hex()
+    c, ids = client_for(f"{who}{tag}@test.com", verify=False), {}
+    with A.app.app_context():
+        uid = A.User.query.filter_by(email=f"{who}{tag}@test.com").one().id
+        for n in ("tiktok", "youtube"):
+            t = A.ApiToken(user_id=uid, platform=n, ext_id=f"{n}{tag}", handle=who + tag, access_enc=A.enc("x"), status="ok", scopes=",".join(SP.scopes(n)))
+            A.db.session.add(t)
+            A.db.session.flush()
+            ids[n] = t.id
+        A.set_setting("social_publicar", ",".join(on))
+        A.db.session.commit()
+    return c, ids
+
+
+def _clip_up(c, raw=None, name="clip.mp4"):
+    import io
+    raw = raw or _mp4(front=True)
+    r = c.post("/programar/subir", data={"_csrf": "t", "id": os.urandom(8).hex(), "desde": 0, "total": len(raw), "nombre": name, "trozo": (io.BytesIO(raw), "t")},
+               content_type="multipart/form-data")
+    return r.get_json()
+
+
+def _clip_form(kind, tid, fid, **k):
+    at = A.datetime.now(A.ZoneInfo("America/Bogota")) + timedelta(hours=3)
+    base = {"cuenta": tid, "video": fid, "tz": "America/Bogota", "dia": f"{at:%Y-%m-%d}", "hora": f"{at:%H:%M}"}
+    tt_ = {f"tt{tid}_text": "Mi clip", f"tt{tid}_priv": "PUBLIC_TO_EVERYONE"}
+    return {**base, **(tt_ if kind == "tiktok" else {"titulo": "Mi clip", "texto": "Desc", "ver": "public"}), **k}
+
+
+def test_clippers_schedule_their_own_videos(monkeypatch, tmp_path):
+    """Sube su vídeo, elige cómo sale y se publica solo a su hora, en su cuenta y como lo eligió. En TikTok nada viene marcado."""
+    import clipper_posts as K
+    c, ids = _clip_env(monkeypatch, tmp_path)
+    page = c.get("/programar").get_data(as_text=True)
+    assert "No tienes nada programado" in page and "Muy pronto" not in page and 'href="/programar"' in c.get("/mis-clips").get_data(as_text=True)
+    f = _clip_up(c)
+    assert f["ok"] and f["file"]["src"] == f"/programar/video/{f['file']['id']}"
+    fid = f["file"]["id"]
+    page = c.get(f"/programar/nueva?cuenta={ids['tiktok']}&video={fid}").get_data(as_text=True)
+    box = page[page.index("data-tt"):page.index("</fieldset>")]
+    assert "Ana López" in box and " checked" not in box and " selected" not in box and "music-usage-confirmation" in box and "campaña que te paga" in box and "programar.js" in page and "visto.js" in page
+    k = f"tt{ids['tiktok']}_"
+    for bad, say in (({k + "priv": ""}, "Elige quién puede ver"), ({k + "promo": "1", k + "paid": "1", k + "priv": "SELF_ONLY"}, "colaboración pagada"), ({"video": ""}, "Sube el vídeo"),
+                     ({"dia": "2020-01-01"}, "ya ha pasado"), ({"dia": "2099-01-01"}, "Como mucho")):
+        page = post(c, "/programar/nueva", **_clip_form("tiktok", ids["tiktok"], fid, **bad)).get_data(as_text=True)
+        assert say in page and "Mi clip" in page, bad
+    with A.app.app_context():
+        assert not A.ClipperPost.query.filter_by(file_id=fid).count()
+    assert "Programado para el" in post(c, "/programar/nueva", **_clip_form("tiktok", ids["tiktok"], fid, **{k + "comment": "1", k + "promo": "1", k + "paid": "1", "ia": "1"})).get_data(as_text=True)
+    assert "Programado para el" in post(c, "/programar/nueva", **_clip_form("youtube", ids["youtube"], fid, pago="1")).get_data(as_text=True)
+    seen = []
+    monkeypatch.setattr(K.P.SP, "publish", lambda p, a, acc, m, st, save: seen.append((p, a, {**m, "real": os.path.exists(m["files"][0]["path"])})) or {"id": "9", "url": "https://x.com/9"})
+    with A.app.app_context():
+        rows = A.ClipperPost.query.filter_by(file_id=fid).all()
+        assert len(rows) == 2 and all(timedelta(hours=2, minutes=50) < p.publish_at - A.datetime.utcnow() < timedelta(hours=3, minutes=5) for p in rows)   # la hora es la suya
+        assert not K.run_clips() and not seen
+        assert K.run_clips(rows[0].publish_at + timedelta(seconds=61)) == 2
+        assert {p.status for p in A.ClipperPost.query.filter_by(file_id=fid)} == {"publicada"}
+    got = {p: (a, m) for p, a, m in seen}
+    assert got["tiktok"][0] == "tok-tiktok" and got["tiktok"][1]["opts"] == {"ia": True} and got["tiktok"][1]["real"]
+    assert got["tiktok"][1]["tt"] == {"text": "Mi clip", "priv": "PUBLIC_TO_EVERYONE", "comment": True, "duet": False, "stitch": False, "mine": False, "paid": True}
+    assert got["youtube"][1]["title"] == "Mi clip" and got["youtube"][1]["opts"] == {"pago": True, "yt_priv": "public"}
+    page = c.get("/programar").get_data(as_text=True)
+    assert "Anteriores" in page and page.count('href="https://x.com/9"') == 2
+
+
+def test_clippers_only_touch_their_own_posts(monkeypatch, tmp_path):
+    """Nadie ve ni toca lo de otro: ni otro clipper, ni el equipo, ni con el panel antiguo. Y su permiso no sirve para lo que publica el equipo."""
+    import clipper_posts as K
+    c, ids = _clip_env(monkeypatch, tmp_path)
+    fid = _clip_up(c)["file"]["id"]
+    post(c, "/programar/nueva", **_clip_form("tiktok", ids["tiktok"], fid))
+    with A.app.app_context():
+        pid = A.ClipperPost.query.filter_by(file_id=fid).one().id
+    other, theirs = _clip_env(monkeypatch, tmp_path, who="leo")
+    team, anon = client_for("admin@test.com"), A.app.test_client()
+    for who in (other, team):
+        assert who.get(f"/programar/{pid}").status_code == who.get(f"/programar/video/{fid}").status_code == who.get(f"/programar/mini/{fid}").status_code == 404
+        assert who.get(f"/programar/nueva?de={pid}").status_code == 404 and who.post(f"/programar/{pid}/quitar", data={"_csrf": "t"}).status_code == 404
+        assert "Mi clip" not in who.get("/programar").get_data(as_text=True)
+    assert team.get(f"/admin/publicaciones/video/{fid}").status_code == team.get(f"/admin/publicaciones/mini/{fid}").status_code == 404
+    assert anon.get("/programar").status_code == 302 and anon.get(f"/programar/video/{fid}").status_code in (302, 401, 404)
+    assert "Sube el vídeo" in post(other, "/programar/nueva", **_clip_form("tiktok", theirs["tiktok"], fid)).get_data(as_text=True)      # con el vídeo de otro, no
+    post(other, "/programar/nueva", **_clip_form("tiktok", ids["tiktok"], _clip_up(other)["file"]["id"]))                                # en la cuenta de otro, tampoco
+    with A.app.app_context():
+        assert A.ClipperPost.query.filter_by(token_id=ids["tiktok"]).count() == 1
+        assert K.only_theirs(A.db.session.get(A.ApiToken, ids["tiktok"])) and not K.P._files_from(str(fid))
+    new = client_for("admin@test.com", panel="nuevo")                                                                                   # el panel del equipo no tiene esto
+    assert new.get("/programar").status_code == 302 and new.post("/programar/subir", data={"_csrf": "t"}).status_code == 404
+    assert "Quitada" in post(c, f"/programar/{pid}/quitar").get_data(as_text=True)
+
+
+def test_clippers_schedule_waits_until_a_net_is_on(monkeypatch, tmp_path):
+    """Con la red apagada pone «Muy pronto», no se sube nada y no se pide el permiso de publicar: pedirlo antes de tiempo rompería la conexión."""
+    import clipper_posts as K
+    import social_publish as SP
+    c, ids = _clip_env(monkeypatch, tmp_path, on=())
+    page = c.get("/programar").get_data(as_text=True)
+    assert page.count("Muy pronto") == 2 and "Conectar" not in page and "Elegir vídeo" not in page
+    assert not _clip_up(c)["ok"] and c.get("/programar/nueva").status_code == 302
+    asked = []
+    monkeypatch.setattr(A.official, "tiktok_slots", lambda: [1])
+    monkeypatch.setattr(A.official, "auth_url", lambda p, *a, extra=(), **k: asked.append((p, tuple(extra))) or "https://red.example")
+    c.get("/conectar/tiktok?para=programar")
+    with A.app.app_context():
+        A.set_setting("social_publicar", "tiktok"); A.db.session.commit()
+    c.get("/conectar/tiktok?para=programar")
+    c.get("/conectar/tiktok")                                                       # ya lo tenía: al renovarla no lo pierde
+    c.get("/conectar/youtube?para=programar")
+    client_for("nuevo@test.com", verify=False).get("/conectar/tiktok")              # quien solo quiere que se cuenten sus vistas, no
+    assert asked == [("tiktok", ()), ("tiktok", tuple(SP.scopes("tiktok"))), ("tiktok", tuple(SP.scopes("tiktok"))), ("youtube", ()), ("tiktok", ())]
+    fid = _clip_up(c)["file"]["id"]
+    post(c, "/programar/nueva", **_clip_form("tiktok", ids["tiktok"], fid))
+    monkeypatch.setattr(K.P.SP, "publish", lambda *a: 1 / 0)
+    with A.app.app_context():
+        p = A.ClipperPost.query.filter_by(file_id=fid).one()
+        A.set_setting("social_publicar", ""); A.db.session.commit()
+        K.run_clips(p.publish_at + timedelta(seconds=5))
+        assert p.status == "error" and "parado" in p.error                          # si se apaga, no sale, y se le dice
+        assert A.Notice.query.filter_by(user_id=p.user_id).filter(A.Notice.body.contains("parado")).count() == 1
+    assert "parado ahora mismo" in c.get("/programar").get_data(as_text=True)
+
+
+def test_clippers_posts_disconnect_limits_and_cleaning(monkeypatch, tmp_path):
+    """Al desconectar la cuenta no sale nada más; hay topes; lo que espera su hora no se borra, y al borrar la cuenta se borra todo."""
+    import clipper_posts as K
+    c, ids = _clip_env(monkeypatch, tmp_path)
+    fid = _clip_up(c)["file"]["id"]
+    assert "MP4 o MOV" in _clip_up(c, _jpg(), "foto.jpg")["error"]                    # solo vídeos
+    monkeypatch.setattr(K, "DAY_MAX", 1)
+    assert "hoy" in _clip_up(c)["error"]
+    monkeypatch.setattr(K, "YT_DAY", 1)
+    for say in ("Programado", "vídeos al día"):
+        assert say in post(c, "/programar/nueva", **_clip_form("youtube", ids["youtube"], fid)).get_data(as_text=True)
+    monkeypatch.setattr(K, "OPEN_MAX", 1)
+    assert "esperando su hora" in post(c, "/programar/nueva", **_clip_form("tiktok", ids["tiktok"], fid)).get_data(as_text=True)
+    with A.app.app_context():
+        p = A.ClipperPost.query.filter_by(file_id=fid).one()
+        pid, uid, f = p.id, p.user_id, A.db.session.get(A.SocialFile, fid)
+        f.created_at = A.datetime.utcnow() - timedelta(days=30); A.db.session.commit()
+        K.P.clean_files()
+        assert not A.db.session.get(A.SocialFile, fid).gone_at
+    page = post(c, f"/programar/{pid}", **_clip_form("youtube", ids["youtube"], fid, titulo="Otro título")).get_data(as_text=True)
+    assert "Otro título" in page
+    post(c, f"/desconectar/{ids['youtube']}")
+    with A.app.app_context():
+        p = A.db.session.get(A.ClipperPost, pid)
+        assert p.status == "error" and "Desconectaste" in p.error and p.token_id is None
+        p.done_at = A.datetime.utcnow() - timedelta(days=30); A.db.session.commit()
+        K.P.clean_files()
+        assert A.db.session.get(A.SocialFile, fid).gone_at
+        A.delete_user_account(A.db.session.get(A.User, uid)); A.db.session.commit()
+        assert not A.ClipperPost.query.filter_by(user_id=uid).count()

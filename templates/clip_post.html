@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_tiktok.html" import tiktok, si %}
+{% block title %}{{ "Editar" if p else "Programar vídeo" }} · {{ APP_NAME }}{% endblock %}
+{% block content %}
+{# Programar un vídeo: el vídeo, la cuenta, cómo sale y cuándo. En TikTok, lo que él obliga a preguntar (templates/_tiktok.html) #}
+<a class="back pg-b" href="{{ url_for('clip_posts') }}">{{ icon("back") }} Programar</a>
+<h1 class="pg-t">{{ "Editar publicación" if p else "Programar vídeo" }}</h1>
+<form method="post" class="pg-f" data-visto data-pg data-up="{{ url_for('clip_post_upload') }}" data-max="{{ max_mb }}" data-chunk="{{ chunk }}"{% if x and x.c.max %} data-largo="{{ x.c.max }}"{% endif %}>
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="cuenta" value="{{ tok.id }}"><input type="hidden" name="video" value="{{ file.id if file else '' }}">
+  <input type="hidden" name="tz" value="{{ f.get('tz', '') }}"{% if p and not f.get("_csrf") %} data-at="{{ p.publish_at|iso }}"{% endif %}>
+  <div class="card pg-vid">
+    <video controls playsinline preload="metadata" data-pg-ver{% if file %} src="{{ file.src }}"{% else %} hidden{% endif %}></video>
+    <label class="pg-drop" data-pg-drop><input type="file" accept="video/mp4,video/quicktime" class="sr-only" data-pg-file><span class="pg-dt" data-pg-dt>{{ icon("film") }}<b>{{ "Cambiar el vídeo" if file else "Elegir vídeo" }}</b><small>MP4 o MOV, hasta {{ max_mb }} MB</small></span></label>
+    <div class="pg-bar" data-pg-bar hidden role="progressbar" aria-label="Subiendo el vídeo" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <p class="tt-no" data-pg-err role="alert" hidden></p>
+  </div>
+  <div class="pg-side">
+    {% if toks|length > 1 %}<nav class="pg-cs" aria-label="Cuenta">{% for t in toks %}<a href="{{ url_for('clip_post', pid=p.id if p else None, cuenta=t.id, de=de if not p else None, video=file.id if file else None) }}" data-pg-cuenta{% if t.id == tok.id %} class="on" aria-current="true"{% endif %}>{{ icon(t.platform) }}<span>@{{ t.handle }}</span></a>{% endfor %}</nav>{% endif %}
+    {% if x %}{{ tiktok(x, f, priv, "", "También si es un clip de una campaña que te paga", True) }}
+    {% else %}<fieldset class="card tt"><legend class="sr-only">Publicar en YouTube como @{{ tok.handle }}</legend>
+      <div class="tt-h"><i class="ps-k-youtube">{{ icon("youtube") }}</i><span><small>Se publica en YouTube como</small><b>@{{ tok.handle }}</b></span></div>
+      <div class="field"><label for="yt-t">Título</label><input id="yt-t" name="titulo" maxlength="100" required value="{{ f.get('titulo', '') }}"></div>
+      <div class="field"><label for="yt-x">Descripción</label><textarea id="yt-x" name="texto" rows="4" maxlength="{{ cap.youtube }}">{{ f.get("texto", "") }}</textarea></div>
+      <div class="field"><label for="yt-v">Quién puede ver el vídeo</label><select id="yt-v" name="ver" required data-no-chips data-native><option value="">Elige una opción</option>{% for k, t in yt_priv.items() %}<option value="{{ k }}"{% if f.get("ver") == k %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+      <div class="tt-g tt-pr">{{ si(f, "", "yt_kids", "Es contenido para niños") }}{{ si(f, "", "pago", "Lleva promoción pagada", "También si es un clip de una campaña que te paga") }}{{ si(f, "", "ia", "Está hecho con inteligencia artificial", "YouTube puede poner su aviso") }}</div>
+    </fieldset>{% endif %}
+    <div class="card pg-when"><div class="field"><label for="pg-d">Día</label><input type="date" id="pg-d" name="dia" min="{{ today }}" required value="{{ f.get('dia', '') }}"></div><div class="field"><label for="pg-h">Hora</label><input type="time" id="pg-h" name="hora" required value="{{ f.get('hora', '') }}"></div><p class="hint" data-pg-tz>Hora de España</p></div>
+    <button class="btn accent block" name="act" value="ok"{% if x and x.bad %} disabled{% endif %}>{{ "Guardar" if p else "Programar" }}</button>
+  </div>
+</form>
+<script src="{{ static_url('visto.js') }}" defer></script><script src="{{ static_url('programar.js') }}" defer></script>
+{% endblock %}

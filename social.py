@@ -20,6 +20,9 @@ NETS = ("instagram", "facebook", "youtube", "tiktok")
 ASK = ("instagram", "facebook")                     # donde se contesta (29 dic, Mustapha: «por ahora solo Instagram y Facebook»). TikTok no deja; YouTube está hecho pero sin usar
 
 
+OWN_NETS = ("tiktok", "youtube")                    # donde cada clipper puede programar sus vídeos («Programar», clipper_posts.py)
+
+
 def asks():
     """Redes a las que se les pide también permiso para contestar al conectar (Ajustes, solo el técnico)."""
     return [n for n in (get_setting("social_perms") or "").split(",") if n in ASK]
@@ -30,10 +33,10 @@ def publish_on():
     return [n for n in (get_setting("social_publicar") or "").split(",") if n in NETS]
 
 
-def connect_extra(platform, camp):
-    """Permisos de más al conectar una cuenta de un cliente. A los clippers nunca se les piden."""
+def connect_extra(platform, camp, own=False):
+    """Permisos de más al conectar una cuenta de un cliente. A los clippers solo se les pide el de publicar, y solo si van a usar «Programar» (own)."""
     if camp is None:
-        return ()
+        return tuple(social_publish.scopes(platform)) if own and platform in publish_on() and platform in OWN_NETS else ()
     both = (social_api.extra_scopes(platform) if platform in asks() else []) + (list(social_publish.scopes(platform)) if platform in publish_on() else [])
     return tuple(dict.fromkeys(both))
 
