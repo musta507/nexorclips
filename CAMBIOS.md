@@ -15,6 +15,11 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 31 dic 2026, 01:45 · Claude Code
+- **TikTok: en la solicitud se piden solo los borradores** (Mustapha: «haz el texto para que lo aprueben, luego adaptamos la web»; sin tocar código). Borrador guardado y **sin enviar**: explicación nueva (las cuentas las conecta el equipo con permiso del cliente; el vídeo llega a los borradores y se termina a mano en TikTok) y fuera la publicación directa y su permiso `video.publish`.
+- **Antes de enviarla hay que adaptar la web a ese texto:** en TikTok, siempre a los borradores; al conectar, pedir solo `video.upload` (hoy `social_publish.SCOPES` pide los dos); quitar «se publica sola»; y el visto bueno del cliente, opcional otra vez en TikTok y YouTube.
+- **También falta:** verificar `clipprofit.es` en TikTok para ponerla como web (no admiten una página que solo sea la entrada, como `app.clipprofit.es`) y un vídeo de demostración nuevo.
+
 ### 31 dic 2026, 01:35 · Claude Code
 - **Aclaración de Mustapha: las cuentas de los clientes las conecta el equipo, no el cliente** (sin tocar código). El enlace del cliente de la entrada de abajo queda como opción.
 - **TikTok:** descripción corregida y guardada en el borrador («llevamos las redes de nuestros clientes: programamos sus vídeos e informamos de sus resultados»). **La explicación larga aún dice que conecta el cliente: no enviar el borrador hasta corregirla.**
