@@ -15,6 +15,13 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 1 ene 2027, 14:47 · Claude Code
+- **Probar el agente sin mandar nada** (Mustapha: «hagamos una cosa de prueba, que no se envíen los mensajes reales, así el cliente prueba hasta que le guste»). Mensajes → «Hablar con el agente» tiene ahora una barra **Hablar | Probar**. En «Probar» se escribe como un seguidor, en comentario o en privado, y contesta lo mismo que vería esa persona, con su aviso de que es automático. Si no contestaría o lo pasaría al equipo, lo dice y por qué.
+- **«Corregir»** en la última respuesta: se escribe cómo tendría que contestar, se queda como instrucción para todas las parecidas y lo vuelve a probar solo. Se puede deshacer en «Hablar».
+- No manda ni guarda nada, y vale con el agente apagado. Sin instrucciones no se puede probar. Cada prueba gasta IA (alrededor de 1 céntimo) y cuenta en el tope del día.
+- Al agente se le aclara que a quien comenta sí le puede mandar un privado: en una prueba decía que no.
+- Comprobado: batería entera, PC y móvil (320 a 1360 y tumbado), y tres correcciones con Claude de verdad fuera de la web. Sin comprobar: una prueba con la IA de la web real, porque ningún agente tiene instrucciones todavía.
+
 ### 1 ene 2027, 00:38 · Claude Code
 - **Solicitud de TikTok enviada** (Mustapha: «si enviala»): se añade el permiso de publicar (Content Posting API, publicación directa), con explicación y vídeo de demostración nuevos junto al de diciembre. En el portal pone «In review»; la versión aprobada sigue activa. TikTok avisa de que las revisiones van con retraso.
 - **«Programar» probado de verdad en TikTok** con la cuenta de prueba y las claves de la sandbox: el vídeo salió solo a su hora, en «Solo tú». Con la sandbox, la cuenta de TikTok tiene que estar en privado.

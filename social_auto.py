@@ -82,6 +82,21 @@ def fill(text, ev, links=0):
     return re.sub(r"\{enlace(\d*)\}", lambda m: link_for(ev, int(m[1] or 1)) if int(m[1] or 1) <= links else "", out).strip()
 
 
+def as_reply(ag, text):
+    """Un comentario tal como se publica, con la marca de la IA si la lleva."""
+    return text[:295] + (SIGN if ag.robot else "")
+
+
+def as_first(handle, text):
+    """El primer privado a una persona. Lo pide la ley europea de IA: no se puede quitar."""
+    return f"🤖 Asistente automático de @{handle}\n\n{text}"
+
+
+def as_after(handle, text):
+    """El privado que sale después de un comentario."""
+    return text[:880] + f"\n\nMensaje automático de @{handle}"
+
+
 def shown(acc):
     """Cómo se llama una cuenta para quien lee (las páginas de Facebook solo tienen un número)."""
     return acc.display_name if acc.handle.isdigit() and acc.display_name else "@" + acc.handle
@@ -409,10 +424,10 @@ def _send_dm(ag, ev, tok, access, now):
         if why:
             return _drop(ev, why)
         text = fill(ev.dm_text or "", ev, links)[:880]
-        if not _told(ev, now):                                     # lo pide la ley europea de IA: no se puede quitar
-            text = f"🤖 Asistente automático de @{ev.handle}\n\n{text}"
+        if not _told(ev, now):
+            text = as_first(ev.handle, text)
     else:
-        text = fill(ev.dm_text or "", ev, links)[:880] + f"\n\nMensaje automático de @{ev.handle}"
+        text = as_after(ev.handle, fill(ev.dm_text or "", ev, links))
     try:
         social_api.message(ev.platform, access, text, *((ev.ext_id,) if ev.kind == "comentario" else ("", ev.person)))
         ev.dm_state, ev.dm_at, ev.dm_text, ag.note = "hecho", now, text, ""
@@ -421,7 +436,7 @@ def _send_dm(ag, ev, tok, access, now):
 
 
 def _send_reply(ag, ev, access, now):
-    text = fill(ev.reply_text, ev)[:295] + (SIGN if ag.robot else "")
+    text = as_reply(ag, fill(ev.reply_text, ev))
     try:
         social_api.reply(ev.platform, access, ev.ext_id, text)
         ev.reply_state, ev.reply_at, ev.reply_text, ag.note = "hecho", now, text, ""

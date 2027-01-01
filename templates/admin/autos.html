@@ -5,17 +5,21 @@
 {% block content %}
 {# Hablar con el agente de un cliente: solo el chat (29 dic, Mustapha: «yo pondría solo el chat y ya, quita examen y todo; simplemente se tiene que dejar aprender»).
    Tampoco preguntas hechas sobre el cliente: del cliente no sabe nada hasta que se lo digan (29 dic, Mustapha: «eso a ti no te importa hasta que te lo digan»).
+   Con la barra se pasa a «Probar» (1 ene 2027, Mustapha: «hagamos una cosa de prueba, que no se envíen los mensajes reales, así el cliente prueba hasta que le guste»):
+   se le escribe como si fueras un seguidor, contesta lo mismo que vería esa persona y cada respuesta se puede corregir. No manda nada ni se guarda en la web.
    No añadir aquí tarjetas, números ni lo que sabe: se le pregunta. El interruptor y los avisos están en «Mensajes» (bandeja.html).
    Se tiene que sentir vivo (29 dic, Mustapha: «súper premium, con animación de escribiendo»): lo mueve social.js, que añade cada mensaje sin volver a pintar los demás.
    data-agt-s: lo que dice sin que se guarde; data-agt-new: al abrir la página, lo escribe delante de ti. #}
 {# La flecha de volver va en la línea del título, y el chat ocupa todo el ancho y sin barra de desplazamiento (29 dic, Mustapha, sobre una captura). #}
-<div class="adm-head pn-head"><div class="agt-tit"><a href="{{ url_for('admin_autos', cliente=cli) }}" aria-label="Volver a Mensajes" title="Volver a Mensajes">{{ icon("back") }}</a><h1>Hablar con el agente</h1></div><div class="pn-head-r adm-actions">{% if plans|length > 1 %}<form method="get" class="so-cli ib-cli"><select name="cliente" aria-label="Cliente" data-ico="users" data-go data-no-chips>
+<div class="adm-head pn-head"><div class="agt-tit"><a href="{{ url_for('admin_autos', cliente=cli) }}" aria-label="Volver a Mensajes" title="Volver a Mensajes">{{ icon("back") }}</a><h1 data-agt-h>{{ "Probar el agente" if view == "probar" else "Hablar con el agente" }}</h1></div><div class="pn-head-r adm-actions">{% if plans|length > 1 %}<form method="get" class="so-cli ib-cli"><input type="hidden" name="ver" value="{{ view }}"><select name="cliente" aria-label="Cliente" data-ico="users" data-go data-no-chips>
   {% for p in plans %}<option value="{{ p.id }}"{% if cli == p.id %} selected{% endif %}>{{ p.artist }}</option>{% endfor %}</select></form>{% endif %}</div></div>
 
 {% if not camp %}
 <section class="v2-card"><p class="muted">Todavía no hay ningún cliente.</p></section>
 {% else %}
+<div class="ib-top"><div class="pn-tg ib-ver" role="group" aria-label="Hablar o probar">{% for k, n in (("hablar", "Hablar"), ("probar", "Probar")) %}<button type="button"{% if k == view %} class="on"{% endif %} aria-pressed="{{ 'true' if k == view else 'false' }}" data-agt-ver="{{ k }}">{{ n }}</button>{% endfor %}</div></div>
 <section class="v2-card agt-chat" data-agt="{{ url_for('admin_agent', cliente=cli) }}"{% if going %} data-agt-busy{% endif %} aria-label="Chat con el agente de {{ camp.artist }}">
+  <div class="agt-pane" data-agt-pane="hablar"{% if view != "hablar" %} hidden{% endif %}>
   <div class="agt-log" data-agt-log aria-live="polite"><div class="agt-hilo" data-agt-hilo>
     {% for m in msgs %}<div class="agt-b {{ 'yo' if m.mine else 'el' }}" id="agm-{{ m.id }}"><p>{{ m.text }}</p>{% if m.done %}<ul>{% for d in m.done.split("\n") %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}
       {% if m.id == last_change %}<form method="post" action="{{ url_for('admin_agent_act', aid=ag.id) }}" data-agt-undo data-turbo="false">{{ csrf() }}<button class="btn soft sm" name="act" value="deshacer">Deshacer</button></form>{% endif %}</div>{% endfor %}
@@ -28,6 +32,19 @@
       {# Con qué Claude funciona este agente (29 dic, Mustapha: «pon el modelo que tiene y que se pueda cambiar»). Se guarda al elegirlo. #}
       <div class="agt-ai"><select aria-label="Modelo del agente" data-ico="ia" data-agt-ai="{{ url_for('admin_agent_act', aid=ag.id) }}" data-no-chips>{% for k, m in models.items() %}<option value="{{ k }}" data-sub="{{ m.name }} · {{ m.each }} por respuesta"{% if k == model %} selected{% endif %}>{{ m.model }}</option>{% endfor %}</select></div>
       <button class="btn accent" aria-label="Enviar">{{ icon("send") }}</button></div></form>
+  </div>
+  <div class="agt-pane agt-prb" data-agt-pane="probar"{% if view != "probar" %} hidden{% endif %}>
+  <div class="agt-log" data-prb-log aria-live="polite"><div class="agt-hilo" data-prb-hilo>
+    <div class="agt-b el" data-prb-hola><p>Escríbeme como si fueras un seguidor y te contesto igual que a la gente. Es una prueba: no se envía nada a nadie.</p></div>
+  </div></div>
+  <form class="agt-in-f" method="post" action="{{ url_for('admin_agent_try', aid=ag.id) }}" data-prb="{{ ag.id }}" data-turbo="false">{{ csrf() }}
+    <p class="au-bad" data-prb-err role="alert" hidden></p>
+    <div class="agt-cor" data-prb-cor hidden><span></span><button type="button" data-prb-deja aria-label="Dejar de corregir" title="Dejar de corregir">{{ icon("x") }}</button></div>
+    <div class="agt-w"><textarea name="texto" id="prb-tx" rows="1" maxlength="600" required aria-label="Mensaje de prueba" placeholder="Escribe un comentario de prueba…"></textarea>
+      <div class="pn-tg agt-tipo" role="group" aria-label="Qué probar"><button type="button" class="on" aria-pressed="true" data-prb-tipo="comentario">Comentario</button><button type="button" aria-pressed="false" data-prb-tipo="privado">Privado</button></div>
+      <button type="button" class="agt-cero" data-prb-cero aria-label="Empezar de cero" title="Empezar de cero" hidden>{{ icon("trash") }}</button>
+      <button class="btn accent" aria-label="Enviar">{{ icon("send") }}</button></div></form>
+  </div>
 </section>
 {% endif %}
 {% endblock %}

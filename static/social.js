@@ -242,17 +242,19 @@
     clearInterval(timer); timer = null; down(); saludar();
     if (q("[data-ib]")) { abrir(); return; }
     if (!q("[data-agt]")) return;
+    if (!probando) pintaPrueba();
     timer = setInterval(function () { if (!document.hidden && !hablando && !C.habla() && q("[data-agt-busy]")) pintar(); }, 3000);
   }
 
   // ---------- hablar con él ----------
   function libre(f, b) { f.dataset.sending = ""; b.classList.remove("busy"); b.removeAttribute("aria-busy"); }      // app.js lo marca como «enviando»; aquí ya se ve
-  // enseña que está escribiendo; si tarda, lo dice
-  function escribe(tras) {
-    var esc = puntos(), h = hilo(), av = [], nota = function (x) {
-      if (esc.isConnected) C.nota(esc, x);
+  // enseña que está escribiendo; si tarda, lo dice. M y h: otro chat que no es el de hablar
+  function escribe(tras, M, h) {
+    var esc = puntos(), av = [], nota = function (x) {
+      if (esc.isConnected) M.nota(esc, x);
     };
-    av.push(setTimeout(function () { if (h.isConnected) mover(function () { h.appendChild(esc); }, true); }, tras));
+    M = M || C; h = h || hilo();
+    av.push(setTimeout(function () { if (h.isConnected) M.mover(function () { h.appendChild(esc); }, true); }, tras));
     av.push(setTimeout(nota, 7000, "Pensándolo bien…"), setTimeout(nota, 20000, "Sigo en ello…"));
     esc.para = function () { av.forEach(clearTimeout); if (!esc.isConnected && h.isConnected) h.appendChild(esc); };
     return esc;
@@ -293,18 +295,136 @@
     if (now) igualar(box, now, null, esc); else { mover(function () { esc.remove(); }); toast("No ha llegado. Prueba otra vez.", "error"); }
   }
 
-  document.addEventListener("submit", function (e) {
-    if (!e.target.matches("[data-agt-talk],[data-agt-undo]")) return;
-    e.preventDefault(); if (e.target.matches("[data-agt-undo]")) deshacer(e.target); else hablar(e.target);
+  // ---------- probar: se le escribe como un seguidor y contesta lo mismo que vería esa persona, sin mandar nada ----------
+  // Lo hablado se queda en esta pestaña del navegador: {comentario: [...], privado: [...]}. Cada cosa es {de, t, …}:
+  // yo = lo que dice el «seguidor» · el = lo que contesta · fix = una corrección · ok = lo que apunta al corregirle. «viejo»: respuesta ya corregida
+  var P = charla(function () { return q("[data-prb-hilo]"); }), probando = false, arregla = false;
+  function prb() { return q("[data-prb]"); }
+  function tipo() { return q("[data-prb-tipo].on").dataset.prbTipo; }
+  function guardado(f) { try { return JSON.parse(sessionStorage.getItem("cp-prueba-" + f.dataset.prb)) || {}; } catch (e) { return {}; } }
+  function guarda(f, k, filas) { try { var d = guardado(f); d[k] = filas.slice(-60); sessionStorage.setItem("cp-prueba-" + f.dataset.prb, JSON.stringify(d)); } catch (e) { /* sin sitio: se pierde al cerrar */ } }
+  function peque(n, x, antes) { var s = document.createElement("small"); s.textContent = x; if (antes) n.insertBefore(s, n.firstChild); else n.appendChild(s); return n; }
+  // los globos de una fila. Una respuesta puede ser dos: lo que se ve en público y el privado que sale después
+  function globos(x) {
+    if (x.de === "yo") return [globo("yo", x.t)];
+    if (x.de === "fix") return [peque(globo("yo", x.t), "Corrección", true)];
+    if (x.de === "ok") {
+      var n = globo("el", x.t), u; if (x.l && x.l.length) { u = n.appendChild(document.createElement("ul")); x.l.forEach(function (y) { u.appendChild(document.createElement("li")).textContent = y; }); }
+      return [n];
+    }
+    var v = [globo("el", x.t || (x.do === "callar" ? "A esto no contestaría." : "No le mandaría nada."))];
+    if (x.otra) peque(v[0], "Ahora contestaría", true);
+    if (x.dm) v.push(peque(globo("el", x.dm), "Y por privado", true));
+    if (x.why && x.do !== "contestar") peque(v[0], (x.do === "equipo" ? "Se lo pasaría al equipo: " : "Por qué: ") + x.why);
+    if (x.viejo) v.forEach(function (n) { n.classList.add("agt-vieja"); });
+    return v;
+  }
+  // «Corregir» sale solo en la última respuesta
+  function corregible(h) {
+    qa("[data-prb-mal]", h).forEach(function (b) { b.parentNode.remove(); });
+    var n = qa(".agt-b.el:not([data-prb-hola]):not(.agt-esc)", h).pop(), d; if (!n || n !== h.lastElementChild || n.classList.contains("agt-vieja")) return;
+    d = n.appendChild(document.createElement("div")); d.className = "agt-bt";
+    d.innerHTML = '<button type="button" class="btn soft sm" data-prb-mal>Corregir</button>';
+  }
+  function corrigiendo(si) {
+    var f = prb(), t = q("textarea", f), c = q("[data-prb-cor]", f), filas = guardado(f)[tipo()] || [], r = filas.filter(function (x) { return x.de === "el"; }).pop();
+    arregla = !!(si && r); c.hidden = !arregla; f.classList.toggle("agt-arr", arregla); t.maxLength = arregla ? 2000 : 600;
+    if (arregla) q("span", c).textContent = "Corriges: " + (r.t || "no contestaría");
+    t.placeholder = arregla ? "¿Cómo tendría que contestar?" : tipo() === "privado" ? "Escribe un privado de prueba…" : "Escribe un comentario de prueba…";
+  }
+  function pintaPrueba() {
+    var f = prb(), h = q("[data-prb-hilo]"); if (!f || !h) return;
+    var filas = guardado(f)[tipo()] || [], hola = q("[data-prb-hola]", h);
+    h.replaceChildren.apply(h, [hola].concat(filas.reduce(function (v, x) { return v.concat(globos(x)); }, [])));
+    corregible(h); q("[data-prb-cero]", f).hidden = !filas.length; corrigiendo(false); P.down();
+  }
+  // lo de antes de la última pregunta, como lo necesita la IA: sin las respuestas corregidas ni las correcciones
+  function antes(filas) {
+    var i = filas.map(function (x) { return x.de; }).lastIndexOf("yo");
+    return JSON.stringify(filas.slice(0, i).filter(function (x) { return !x.viejo && (x.de === "yo" || x.de === "el") && (x.t || x.dm); })
+      .map(function (x) { return { mine: x.de === "el", text: x.t || x.dm }; }));
+  }
+  function pide(f, datos) {
+    var b = new FormData(); b.set("_csrf", q("[name=_csrf]", f).value); b.set("tipo", tipo());
+    Object.keys(datos).forEach(function (k) { b.set(k, datos[k]); });
+    return Promise.all([fetch(f.action, { method: "POST", body: b, credentials: "same-origin", headers: { "Accept": "application/json" } })
+      .then(function (r) { return r.json(); }).catch(function () { return { ok: false, error: "No ha llegado. Prueba otra vez." }; }), espera(1100)]).then(function (x) { return x[0]; });
+  }
+  // los globos de una respuesta salen uno detrás de otro, escritos palabra a palabra
+  function decirlos(v, esc) {
+    return v.reduce(function (sigue, n) { return sigue.then(function () { var e = esc; esc = null; return P.contestar(n, e); }); }, Promise.resolve());
+  }
+  async function probar(f) {
+    var t = q("textarea", f), b = q(".btn.accent", f), err = q("[data-prb-err]", f), texto = t.value.trim(), h = q("[data-prb-hilo]"), k = tipo();
+    var filas = guardado(f)[k] || [], ultima = filas.filter(function (x) { return x.de === "yo"; }).pop(), era = filas.filter(function (x) { return x.de === "el"; }).pop(), mal = arregla && era, yo, esc, j, v;
+    libre(f, b);
+    if (!texto || probando) return;
+    probando = true; P.corta(); err.hidden = true; b.disabled = true; f.toggleAttribute("data-busy", true);
+    t.value = ""; t.style.height = ""; b.classList.remove("agt-va"); void b.offsetWidth; b.classList.add("agt-va");
+    yo = globos({ de: mal ? "fix" : "yo", t: texto })[0]; yo.classList.add("agt-sube");
+    P.mover(function () { qa(".agt-bt", h).forEach(function (x) { x.remove(); }); h.appendChild(yo); }, true);
+    esc = escribe(quieto() ? 0 : 450, P, h);
+    if (mal) {
+      j = await pide(f, { act: "corregir", texto: ultima.t, mal: era.t || "", bien: texto });
+      if (j.ok) {
+        var sabe = j.done && j.done.length;                                          // si no cambia nada es que pregunta algo: se le contesta con otra corrección
+        if (sabe) era.viejo = true;
+        v = { de: "ok", t: j.text, l: j.done }; filas.push({ de: "fix", t: texto }, v); guarda(f, k, filas);
+        esc.para(); await decirlos(globos(v), esc);
+        if (sabe) { corrigiendo(false); qa(".agt-b.el", h).forEach(function (n, i, a) { if (n !== a[0] && n.compareDocumentPosition(yo) & 4) n.classList.add("agt-vieja"); }); esc = escribe(quieto() ? 0 : 450, P, h); }
+      }
+      if (j.ok && sabe) j = await pide(f, { act: "probar", texto: ultima.t, hilo: antes(filas) });
+      else if (j.ok) j = null;
+    } else {
+      filas.push({ de: "yo", t: texto });
+      j = await pide(f, { act: "probar", texto: texto, hilo: antes(filas) });
+    }
+    if (j && j.ok) {
+      v = { de: "el", t: j.text, dm: j.dm, do: j.do, why: j.why, otra: !!mal }; filas.push(v); guarda(f, k, filas);
+      esc.para(); if (h.isConnected) await decirlos(globos(v), esc);
+    } else if (j) {
+      esc.para(); P.mover(function () { esc.remove(); if (!mal || arregla) yo.remove(); });
+      if (!t.value && (!mal || arregla)) t.value = texto;
+      err.textContent = j.error; err.hidden = false; grow(t);
+    }
+    probando = false; b.disabled = false; f.removeAttribute("data-busy");
+    if (!h.isConnected) { if (prb()) pintaPrueba(); return; }                         // se ha ido a otra página mientras pensaba
+    P.mover(function () { corregible(h); }); q("[data-prb-cero]", f).hidden = !filas.length;
+  }
+  // la barra de arriba: hablar con él o probarlo
+  function verAgente(cual) {
+    var u = new URL(location.href), v = q('.ib-cli input[name="ver"]');
+    qa("[data-agt-pane]").forEach(function (p) { p.hidden = p.dataset.agtPane !== cual; });
+    qa("[data-agt-ver]").forEach(function (b) { var on = b.dataset.agtVer === cual; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    q("[data-agt-h]").textContent = cual === "probar" ? "Probar el agente" : "Hablar con el agente";
+    if (v) v.value = cual;
+    u.searchParams.set("ver", cual); history.replaceState(history.state, "", u);
+    if (cual === "probar") P.down(); else { down(); if (!hablando) pintar(); }          // lo corregido en la prueba también sale en el chat
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-agt-ver],[data-prb-tipo],[data-prb-mal],[data-prb-deja],[data-prb-cero]"), f = prb(); if (!b || !f) return;
+    if (b.matches("[data-agt-ver]")) { verAgente(b.dataset.agtVer); return; }
+    if (probando) return;
+    if (b.matches("[data-prb-tipo]")) {
+      qa("[data-prb-tipo]").forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); }); q("[data-prb-err]", f).hidden = true; pintaPrueba();
+    } else if (b.matches("[data-prb-cero]")) { guarda(f, tipo(), []); pintaPrueba(); }
+    else { corrigiendo(b.matches("[data-prb-mal]")); q("textarea", f).focus({ preventScroll: true }); }
   });
-  document.addEventListener("mousedown", function (e) { if (e.target.closest("[data-agt-talk] .agt-w .btn")) e.preventDefault(); });      // al enviar no se va el teclado del móvil
-  document.addEventListener("click", function (e) { if (C.habla() && e.target.closest("[data-agt-log]")) C.corta(); });                          // con prisa: tocar y sale entero
+
+  document.addEventListener("submit", function (e) {
+    if (!e.target.matches("[data-agt-talk],[data-agt-undo],[data-prb]")) return;
+    e.preventDefault(); if (e.target.matches("[data-prb]")) probar(e.target); else if (e.target.matches("[data-agt-undo]")) deshacer(e.target); else hablar(e.target);
+  });
+  document.addEventListener("mousedown", function (e) { if (e.target.closest(":is([data-agt-talk],[data-prb]) .agt-w .btn")) e.preventDefault(); });      // al enviar no se va el teclado del móvil
+  document.addEventListener("click", function (e) {                                                  // con prisa: tocar y sale entero
+    if (C.habla() && e.target.closest("[data-agt-log]")) C.corta(); if (P.habla() && e.target.closest("[data-prb-log]")) P.corta();
+  });
   document.addEventListener("input", function (e) {
-    if (e.target.id !== "agt-tx") return;
-    var h = hilo(), pega = fondo(h) - h.parentNode.scrollTop < 90; grow(e.target); if (pega) down();
+    if (!e.target.matches("#agt-tx,#prb-tx")) return;
+    var M = e.target.id === "prb-tx" ? P : C, h = q(M === P ? "[data-prb-hilo]" : "[data-agt-hilo]"), pega = M.fondo(h) - h.parentNode.scrollTop < 90; grow(e.target); if (pega) M.down();
   });
   document.addEventListener("keydown", function (e) {            // con teclado, Intro manda; en el móvil, salta de línea
-    if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.target.id !== "agt-tx" || !window.matchMedia("(pointer:fine)").matches) return;
+    if (e.key !== "Enter" || e.shiftKey || e.isComposing || !e.target.matches("#agt-tx,#prb-tx") || !window.matchMedia("(pointer:fine)").matches) return;
     e.preventDefault(); e.target.form.requestSubmit();
   });
   document.addEventListener("change", function (e) { if (e.target.matches("[data-go]")) e.target.form.requestSubmit(); });

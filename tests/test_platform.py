@@ -8208,6 +8208,57 @@ def test_agent_obeys_when_you_talk_to_it(monkeypatch, tmp_path):
     assert other.get("/admin/respuestas").status_code in (302, 403, 404)
 
 
+def test_agent_can_be_tried_without_sending_anything(monkeypatch, tmp_path):
+    """«Probar»: contesta lo mismo que vería la persona, sin mandar ni guardar nada, y lo que se le corrige se queda como instrucción."""
+    cid, _ids = _social_plan(monkeypatch, tmp_path, nets=("instagram",))
+    AU, out = _auto_net(monkeypatch, [])
+    says = []
+    IA, asked = _ai(monkeypatch, {"reserva": YES, "denuncia": ("equipo", "Se lo paso al equipo", "", False), "jaja": ("callar", "", "", False), "Hola": ("contestar", "Hola, {nombre}. Mira {enlace}", "", True)},
+                    talk=lambda t: says.append(t) or ("Hecho. Seré más corto.", [{"que": "orden", "valor": "Contesta más corto."}]))
+    c = client_for("admin@test.com", panel="nuevo")
+    with A.app.app_context():
+        aid = _agent(cid, orders=[], on=False, on_at=None)
+    url = f"/admin/respuestas/agente/{aid}/probar"
+    go = lambda text="¿Cómo se reserva?", **k: post(c, url, **{"act": "probar", "tipo": "comentario", "texto": text, **k}).get_json()
+    j = go()
+    assert not j["ok"] and "instrucciones" in j["error"] and not asked                       # sin instrucciones tampoco se prueba, ni gasta
+    with A.app.app_context():
+        A.db.session.get(A.AutoAgent, aid).orders = [ORDER]; A.db.session.commit()
+        handle = AU.accounts(A.db.session.get(A.AutoAgent, aid))[0].handle
+    html = c.get(f"/admin/respuestas/ia?cliente={cid}&ver=probar").get_data(as_text=True)
+    assert "Probar el agente</h1>" in html and "no se envía nada a nadie" in html and 'data-agt-pane="hablar" hidden' in html and 'data-agt-pane="probar" hidden' not in html
+    assert 'data-agt-pane="probar" hidden' in c.get(f"/admin/respuestas/ia?cliente={cid}").get_data(as_text=True)
+    # un comentario: la marca de la IA y el privado que saldría después, con su aviso; está apagado y aun así se puede probar
+    j = go()
+    assert j["ok"] and j["do"] == "contestar" and j["text"] == "Te he escrito por privado 🤖" and j["dm"] == f"Hola, [nombre]. Se reserva aquí: [enlace: reservar]\n\nMensaje automático de @{handle}"
+    go(hilo=A.json.dumps([{"mine": False, "text": "uno"}, {"mine": True, "text": "Ya dicho antes"}]))
+    assert "<ya_contestado>" in asked[-1][1] and "Ya dicho antes" in asked[-1][1]
+    # un privado: el aviso de que es automático va solo en el primero, y se acuerda de lo hablado
+    j = go("Hola", tipo="privado")
+    assert j["text"] == f"🤖 Asistente automático de @{handle}\n\nHola, [nombre]. Mira [enlace: reservar]" and not j["dm"]
+    j = go("Hola otra vez", tipo="privado", hilo=A.json.dumps([{"mine": False, "text": "Soy autónoma"}, {"mine": True, "text": "¿En qué te ayudo?"}]))
+    assert j["text"].startswith("Hola, [nombre]") and "<persona>Soy autónoma</persona>" in asked[-1][1] and "<cuenta>¿En qué te ayudo?</cuenta>" in asked[-1][1]
+    assert go("os pongo una denuncia")["do"] == "equipo" and go("jaja")["text"] == ""
+    assert go("x", hilo="{mal")["ok"] and go("x", hilo="7")["ok"] and not go("  ")["ok"]
+    # corregir: se le dice como en el chat, queda como instrucción y la siguiente prueba ya la lleva
+    assert not go(act="corregir", mal="Largo")["ok"]
+    j = go(act="corregir", mal="Una respuesta larga", bien="Más corto")
+    assert j["ok"] and j["done"] and j["text"].startswith("Hecho") and "¿Cómo se reserva?" in says[0] and "Una respuesta larga" in says[0] and "Corrección: Más corto" in says[0]
+    go()
+    assert "Contesta más corto." in asked[-1][0]
+    # con los privados apagados lo dice sin gastar
+    with A.app.app_context():
+        A.db.session.get(A.AutoAgent, aid).dms = False; A.db.session.commit()
+    n = len(asked)
+    j = go("Hola", tipo="privado")
+    assert j["ok"] and j["do"] == "callar" and "apagado" in j["why"] and len(asked) == n
+    with A.app.app_context():
+        ag = A.db.session.get(A.AutoAgent, aid)
+        assert out == {"reply": [], "dm": []} and A.AutoEvent.query.count() == 0 and not ag.on and ag.orders == [ORDER, "Contesta más corto."]
+        assert A.AgentMsg.query.filter_by(agent_id=aid).count() == 2                          # solo la corrección, que se puede deshacer en «Hablar»
+    assert client_for("user@test.com").post(url, data={"_csrf": "t", "texto": "Hola"}).status_code in (302, 403, 404)
+
+
 def test_agent_chat_of_one_client_is_forgotten_once(monkeypatch, tmp_path):
     """Se borra lo hablado con el agente de Fixcal, solo eso y una vez: ni lo que sabe, ni los demás chats, ni lo que se hable después."""
     with A.app.app_context():

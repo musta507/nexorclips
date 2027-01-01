@@ -499,14 +499,20 @@ def snapshot(ag):
     return json.dumps({k: v.isoformat() if isinstance(v := getattr(ag, k), datetime) else v for k in KEEP}, ensure_ascii=False)
 
 
-def attempt(ag, text, kind):
-    """«¿Qué dirías si…?»: lo que contestaría de verdad, sin mandar nada."""
-    acc = next(iter(AU.accounts(ag)), None)
+def would(ag, text, kind, talk=(), last=()):
+    """Lo que contestaría de verdad, sin mandar nada: (lo que ha escrito la IA, en qué cuenta). talk: lo hablado antes en un privado;
+    last: lo que ya ha contestado en público. Sin cuenta conectada hace como si la hubiera."""
+    acc = next(iter(AU.accounts(ag, "message" if kind == "privado" else "comment") or AU.accounts(ag)), None)
     platform, handle = (acc.platform, acc.handle) if acc else ("instagram", "cliente")
-    ask = dict(kind=kind, platform=platform, handle=handle, client=ag.campaign.artist, know=AU.know(ag), text=text, talk=[{"mine": False, "text": text}],
-               can_dm=kind == "comentario" and AU.can_dm(ag, platform, handle))
+    ask = dict(kind=kind, platform=platform, handle=handle, client=ag.campaign.artist, know=AU.know(ag), text=text, talk=[*talk, {"mine": False, "text": text}], last=list(last),
+               can_dm=kind == "comentario" and (AU.can_dm(ag, platform, handle) if acc else bool(ag.dms)))
     db.session.commit()
-    got = social_ia.write(**ask)
+    return social_ia.write(**ask), handle
+
+
+def attempt(ag, text, kind):
+    """«¿Qué dirías si…?», desde el chat."""
+    got, _handle = would(ag, text, kind)
     if got["do"] == "callar":
         return f"Si dicen «{text}», no contestaría."
     out = f"Si dicen «{text}», contestaría: «{nice(got['text'])}»" if got["text"] else f"Si dicen «{text}», no mandaría nada."
@@ -515,13 +521,29 @@ def attempt(ag, text, kind):
     return out + (f"\nY te lo pasaría a ti: {got['why']}" if got["do"] == "equipo" else "")
 
 
+def rehearse(ag, text, kind, talk):
+    """«Probar»: alguien escribe como si fuera un seguidor y ve lo mismo que vería esa persona. No se manda ni se guarda nada.
+    talk: lo de antes en esta prueba, [{mine, text}]."""
+    if not (ag.dms if kind == "privado" else ag.comments):
+        return {"do": "callar", "text": "", "dm": "", "why": f"Ahora mismo tengo apagado contestar {'privados' if kind == 'privado' else 'comentarios'}. Se cambia en «Hablar»."}
+    mine = [m["text"] for m in talk if m["mine"]]
+    got, handle = would(ag, text, kind, talk if kind == "privado" else (), mine[-5:] if kind == "comentario" else ())
+    names = dict(enumerate((x["n"] for x in ag.links), 1))
+    say = lambda s: re.sub(r"\{enlace(\d*)\}", lambda m: f"[enlace: {names.get(int(m[1] or 1), 'su web')}]", s.replace("{nombre}", "[nombre]"))
+    out, dm = say(got["text"]), say(got["dm"])
+    if out:
+        out = AU.as_reply(ag, out) if kind == "comentario" else out if mine else AU.as_first(handle, out)
+    return {"do": got["do"], "text": out, "dm": AU.as_after(handle, dm) if dm else "", "why": got["why"]}
+
+
 def chat(ag, n):
     """Lo último que se ha hablado con él, de lo más antiguo a lo más nuevo. No se enseña lo que ya no vale: los resúmenes de lo que leía y lo del botón «Encender», que ya no está aquí."""
     return AgentMsg.query.filter(AgentMsg.agent_id == ag.id, ~AgentMsg.text.like("He leído %Me quedo con %"), ~AgentMsg.text.like("%botón «Encender»%")).order_by(AgentMsg.id.desc()).limit(n).all()[::-1]
 
 
 def say(ag, text, now=None):
-    """El equipo le dice algo. Se guarda la pregunta, la respuesta, lo que ha cambiado y cómo estaba antes. Lanza IAError si no ha podido."""
+    """El equipo le dice algo. Se guarda la pregunta, la respuesta, lo que ha cambiado y cómo estaba antes. Devuelve (lo que dice, [lo que ha cambiado]).
+    Lanza IAError si no ha podido."""
     past = chat(ag, 12)
     history, sit, client, ai = [{"mine": m.mine, "text": m.text} for m in past], situation(ag, now), ag.campaign.artist, ag.ai_model or ""
     recent = " ".join([m.text for m in past if m.mine][-3:] + [text])
@@ -553,6 +575,7 @@ def say(ag, text, now=None):
         if why:
             db.session.get(AgentMsg, mid).text += "\n" + why
             db.session.commit()
+    return db.session.get(AgentMsg, mid).text, done
 
 
 def undo(ag):
@@ -607,7 +630,7 @@ def admin_agent():
     camp, ag = next((p for p in plans if p.id == cli), None), agents.get(cli)
     if ag:
         unstick(ag)
-    base = dict(plans=plans, cli=cli, camp=camp, ag=ag, models=social_ia.MODELS, model=social_ia.model_key(ag.ai_model if ag else ""))
+    base = dict(plans=plans, cli=cli, camp=camp, ag=ag, view="probar" if request.args.get("ver") == "probar" else "hablar", models=social_ia.MODELS, model=social_ia.model_key(ag.ai_model if ag else ""))
     if not camp:
         return render_template("admin/autos.html", **base)
     msgs = chat(ag, 40)
@@ -631,6 +654,41 @@ def admin_agent_talk(aid):
             db.session.rollback()
             why = str(e)
     return jsonify(ok=not why, error=why)
+
+
+def _thread(raw):
+    """Lo hablado en una prueba, que guarda el navegador: [{mine, text}]."""
+    try:
+        rows = json.loads(raw or "[]")
+    except ValueError:
+        rows = []
+    return [{"mine": bool(m.get("mine")), "text": str(m.get("text") or "")[:900]} for m in rows if isinstance(m, dict)][-14:] if isinstance(rows, list) else []
+
+
+@app.route("/admin/respuestas/agente/<int:aid>/probar", methods=["POST"])
+@admin_required
+@test_panel_only
+def admin_agent_try(aid):
+    """Probar al agente sin mandar nada a nadie, y corregirlo: la corrección se le dice como en «Hablar» y se queda como instrucción."""
+    ag, form = agent_or_404(aid), request.form
+    text, kind = (form.get("texto") or "").strip()[:600], "privado" if form.get("tipo") == "privado" else "comentario"
+    better, bad = (form.get("bien") or "").strip()[:2000], (form.get("mal") or "").strip()[:900]
+    why = ("Escríbele algo." if not text or form.get("act") == "corregir" and not better else "Está leyendo su web. Espera a que termine." if ag.busy
+           else "Antes necesita las instrucciones. Dáselas en «Hablar»." if not ag.orders else social_ia.blocked()
+           or ("" if A._traffic_allowed(f"prueba:{current_user.id}", 120) else ASK_MANY))
+    got = {}
+    if not why:
+        try:
+            if form.get("act") == "corregir":
+                said, done = say(ag, f"He hecho una prueba. {'Por privado' if kind == 'privado' else 'En un comentario'} te dicen: «{text}»\n"
+                                     f"Has contestado: «{bad or 'nada'}»\nCorrección: {better}\nApúntalo para todas las parecidas. Yo lo vuelvo a probar ahora.")
+                got = {"text": said, "done": done}
+            else:
+                got = rehearse(ag, text, kind, _thread(form.get("hilo")))
+        except social_ia.IAError as e:
+            db.session.rollback()
+            why = str(e)
+    return jsonify(ok=not why, error=why, **got)
 
 
 @app.route("/admin/respuestas/agente/<int:aid>/accion", methods=["POST"])
