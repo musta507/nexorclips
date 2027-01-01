@@ -5909,6 +5909,21 @@ table.rt tbody tr.cd-row.mc-more > td{padding:14px!important;cursor:default}
 .ib-ojo.bad{color:#b42a24}
 .ib-b{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .ib-mas{display:flex;width:max-content;margin:16px auto 0}
+/* «Probar» en cada mensaje: lo que contestaría la IA, con borde discontinuo porque no se ha mandado */
+.ib-prb{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
+.ib-prb .btn{min-height:40px}
+.ib-prb.on,.ib-prb[data-open]{align-items:stretch;padding:13px 15px;border:1.5px dashed #b7c0d0;border-radius:14px;background:#fff}
+.ib-r>div:has(>.ib-prb:is(.on,[data-wait]))>.ib-bar{display:none}
+.ib-prb[data-wait] .ib-pts{display:flex;flex:none}
+.ib-prb small{font-size:13px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.ib-prb .ib-pr-t{font-weight:600;color:var(--ink-2)}
+.ib-prb .ib-pr-ok{color:#13713f}
+.ib-prb .ib-a{justify-content:flex-start}
+.ib-prb .ib-ojo{text-wrap:pretty}
+.ib-prb:not(.on,[data-open]) .ib-ojo{text-align:center}
+.ib-pr-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+.ib-prb .ib-ed{display:flex;margin:2px 0 0}
+.ib-caso .ib-prb:not(.on,[data-open],[data-wait]){align-items:flex-start}
 @media (max-width:900px){
   .ib-r{grid-template-columns:minmax(0,1fr);padding:15px 16px;gap:10px}
   .ib-r>div{padding:0}
@@ -5917,6 +5932,8 @@ table.rt tbody tr.cd-row.mc-more > td{padding:14px!important;cursor:default}
   .ib-th{display:none}
   .ib-th+.ib-r{border-top:0}
   .ib-r :is(.ib-a,.ib-bar){padding:11px 13px;border-radius:14px;background:#f3f5f8}
+  .ib-prb :is(.ib-a,.ib-bar){padding:0;border-radius:0;background:none}
+  .ib-r .ib-prb:not(.on,[data-open],[data-wait]) .btn{width:100%}
   .ib-how span{min-height:38px}
   .ib-log>summary{min-height:36px}
 }

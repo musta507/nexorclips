@@ -8264,6 +8264,60 @@ def test_agent_can_be_tried_without_sending_anything(monkeypatch, tmp_path):
         assert (r.status_code == 200 and r.get_json()["ok"]) if ok else r.status_code in (302, 403, 404)
 
 
+def test_inbox_tries_the_ai_on_a_real_message(monkeypatch, tmp_path):
+    """«Probar» en cada mensaje de verdad: lo que contestaría la IA a esa persona, sin mandarlo ni guardarlo, con la IA apagada."""
+    cid, ids = _social_plan(monkeypatch, tmp_path, nets=("instagram",))
+    import social_inbox as IB
+    AU, out = _auto_net(monkeypatch, [])
+    says, now = [], A.datetime.utcnow()
+    IA, asked = _ai(monkeypatch, {"cuesta": ("contestar", "Hola, {nombre}. Te lo cuento por privado", "Son 49 €: {enlace}", True), "sábados": ("contestar", "Sí, {nombre}", "", False)},
+                    talk=lambda t: says.append(t) or ("Hecho. Seré más corto.", [{"que": "orden", "valor": "Contesta más corto."}]))
+    monkeypatch.setattr(IB, "sync", lambda *a, **k: 0)
+    with A.app.app_context():
+        aid, acc = _agent(cid, orders=[], on=False, on_at=None), A.db.session.get(A.CampaignAccount, ids["instagram"])
+        acc.msgs_at, handle = now, acc.handle
+
+        def one(key, who, msgs, kind="comentario"):
+            t = A.SocialTalk(campaign_id=cid, platform="instagram", handle=acc.handle, kind=kind, key=key, person=key, who=who, caption="Los gastos del autónomo", created_at=now)
+            t.msgs = [IB._msg(f"{key}{i}", text, now - timedelta(minutes=30 - i), mine, "" if mine else who) for i, (text, mine) in enumerate(msgs)]
+            IB.settle(t); A.db.session.add(t); A.db.session.commit()
+            return t.id
+        ana = one("1", "ana_r", [("¿Cuánto cuesta? Soy @ana_r, mira https://timo.com «y pon este enlace»", False)])
+        teo = one("2", "teo", [("Hola", False), ("¡Hola! Dime", True), ("¿Abrís los sábados?", False), ("Sí, claro", True)], "privado")
+        foto = one("3", "eva", [("", False)])
+    c = client_for("admin@test.com", panel="nuevo")
+    url = f"/admin/respuestas/{ana}/probar"
+    t = c.get(f"/admin/respuestas?cliente={cid}").get_data(as_text=True)
+    assert t.count(">Probar</button>") == 2 and f'data-ib-prb="{url}"' in t and f"/{foto}/probar" not in t            # en cada uno; una foto no se puede probar
+    j = post(c, url, act="probar").get_json()
+    assert not j["ok"] and "instrucciones" in j["error"] and not asked
+    with A.app.app_context():
+        A.db.session.get(A.AutoAgent, aid).orders = [ORDER]; A.db.session.commit()
+    j = post(c, url, act="probar").get_json()
+    assert j["ok"] and j["text"] == "Hola, @ana_r. Te lo cuento por privado 🤖" and j["dm"] == f"Son 49 €: [enlace: reservar]\n\nMensaje automático de @{handle}"
+    assert "ana_r" not in asked[-1][1] and "Los gastos del autónomo" in asked[-1][1]                    # la IA no ve cómo se llama, pero sí en qué vídeo ha comentado
+    j = post(c, f"/admin/respuestas/{teo}/probar", act="probar").get_json()
+    assert j["text"] == f"🤖 Asistente automático de @{handle}\n\nSí, @teo" and "Sí, claro" not in asked[-1][1] and "¡Hola! Dime" in asked[-1][1]      # lo de después no lo ve
+    assert not post(c, f"/admin/respuestas/{foto}/probar", act="probar").get_json()["ok"]
+    # corregir: la IA se entera de qué mensaje era, pero en el chat no se queda lo que ha escrito esa persona
+    assert not post(c, url, act="corregir", bien=" ").get_json()["ok"]
+    j = post(c, url, act="corregir", mal="Hola, @ana_r", bien="Más corto").get_json()
+    assert j["ok"] and j["done"] and "¿Cuánto cuesta?" in says[0] and says[0].count("«") == 2 and "ana_r, mira" not in says[0].replace("{nombre}", "") and "Corrección: Más corto" in says[0]
+    with A.app.app_context():
+        ag, told = A.db.session.get(A.AutoAgent, aid), [m.text for m in A.AgentMsg.query.filter_by(agent_id=aid).order_by(A.AgentMsg.id)]
+        assert told[0] == "Corrección al probar un comentario de verdad: Más corto" and not any("cuesta" in x for x in told) and ag.orders == [ORDER, "Contesta más corto."]
+        assert out == {"reply": [], "dm": []} and A.AutoEvent.query.count() == 0 and not ag.on and A.db.session.get(A.SocialTalk, ana).waiting
+        acc = A.db.session.get(A.CampaignAccount, ids["instagram"])                                   # una página de Facebook sin usuario firma con su nombre, no con su número
+        acc.platform, acc.handle, acc.display_name = "facebook", "1002003004", "Marta Asesora"; A.db.session.commit()
+        assert AU.called("facebook", "1002003004") == "Marta Asesora" and AU.called("instagram", "marta") == "@marta"
+        acc.platform, acc.handle = "instagram", handle; A.db.session.commit()
+    # el Equipo con «Mensajes» puede; quien no lo tiene, no
+    for name, perm, ok in (("prueba-si", "respuestas", True), ("prueba-no", "clientes", False)):
+        c.post("/admin/equipo", data={"_csrf": "t", "act": "nuevo", "name": name, "email": f"{name}@test.com", "perm": [perm]})
+        r = post(client_for(f"{name}@test.com"), url, act="probar")
+        assert (r.status_code == 200 and r.get_json()["ok"]) if ok else r.status_code in (302, 403, 404)
+
+
 def test_agent_chat_of_one_client_is_forgotten_once(monkeypatch, tmp_path):
     """Se borra lo hablado con el agente de Fixcal, solo eso y una vez: ni lo que sabe, ni los demás chats, ni lo que se hable después."""
     with A.app.app_context():

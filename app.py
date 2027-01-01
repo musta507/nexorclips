@@ -1652,7 +1652,7 @@ TEAM_PERMS = {
     "cuentas": ("Cuentas", "Ver y añadir cuentas de los clientes", {"admin_ag_accounts", "admin_find"}),
     "informes": ("Informes", "Los enlaces de informe de cada cliente", {"admin_ag_reports"}),
     "respuestas": ("Mensajes", "Leer y contestar los comentarios y privados de las cuentas de los clientes",
-                   {"admin_autos", "admin_inbox_read", "admin_inbox_send", "admin_inbox_done", "admin_inbox_draft", "admin_inbox_photo", "admin_agent", "admin_agent_talk", "admin_agent_try", "admin_agent_act"}),
+                   {"admin_autos", "admin_inbox_read", "admin_inbox_send", "admin_inbox_done", "admin_inbox_draft", "admin_inbox_try", "admin_inbox_photo", "admin_agent", "admin_agent_talk", "admin_agent_try", "admin_agent_act"}),
     "publicaciones": ("Publicaciones", "Programar y publicar en las cuentas de los clientes",
                       {"admin_posts", "admin_post", "admin_post_act", "admin_posts_many", "admin_post_upload", "admin_post_mini", "admin_post_video", "admin_post_write", "admin_post_texts",
                        "admin_posts_day", "admin_posts_ideas", "admin_posts_note", "admin_posts_label", "admin_posts_bulk",

@@ -9,12 +9,15 @@ función para responder a mano pero también con IA»): todos los comentarios y 
 - Contesta la IA. No hay botón para escribir a mano: se quitó (29 dic, Mustapha: el diseño 4, «pero sin lo de contestar a mano»).
   Contesta sola la de social_auto.py, si está encendida; en un mensaje suelto, «Contestar» deja el texto de la IA (draft) y alguien lo lee,
   lo retoca si quiere y lo manda. Si el equipo contesta antes, la IA ya no escribe a esa persona.
+- «Probar», en cada mensaje (1 ene 2027, Mustapha: «quiero probarlo en comentarios reales, en cada uno un botón de probar»): enseña lo que
+  contestaría la IA a ese mensaje, sin mandarlo, y se puede corregir. Vale con la IA apagada.
 """
 import hashlib
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import requests
 from flask import abort, jsonify, redirect, render_template, request, session, url_for
@@ -608,3 +611,22 @@ def admin_inbox_draft(tid):
         return jsonify(ok=False, error=str(e))
     text = AU.re.sub(r"\{enlace(\d*)\}", lambda m: urls[int(m[1] or 1) - 1] if dm and 1 <= int(m[1] or 1) <= len(urls) else "", got["text"])
     return jsonify(ok=bool(text), text=AU.fill(text, t), note=got["why"], error="" if text else got["why"] or "La IA no sabe qué contestar a esto. Díselo en «Hablar con el agente».")
+
+
+@app.route("/admin/respuestas/<int:tid>/probar", methods=["POST"])
+@admin_required
+@test_panel_only
+def admin_inbox_try(tid):
+    """«Probar» en un mensaje de verdad: lo que contestaría la IA a lo último que ha escrito esa persona. No se manda ni se guarda nada."""
+    t, _acc, camp = talk_or_404(tid)
+    SG.ensure()
+    ag, msgs, name = AutoAgent.query.filter_by(campaign_id=camp.id).one(), t.msgs, AU._name(t)
+    i = next((i for i in range(len(msgs) - 1, -1, -1) if not msgs[i]["m"] and msgs[i]["w"] in ("", t.who)), 0)        # lo mismo que enseña la fila
+    hide = lambda s: s.replace(name, "{nombre}") if name else s                                                       # la IA no ve cómo se llama nadie
+    text = hide(msgs[i]["t"])[:900] if msgs else ""
+    if not text:
+        return jsonify(ok=False, error="No es texto. La IA no lee fotos ni audios.")
+    return SG.try_out(ag, t.kind, text, lambda: SG.rehearse(
+        ag, text, t.kind, [{"mine": m["m"], "text": hide(m["t"])} for m in msgs[max(0, i - 12):i]], at=(t.platform, t.handle), name=lambda s: AU.fill(s, t),
+        last=AU.last_said(t.platform, t.handle), caption=max(t.caption or "", AU.caption_of(t.platform, t.media, t.url) or "", key=len) if t.kind == "comentario" else "",
+        told=AU._told(SimpleNamespace(platform=t.platform, handle=t.handle, person=t.key), datetime.utcnow())), real=True)

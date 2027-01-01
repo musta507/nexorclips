@@ -25,11 +25,13 @@
     <textarea name="texto" id="x{{ r.t.id }}" rows="2" maxlength="{{ 290 if r.public and not (k and k[2]) else 880 }}" required aria-label="Respuesta a {{ r.t.who or 'esta persona' }}" placeholder="Escribe la respuesta…">{{ k[1] if k }}</textarea>
     <p class="ib-ojo{% if k %} bad{% endif %}" data-ib-ojo role="status"{% if not k %} hidden{% endif %}>{{ k[3] if k }}</p>
     <div class="ib-b"><button type="button" class="btn soft" data-ib-ia><span>Mejorar con IA</span></button><button class="btn accent">Enviar</button></div></div></form>{% endif %}{% endmacro %}
+{# «Probar» (1 ene 2027, Mustapha: «quiero probarlo en comentarios reales, en cada uno un botón de probar»): lo que contestaría la IA, sin mandarlo. Lo pinta social.js #}
+{% macro probar(r) %}{% if r.said.text %}<div class="ib-prb" data-ib-prb="{{ url_for('admin_inbox_try', tid=r.t.id) }}" data-de="{{ r.t.who or 'esta persona' }}"><button type="button" class="btn soft sm" data-ib-pr aria-label="Probar qué contestaría la IA a {{ r.t.who or 'esta persona' }}">Probar</button></div>{% endif %}{% endmacro %}
 {% macro caso(r) %}<article class="card ib-caso" id="c{{ r.t.id }}" data-ib-c{% if r.t.id == here %} data-ib-aqui{% endif %}>
   <div class="ib-h">{{ quien(r) }}<form method="post" action="{{ url_for('admin_inbox_done', tid=r.t.id) }}" data-ib-ya>{{ csrf() }}{{ filtros() }}<button class="ib-ya" title="Quitarlo de aquí sin contestar">Ya está</button></form></div>
   {{ dicho(r) }}
   <p class="ib-nota">La IA te lo pasa a ti. {{ r.case.note }}</p>
-  {{ contestar(r) }}</article>{% endmacro %}
+  {{ contestar(r) }}{{ probar(r) }}</article>{% endmacro %}
 {% block content %}
 {# Los mensajes de las cuentas (29 dic, Mustapha eligió el diseño 1, «Pregunta y respuesta», y pidió pasar de los comentarios a los privados «con una barra, no agregando más»).
    Arriba, si la IA contesta. La barra cambia la página entera. Primero a quien no ha sabido contestar; debajo, lo que escriben y, al lado, lo que contesta la IA. #}
@@ -64,7 +66,7 @@
       <div>{% for m in r.answers %}<div class="ib-a"><span class="ib-ia{% if not m.ai %} tu{% endif %}">{{ "IA" if m.ai else "Tú" }}</span><p>{% if m.dm %}<small>Por privado</small>{% endif %}{{ m.text or "(foto, audio u otra cosa que no es texto)" }}{% if r.hot and loop.last %} <span class="ib-hot">Interesado</span>{% endif %}</p></div>
         {% else %}{% if r.turn %}<div class="ib-a"><span class="ib-ia">IA</span><p class="muted">Le contesta en un rato.</p></div>
         {% elif kept and kept[0] == r.t.id %}{{ contestar(r) }}
-        {% else %}{{ vacio(r.note if r.open else "Dado por contestado.") }}{% endif %}{% endfor %}</div></article>{% endfor %}</div>
+        {% else %}{{ vacio(r.note if r.open else "Dado por contestado.") }}{% endif %}{% endfor %}{{ probar(r) }}</div></article>{% endfor %}</div>
     {% if p.more %}<a class="btn soft ib-mas" href="{{ go(mas=page + 1, ver=p.key) }}" data-ib-mas>Ver más</a>{% endif %}
     {% elif first_time %}<div class="v2-card"><p class="agt-wait" data-ib-0><i></i>Leyendo los mensajes…</p></div>
     {% elif not p.asks %}<div class="v2-card"><p class="muted">{{ "Nadie ha escrito por privado" if p.key == "privados" else "Nadie ha comentado" }} en los últimos 90 días.</p></div>{% endif %}</div>

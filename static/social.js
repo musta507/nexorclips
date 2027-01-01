@@ -131,15 +131,16 @@
   var leyendo = false, otra;
   function leida(texto) { var d = new DOMParser().parseFromString(texto, "text/html"); return q(".ibx", d) ? d : null; }
   function poner(now, hecha) {
-    var act = document.activeElement, en = act && act.matches && act.matches("[data-ib-form] textarea") ? act : null, i = en && en.selectionStart, j = en && en.selectionEnd;
+    var act = document.activeElement, en = act && act.matches && act.matches(":is([data-ib-form],[data-ib-cor]) textarea") ? act : null, i = en && en.selectionStart, j = en && en.selectionEnd;
     qa("[data-part]").forEach(function (old) {
-      var n = q('[data-part="' + old.dataset.part + '"]', now); if (!n || n.innerHTML === old.innerHTML) return;
-      var vivas = qa("[data-ib-form][data-open],[data-ib-form][data-wait]", old).map(function (f) { return f.closest("[data-ib-c]"); }).filter(function (c) { return c.id !== hecha; });
+      var n = q('[data-part="' + old.dataset.part + '"]', now); if (!n || n.innerHTML === (old.ibHtml || old.innerHTML)) return;      // ibHtml: como vino, sin las pruebas pintadas encima
+      var html = n.innerHTML, vivas = qa(":is([data-ib-form],[data-ib-prb]):is([data-open],[data-wait])", old).map(function (f) { return f.closest("[data-ib-c]"); }).filter(function (c) { return c.id !== hecha; });
       if (!vivas.every(function (c) { return q("#" + c.id, n); })) return;      // se está contestando a alguien que ya no sale ahí: en la próxima
       qa("details[id][open]", old).forEach(function (d) { var m = q("#" + d.id, n); if (m) m.open = true; });
       vivas.forEach(function (c) { q("#" + c.id, n).replaceWith(c); });
-      old.replaceChildren.apply(old, Array.prototype.slice.call(n.childNodes));
+      old.replaceChildren.apply(old, Array.prototype.slice.call(n.childNodes)); old.ibHtml = html;
     });
+    filas();
     if (en && en.isConnected && document.activeElement !== en) { en.focus({ preventScroll: true }); en.setSelectionRange(i, j); }
   }
   async function repasar() {
@@ -166,6 +167,9 @@
     } catch (e) { /* sin conexión: se prueba en la próxima */ } finally { leyendo = false; }
   }
   function abrir() {
+    qa("[data-ib-prb]").forEach(function (b) { delete b.dataset.wait; delete b.dataset.open; });
+    if (!q(".ib-prb.on")) qa("[data-part]").forEach(function (p) { p.ibHtml = p.innerHTML; });
+    filas();
     var c = q("[data-ib-aqui]"); if (c) { c.removeAttribute("data-ib-aqui"); c.scrollIntoView({ block: "center" }); }
     qa("[data-ib-form] textarea").forEach(function (t) { if (t.value) { grow(t); boton(t); } });
     setTimeout(leer, 300); timer = setInterval(function () { leer(); }, 60000);
@@ -222,6 +226,69 @@
     var mal = q("#" + c.id + " [data-ib-form][data-open] textarea");
     if (mal) { grow(mal); boton(mal); } else toast(ya ? "Quitado de los pendientes." : "Enviado.", "ok");
   }
+  // ---------- «Probar» en cada mensaje: lo que contestaría la IA, sin mandarlo ----------
+  // Lo probado se queda en esta pestaña del navegador ({número del mensaje: respuesta}) y se vuelve a pintar cuando la página se pone al día
+  function nodo(tag, cls, texto) { var n = document.createElement(tag); if (cls) n.className = cls; if (texto) n.textContent = texto; return n; }
+  function tecla(texto, attr, cls) { var b = nodo("button", "btn " + (cls || "soft") + " sm", texto); b.type = "button"; if (attr) b.setAttribute(attr, ""); return b; }
+  function probadas() { try { return JSON.parse(sessionStorage.getItem("cp-filas")) || {}; } catch (e) { return {}; } }
+  function guardaFila(id, r) { try { var d = probadas(); delete d[id]; d[id] = r; Object.keys(d).slice(0, -80).forEach(function (k) { delete d[k]; }); sessionStorage.setItem("cp-filas", JSON.stringify(d)); } catch (e) { /* sin sitio */ } }
+  function deQuien(box) { return box.closest("[data-ib-c]").id; }
+  function frase(texto, arriba) { var d = nodo("div", "ib-a"), p = nodo("p"); d.appendChild(nodo("span", "ib-ia", "IA")); if (arriba) p.appendChild(nodo("small", "", arriba)); p.appendChild(document.createTextNode(texto)); d.appendChild(p); return d; }
+  function pintaFila(box, error) {
+    var r = probadas()[deQuien(box)], b, pie;
+    delete box.dataset.wait; delete box.dataset.open; box.removeAttribute("aria-busy"); box.replaceChildren(); box.classList.toggle("on", !!r);
+    if (!r) { b = tecla("Probar", "data-ib-pr"); b.setAttribute("aria-label", "Probar qué contestaría la IA a " + box.dataset.de); box.appendChild(b); }
+    else {
+      box.appendChild(nodo("small", "ib-pr-t", "Prueba: no se ha enviado"));
+      (r.done || []).forEach(function (x) { box.appendChild(nodo("small", "ib-pr-ok", "Apuntado. " + x)); });
+      box.appendChild(frase(r.text || (r.do === "callar" ? "A esto no contestaría." : "No le mandaría nada.")));
+      if (r.dm) box.appendChild(frase(r.dm, "Y por privado"));
+      if (r.why && r.do !== "contestar") box.appendChild(nodo("small", "ib-pr-w", (r.do === "equipo" ? "Se lo pasaría al equipo: " : "Por qué: ") + r.why));
+      pie = box.appendChild(nodo("div", "ib-pr-b")); pie.appendChild(tecla("Corregir", "data-ib-mal")); pie.appendChild(tecla("Probar otra vez", "data-ib-pr"));
+    }
+    if (error) { b = box.appendChild(nodo("p", "ib-ojo bad", error)); b.setAttribute("role", "alert"); }
+  }
+  function filas() { qa("[data-ib-prb]").forEach(function (b) { if (b.dataset.wait === undefined && b.dataset.open === undefined) pintaFila(b); }); }
+  function pensando(box) {
+    delete box.dataset.open; box.dataset.wait = ""; box.setAttribute("aria-busy", "true"); box.classList.remove("on"); box.replaceChildren();
+    var d = nodo("div", "ib-bar"), p = nodo("span", "ib-pts"); p.innerHTML = '<i></i><i></i><i></i><b class="sr-only">Pensando…</b>'; d.appendChild(nodo("span", "ib-ia", "IA")); d.appendChild(p); box.appendChild(d);
+  }
+  async function pideFila(box, datos) {
+    var f = new FormData(); f.set("_csrf", q("[data-ib]").dataset.token); Object.keys(datos).forEach(function (k) { f.set(k, datos[k]); });
+    try { return await (await fetch(box.dataset.ibPrb, { method: "POST", body: f, credentials: "same-origin", headers: { "Accept": "application/json" } })).json(); }
+    catch (e) { return { ok: false, error: "No ha llegado. Prueba otra vez." }; }
+  }
+  // bien: cómo tendría que contestar. Se lo apunta y vuelve a probar el mismo mensaje
+  async function probarFila(box, bien) {
+    if (box.dataset.wait !== undefined) return;
+    var id = deQuien(box), era = probadas()[id] || {}, j, done;
+    pensando(box);
+    if (bien) {
+      j = await pideFila(box, { act: "corregir", mal: era.text || "", bien: bien });
+      if (!j.ok || !(j.done && j.done.length)) { pintaFila(box); corrige(box, bien, j.ok ? j.text : j.error, !j.ok); return; }      // no ha podido, o pregunta algo: se sigue corrigiendo
+      done = j.done;
+    }
+    j = await pideFila(box, { act: "probar" });
+    if (j.ok) guardaFila(id, { text: j.text, dm: j.dm, do: j.do, why: j.why, done: done });
+    pintaFila(box, j.ok ? "" : (done ? "Apuntado, pero no se ha podido volver a probar. " : "") + j.error);
+  }
+  function corrige(box, texto, aviso, mal) {
+    var f = nodo("form", "ib-ed"), t = nodo("textarea"), o = nodo("p", "ib-ojo" + (mal ? " bad" : ""), aviso), pie = nodo("div", "ib-b"), b = tecla("Corregir", "", "accent");
+    f.setAttribute("data-ib-cor", ""); f.method = "post"; t.name = "bien"; t.rows = 2; t.maxLength = 2000; t.required = true; t.placeholder = "¿Cómo tendría que contestar?"; t.setAttribute("aria-label", t.placeholder);
+    t.value = texto || ""; o.hidden = !aviso; o.setAttribute("role", "status"); b.type = "submit"; pie.appendChild(tecla("Cancelar", "data-ib-deja")); pie.appendChild(b);
+    f.append(t, o, pie); var p = q(".ib-pr-b", box); if (p) p.remove();
+    box.dataset.open = ""; box.appendChild(f); grow(t); t.focus({ preventScroll: true });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-ib-pr],[data-ib-mal],[data-ib-deja]"), box = b && b.closest("[data-ib-prb]"); if (!box) return;
+    if (b.matches("[data-ib-pr]")) probarFila(box); else if (b.matches("[data-ib-mal]")) corrige(box); else pintaFila(box);
+  });
+  document.addEventListener("submit", function (e) {
+    if (!e.target.matches("[data-ib-cor]")) return;
+    e.preventDefault(); var t = q("textarea", e.target); if (t.value.trim()) probarFila(e.target.closest("[data-ib-prb]"), t.value.trim());
+  });
+  document.addEventListener("input", function (e) { if (e.target.matches("[data-ib-cor] textarea")) grow(e.target); });
+
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-ib-ia],[data-ib-ver],[data-ib-mas]"); if (!b) return;
     if (b.matches("[data-ib-ia]")) borrador(b);

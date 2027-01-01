@@ -15,6 +15,14 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 
 ## Entradas (la más nueva arriba)
 
+### 1 ene 2027, 15:34 · Claude Code
+- **«Probar» en cada comentario y privado de verdad** (Mustapha: «quiero probarlo en comentarios reales, en cada uno un botón de probar»). En «Mensajes», cada fila lleva su botón: enseña ahí mismo lo que la IA contestaría a esa persona, con el vídeo en el que ha comentado y, si toca, el privado que iría detrás. Pone «Prueba: no se ha enviado». Si no contestaría o se lo pasaría al equipo, dice por qué.
+- **«Corregir»** en la misma fila: se escribe cómo tendría que contestar, se queda como instrucción y vuelve a probar ese mensaje solo. En el chat del agente queda la corrección, no lo que escribió la persona.
+- No manda nada ni marca el mensaje como contestado, y vale con la IA apagada. Lo probado se ve solo en esa pestaña del navegador. Sin instrucciones no prueba: dice dónde darlas. Cada prueba gasta alrededor de 1 céntimo; corregir, algo más.
+- Una foto o un audio sin texto no lleva botón.
+- Arreglado de paso, también en los envíos de verdad: una página de Facebook sin usuario firmaba el privado automático con su número; ahora, con su nombre.
+- Comprobado: batería entera, PC y móvil (320 a 1360 y tumbado), y tres correcciones con Claude de verdad fuera de la web, dos de ellas con trampas dentro del comentario (no hizo caso). Sin comprobar: un comentario real en la web publicada, porque ningún agente tiene instrucciones todavía.
+
 ### 1 ene 2027, 14:47 · Claude Code
 - **Probar el agente sin mandar nada** (Mustapha: «hagamos una cosa de prueba, que no se envíen los mensajes reales, así el cliente prueba hasta que le guste»). Mensajes → «Hablar con el agente» tiene ahora una barra **Hablar | Probar**. En «Probar» se escribe como un seguidor, en comentario o en privado, y contesta lo mismo que vería esa persona, con su aviso de que es automático. Si no contestaría o lo pasaría al equipo, lo dice y por qué.
 - **«Corregir»** en la última respuesta: se escribe cómo tendría que contestar, se queda como instrucción para todas las parecidas y lo vuelve a probar solo. Se puede deshacer en «Hablar».

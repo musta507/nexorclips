@@ -87,14 +87,20 @@ def as_reply(ag, text):
     return text[:295] + (SIGN if ag.robot else "")
 
 
-def as_first(handle, text):
+def called(platform, handle):
+    """Cómo firma una cuenta: @usuario o, si es una página de Facebook que solo tiene número, su nombre."""
+    acc = CampaignAccount.query.filter_by(platform=platform, handle=handle).first() if handle.isdigit() else None
+    return shown(acc) if acc else "@" + handle
+
+
+def as_first(name, text):
     """El primer privado a una persona. Lo pide la ley europea de IA: no se puede quitar."""
-    return f"🤖 Asistente automático de @{handle}\n\n{text}"
+    return f"🤖 Asistente automático de {name}\n\n{text}"
 
 
-def as_after(handle, text):
+def as_after(name, text):
     """El privado que sale después de un comentario."""
-    return text[:880] + f"\n\nMensaje automático de @{handle}"
+    return text[:880] + f"\n\nMensaje automático de {name}"
 
 
 def shown(acc):
@@ -301,6 +307,12 @@ def can_dm(ag, platform, handle, now=None):
                 and not paused(platform, handle, "privados", now))
 
 
+def last_said(platform, handle):
+    """Lo último que ha contestado en público en esta cuenta: así no se repite."""
+    q = AutoEvent.query.filter_by(platform=platform, handle=handle, kind="comentario", reply_state="hecho")
+    return [e.reply_text for e in q.order_by(AutoEvent.reply_at.desc()).limit(5)]
+
+
 def think(now=None):
     """La IA lee lo pendiente y decide: contestar, callar o pasárselo al equipo. Lo que escribe sale solo, a su ritmo."""
     now, n, start = now or datetime.utcnow(), 0, time.time()
@@ -329,7 +341,7 @@ def think(now=None):
             mine = AutoEvent.query.filter_by(platform=ev.platform, handle=ev.handle, kind="comentario")
             if mine.filter_by(reply_state="espera").count() >= AI_QUEUE:
                 continue                                                                  # no se paga por escribir lo que no va a salir
-            last = [e.reply_text for e in mine.filter_by(reply_state="hecho").order_by(AutoEvent.reply_at.desc()).limit(5)]
+            last = last_said(ev.platform, ev.handle)
         else:
             try:
                 rows = _chat(ev, tok)
@@ -425,9 +437,9 @@ def _send_dm(ag, ev, tok, access, now):
             return _drop(ev, why)
         text = fill(ev.dm_text or "", ev, links)[:880]
         if not _told(ev, now):
-            text = as_first(ev.handle, text)
+            text = as_first(called(ev.platform, ev.handle), text)
     else:
-        text = as_after(ev.handle, fill(ev.dm_text or "", ev, links))
+        text = as_after(called(ev.platform, ev.handle), fill(ev.dm_text or "", ev, links))
     try:
         social_api.message(ev.platform, access, text, *((ev.ext_id,) if ev.kind == "comentario" else ("", ev.person)))
         ev.dm_state, ev.dm_at, ev.dm_text, ag.note = "hecho", now, text, ""
