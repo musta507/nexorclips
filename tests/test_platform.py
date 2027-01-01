@@ -8257,6 +8257,11 @@ def test_agent_can_be_tried_without_sending_anything(monkeypatch, tmp_path):
         assert out == {"reply": [], "dm": []} and A.AutoEvent.query.count() == 0 and not ag.on and ag.orders == [ORDER, "Contesta más corto."]
         assert A.AgentMsg.query.filter_by(agent_id=aid).count() == 2                          # solo la corrección, que se puede deshacer en «Hablar»
     assert client_for("user@test.com").post(url, data={"_csrf": "t", "texto": "Hola"}).status_code in (302, 403, 404)
+    # una persona del Equipo con «Mensajes» también puede probarlo; sin ese permiso, no
+    for name, perm, ok in (("con", "respuestas", True), ("sin", "clientes", False)):
+        c.post("/admin/equipo", data={"_csrf": "t", "act": "nuevo", "name": name, "email": f"{name}@test.com", "perm": [perm]})
+        r = client_for(f"{name}@test.com").post(url, data={"_csrf": "t", "act": "probar", "tipo": "comentario", "texto": "¿Cómo se reserva?"})
+        assert (r.status_code == 200 and r.get_json()["ok"]) if ok else r.status_code in (302, 403, 404)
 
 
 def test_agent_chat_of_one_client_is_forgotten_once(monkeypatch, tmp_path):

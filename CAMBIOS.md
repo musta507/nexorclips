@@ -19,6 +19,7 @@ Mustapha trabaja la web con varios chats de Claude a la vez (el chat de claude.a
 - **Probar el agente sin mandar nada** (Mustapha: «hagamos una cosa de prueba, que no se envíen los mensajes reales, así el cliente prueba hasta que le guste»). Mensajes → «Hablar con el agente» tiene ahora una barra **Hablar | Probar**. En «Probar» se escribe como un seguidor, en comentario o en privado, y contesta lo mismo que vería esa persona, con su aviso de que es automático. Si no contestaría o lo pasaría al equipo, lo dice y por qué.
 - **«Corregir»** en la última respuesta: se escribe cómo tendría que contestar, se queda como instrucción para todas las parecidas y lo vuelve a probar solo. Se puede deshacer en «Hablar».
 - No manda ni guarda nada, y vale con el agente apagado. Sin instrucciones no se puede probar. Cada prueba gasta IA (alrededor de 1 céntimo) y cuenta en el tope del día.
+- Las personas del Equipo con «Mensajes» también pueden probarlo (`TEAM_PERMS`). Ojo: ese permiso enseña los mensajes de todos los clientes, así que no sirve para dárselo a un cliente suelto.
 - Al agente se le aclara que a quien comenta sí le puede mandar un privado: en una prueba decía que no.
 - Comprobado: batería entera, PC y móvil (320 a 1360 y tumbado), y tres correcciones con Claude de verdad fuera de la web. Sin comprobar: una prueba con la IA de la web real, porque ningún agente tiene instrucciones todavía.
 
